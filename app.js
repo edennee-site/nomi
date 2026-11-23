@@ -1737,36 +1737,30 @@
     const shot = premOut()
       ? `<div class="hshot g-cal">${top}<b>Фото на сегодня закончились</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Платный доступ · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
-    return shot + aiCardHTML("h");
+    return shot + aiCardHTML("h", { noCta: premOut() });
   }
-  // блок «Нейросеть»: логотип, статус доступа, «?» с объяснением. Один и тот же на экране съёмки и в профиле
-  function aiCardHTML(id) {
+  // блок «Нейросеть»: тёмная карточка Gemini. Один и тот же на экране съёмки, в профиле и вверху окна доступа
+  function aiCardHTML(id, o = {}) {
     const P = PREM; if (!P) return "";
     const on = P.premium;
-    const sub = on ? (P.owner ? "Платный доступ" : `До ${premDate(P.until)} · ${P.left} из ${P.limit} фото`) : `Бесплатно · осталось ${P.left} из ${P.limit} фото`;
-    const right = on ? `<span class="ai-badge">${icon("check")}Подключён</span>` : P.ready ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}</span>` : icon("right", "ai-chev");
-    return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${icon("sparkles")}</span><span class="ai-tx"><span class="ai-h"><b>Gemini</b><button class="ai-q" id="${id}-q" aria-label="Как работает распознавание">?</button></span><span class="ai-s">${sub}</span></span>${right}</div>`;
+    const pill = on ? `<span class="ai-pill on">${icon("check")}Подключён</span>` : `<span class="ai-pill">Бесплатно</span>`;
+    const desc = on
+      ? `До ${P.max} фото в день без общей очереди.${P.owner ? "" : ` Действует до ${premDate(P.until)}, продлевается сама.`}`
+      : premOut() ? "Фото на сегодня закончились, завтра лимит обновится." : `${P.free} фото в день через общую очередь. Сегодня осталось ${P.left}.`;
+    const cta = !on && P.ready && !o.noCta ? `<span class="ai-cta">Подключить · ${P.stars}${icon("starf", "xtr")}в месяц</span>` : "";
+    return `<div class="ai-card ${on ? "on" : ""} ${o.hero ? "hero" : ""}" id="${id}-ai" ${o.hero ? "" : `role="button" tabindex="0"`}>
+      <div class="ai-row"><span class="ai-logo">${icon("sparkles")}</span><span class="ai-name"><b>Gemini</b><span>Нейросеть Google</span></span>${pill}</div>
+      ${o.hero ? "" : `<button class="ai-q" aria-label="Почему есть лимит">?</button>`}
+      <p class="ai-desc">${desc}</p>${cta}</div>`;
   }
   function bindAi(id) {
     const c = $("#" + id + "-ai"); if (!c) return;
-    c.onclick = (e) => { if (e.target.closest(".ai-q")) { e.stopPropagation(); aiInfoSheet(); } else premiumSheet(); };
-  }
-  function aiInfoSheet() {
-    haptic("light"); const P = PREM;
-    const rows = [
-      ["sparkles", "Как распознаётся фото", "Каждое фото обрабатывает Gemini, нейросеть Google. Обработка расходует токены, поэтому у каждого запроса есть цена."],
-      ["clock", "Бесплатный доступ", `Google ограничивает бесплатные запросы и ставит их в общую очередь. В часы нагрузки ответ приходит дольше или с ошибкой. ${P ? P.free : 3} фото в день.`],
-      ["bolt", "Платный доступ", `Запросы оплачены, поэтому идут без общей очереди. Модель та же, до ${P ? P.max : 50} фото в день.`],
-    ];
-    const body = `<div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div>`;
-    const buy = P && !P.premium && P.ready;
-    openSheet("Распознавание фото", body, buy ? `<button class="btn" id="pm-buy">${buyLbl()}</button>` : "");
-    if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
+    c.onclick = (e) => premiumSheet(!!e.target.closest(".ai-q"));
   }
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
     if ($("#h-gal")) $("#h-gal").onclick = () => $("#f-gal").click();
-    if ($("#h-plus")) $("#h-plus").onclick = premiumSheet;
+    if ($("#h-plus")) $("#h-plus").onclick = () => premiumSheet();
     bindAi("h");
   }
   function bindAddHome() {
@@ -1830,19 +1824,18 @@
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   const buyLbl = () => `Подключить за ${PREM.stars}${icon("starf", "xtr")}в месяц`;
-  function premiumSheet() {
+  function premiumSheet(why) {
     if (!PREM) return; haptic("light");
-    const P = PREM, on = P.premium, cur = `<em class="ai-cur">Сейчас</em>`;
-    const rows = [
-      ["sparkles", `Бесплатный доступ${on ? "" : cur}`, `Бесплатный тариф Gemini с общей очередью: в часы нагрузки ответ приходит дольше или с ошибкой. ${P.free} фото в день.`],
-      ["bolt", `Платный доступ${on ? cur : ""}`, `Та же модель Gemini через платный канал, без общей очереди. До ${P.max} фото в день.`],
-      ["refresh", `${P.stars} звёзд в месяц`, "Оплата покрывает запросы к Gemini и работу Nomi. Отменить можно в любой момент в настройках Telegram, раздел «Звёзды»."],
-    ];
-    const status = P.owner ? "Платный доступ подключён." : on ? `Платный доступ до ${premDate(P.until)}. Сегодня осталось ${P.left} из ${P.limit} фото.` : P.ready ? `Сегодня осталось ${P.left} из ${P.limit} бесплатных фото.` : "Платный доступ скоро появится.";
-    const body = `<p class="note" style="margin:0 0 14px">Nomi распознаёт фото с помощью Gemini, нейросети Google. <button class="link" id="pm-why">Почему есть лимит</button></p><div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div><p class="note" style="margin-top:14px">${status}</p>`;
-    openSheet("Доступ к Gemini", body, on || !P.ready ? "" : `<button class="btn" id="pm-buy">${buyLbl()}</button>`);
+    const P = PREM, on = P.premium;
+    const tier = (cur, pro, name, n, q) => `<div class="tier ${pro ? "pro" : ""} ${cur ? "cur" : ""}">${cur ? `<span class="t-now">Сейчас</span>` : ""}<span class="tr-n">${name}</span><b class="num">${n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></div>`;
+    const body = `${aiCardHTML("sh", { hero: 1, noCta: 1 })}
+      <div class="tiers">${tier(!on, 0, "Бесплатно", P.free, "Общая очередь")}${tier(on, 1, "Платно", P.max, "Без очереди")}</div>
+      <div class="why" id="pm-whybox"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото обрабатывает нейросеть, это расходует токены, и у каждого запроса есть цена. Бесплатные запросы Google ограничивает и ставит в общую очередь, поэтому в часы нагрузки ответ приходит дольше или с ошибкой.</div></div>
+      <p class="note" style="margin-top:14px">Модель в обоих режимах одна. Оплата покрывает запросы к Gemini и работу Nomi. Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>`;
+    const foot = on ? "" : P.ready ? `<button class="btn" id="pm-buy">${buyLbl()}</button>` : `<button class="btn" disabled>Платный доступ скоро появится</button>`;
+    openSheet("Доступ к Gemini", body, foot);
     if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
-    if ($("#pm-why")) $("#pm-why").onclick = aiInfoSheet;
+    if (why) setTimeout(() => { const w = $("#pm-whybox"); if (w) { w.scrollIntoView({ behavior: "smooth", block: "center" }); w.classList.add("flash"); } }, 450);
   }
   async function buyPremium() {
     const b = $("#pm-buy"); if (!b || b.disabled) return;
@@ -1969,7 +1962,7 @@
       if (my !== anReq) return;
       haptic("err");
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Фото на сегодня закончились" : "Не получилось распознать"}</b>${esc(err.message || err)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
-      if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = premiumSheet; $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
+      if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
     } finally { clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
