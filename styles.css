@@ -1390,3 +1390,7 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 @keyframes camFlash { from { opacity: .8; } to { opacity: 0; } }
 .res-meal { background: var(--card); border-radius: var(--r-lg); padding: 10px 14px 10px 18px; margin-top: 10px; } .res-meal .mline { margin: 0; color: var(--ink); font-size: 15px; }
 .btn-row.al { justify-content: flex-start; margin-left: 0; } .alert .btn-row.al .btn.ghost { background: var(--card-2); box-shadow: none; }
+
+/* звезда Telegram (XTR) рядом с ценой */
+svg.xtr { width: 16px !important; height: 16px !important; color: #ffb21e; flex: none; position: relative; top: -1px; margin: 0 1px 0 -2px; }
+.btn svg.xtr { margin: 0 -3px 0 -4px; }

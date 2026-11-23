@@ -1805,7 +1805,7 @@
   function premSecHTML() {
     if (!PREM) return "";
     const sub = PREM.owner ? "Подключён навсегда" : PREM.premium ? "Активен до " + premDate(PREM.until) : `Быстрое распознавание и ${PREM.max} фото в день`;
-    return `<div class="ptitle">Подписка</div><div class="list"><button class="prow" id="pr-prem"><span class="pi">${icon("crown")}</span><span class="pl"><b>Nomi Premium</b><span>${sub}</span></span><span class="pv">${PREM.premium ? "" : PREM.stars + " ⭐"}${icon("right")}</span></button></div>`;
+    return `<div class="ptitle">Подписка</div><div class="list"><button class="prow" id="pr-prem"><span class="pi">${icon("crown")}</span><span class="pl"><b>Nomi Premium</b><span>${sub}</span></span><span class="pv">${PREM.premium ? "" : PREM.stars + icon("starf", "xtr")}${icon("right")}</span></button></div>`;
   }
   function premiumSheet() {
     if (!PREM) return; haptic("light");
@@ -1813,13 +1813,13 @@
     const rows = [["bolt", "Быстрое распознавание", "Фото обрабатывает более мощная нейросеть, ответ обычно за несколько секунд"], ["cam", `${P.max} фото в день`, `Без подписки ${P.free} фото в день`], ["refresh", "Продление раз в месяц", "Отменить можно в любой момент в настройках Telegram, раздел «Звёзды»"]];
     const status = P.owner ? "Premium подключён навсегда." : on ? `Premium активен до ${premDate(P.until)}. Сегодня осталось ${P.left} из ${P.limit} фото.` : `Сегодня осталось ${P.left} из ${P.limit} бесплатных фото.`;
     const body = `<div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div><p class="note" style="margin-top:14px">${status}</p>`;
-    openSheet("Nomi Premium", body, on ? "" : `<button class="btn" id="pm-buy">Подключить за ${P.stars} ⭐ в месяц</button>`);
+    openSheet("Nomi Premium", body, on ? "" : `<button class="btn" id="pm-buy">Подключить за ${P.stars}${icon("starf", "xtr")}в месяц</button>`);
     if (!on) $("#pm-buy").onclick = buyPremium;
   }
   async function buyPremium() {
     const b = $("#pm-buy"); if (!b || b.disabled) return;
     b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
-    const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.textContent = `Подключить за ${PREM.stars} ⭐ в месяц`; } };
+    const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.innerHTML = `Подключить за ${PREM.stars}${icon("starf", "xtr")}в месяц`; } };
     try {
       const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData } });
       const j = await r.json().catch(() => ({}));
