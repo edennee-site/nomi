@@ -118,25 +118,26 @@ async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
   const day = new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = limits(env, prem);
-  const used = await usedToday(env, user.id);
-  if (used >= limit) return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429);
+  // место в лимите занимаем сразу одним запросом: параллельные фото одного человека не проскочат лимит
+  const row = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(user.id, day).first();
+  const used = (row ? row.n : 1) - 1;
+  const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run(); // при ошибке фото не списывается
+  if (used >= limit) { await refund(); return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429); }
   const hint = String(body.hint || "").slice(0, 300);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
   const or = prem.on ? await openrouter(env, hint, body.image) : { ok: false }; // платный путь только для Premium
   if (or.ok) {
-    await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
     console.log("recognized", or.model, (or.data.items || []).length, "items");
     return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
   }
   const payload = { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   let r = await gemini(env, payload);
   if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
-  if (!r.ok) { console.log("recognize failed", r.err); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
+  if (!r.ok) { console.log("recognize failed", r.err); await refund(); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
-  try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); return json(env, { error: "parse" }, 502); }
+  try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); await refund(); return json(env, { error: "parse" }, 502); }
   console.log("recognized", r.model, (data.items || []).length, "items");
-  await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
   return json(env, { items: data.items || [], left: Math.max(0, limit - used - 1), limit, premium: prem.on });
 }
 
