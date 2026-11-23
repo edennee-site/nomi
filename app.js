@@ -557,6 +557,13 @@
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
+  // защита от двойного нажатия: кнопки, которые что-то сохраняют, срабатывают один раз за 0,8 с
+  const ONCE = "#sh-foot .btn, #rep-btn, #er-r, #sm-ok, #sm-re, #sm-brk, #sm-brk-end, #stg-ok, #stg-goal, .cam-s, #co-act, #ob-next, #ob-done, #m-save";
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(ONCE); if (!b) return;
+    const now = Date.now(); if (b._once && now - b._once < 800) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    b._once = now;
+  }, true);
   function sheetFoot(html) { const f = $("#sh-foot"); f.innerHTML = html || ""; f.style.display = html ? "" : "none"; }
   function setBack(fn) { sheetBack = fn || null; $("#sheet").classList.toggle("has-back", !!fn); }
   // новое содержимое окна появляется сразу, без переходов цвета (Safari иначе проявлял текст с задержкой)
@@ -570,7 +577,8 @@
     measureHead(); freshSheet();
     if (!sheetOpen) {
       sheetOpen = true;
-      $("#scrim").classList.add("open"); $("#sheet").classList.add("open");
+      const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
+      scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       document.body.style.overflow = "hidden"; sheetY = window.scrollY;
       haptic("light");
@@ -610,12 +618,13 @@
     // высоту окна меряем один раз в начале жеста: чтение размеров в каждом кадре заставляло браузер пересчитывать вёрстку и давало рывки
     const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
-      if (y0 != null) return; // второй палец не перехватывает жест
+      if (y0 != null || !sheetOpen) return; // второй палец не перехватывает жест; закрывающееся окно не тянем
       if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week")) { y0 = null; return; }
       tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {
       if (y0 == null) return;
+      if (!sheetOpen) { y0 = null; if (drag) { drag = false; sh.style.transition = ""; scrim.style.transition = ""; sh.style.transform = ""; scrim.style.opacity = ""; } return; }
       const tt = myTouch(e); if (!tt) return;
       const y = tt.clientY, now = performance.now(); dy = y - y0;
       if (!decided) { if (Math.abs(dy) < 6) return; decided = true; drag = dy > 0 && (!body.contains(e.target) || body.scrollTop <= 0); if (drag) { H = sh.offsetHeight || 1; sh.style.transition = "none"; scrim.style.transition = "none"; y0 = y; dy = 0; } }
@@ -629,6 +638,7 @@
       if (e && e.touches && myTouch(e)) return; // поднят другой палец, первый ещё на экране
       y0 = null; tid = null;
       if (!drag) return; drag = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (!sheetOpen) { sh.style.transition = ""; scrim.style.transition = ""; sh.style.transform = ""; scrim.style.opacity = ""; return; } // окно уже закрыли другим способом
       sh.style.transition = ""; scrim.style.transition = "";
       if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) {
         // после смаха окно уезжает спокойно и с замедлением, независимо от скорости пальца
@@ -1178,7 +1188,11 @@
   const fresh = new Set();
   function renderMeals() {
     const box = $("#meals"); const list = dayEntries(selDay);
-    box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw");
+    // если записи дня не менялись, список не перерисовываем: иначе он мигает при любом обновлении экрана
+    const sig = selDay + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + (selDay === todayKey() ? mealByTime() : "") + "|" + fresh.size;
+    if (box._sig === sig && box.children.length) return;
+    const dayChanged = box._day !== selDay; box._sig = sig; box._day = selDay;
+    if (dayChanged) { box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw"); }
     if (!list.length) {
       let rep = "";
       if (selDay === todayKey()) {
