@@ -81,6 +81,7 @@
   const START = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   const DEMO = /^demo/.test(START) || /[?&]demo/.test(location.search) || (() => { try { return sessionStorage.getItem("nomi-demo") === "1"; } catch (e) { return false; } })();
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
+  const DEMO_ERR = DEMO && (/[?&]demo=err/.test(location.search) || /^demo_err/.test(START));
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
   const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
   const KEY = DEMO ? "porsiya.demo" : "porsiya.v1";
@@ -1824,9 +1825,11 @@
   let PREM = null, premT = 0;
   const premUse = () => DEMO || (!!API && inTg && !!tg.initData);
   // демо: блок Gemini и тарифы видны с примерными данными; ?demo=plus или startapp=demo_plus показывает активный Nomi Plus
-  const DEMO_PLUS = /[?&]demo=plus|^demo_plus/.test(location.search + " " + START) || /^demo_plus/.test(START);
+  const DEMO_PLUS = /[?&]demo=plus/.test(location.search) || /^demo_plus/.test(START);
+  // демо исчерпанного лимита: ?demo=limit или startapp=demo_limit
+  const DEMO_LIMIT = /[?&]demo=limit/.test(location.search) || /^demo_limit/.test(START);
   async function loadMe() {
-    if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: 3, stars: 100, free: 5, max: 50, ready: true }; premT = Date.now(); premRefresh(); return PREM; }
+    if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
     try { const r = await fetch(API.replace(/\/$/, "") + "/me", { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
     return PREM;
@@ -1994,6 +1997,8 @@
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   async function recognize(dataUrl, hint) {
+    // демо-сценарий ошибки распознавания: ?demo=err или startapp=demo_err
+    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже."); }
     const b64 = dataUrl.split(",")[1];
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
     let r, j;
