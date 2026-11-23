@@ -62,6 +62,39 @@ function gemini(env, payload, total = 30000, step = 3000) {
     launch();
   });
 }
+// ---------- Premium ----------
+// бесплатно: распознавание через бесплатный Gemini и FREE_LIMIT фото в день.
+// Premium (оплата Telegram Stars, подписка на 30 дней): быстрый OpenRouter и DAILY_LIMIT фото. Владельцы из OWNER_IDS всегда Premium.
+let premReady = false;
+async function premTable(env) { if (premReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS premium (uid INTEGER PRIMARY KEY, until INTEGER, charge TEXT)").run(); premReady = true; }
+const owners = (env) => String(env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+async function premiumOf(env, uid) {
+  if (owners(env).includes(String(uid))) return { on: true, owner: true, until: 0 };
+  await premTable(env);
+  const r = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
+  return { on: !!(r && r.until > Date.now()), owner: false, until: r ? r.until : 0 };
+}
+const limits = (env, prem) => (prem.on ? +(env.DAILY_LIMIT || 50) : +(env.FREE_LIMIT || 3));
+async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, new Date().toISOString().slice(0, 10)).first(); return r ? r.n : 0; }
+async function me(req, env, user) {
+  const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 3), max: +(env.DAILY_LIMIT || 50) });
+}
+async function invoice(req, env, user) {
+  const stars = +(env.PREMIUM_STARS || 100);
+  const r = await tg(env, "createInvoiceLink", { title: "Nomi Premium", description: `Быстрое распознавание фото с первого раза и до ${env.DAILY_LIMIT || 50} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`, payload: "premium_30d", currency: "XTR", prices: [{ label: "Premium на 30 дней", amount: stars }], subscription_period: 2592000 }).then((x) => x.json()).catch(() => ({}));
+  if (!r.ok) { console.log("invoice fail", JSON.stringify(r).slice(0, 200)); return json(env, { error: "invoice" }, 502); }
+  return json(env, { link: r.result });
+}
+async function paid(env, m) {
+  const sp = m.successful_payment, uid = m.from.id; await premTable(env);
+  const cur = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
+  const base = Math.max(Date.now(), cur && cur.until ? cur.until : 0);
+  const until = sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5;
+  await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, sp.telegram_payment_charge_id || "").run();
+  const d = new Date(until), dd = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
+  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? `Premium продлён до ${dd}. Спасибо, что пользуешься Nomi Fit.` : `Premium подключён до ${dd}.\n\nТеперь фото распознаются быстрее и с первого раза, до ${env.DAILY_LIMIT || 50} в день. Подписка продлевается сама, отменить можно в любой момент в настройках Telegram.`, reply_markup: openBtn(env) });
+}
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
@@ -84,16 +117,16 @@ async function openrouter(env, hint, image) {
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
-  const day = new Date().toISOString().slice(0, 10), limit = +(env.DAILY_LIMIT || 20);
-  const row = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(user.id, day).first();
-  if (row && row.n >= limit) return json(env, { error: "daily_limit" }, 429);
+  const day = new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = limits(env, prem);
+  const used = await usedToday(env, user.id);
+  if (used >= limit) return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429);
   const hint = String(body.hint || "").slice(0, 300);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
-  const or = await openrouter(env, hint, body.image);
+  const or = prem.on ? await openrouter(env, hint, body.image) : { ok: false }; // платный путь только для Premium
   if (or.ok) {
     await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
     console.log("recognized", or.model, (or.data.items || []).length, "items");
-    return json(env, { items: or.data.items || [] });
+    return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
   }
   const payload = { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   let r = await gemini(env, payload);
@@ -104,7 +137,7 @@ async function recognize(req, env, user) {
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); return json(env, { error: "parse" }, 502); }
   console.log("recognized", r.model, (data.items || []).length, "items");
   await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
-  return json(env, { items: data.items || [] });
+  return json(env, { items: data.items || [], left: Math.max(0, limit - used - 1), limit, premium: prem.on });
 }
 
 // ---------- сводка дня ----------
@@ -124,7 +157,9 @@ const openBtn = (env, text = "Открыть Nomi") => ({ inline_keyboard: [[{ t
 async function bot(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
+  if (u.pre_checkout_query) { await tg(env, "answerPreCheckoutQuery", { pre_checkout_query_id: u.pre_checkout_query.id, ok: true }); return new Response("ok"); }
   const m = u.message;
+  if (m && m.successful_payment) { await paid(env, m); return new Response("ok"); }
   if (!m || !m.text) return new Response("ok");
   const id = m.from.id;
   if (m.text.startsWith("/start")) {
@@ -133,6 +168,8 @@ async function bot(req, env) {
     const caption = `Добро пожаловать в Nomi Fit${name ? ", " + name : ""}!\n\nNomi помогает набрать массу или похудеть без сложных подсчётов. Фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи желаемый вес, чтобы получить норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`;
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, "Открыть Nomi") });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env) }); // если картинка не загрузилась
+  } else if (m.text.startsWith("/paysupport")) {
+    await tg(env, "sendMessage", { chat_id: id, text: "Вопросы по оплате Premium: напиши сюда, что случилось, и мы ответим. Отменить подписку можно в Telegram: Настройки → Мои звёзды → Подписки." });
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: "Напоминания отключены. Включить снова: /start." });
@@ -214,8 +251,8 @@ export default {
       return new Response(JSON.stringify({ model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/setup") {
-      const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
-      await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Открыть Nomi" }, { command: "stop", description: "Отключить напоминания" }] }).catch(() => {});
+      const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "pre_checkout_query"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
+      await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Открыть Nomi" }, { command: "stop", description: "Отключить напоминания" }, { command: "paysupport", description: "Помощь с оплатой" }] }).catch(() => {});
       const info = await tg(env, "getWebhookInfo", {}).then((r) => r.json()).catch(() => ({}));
       const R = info.result || {};
       return new Response(JSON.stringify({ webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
@@ -224,6 +261,8 @@ export default {
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
     if (url.pathname === "/recognize") return recognize(req, env, user);
+    if (url.pathname === "/me") return me(req, env, user);
+    if (url.pathname === "/invoice") return invoice(req, env, user);
     if (url.pathname === "/sync") return sync(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
