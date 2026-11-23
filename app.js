@@ -136,9 +136,9 @@
 
   // ---------- nutrition math ----------
   const GOALS = {
+    gain: { n: "Набрать массу", s: "Небольшой профицит для роста мышц", i: "muscle", adj: 0.1, pk: 1.8 },
     lose: { n: "Похудеть", s: "Мягкий дефицит, мышцы сохраняются", i: "down-trend", adj: -0.15, pk: 2.0 },
     keep: { n: "Держать форму", s: "Поддерживать вес и рельеф", i: "equal", adj: 0, pk: 1.8 },
-    gain: { n: "Набрать массу", s: "Небольшой профицит для роста мышц", i: "muscle", adj: 0.1, pk: 1.8 },
   };
   const TTYPES = { strength: { n: "Силовые", met: 5 }, cardio: { n: "Кардио", met: 7.5 }, mixed: { n: "Смешанные", met: 6 } };
   function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null) {
@@ -1412,7 +1412,7 @@
     if (!ex) st.target = r1(cw + (st.type === "lose" ? -4 : 3));
     const minW = r1(18.5 * Math.pow(S.profile.height / 100, 2));
     const body = `
-      ${segHTML("ptype", [["lose", "Сбросить вес"], ["gain", "Набрать вес"]], st.type)}
+      ${segHTML("ptype", [["gain", "Набрать вес"], ["lose", "Сбросить вес"]], st.type)}
       <div class="portion" style="margin-top:8px;display:flex;flex-direction:column;align-items:center;padding:26px 22px">
         <div class="card-s">Сейчас ${dec(cw)} кг · целевой вес</div>
         <div style="margin-top:14px">${stepperHTML("target", st.target, "кг", 0.5, "big")}</div>
@@ -2237,7 +2237,7 @@
       </div>
       <div class="ptitle">Цель</div>
       <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${S.plan ? (S.plan.type === "lose" ? "До " : "До ") + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"}</span></span><span class="pv">${icon("right")}</span></button></div>
-      ${segHTML("goal", [["lose", "Похудеть"], ["keep", "Форма"], ["gain", "Масса"]], p.goal)}
+      ${segHTML("goal", [["gain", "Масса"], ["lose", "Похудеть"], ["keep", "Форма"]], p.goal)}
       <div class="ptitle">Параметры</div>
       <div class="list">
         ${prow("pa", "user", "Пол и возраст", (p.sex === "f" ? "Жен." : "Муж.") + ", " + p.age)}
