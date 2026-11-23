@@ -123,6 +123,17 @@ async function openrouter(env, hint, image, lang) {
   try { const j = JSON.parse(t), c = j.choices[0].message.content; return { ok: true, model: j.model, data: JSON.parse(String(c).replace(/^```json|```$/g, "").trim()) }; }
   catch (e) { console.log("openrouter parse", t.slice(0, 300)); return { ok: false, status: 502, err: "parse" }; }
 }
+// запасной платный канал для бесплатных пользователей: не больше FALLBACK_DAILY фото в день на весь бот (500 ≈ $0.5)
+let fbReady = false;
+async function fallbackSlot(env, day) {
+  try {
+    if (!fbReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS fallback (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)").run(); fbReady = true; }
+    const row = await env.DB.prepare("INSERT INTO fallback (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1 RETURNING n").bind(day).first();
+    if (row && row.n <= +(env.FALLBACK_DAILY || 500)) return true;
+    await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ?").bind(day).run();
+  } catch (e) { console.log("fallback slot", String(e).slice(0, 120)); }
+  return false;
+}
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
@@ -142,6 +153,12 @@ async function recognize(req, env, user) {
   const payload = { contents: [{ parts: [{ text: PROMPT(hint, lang) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   let r = await gemini(env, payload);
   if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
+  // бесплатный Gemini не ответил (кончилась общая квота или перегрузка): запасной платный канал с дневным потолком
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && (await fallbackSlot(env, day))) {
+    const fb = await openrouter(env, hint, body.image, lang);
+    if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
+    await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
+  }
   if (!r.ok) { console.log("recognize failed", r.err); await refund(); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
