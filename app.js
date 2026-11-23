@@ -65,6 +65,8 @@
   const START = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   const DEMO = /^demo/.test(START) || /[?&]demo/.test(location.search) || (() => { try { return sessionStorage.getItem("nomi-demo") === "1"; } catch (e) { return false; } })();
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
+  // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
+  const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
   const KEY = DEMO ? "porsiya.demo" : "porsiya.v1";
   const defaults = () => ({
     v: 2, onboarded: false,
@@ -2329,7 +2331,7 @@
         <button class="prow" id="d-redo"><span class="pi">${icon("refresh")}</span><span class="pl"><b>Пройти анкету заново</b><span>Пересчитать норму с нуля</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
-      <p class="note" style="text-align:center;margin-top:20px">Nomi · версия 1.0</p>`;
+      <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
     updNormCard();
     bindSeg(s, "goal", (v) => { if (S.plan && S.plan.type !== v) { S.plan = null; toast("Цель по весу сброшена"); } p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard(); });
     bindSeg(s, "theme", (v) => { S.settings.theme = v; save(); clearTimeout(themeT); themeT = setTimeout(() => applyTheme(true), 280); }); // сначала доезжает пилюля, потом мягко меняется тема
