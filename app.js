@@ -1735,7 +1735,7 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Платный доступ · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
@@ -1744,7 +1744,7 @@
   function aiCardHTML(id, o = {}) {
     const P = PREM; if (!P) return "";
     const on = P.premium;
-    const sub = on ? `Подключён · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Бесплатно · ${P.left} из ${P.limit} фото`;
+    const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free Plan · ${P.left} из ${P.limit} фото`;
     const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}</span>` : icon("right", "ai-chev");
     return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${GEM}</span><span class="ai-name"><b>Gemini</b><span>${sub}</span></span>${right}</div>`;
   }
@@ -1817,22 +1817,22 @@
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  const buyLbl = () => `Подключить за ${PREM.stars}${icon("starf", "xtr")}в месяц`;
+  const buyLbl = () => `Подключить Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}в месяц`;
   function premiumSheet() {
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
     let sel = on ? "pro" : "free";
-    const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}">${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}<span class="tr-n">${name}</span><b class="num">${k === "pro" ? `<small>до </small>` : ""}${n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
+    const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? `<small>до </small>` : ""}${n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="ai-big">${GEM}<span class="ai-shine"></span></div><b>Gemini</b><span>Нейросеть Google, которая распознаёт блюда на фото.</span></div>
-      <div class="tiers">${tier("free", "Бесплатно", P.free, "Общая очередь")}${tier("pro", "Платно", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото расходует токены нейросети, а они платные. Бесплатных запросов у Google мало, в часы нагрузки они идут медленнее.</div></div>
+      <div class="tiers">${tier("free", "Free Plan", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото расходует токены нейросети, а они платные. Бесплатных запросов у Google мало, в часы нагрузки они идут медленнее и возможны сбои.</div></div>
       <p class="note" style="margin-top:14px">Модель одна и та же. Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>`;
     openSheet("Доступ к Gemini", body, "");
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
     const pick = (k) => {
       sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
       const buy = sel === "pro" && !on;
-      sheetFoot(buy ? (P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : `<button class="btn pop" disabled>Платный доступ скоро появится</button>`) : "");
+      sheetFoot(buy ? (P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : `<button class="btn pop" disabled>Nomi Plus скоро появится</button>`) : "");
       if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
     };
     $$("#sh-body .tier").forEach((t) => (t.onclick = () => { if (t.dataset.tier !== sel) { haptic("sel"); pick(t.dataset.tier); } }));
@@ -1849,7 +1849,7 @@
       tg.openInvoice(j.link, async (st) => {
         reset();
         if (st !== "paid") return;
-        haptic("ok"); closeSheet(); toast("Платный доступ подключён", null, "sparkles");
+        haptic("ok"); closeSheet(); toast("Nomi Plus подключён", null, "sparkles");
         for (let i = 0; i < 6 && !(PREM && PREM.premium); i++) { await new Promise((ok) => setTimeout(ok, 1500)); await loadMe(); }
       });
     } catch (e) { reset(); toast("Не удалось открыть оплату. Попробуй чуть позже."); }
@@ -1986,7 +1986,7 @@
     finally { clearTimeout(to); }
     j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Бесплатный доступ к Gemini даёт ${j.limit || 3} фото в день, завтра лимит обновится. С платным доступом можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
+      if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Free Plan даёт ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
       if (r.status === 429) throw new Error(API && j.error === "daily_limit" ? "Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную." : "Сейчас слишком много запросов. Попробуй через минуту.");
       if (API && r.status === 401) throw new Error("Сессия устарела. Закрой Nomi и открой снова из чата с ботом.");
       throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже.");

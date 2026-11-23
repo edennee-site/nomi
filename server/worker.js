@@ -74,15 +74,15 @@ async function premiumOf(env, uid) {
   const r = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
   return { on: !!(r && r.until > Date.now()), owner: false, until: r ? r.until : 0 };
 }
-const limits = (env, prem) => (prem.on ? +(env.DAILY_LIMIT || 50) : +(env.FREE_LIMIT || 3));
+const limits = (env, prem) => (prem.on ? +(env.DAILY_LIMIT || 50) : +(env.FREE_LIMIT || 5));
 async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, new Date().toISOString().slice(0, 10)).first(); return r ? r.n : 0; }
 async function me(req, env, user) {
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 3), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100);
-  const r = await tg(env, "createInvoiceLink", { title: "Платный доступ к Gemini", description: `Распознавание фото через платный канал Gemini, без общей очереди бесплатного тарифа. До ${env.DAILY_LIMIT || 50} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`, payload: "premium_30d", currency: "XTR", prices: [{ label: "Доступ на 30 дней", amount: stars }], subscription_period: 2592000 }).then((x) => x.json()).catch(() => ({}));
+  const r = await tg(env, "createInvoiceLink", { title: "Nomi Plus", description: `Распознавание фото Gemini без общей очереди бесплатного тарифа, до ${env.DAILY_LIMIT || 50} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`, payload: "premium_30d", currency: "XTR", prices: [{ label: "Nomi Plus на 30 дней", amount: stars }], subscription_period: 2592000 }).then((x) => x.json()).catch(() => ({}));
   if (!r.ok) { console.log("invoice fail", JSON.stringify(r).slice(0, 200)); return json(env, { error: "invoice" }, 502); }
   return json(env, { link: r.result });
 }
@@ -93,7 +93,7 @@ async function paid(env, m) {
   const until = sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5;
   await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, sp.telegram_payment_charge_id || "").run();
   const d = new Date(until), dd = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
-  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? `Платный доступ к Gemini продлён до ${dd}.` : `Платный доступ к Gemini подключён до ${dd}.\n\nФото распознаются без общей очереди, до ${env.DAILY_LIMIT || 50} в день. Подписка продлевается сама, отменить можно в настройках Telegram, раздел «Звёзды».`, reply_markup: openBtn(env) });
+  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? `Nomi Plus продлён до ${dd}.` : `Nomi Plus подключён до ${dd}.\n\nФото распознаются без общей очереди, до ${env.DAILY_LIMIT || 50} в день. Подписка продлевается сама, отменить можно в настройках Telegram, раздел «Звёзды».`, reply_markup: openBtn(env) });
 }
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
@@ -169,7 +169,7 @@ async function bot(req, env) {
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, "Открыть Nomi") });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/paysupport")) {
-    await tg(env, "sendMessage", { chat_id: id, text: "Вопросы по оплате доступа к Gemini: напиши сюда, что случилось, и мы ответим. Отменить подписку можно в Telegram: Настройки → Мои звёзды → Подписки." });
+    await tg(env, "sendMessage", { chat_id: id, text: "Вопросы по оплате Nomi Plus: напиши сюда, что случилось, и мы ответим. Отменить подписку можно в Telegram: Настройки → Мои звёзды → Подписки." });
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: "Напоминания отключены. Включить снова: /start." });
