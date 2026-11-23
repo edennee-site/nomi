@@ -164,6 +164,12 @@ export default {
     if (url.pathname === "/bot" && req.method === "POST") return bot(req, env);
     // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
     // проверка без секретов в ответе: доступен ли Gemini с ключом сервера
+    if (url.pathname === "/models") {
+      // каждая модель по отдельности: статус и время ответа
+      const list = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash-lite"];
+      const out = await Promise.all(list.map(async (m) => { const t0 = Date.now(); const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "ok?" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) })); const t = await r.text(); let e = ""; try { const j = JSON.parse(t); e = j.error ? j.error.status + " " + String(j.error.message).slice(0, 90) : "ok"; } catch (x) { e = t.slice(0, 90); } return { m, status: r.status, ms: Date.now() - t0, e }; }));
+      return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
     if (url.pathname === "/health") {
       const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }, 15000);
       const msg = r.ok ? "ok" : r.err;
