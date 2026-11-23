@@ -19,6 +19,9 @@
   window.addEventListener("error", (ev) => reportErr(ev.error || ev.message, "window"));
   window.addEventListener("unhandledrejection", (ev) => reportErr(ev.reason, "promise"));
   I18N.start();
+  // после перезагрузки (смена языка, обновление) браузер возвращает старую прокрутку: экран «Сегодня» оказывался ниже содержимого и выглядел пустым
+  try { history.scrollRestoration = "manual"; } catch (e) {}
+  window.scrollTo(0, 0);
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
@@ -2511,7 +2514,7 @@
       const v = b.dataset.lang; if (v === cur) { closeSheet(); return; }
       haptic("sel"); I18N.setLang(v); S.settings.lang = v; save(); cloudPush();
       closeSheet();
-      setTimeout(() => { try { location.reload(); } catch (e) { location.href = location.href; } }, 250);
+      setTimeout(() => { window.scrollTo(0, 0); try { location.reload(); } catch (e) { location.href = location.href; } }, 250);
     }));
   }
   function nameSheet() {
