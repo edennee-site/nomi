@@ -1739,23 +1739,17 @@
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
-  // блок «Нейросеть»: тёмная карточка Gemini. Один и тот же на экране съёмки, в профиле и вверху окна доступа
+  // блок «Нейросеть»: минимальная карточка с логотипом Gemini (экран съёмки и профиль)
+  const GEM = `<img src="gemini.png?v=1" alt="" draggable="false">`;
   function aiCardHTML(id, o = {}) {
     const P = PREM; if (!P) return "";
     const on = P.premium;
-    const pill = on ? `<span class="ai-pill on">${icon("check")}Подключён</span>` : `<span class="ai-pill">Бесплатно</span>`;
-    const desc = on
-      ? `До ${P.max} фото в день без общей очереди.${P.owner ? "" : ` Действует до ${premDate(P.until)}, продлевается сама.`}`
-      : premOut() ? "Фото на сегодня закончились, завтра лимит обновится." : `${P.free} фото в день через общую очередь. Сегодня осталось ${P.left}.`;
-    const cta = !on && P.ready && !o.noCta ? `<span class="ai-cta">Подключить · ${P.stars}${icon("starf", "xtr")}в месяц</span>` : "";
-    return `<div class="ai-card ${on ? "on" : ""} ${o.hero ? "hero" : ""}" id="${id}-ai" ${o.hero ? "" : `role="button" tabindex="0"`}>
-      <div class="ai-row"><span class="ai-logo">${icon("sparkles")}</span><span class="ai-name"><b>Gemini</b><span>Нейросеть Google</span></span>${pill}</div>
-      ${o.hero ? "" : `<button class="ai-q" aria-label="Почему есть лимит">?</button>`}
-      <p class="ai-desc">${desc}</p>${cta}</div>`;
+    const sub = on ? `Подключён · до ${P.max} фото в день` : premOut() ? "Фото на сегодня закончились" : `Бесплатно · ${P.left} из ${P.limit} фото`;
+    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}</span>` : icon("right", "ai-chev");
+    return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${GEM}</span><span class="ai-name"><b>Gemini</b><span>${sub}</span></span>${right}</div>`;
   }
   function bindAi(id) {
-    const c = $("#" + id + "-ai"); if (!c) return;
-    c.onclick = (e) => premiumSheet(!!e.target.closest(".ai-q"));
+    const c = $("#" + id + "-ai"); if (c) c.onclick = () => premiumSheet();
   }
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
@@ -1824,18 +1818,18 @@
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   const buyLbl = () => `Подключить за ${PREM.stars}${icon("starf", "xtr")}в месяц`;
-  function premiumSheet(why) {
+  function premiumSheet() {
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
     const tier = (cur, pro, name, n, q) => `<div class="tier ${pro ? "pro" : ""} ${cur ? "cur" : ""}">${cur ? `<span class="t-now">Сейчас</span>` : ""}<span class="tr-n">${name}</span><b class="num">${n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></div>`;
-    const body = `${aiCardHTML("sh", { hero: 1, noCta: 1 })}
+    const status = on ? (P.owner ? "Платный доступ подключён" : `Платный доступ до ${premDate(P.until)}`) : "Сейчас бесплатный доступ";
+    const body = `<div class="ai-hero ${on ? "on" : ""}"><div class="ai-big"><span class="ai-glow"></span>${GEM}<span class="ai-shine"></span></div><b>Gemini</b><span>Нейросеть Google, которая распознаёт блюда на фото. ${status}.</span></div>
       <div class="tiers">${tier(!on, 0, "Бесплатно", P.free, "Общая очередь")}${tier(on, 1, "Платно", P.max, "Без очереди")}</div>
-      <div class="why" id="pm-whybox"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото обрабатывает нейросеть, это расходует токены, и у каждого запроса есть цена. Бесплатные запросы Google ограничивает и ставит в общую очередь, поэтому в часы нагрузки ответ приходит дольше или с ошибкой.</div></div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото обрабатывает нейросеть, это расходует токены, и у каждого запроса есть цена. Бесплатные запросы Google ограничивает и ставит в общую очередь, поэтому в часы нагрузки ответ приходит дольше или с ошибкой.</div></div>
       <p class="note" style="margin-top:14px">Модель в обоих режимах одна. Оплата покрывает запросы к Gemini и работу Nomi. Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>`;
     const foot = on ? "" : P.ready ? `<button class="btn" id="pm-buy">${buyLbl()}</button>` : `<button class="btn" disabled>Платный доступ скоро появится</button>`;
     openSheet("Доступ к Gemini", body, foot);
     if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
-    if (why) setTimeout(() => { const w = $("#pm-whybox"); if (w) { w.scrollIntoView({ behavior: "smooth", block: "center" }); w.classList.add("flash"); } }, 450);
   }
   async function buyPremium() {
     const b = $("#pm-buy"); if (!b || b.disabled) return;
