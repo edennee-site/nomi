@@ -1,0 +1,18 @@
+{n} дней с белком от {n} г на кг веса	{n} {day|days} with at least {n} g of protein per kg of body weight	Салмақтың әр кг-на кемінде {1} г ақуыз болған {0} күн	Vaznning har kg iga kamida {1} g oqsil bo‘lgan {0} kun
+{n} дней с завтраком до {n}:{n}	{n} {day|days} with breakfast before {n}:{n}	{1}:{2} дейін таңғы ас ішілген {0} күн	{1}:{2} gacha nonushta qilingan {0} kun
+{n} дней, где в завтрак, обед и ужин от {n} г белка	{n} {day|days} with at least {n} g of protein at breakfast, lunch and dinner	Таңғы, түскі және кешкі аста кемінде {1} г ақуыз болған {0} күн	Nonushta, tushlik va kechki ovqatda kamida {1} g oqsil bo‘lgan {0} kun
+{n} дней, где калории совпали с нормой до {n}%	{n} {day|days} with calories within {n}% of the norm	Калория нормадан {1}% ауытқымаған {0} күн	Kaloriya me’yordan {1}% gacha farq qilgan {0} kun
+{n} дней, где сладкое не больше {n}% калорий	{n} {day|days} with sweets at most {n}% of calories	Тәттілер калорияның {1}%-ынан аспаған {0} күн	Shirinliklar kaloriyaning {1}% idan oshmagan {0} kun
+{n} дней, где ужин не больше {n}% калорий	{n} {day|days} with dinner at most {n}% of calories	Кешкі ас калорияның {1}%-ынан аспаған {0} күн	Kechki ovqat kaloriyaning {1}% idan oshmagan {0} kun
+{n} ккал на {n} г	{n} kcal per {n} g	{1} г ішінде {0} ккал	{1} g da {0} kkal
+{n} недель, где {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{1} күн нормада болған {0} апта	{1} kun me’yorda bo‘lgan {0} hafta
+{n} недель, где вес изменился не больше чем на {n}%	{n} {week|weeks} with weight change of at most {n}%	Салмақ {1}%-дан аспай өзгерген {0} апта	Vazn {1}% dan ko‘p o‘zgarmagan {0} hafta
+{n} разных блюд за {n} дней	{n} different dishes in {n} days	{1} күнде {0} түрлі тағам	{1} kunda {0} xil taom
+{n} с белком от {n} г на кг веса	{n} with at least {n} g of protein per kg of body weight	Салмақтың әр кг-на кемінде {1} г ақуыз: {0}	Vaznning har kg iga kamida {1} g oqsil: {0}
+{n} с завтраком до {n}:{n}	{n} with breakfast before {n}:{n}	{1}:{2} дейін таңғы ас: {0}	{1}:{2} gacha nonushta: {0}
+{n}, где {n} дней в норме	{n} with {n} days within the norm	{1} күн нормада: {0}	{1} kun me’yorda: {0}
+{n}, где в завтрак, обед и ужин от {n} г белка	{n} with at least {n} g of protein at breakfast, lunch and dinner	Әр аста кемінде {1} г ақуыз: {0}	Har ovqatda kamida {1} g oqsil: {0}
+{n}, где вес изменился не больше чем на {n}%	{n} with weight change of at most {n}%	Салмақ {1}%-дан аспай өзгерді: {0}	Vazn {1}% dan ko‘p o‘zgarmadi: {0}
+{n}, где калории совпали с нормой до {n}%	{n} with calories within {n}% of the norm	Калория нормадан {1}% ауытқымады: {0}	Kaloriya me’yordan {1}% gacha farq qildi: {0}
+{n}, где сладкое не больше {n}% калорий	{n} with sweets at most {n}% of calories	Тәттілер калорияның {1}%-ынан аспады: {0}	Shirinliklar kaloriyaning {1}% idan oshmadi: {0}
+{n}, где ужин не больше {n}% калорий	{n} with dinner at most {n}% of calories	Кешкі ас калорияның {1}%-ынан аспады: {0}	Kechki ovqat kaloriyaning {1}% idan oshmadi: {0}

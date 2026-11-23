@@ -1,0 +1,137 @@
+% пути	% of the way	% жол	% yo‘l
++{n} кг	+{n} kg	+{n} кг	+{n} kg
++{n} кг за этап. Следующий этап: {n} кг к {d}.	+{n} kg this stage. Next stage: {n} kg by {d}.	Кезеңде +{n} кг. Келесі кезең: {n} кг, мерзімі {d}.	Bosqichda +{n} kg. Keyingi bosqich: {n} kg, muddati {d}.
++{n} кг от старта, по плану сейчас {n} кг. За последние {n} дней в среднем {n} ккал при норме {n}. Поэтому вес и не снижается. Держись нормы, и он пойдёт вниз.	+{n} kg from the start, the plan expects {n} kg now. Over the last {n} days you averaged {n} kcal with a norm of {n}. That is why the weight is not going down. Stick to the norm and it will.	Бастаудан +{n} кг, жоспар бойынша қазір {n} кг. Соңғы {n} күнде орта есеппен {n} ккал, норма {n}. Сондықтан салмақ төмендемей тұр. Нормаңызды ұстаныңыз, салмақ төмендей бастайды.	Boshlanishdan +{n} kg, reja bo‘yicha hozir {n} kg. Oxirgi {n} kunda o‘rtacha {n} kkal, me’yor {n}. Shuning uchun vazn kamaymayapti. Me’yorga amal qiling, vazn pasaya boshlaydi.
+, шаги	, steps	, қадам	, qadamlar
+: соусы, масло, напитки, перекусы	: sauces, oil, drinks, snacks	: тұздықтар, май, сусындар, жеңіл тағамдар	: souslar, yog‘, ichimliklar, gazaklar
+Free Plan · {n} из {n} фото	Free Plan · {n} of {n} photos	Free Plan · {n} / {n} фото	Free Plan · {n} / {n} surat
+Free Plan даёт {n} фото в день, завтра лимит обновится. С Nomi Plus можно до {n} фото в день.	Free Plan gives {n} photos a day, the limit resets tomorrow. With Nomi Plus you get up to {n} photos a day.	Free Plan күніне {n} фото береді, лимит ертең жаңарады. Nomi Plus арқылы күніне {n} фотоға дейін болады.	Free Plan kuniga {n} ta surat beradi, limit ertaga yangilanadi. Nomi Plus bilan kuniga {n} tagacha surat.
+Free Plan даёт {n} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.	Free Plan gives {n} photos a day. The limit resets tomorrow, until then you can add food manually.	Free Plan күніне {n} фото береді. Лимит ертең жаңарады, әзірге тамақты қолмен қосуға болады.	Free Plan kuniga {n} ta surat beradi. Limit ertaga yangilanadi, hozircha ovqatni qo‘lda qo‘shish mumkin.
+Nomi Fit · версия {n}	Nomi Fit · version {n}	Nomi Fit · нұсқа {n}	Nomi Fit · versiya {n}
+Nomi Plus · до {n} фото в день	Nomi Plus · up to {n} photos a day	Nomi Plus · күніне {n} фотоға дейін	Nomi Plus · kuniga {n} tagacha surat
+Nomi Plus подключён	Nomi Plus is active	Nomi Plus қосылды	Nomi Plus ulandi
+Nomi Plus скоро появится	Nomi Plus is coming soon	Nomi Plus жақында қолжетімді болады	Nomi Plus tez orada paydo bo‘ladi
+Nomi в одно касание	Nomi in one tap	Nomi бір рет басу арқылы	Nomi bir bosishda
+Nomi добавлен на рабочий стол	Nomi has been added to your home screen	Nomi басты экранға қосылды	Nomi bosh ekranga qo‘shildi
+{d}	{d}	{d}	{d}
+{n} · {n} ккал	{n} · {n} kcal	{n} · {n} ккал	{n} · {n} kkal
+{n} · этап {n}	{n} · stage {n}	{n} · {n}-кезең	{n} · {n}-bosqich
+{n} · этап {n} из {n}	{n} · stage {n} of {n}	{n} · {n}/{n} кезең	{n} · {n}/{n} bosqich
+{n} × {n} мин	{n} × {n} min	{n} × {n} мин	{n} × {n} daq
+{n} блюд по фото	{n} {dish|dishes} from photos	Фото бойынша {n} тағам	Surat bo‘yicha {n} ta taom
+{n} в норме калорий	{n} within the calorie norm	{n} калория нормасында	{n} kaloriya me’yorida
+{n} возвращений после пропуска	{n} {comeback|comebacks} after a break	Үзілістен кейін {n} рет оралу	Tanaffusdan keyin {n} marta qaytish
+{n} г	{n} g	{n} г	{n} g
+{n} г · {n} ккал	{n} g · {n} kcal	{n} г · {n} ккал	{n} g · {n} kkal
+{n} г · {n} ккал · Б {n} Ж {n} У {n}	{n} g · {n} kcal · P {n} F {n} C {n}	{n} г · {n} ккал · А {n} М {n} К {n}	{n} g · {n} kkal · O {n} Y {n} U {n}
+{n} г · Б {n} · Ж {n} · У {n}	{n} g · P {n} · F {n} · C {n}	{n} г · А {n} · М {n} · К {n}	{n} g · O {n} · Y {n} · U {n}
+{n} дней	{n} {day|days}	{n} күн	{n} kun
+{n} дней в норме калорий	{n} {day|days} within the calorie norm	Калория нормасында {n} күн	Kaloriya me’yorida {n} kun
+{n} дней подряд без перебора калорий	{n} {day|days} in a row without going over calories	Қатарынан {n} күн калория асқан жоқ	Ketma-ket {n} kun kaloriyadan oshmaslik
+{n} дней с белком от {n} г на кг веса	{n} {day|days} with at least {n} g of protein per kg of body weight	Салмақтың әр кг-на кемінде {n} г ақуыз болған {n} күн	Vaznning har kg iga kamida {n} g oqsil bo‘lgan {n} kun
+{n} дней с завтраком до {n}:{n}	{n} {day|days} with breakfast before {n}:{n}	{n}:{n} дейін таңғы ас ішілген {n} күн	{n}:{n} gacha nonushta qilingan {n} kun
+{n} дней с завтраком, обедом и ужином	{n} {day|days} with breakfast, lunch and dinner	Таңғы, түскі және кешкі ас болған {n} күн	Nonushta, tushlik va kechki ovqat bo‘lgan {n} kun
+{n} дней с записями	{n} {day|days} with entries	Жазбасы бар {n} күн	Yozuvli {n} kun
+{n} дней, где белки, жиры и углеводы в норме	{n} {day|days} with protein, fat and carbs within the norm	Ақуыз, май және көмірсу нормада болған {n} күн	Oqsil, yog‘ va uglevod me’yorda bo‘lgan {n} kun
+{n} дней, где в завтрак, обед и ужин от {n} г белка	{n} {day|days} with at least {n} g of protein at breakfast, lunch and dinner	Таңғы, түскі және кешкі аста кемінде {n} г ақуыз болған {n} күн	Nonushta, tushlik va kechki ovqatda kamida {n} g oqsil bo‘lgan {n} kun
+{n} дней, где калории совпали с нормой до {n}%	{n} {day|days} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымаған {n} күн	Kaloriya me’yordan {n}% gacha farq qilgan {n} kun
+{n} дней, где сладкое не больше {n}% калорий	{n} {day|days} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспаған {n} күн	Shirinliklar kaloriyaning {n}% idan oshmagan {n} kun
+{n} дней, где ужин не больше {n}% калорий	{n} {day|days} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспаған {n} күн	Kechki ovqat kaloriyaning {n}% idan oshmagan {n} kun
+{n} записей · белок {n} г	{n} {entry|entries} · protein {n} g	{n} жазба · ақуыз {n} г	{n} ta yozuv · oqsil {n} g
+{n} из {n}	{n} of {n}	{n} / {n}	{n} / {n}
+{n} из {n} дней в норме	{n} of {n} days within the norm	{n} / {n} күн нормада	{n} / {n} kun me’yorda
+{n} кг	{n} kg	{n} кг	{n} kg
+{n} кг за этап. {n}	{n} kg this stage. {n}	Кезеңде {n} кг. {n}	Bosqichda {n} kg. {n}
+{n} ккал	{n} kcal	{n} ккал	{n} kkal
+{n} ккал за порцию	{n} kcal per serving	Бір порцияда {n} ккал	Bir porsiyada {n} kkal
+{n} ккал на {n} г	{n} kcal per {n} g	{n} г ішінде {n} ккал	{n} g da {n} kkal
+{n} лет · {n} см · {n} кг	{n} y.o. · {n} cm · {n} kg	{n} жас · {n} см · {n} кг	{n} yosh · {n} sm · {n} kg
+{n} мл	{n} ml	{n} мл	{n} ml
+{n} на дефиците	{n} on a deficit	{n} дефицитте	{n} defitsitda
+{n} недель на дефиците	{n} {week|weeks} on a deficit	Дефицитте {n} апта	Defitsitda {n} hafta
+{n} недель с плавным ростом веса, до {n}% в неделю	{n} {week|weeks} of steady weight gain, up to {n}% a week	Салмақ біркелкі өскен {n} апта, аптасына {n}%-ға дейін	Vazn bir maromda oshgan {n} hafta, haftasiga {n}% gacha
+{n} недель, где {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{n} күн нормада болған {n} апта	{n} kun me’yorda bo‘lgan {n} hafta
+{n} недель, где вес изменился не больше чем на {n}%	{n} {week|weeks} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерген {n} апта	Vazn {n}% dan ko‘p o‘zgarmagan {n} hafta
+{n} по фото	{n} from photos	Фото бойынша {n}	Surat bo‘yicha {n}
+{n} подряд	{n} in a row	Қатарынан {n}	Ketma-ket {n}
+{n} подряд без перебора калорий	{n} in a row without going over calories	Қатарынан {n}, калория асқан жоқ	Ketma-ket {n}, kaloriyadan oshmasdan
+{n} порций · {n} ккал	{n} {serving|servings} · {n} kcal	{n} порция · {n} ккал	{n} porsiya · {n} kkal
+{n} порций · Б {n} · Ж {n} · У {n}	{n} {serving|servings} · P {n} · F {n} · C {n}	{n} порция · А {n} · М {n} · К {n}	{n} porsiya · O {n} · Y {n} · U {n}
+{n} после пропуска	{n} after a break	Үзілістен кейін {n}	Tanaffusdan keyin {n}
+{n} раз	{n} {time|times}	{n} рет	{n} marta
+{n} разных блюд за {n} дней	{n} different dishes in {n} days	{n} күнде {n} түрлі тағам	{n} kunda {n} xil taom
+{n} с белком от {n} г на кг веса	{n} with at least {n} g of protein per kg of body weight	Салмақтың әр кг-на кемінде {n} г ақуыз: {n}	Vaznning har kg iga kamida {n} g oqsil: {n}
+{n} с завтраком до {n}:{n}	{n} with breakfast before {n}:{n}	{n}:{n} дейін таңғы ас: {n}	{n}:{n} gacha nonushta: {n}
+{n} с завтраком, обедом и ужином	{n} with breakfast, lunch and dinner	Таңғы, түскі және кешкі ас: {n}	Nonushta, tushlik va kechki ovqat: {n}
+{n} с записями	{n} with entries	Жазбасы бар: {n}	Yozuvli: {n}
+{n} с плавным ростом веса, до {n}% в неделю	{n} of steady weight gain, up to {n}% a week	Салмақтың біркелкі өсуі: {n}, аптасына {n}%-ға дейін	Vaznning bir maromda oshishi: {n}, haftasiga {n}% gacha
+{n} см	{n} cm	{n} см	{n} sm
+{n} тренировок · +{n} ккал в эти дни	{n} {workout|workouts} · +{n} kcal on these days	{n} жаттығу · осы күндері +{n} ккал	{n} ta mashg‘ulot · shu kunlarda +{n} kkal
+{n} уровень	Level {n}	{n}-деңгей	{n}-daraja
+{n}% из {n}%	{n}% of {n}%	{n}% / {n}%	{n}% / {n}%
+{n}% калорий на ужин	{n}% of calories at dinner	Калорияның {n}%-ы кешкі асқа	Kaloriyaning {n}% i kechki ovqatga
+{n}% нормы	{n}% of norm	Норманың {n}%-ы	Me’yorning {n}%
+{n}, где {n} дней в норме	{n} with {n} days within the norm	{n} күн нормада: {n}	{n} kun me’yorda: {n}
+{n}, где белки, жиры и углеводы в норме	{n} with protein, fat and carbs within the norm	Ақуыз, май, көмірсу нормада: {n}	Oqsil, yog‘, uglevod me’yorda: {n}
+{n}, где в завтрак, обед и ужин от {n} г белка	{n} with at least {n} g of protein at breakfast, lunch and dinner	Әр аста кемінде {n} г ақуыз: {n}	Har ovqatda kamida {n} g oqsil: {n}
+{n}, где вес изменился не больше чем на {n}%	{n} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерді: {n}	Vazn {n}% dan ko‘p o‘zgarmadi: {n}
+{n}, где калории совпали с нормой до {n}%	{n} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымады: {n}	Kaloriya me’yordan {n}% gacha farq qildi: {n}
+{n}, где сладкое не больше {n}% калорий	{n} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспады: {n}	Shirinliklar kaloriyaning {n}% idan oshmadi: {n}
+{n}, где ужин не больше {n}% калорий	{n} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспады: {n}	Kechki ovqat kaloriyaning {n}% idan oshmadi: {n}
+{n}. Вставь его сюда и нажми «Проверить».	{n}. Paste it here and tap “Check”.	{n}. Оны осында қойып, «Тексеру» батырмасын басыңыз.	{n}. Uni shu yerga qo‘yib, «Tekshirish» tugmasini bosing.
+{n}. Выбери «Добавить на главный экран».	{n}. Choose “Add to Home screen”.	{n}. «Басты экранға қосу» тармағын таңдаңыз.	{n}. «Bosh ekranga qo‘shish» bandini tanlang.
+{n}. Выбери «На экран Домой».	{n}. Choose “Add to Home Screen”.	{n}. «Басты экранға» тармағын таңдаңыз.	{n}. «Bosh ekranga» bandini tanlang.
+{n}. Нажми «Create API key» и скопируй ключ.	{n}. Tap “Create API key” and copy the key.	{n}. «Create API key» басып, кілтті көшіріңіз.	{n}. «Create API key» ni bosing va kalitni nusxalang.
+{n}. Нажми «Добавить».	{n}. Tap “Add”.	{n}. «Қосу» батырмасын басыңыз.	{n}. «Qo‘shish» tugmasini bosing.
+{n}. Нажми «Поделиться» внизу Safari.	{n}. Tap “Share” at the bottom of Safari.	{n}. Safari төменгі жағындағы «Бөлісу» батырмасын басыңыз.	{n}. Safari pastidagi «Ulashish» tugmasini bosing.
+{n}. Открой Google AI Studio и войди в Google-аккаунт.	{n}. Open Google AI Studio and sign in to your Google account.	{n}. Google AI Studio ашып, Google аккаунтына кіріңіз.	{n}. Google AI Studio’ni oching va Google hisobingizga kiring.
+{n}. Подтверди.	{n}. Confirm.	{n}. Растаңыз.	{n}. Tasdiqlang.
+½ порции	½ serving	½ порция	½ porsiya
+Авто	Auto	Авто	Avto
+Активность	Activity	Белсенділік	Faollik
+Апрель	April	Сәуір	Aprel
+Б {n} г	P {n} g	А {n} г	O {n} g
+Баланс БЖУ	Macro balance	Ақуыз, май, көмірсу теңгерімі	Oqsil, yog‘, uglevod muvozanati
+Баланс недели	Week balance	Апта теңгерімі	Hafta muvozanati
+Без белка набор идёт в основном в жир.	Without protein, the gain goes mostly into fat.	Ақуызсыз салмақ негізінен майға кетеді.	Oqsilsiz vazn asosan yog‘ga ketadi.
+Без имени	No name	Атауы жоқ	Nomsiz
+Без очереди	No queue	Кезексіз	Navbatsiz
+Без срывов	No slip-ups	Бұзылыссыз	Uzilishsiz
+Белка не хватает	Not enough protein	Ақуыз жетіспейді	Oqsil yetishmayapti
+Белки	Protein	Ақуыз	Oqsil
+Белки, г	Protein, g	Ақуыз, г	Oqsil, g
+Белковая серия	Protein streak	Ақуыз сериясы	Oqsil seriyasi
+Белок	Protein	Ақуыз	Oqsil
+Белок в каждом приёме	Protein at every meal	Әр аста ақуыз	Har ovqatda oqsil
+Белок важнее всего для результата, а он чаще не добирается. Проще всего добирать его на завтраке и перекусе.	Protein matters most for results, and it is the one most often missed. The easiest way to get it is at breakfast and snacks.	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады. Оны таңғы аста және жеңіл тамақта толтыру оңай.	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi. Uni nonushta va gazaklarda to‘ldirish oson.
+Белок важнее всего для результата, а он чаще не добирается.{n}	Protein matters most for results, and it is the one most often missed.{n}	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады.{n}	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi.{n}
+Белок закрыт в {n} из {n} дней	Protein reached on {n} of {n} days	Ақуыз {n} / {n} күнде толтырылды	Oqsil {n} / {n} kunda to‘ldirildi
+Блюдо	Dish	Тағам	Taom
+Большая цель. Лучше разбить её на несколько этапов и начать с первого.	A big goal. It is better to split it into several stages and start with the first one.	Үлкен мақсат. Оны бірнеше кезеңге бөліп, біріншісінен бастаған дұрыс.	Katta maqsad. Uni bir necha bosqichga bo‘lib, birinchisidan boshlagan ma’qul.
+Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед.	Most of your food is in the evening. If days feel hard and you tend to overeat, try moving part of dinner to lunch.	Тамағыңыздың көбі кешке келеді. Күндіз қиын болып, артық жеп қойсаңыз, кешкі астың бір бөлігін түскі асқа ауыстырып көріңіз.	Ovqatingizning ko‘p qismi kechqurunga to‘g‘ri keladi. Kunduzi qiyin bo‘lib, ortiqcha yeb qo‘ysangiz, kechki ovqatning bir qismini tushlikka o‘tkazib ko‘ring.
+Больше	More	Көбірек	Ko‘proq
+Больше углеводов стоит оставлять на приёмы до и после тренировки: это энергия для подходов и восстановление.	It is worth keeping more carbs for meals before and after workouts: they give energy for sets and help recovery.	Көмірсудың көбін жаттығу алдындағы және кейінгі асқа қалдырған жөн: бұл жаттығуға қуат және қалпына келу.	Uglevodlarning ko‘p qismini mashg‘ulotdan oldingi va keyingi ovqatga qoldirgan ma’qul: bu mashqlar uchun quvvat va tiklanish.
+Быстрее	Faster	Жылдамырақ	Tezroq
+Быстрый набор чаще идёт в жир. Для мышц обычно хватает умеренного темпа.	Fast gain goes mostly into fat. A moderate pace is usually enough for muscle.	Жылдам салмақ қосу көбіне майға кетеді. Бұлшықет үшін әдетте орташа қарқын жеткілікті.	Tez vazn to‘plash ko‘pincha yog‘ga ketadi. Mushak uchun odatda o‘rtacha sur’at yetarli.
+В дни с завтраком белка у тебя в среднем на {n} г больше.	On days with breakfast you get {n} g more protein on average.	Таңғы ас болған күндері ақуыз орта есеппен {n} г көп.	Nonushta qilgan kunlaringizda oqsil o‘rtacha {n} g ko‘p.
+В дни тренировок норма чуть выше, в остальные чуть ниже. За неделю выходит столько же.	On workout days the norm is a bit higher, on other days a bit lower. The weekly total stays the same.	Жаттығу күндері норма сәл жоғары, қалған күндері сәл төмен. Аптасына сол мөлшер шығады.	Mashg‘ulot kunlari me’yor biroz yuqori, boshqa kunlari biroz past. Haftalik jami o‘zgarmaydi.
+В месяц	Per month	Айына	Oyiga
+В неделю	Per week	Аптасына	Haftasiga
+В норме	Within norm	Нормада	Me’yorda
+В первые две недели вес колеблется из-за воды и соли. Темп станет понятен после второй недели.	In the first two weeks weight fluctuates because of water and salt. The pace becomes clear after the second week.	Алғашқы екі аптада салмақ су мен тұзға байланысты ауытқиды. Қарқын екінші аптадан кейін анық болады.	Dastlabki ikki haftada vazn suv va tuz tufayli o‘zgarib turadi. Sur’at ikkinchi haftadan keyin aniq bo‘ladi.
+В пути	On the way	Жолда	Yo‘lda
+В среднем	On average	Орта есеппен	O‘rtacha
+В среднем {n} г в день, норма {n} г	On average {n} g a day, norm {n} g	Орта есеппен күніне {n} г, норма {n} г	O‘rtacha kuniga {n} g, me’yor {n} g
+В среднем на {n} ккал в день. Урезать еду сегодня не нужно, просто вернись к своей норме. На результат влияет средняя неделя, а не отдельные дни.	On average by {n} kcal a day. No need to cut food today, just get back to your norm. Results depend on the average week, not on single days.	Күніне орта есеппен {n} ккал. Бүгін тамақты қысқартудың қажеті жоқ, жай нормаңызға оралыңыз. Нәтижеге жеке күндер емес, орташа апта әсер етеді.	Kuniga o‘rtacha {n} kkal. Bugun ovqatni kamaytirish shart emas, shunchaki me’yoringizga qayting. Natijaga alohida kunlar emas, o‘rtacha hafta ta’sir qiladi.
+В точку	Spot on	Дәл	Aynan
+В часы нагрузки медленнее, возможны сбои	Slower at peak hours, errors are possible	Жүктеме кезінде баяуырақ, іркілістер болуы мүмкін	Yuklama soatlarida sekinroq, uzilishlar bo‘lishi mumkin
+В этот день записей нет	No entries on this day	Бұл күні жазба жоқ	Bu kunda yozuv yo‘q
+Ввести вручную	Enter manually	Қолмен енгізу	Qo‘lda kiritish
+Вернуть дни из плана	Restore days from the plan	Жоспардағы күндерді қайтару	Rejadagi kunlarni qaytarish
+Вес	Weight	Салмақ	Vazn
+Вес выше старта на {n} кг	Weight is {n} kg above the start	Салмақ бастаудан {n} кг жоғары	Vazn boshlanishdan {n} kg yuqori
+Вес записан	Weight saved	Салмақ жазылды	Vazn yozildi
+Вес идёт в другую сторону	Weight is moving the wrong way	Салмақ кері бағытта өзгеруде	Vazn teskari tomonga o‘zgarmoqda
+Вес идёт в другую сторону. Проверь, что записываешь всё, включая напитки и перекусы, и держись нормы {n} ккал. Если так уже несколько недель, пересчитай план от текущего веса.	Weight is moving the wrong way. Make sure you log everything, including drinks and snacks, and stick to the {n} kcal norm. If it has been like this for several weeks, recalculate the plan from your current weight.	Салмақ кері бағытта өзгеруде. Барлығын, соның ішінде сусындар мен жеңіл тамақты жазып жүргеніңізді тексеріп, {n} ккал нормасын ұстаныңыз. Бірнеше апта осылай болса, жоспарды қазіргі салмақтан қайта есептеңіз.	Vazn teskari tomonga o‘zgarmoqda. Hammasini, jumladan ichimlik va gazaklarni yozayotganingizni tekshiring va {n} kkal me’yoriga amal qiling. Bir necha haftadan beri shunday bo‘lsa, rejani joriy vazndan qayta hisoblang.
+Вес порции, г	Serving weight, g	Порция салмағы, г	Porsiya vazni, g
+Вес потом можно отмечать в истории, норма пересчитается сама.	You can log your weight in the history later, the norm will recalculate itself.	Салмақты кейін тарихта белгілеуге болады, норма өзі қайта есептеледі.	Vaznni keyin tarixda belgilash mumkin, me’yor o‘zi qayta hisoblanadi.

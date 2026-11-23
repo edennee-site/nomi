@@ -69,6 +69,19 @@ export const T = {
     kk: ["Nomi ашу", "Еске салғыштарды өшіру", "Төлем бойынша көмек"],
     uz: ["Nomi’ni ochish", "Eslatmalarni o‘chirish", "To‘lov bo‘yicha yordam"],
   },
+  // описание бота в Telegram (видно до нажатия «Старт»): до 512 и 120 символов
+  desc: {
+    ru: "Nomi Fit помогает подстроить питание под свою цель.\n\n• Калории и БЖУ по фото тарелки\n• Норма под набор массы, похудение или поддержание\n• Цель по весу с этапами и прогрессом\n• Короткие советы и напоминания\n\nНажми «Старт», чтобы начать.",
+    en: "Nomi Fit helps you adjust your nutrition to your goal.\n\n• Calories, protein, fat and carbs from a photo of your plate\n• A daily norm for gaining weight, losing weight or maintaining\n• A weight goal with stages and progress\n• Short tips and reminders\n\nTap “Start” to begin.",
+    kk: "Nomi Fit тамақтануды мақсатыңызға бейімдеуге көмектеседі.\n\n• Тәрелке суреті бойынша калория, ақуыз, май және көмірсу\n• Салмақ қосуға, арықтауға немесе салмақты сақтауға арналған норма\n• Кезеңдері мен прогресі бар салмақ мақсаты\n• Қысқа кеңестер мен еске салғыштар\n\nБастау үшін төмендегі батырманы басыңыз.",
+    uz: "Nomi Fit ovqatlanishni maqsadingizga moslashtirishga yordam beradi.\n\n• Likopcha surati bo‘yicha kaloriya, oqsil, yog‘ va uglevodlar\n• Vazn to‘plash, ozish yoki vaznni saqlash uchun me’yor\n• Bosqichlari va natijalari bilan vazn maqsadi\n• Qisqa maslahatlar va eslatmalar\n\nBoshlash uchun pastdagi tugmani bosing.",
+  },
+  short: {
+    ru: "Подсчёт калорий и БЖУ по фото. Персональный план питания для снижения или набора веса.",
+    en: "Calorie and macro tracking from photos. A personal nutrition plan to lose or gain weight.",
+    kk: "Фото бойынша калория мен ақуыз, май, көмірсуды есептеу. Арықтауға не салмақ қосуға жеке жоспар.",
+    uz: "Surat bo‘yicha kaloriya va oqsil, yog‘, uglevodni hisoblash. Ozish yoki vazn to‘plash uchun shaxsiy reja.",
+  },
   // язык названий блюд в ответе нейросети
   prompt: { ru: "по-русски", en: "на английском языке", kk: "на казахском языке", uz: "на узбекском языке латиницей" },
 };

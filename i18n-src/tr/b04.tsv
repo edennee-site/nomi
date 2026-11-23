@@ -1,0 +1,317 @@
+Последний этап, финиш к {d}	Final stage, finish by {d}	Соңғы кезең, мәре: {d}	Oxirgi bosqich, marra: {d}
+Предыдущий месяц	Previous month	Алдыңғы ай	Oldingi oy
+Приложение	App	Қосымша	Ilova
+Примерно столько можно съесть на ужин. Белка осталось {n} г.	That is roughly how much you can eat for dinner. {n} g of protein left.	Кешкі асқа шамамен осынша жеуге болады. Ақуыздан {n} г қалды.	Kechki ovqatga taxminan shuncha yeyish mumkin. Oqsildan {n} g qoldi.
+Примерно столько можно съесть на обед. Белка осталось {n} г.	That is roughly how much you can eat for lunch. {n} g of protein left.	Түскі асқа шамамен осынша жеуге болады. Ақуыздан {n} г қалды.	Tushlikka taxminan shuncha yeyish mumkin. Oqsildan {n} g qoldi.
+Примерно столько можно съесть на завтрак. Белка осталось {n} г.	That is roughly how much you can eat for breakfast. {n} g of protein left.	Таңғы асқа шамамен осынша жеуге болады. Ақуыздан {n} г қалды.	Nonushtaga taxminan shuncha yeyish mumkin. Oqsildan {n} g qoldi.
+Примерно столько можно съесть на перекус. Белка осталось {n} г.	That is roughly how much you can eat for a snack. {n} g of protein left.	Жеңіл тамаққа шамамен осынша жеуге болады. Ақуыздан {n} г қалды.	Gazakka taxminan shuncha yeyish mumkin. Oqsildan {n} g qoldi.
+Приём пищи	Meal	Тамақтану	Ovqatlanish
+Приёмы пищи	Meals	Тамақтанулар	Ovqatlanishlar
+Приёмы пищи · {d}	Meals · {d}	Тамақтанулар · {d}	Ovqatlanishlar · {d}
+Приёмы пищи · вчера	Meals · yesterday	Тамақтанулар · кеше	Ovqatlanishlar · kecha
+Проверить	Check	Тексеру	Tekshirish
+Прогресс и награды	Progress and rewards	Прогресс және марапаттар	Natijalar va mukofotlar
+Продолжай в том же режиме. Если отставание сохранится, бот предложит уточнить норму.	Keep going the same way. If the lag persists, the bot will suggest adjusting the norm.	Осы режимде жалғастырыңыз. Артта қалу сақталса, бот норманы нақтылауды ұсынады.	Shu rejimda davom eting. Orqada qolish saqlansa, bot me’yorni aniqlashtirishni taklif qiladi.
+Продолжать	Keep going	Жалғастыру	Davom etish
+Продолжить	Continue	Жалғастыру	Davom etish
+Пройдено	Done	Өтілді	O‘tildi
+Пройди {n} месячных этапов	Complete {n} monthly {stage|stages}	{n} айлық кезеңнен өтіңіз	{n} ta oylik bosqichdan o‘ting
+Пройти анкету заново	Retake the questionnaire	Сауалнаманы қайта толтыру	So‘rovnomani qayta to‘ldirish
+Профиль	Profile	Профиль	Profil
+Профицит	Surplus	Профицит	Profitsit
+Пт	Fri	Жм	Ju
+Пятница	Friday	Жұма	Juma
+Раздели белок на {n}–{n} приёма примерно по {n} г: так он лучше идёт в мышцы, чем одна большая порция вечером.	Split protein into {n}–{n} meals of about {n} g each: this way it goes to muscle better than one big serving in the evening.	Ақуызды {n}–{n} тамақтануға шамамен {n} г-нан бөліңіз: кешке бір үлкен порциядан гөрі бұлшықетке жақсы сіңеді.	Oqsilni {n}–{n} ovqatga taxminan {n} g dan bo‘ling: kechqurun bitta katta porsiyadan ko‘ra mushakka yaxshiroq boradi.
+Разнообразие	Variety	Әртүрлілік	Xilma-xillik
+Ранний старт	Early start	Ерте бастау	Erta boshlash
+Распознавание фото	Photo recognition	Фото тану	Suratni aniqlash
+Распознавание фото скоро заработает	Photo recognition will be available soon	Фото тану жақында жұмыс істей бастайды	Suratni aniqlash tez orada ishlay boshlaydi
+Распознано	Recognized	Танылды	Aniqlandi
+Распознать	Recognize	Тану	Aniqlash
+Распознать ещё раз	Recognize again	Қайта тану	Qayta aniqlash
+Распознаю	Recognizing	Танып жатырмын	Aniqlayapman
+Рассчитать норму	Calculate norm	Норманы есептеу	Me’yorni hisoblash
+Расход около {n} ккал	Expenditure about {n} kcal	Шығын шамамен {n} ккал	Sarf taxminan {n} kkal
+Расход около {n} ккал в день: обмен веществ {n}, тренировки {n}. Норму можно поправить в профиле.	Expenditure is about {n} kcal a day: metabolism {n}, workouts {n}. You can adjust the norm in your profile.	Шығын күніне шамамен {n} ккал: зат алмасу {n}, жаттығулар {n}. Норманы профильде түзетуге болады.	Sarf kuniga taxminan {n} kkal: moddalar almashinuvi {n}, mashg‘ulotlar {n}. Me’yorni profilda tuzatish mumkin.
+Расход около {n} ккал в день: обмен веществ {n}. Норму можно поправить в профиле.	Expenditure is about {n} kcal a day: metabolism {n}. You can adjust the norm in your profile.	Шығын күніне шамамен {n} ккал: зат алмасу {n}. Норманы профильде түзетуге болады.	Sarf kuniga taxminan {n} kkal: moddalar almashinuvi {n}. Me’yorni profilda tuzatish mumkin.
+Расход около {n} ккал, уточнён по твоим данным	Expenditure about {n} kcal, adjusted to your data	Шығын шамамен {n} ккал, деректеріңіз бойынша нақтыланған	Sarf taxminan {n} kkal, ma’lumotlaringiz bo‘yicha aniqlangan
+Расход около {n} ккал, уточнён по твоим данным. Дефицит {n} ккал	Expenditure about {n} kcal, adjusted to your data. Deficit {n} kcal	Шығын шамамен {n} ккал, деректеріңіз бойынша нақтыланған. Дефицит {n} ккал	Sarf taxminan {n} kkal, ma’lumotlaringiz bo‘yicha aniqlangan. Defitsit {n} kkal
+Расход около {n} ккал, уточнён по твоим данным. Профицит {n} ккал	Expenditure about {n} kcal, adjusted to your data. Surplus {n} kcal	Шығын шамамен {n} ккал, деректеріңіз бойынша нақтыланған. Профицит {n} ккал	Sarf taxminan {n} kkal, ma’lumotlaringiz bo‘yicha aniqlangan. Profitsit {n} kkal
+Расход около {n} ккал. Дефицит {n} ккал	Expenditure about {n} kcal. Deficit {n} kcal	Шығын шамамен {n} ккал. Дефицит {n} ккал	Sarf taxminan {n} kkal. Defitsit {n} kkal
+Расход около {n} ккал. Профицит {n} ккал	Expenditure about {n} kcal. Surplus {n} kcal	Шығын шамамен {n} ккал. Профицит {n} ккал	Sarf taxminan {n} kkal. Profitsit {n} kkal
+Расчёт нормы	Norm calculation	Норманы есептеу	Me’yor hisobi
+Расчётная норма {n} ккал	Calculated norm {n} kcal	Есептелген норма {n} ккал	Hisoblangan me’yor {n} kkal
+Режим	Mode	Режим	Rejim
+Режим поддержания	Maintenance mode	Сақтау режимі	Saqlash rejimi
+Рекорд	Record	Рекорд	Rekord
+Рис с курицей	Rice with chicken	Тауық қосылған күріш	Tovuqli guruch
+рис с курицей	rice with chicken	тауық қосылған күріш	tovuqli guruch
+Ровный вес	Steady weight	Тұрақты салмақ	Barqaror vazn
+Рост	Height	Бойы	Bo‘y
+Рост и вес	Height and weight	Бойы мен салмағы	Bo‘y va vazn
+Рыба с овощами	Fish with vegetables	Көкөніс қосылған балық	Sabzavotli baliq
+С возвращением	Welcome back	Қайта оралуыңызбен	Qaytganingiz bilan
+С записями	With entries	Жазбалары бар	Yozuvli
+С учётом недели всё в порядке: за прошлые дни недели недобор {n} ккал.	Taking the week into account, all is fine: the previous days of the week are {n} kcal short.	Аптаны ескергенде бәрі дұрыс: аптаның өткен күндерінде {n} ккал жетіспеді.	Haftani hisobga olsak, hammasi joyida: haftaning o‘tgan kunlarida {n} kkal kam bo‘ldi.
+С целью бот разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.	With a goal, the bot will split the way into stages, calculate the norm for the right pace and let you know if something goes wrong.	Мақсат болса, бот жолды кезеңдерге бөліп, қажетті қарқынға норманы есептейді және бір нәрсе дұрыс болмаса, ескертеді.	Maqsad bo‘lsa, bot yo‘lni bosqichlarga bo‘ladi, kerakli sur’atga me’yorni hisoblaydi va biror narsa noto‘g‘ri ketsa, ogohlantiradi.
+Сб	Sat	Сб	Sh
+Сбросить вес	Lose weight	Салмақ тастау	Vazn tashlash
+Сбросить уточнение	Reset adjustment	Нақтылауды болдырмау	Aniqlashtirishni bekor qilish
+Сбрось {n}% веса, это {n} кг	Lose {n}% of your weight, that is {n} kg	Салмағыңыздың {n}%-ын тастаңыз, бұл {n} кг	Vazningizning {n}% ini tashlang, bu {n} kg
+Сброшено	Lost	Тасталды	Tashlandi
+Сверка с целью	Goal check	Мақсатпен салыстыру	Maqsad bilan solishtirish
+Сверх нормы	Over the norm	Нормадан артық	Me’yordan ortiq
+Сверх нормы на {n} ккал	{n} kcal over the norm	Нормадан {n} ккал артық	Me’yordan {n} kkal ortiq
+Светлая	Light	Ашық	Yorug‘
+Своя кухня	Your own cooking	Өз асүйіңіз	O‘z oshxonangiz
+Своя кухня · этап {n}	Your own cooking · stage {n}	Өз асүйіңіз · {n}-кезең	O‘z oshxonangiz · {n}-bosqich
+Сегодня	Today	Бүгін	Bugun
+Сегодня отмечено. Завтра будет {n}.	Today is logged. Tomorrow it will be {n}.	Бүгін белгіленді. Ертең {n} болады.	Bugun belgilandi. Ertaga {n} bo‘ladi.
+Сегодня последний день.	Today is the last day.	Бүгін соңғы күн.	Bugun oxirgi kun.
+Сегодня тренировка	Workout today	Бүгін жаттығу	Bugun mashg‘ulot
+Сегодня, завтрак	Today, breakfast	Бүгін, таңғы ас	Bugun, nonushta
+Сегодня, обед	Today, lunch	Бүгін, түскі ас	Bugun, tushlik
+Сегодня, ужин	Today, dinner	Бүгін, кешкі ас	Bugun, kechki ovqat
+Сегодня, перекус	Today, snack	Бүгін, жеңіл тамақ	Bugun, gazak
+Сейчас	Current	Қазір	Hozir
+Сейчас {n} кг · целевой вес	Now {n} kg · target weight	Қазір {n} кг · мақсатты салмақ	Hozir {n} kg · maqsad vazn
+Сейчас {n} кг, по плану {n} кг. Норма остаётся прежней, продолжай в том же духе.	Now {n} kg, the plan says {n} kg. The norm stays the same, keep it up.	Қазір {n} кг, жоспар бойынша {n} кг. Норма өзгермейді, осылай жалғастырыңыз.	Hozir {n} kg, reja bo‘yicha {n} kg. Me’yor o‘zgarmaydi, shunday davom eting.
+Сейчас {n} кг. В первые две недели вес заметно колеблется из-за воды и соли, поэтому темп оцениваем позже. Держись нормы и взвешивайся утром натощак.	Now {n} kg. In the first two weeks weight fluctuates noticeably because of water and salt, so we assess the pace later. Stick to the norm and weigh yourself in the morning on an empty stomach.	Қазір {n} кг. Алғашқы екі аптада салмақ су мен тұзға байланысты айтарлықтай ауытқиды, сондықтан қарқынды кейін бағалаймыз. Нормаңызды ұстанып, таңертең аш қарынға өлшеніңіз.	Hozir {n} kg. Dastlabki ikki haftada vazn suv va tuz tufayli sezilarli o‘zgarib turadi, shuning uchun sur’atni keyinroq baholaymiz. Me’yorga amal qiling va ertalab och qoringa tortiling.
+Сейчас слишком много запросов. Попробуй через минуту.	Too many requests right now. Try again in a minute.	Қазір сұраныс тым көп. Бір минуттан кейін қайталаңыз.	Hozir so‘rovlar juda ko‘p. Bir daqiqadan keyin urinib ko‘ring.
+Сентябрь	September	Қыркүйек	Sentyabr
+Сервис распознавания временно недоступен. Попробуй чуть позже.	The recognition service is temporarily unavailable. Please try a bit later.	Тану қызметі уақытша қолжетімсіз. Сәлден кейін қайталаңыз.	Aniqlash xizmati vaqtincha ishlamayapti. Birozdan keyin urinib ko‘ring.
+Серия	Streak	Серия	Seriya
+Серия {n}. Получена заморозка	Streak {n}. You got a freeze	Серия {n}. Мұздату алынды	Seriya {n}. Muzlatish olindi
+Серия: {n} дней подряд	Streak: {n} {day|days} in a row	Серия: қатарынан {n} күн	Seriya: ketma-ket {n} kun
+Серия: {n} подряд	Streak: {n} in a row	Серия: қатарынан {n}	Seriya: ketma-ket {n}
+Серия {n} дней	Streak {n} {day|days}	Серия {n} күн	Seriya {n} kun
+Сессия устарела. Закрой Nomi и открой снова из чата с ботом.	The session has expired. Close Nomi and open it again from the bot chat.	Сессия ескірді. Nomi-ді жауып, бот чатынан қайта ашыңыз.	Sessiya eskirdi. Nomi’ni yoping va bot chatidan qayta oching.
+Силовые	Strength	Күш	Kuch
+Сколько калорий в каждом приёме	How many calories in each meal	Әр тамақтануда қанша калория	Har ovqatda qancha kaloriya
+Сладкое в меру	Sweets in moderation	Тәтті шамалы	Shirinlik me’yorida
+Следующий месяц	Next month	Келесі ай	Keyingi oy
+Слишком долго нет ответа. Проверь интернет и попробуй ещё раз.	No response for too long. Check your internet and try again.	Жауап тым ұзақ болмай тұр. Интернетті тексеріп, қайталап көріңіз.	Javob juda uzoq kelmayapti. Internetni tekshiring va qayta urinib ko‘ring.
+Сменить	Change	Ауыстыру	Almashtirish
+Сменить фото	Change photo	Фотоны ауыстыру	Suratni almashtirish
+Смешанные	Mixed	Аралас	Aralash
+Смотрю на тарелку	Looking at the plate	Тәрелкеге қарап жатырмын	Likopchaga qarayapman
+Снайпер	Sniper	Мерген	Mergan
+Сначала вставь ключ	Paste the key first	Алдымен кілтті қойыңыз	Avval kalitni qo‘ying
+Снять	Take a photo	Түсіру	Suratga olish
+Сохранено	Saved	Сақталды	Saqlandi
+Сохрани {n} своих блюд или набор	Save {n} of your own {dish|dishes} or a set	Өз тағамыңыздан {n} немесе жиынтық сақтаңыз	O‘z taomingizdan {n} tasini yoki to‘plamni saqlang
+Сохрани мышцы	Preserve muscle	Бұлшықетті сақтаңыз	Mushaklarni saqlang
+Сохранить	Save	Сақтау	Saqlash
+Сохранить · {n} ккал	Save · {n} kcal	Сақтау · {n} ккал	Saqlash · {n} kkal
+Сохранить в «Мои блюда»	Save to “My dishes”	«Менің тағамдарым» бөліміне сақтау	«Mening taomlarim» bo‘limiga saqlash
+Сохранить как набор	Save as a set	Жиынтық ретінде сақтау	To‘plam sifatida saqlash
+Список пуст	The list is empty	Тізім бос	Ro‘yxat bo‘sh
+Спокойно	Calm	Баяу	Sokin
+Ср	Wed	Ср	Ch
+Среда	Wednesday	Сәрсенбі	Chorshanba
+Срок	Deadline	Мерзім	Muddat
+Стабильность	Consistency	Тұрақтылық	Barqarorlik
+Старт	Start	Бастау	Start
+Старт сегодня, цель та же	Start today, same goal	Бүгін бастау, мақсат сол	Bugun boshlash, maqsad o‘sha
+Статистика и вес	Statistics and weight	Статистика және салмақ	Statistika va vazn
+Строитель	Builder	Құрылысшы	Quruvchi
+Суббота	Saturday	Сенбі	Shanba
+Суббота и воскресенье в норме калорий	Saturday and Sunday within the calorie norm	Сенбі мен жексенбі калория нормасында	Shanba va yakshanba kaloriya me’yorida
+Сфотографируй тарелку	Take a photo of your plate	Тәрелкені суретке түсіріңіз	Likopchani suratga oling
+Сфотографируй тарелку или добавь блюдо вручную.	Take a photo of your plate or add a dish manually.	Тәрелкені суретке түсіріңіз немесе тағамды қолмен қосыңыз.	Likopchani suratga oling yoki taomni qo‘lda qo‘shing.
+Считаю КБЖУ	Counting nutrition	Калория мен АМК-ны есептеп жатырмын	Kaloriya va OYU ni hisoblayapman
+Твой уровень	Your level	Сіздің деңгейіңіз	Sizning darajangiz
+Твоя норма готова	Your norm is ready	Нормаңыз дайын	Me’yoringiz tayyor
+Темп	Pace	Қарқын	Sur’at
+Темп спокойно: около {n} кг в месяц. Финиш примерно {d}. Норма под план: {n} ккал в день.	Calm pace: about {n} kg a month. Finish around {d}. Norm for the plan: {n} kcal a day.	Баяу қарқын: айына шамамен {n} кг. Мәре шамамен {d}. Жоспарға сай норма: күніне {n} ккал.	Sokin sur’at: oyiga taxminan {n} kg. Marra taxminan {d}. Rejaga mos me’yor: kuniga {n} kkal.
+Темп умеренно: около {n} кг в месяц. Финиш примерно {d}. Норма под план: {n} ккал в день.	Moderate pace: about {n} kg a month. Finish around {d}. Norm for the plan: {n} kcal a day.	Орташа қарқын: айына шамамен {n} кг. Мәре шамамен {d}. Жоспарға сай норма: күніне {n} ккал.	O‘rtacha sur’at: oyiga taxminan {n} kg. Marra taxminan {d}. Rejaga mos me’yor: kuniga {n} kkal.
+Темп быстрее: около {n} кг в месяц. Финиш примерно {d}. Норма под план: {n} ккал в день.	Faster pace: about {n} kg a month. Finish around {d}. Norm for the plan: {n} kcal a day.	Жылдам қарқын: айына шамамен {n} кг. Мәре шамамен {d}. Жоспарға сай норма: күніне {n} ккал.	Tezroq sur’at: oyiga taxminan {n} kg. Marra taxminan {d}. Rejaga mos me’yor: kuniga {n} kkal.
+Темп выше плана.	The pace is above plan.	Қарқын жоспардан жоғары.	Sur’at rejadan yuqori.
+Темп снижен, норма обновлена	Pace lowered, norm updated	Қарқын төмендетілді, норма жаңартылды	Sur’at pasaytirildi, me’yor yangilandi
+Темп сохранится, если	The pace will hold if	Қарқын сақталады, егер	Sur’at saqlanadi, agar
+Темп ускорен, норма обновлена	Pace increased, norm updated	Қарқын жылдамдатылды, норма жаңартылды	Sur’at tezlashtirildi, me’yor yangilandi
+Тип	Type	Түрі	Turi
+Тренд веса	Weight trend	Салмақ үрдісі	Vazn tendensiyasi
+Тренд за неделю	Trend for the week	Апталық үрдіс	Haftalik tendensiya
+Тренировки	Workouts	Жаттығулар	Mashg‘ulotlar
+Тренировки и шаги добавляют к норме расход. Если не тренируешься, оставь {n}.	Workouts and steps add expenditure to the norm. If you don't train, leave {n}.	Жаттығулар мен қадамдар нормаға шығын қосады. Жаттықпасаңыз, {n} қалдырыңыз.	Mashg‘ulot va qadamlar me’yorga sarf qo‘shadi. Mashq qilmasangiz, {n} qoldiring.
+Тренировки и шаги добавляют к норме средний расход за день. Например, {n} силовые по часу дают около {n} ккал в день.	Workouts and steps add average daily expenditure to the norm. For example, {n} one-hour strength sessions give about {n} kcal a day.	Жаттығулар мен қадамдар нормаға күндік орташа шығын қосады. Мысалы, бір сағаттық {n} күш жаттығуы күніне шамамен {n} ккал береді.	Mashg‘ulot va qadamlar me’yorga kunlik o‘rtacha sarf qo‘shadi. Masalan, bir soatlik {n} ta kuch mashg‘uloti kuniga taxminan {n} kkal beradi.
+Тренировки на неделе	Workouts per week	Аптадағы жаттығулар	Haftadagi mashg‘ulotlar
+Три дня выше нормы	Three days above the norm	Үш күн нормадан жоғары	Uch kun me’yordan yuqori
+Ты на {n} кг впереди графика. При слишком быстром наборе растёт доля жира, поэтому лучше не выходить за норму.	You are {n} kg ahead of schedule. With too fast a gain, the share of fat grows, so it is better not to go over the norm.	Кестеден {n} кг алдасыз. Тым жылдам салмақ қосқанда май үлесі өседі, сондықтан нормадан шықпаған дұрыс.	Jadvaldan {n} kg oldindasiz. Juda tez vazn to‘plashda yog‘ ulushi oshadi, shuning uchun me’yordan chiqmagan ma’qul.
+Ты на {n} кг впереди графика. Хороший результат, но следи за самочувствием: если норму держать тяжело или падают силы на тренировках, лучше снизить темп.	You are {n} kg ahead of schedule. A good result, but watch how you feel: if the norm is hard to keep or your strength drops in workouts, it is better to slow the pace.	Кестеден {n} кг алдасыз. Жақсы нәтиже, бірақ көңіл-күйіңізді бақылаңыз: норманы ұстау қиын болса не жаттығуда күш азайса, қарқынды төмендеткен дұрыс.	Jadvaldan {n} kg oldindasiz. Yaxshi natija, lekin o‘zingizni his qilishingizni kuzating: me’yorni ushlash qiyin bo‘lsa yoki mashg‘ulotlarda kuch kamaysa, sur’atni pasaytirgan ma’qul.
+Тёмная	Dark	Қараңғы	Qorong‘i
+У {n} г	C {n} g	К {n} г	U {n} g
+Убрать	Remove	Алып тастау	Olib tashlash
+Углев.	Carbs	Көмірсу	Uglevod
+Углев., г	Carbs, g	Көмірсу, г	Uglevod, g
+Углеводы	Carbs	Көмірсу	Uglevod
+Углеводы, г	Carbs, g	Көмірсу, г	Uglevod, g
+Удалить	Delete	Жою	O‘chirish
+Удалить все данные	Delete all data	Барлық деректерді жою	Barcha ma’lumotlarni o‘chirish
+Удалить набор	Delete set	Жиынтықты жою	To‘plamni o‘chirish
+Удалить цель	Delete goal	Мақсатты жою	Maqsadni o‘chirish
+Ужин	Dinner	Кешкі ас	Kechki ovqat
+Узнаю блюда	Recognizing dishes	Тағамдарды танып жатырмын	Taomlarni aniqlayapman
+Умеренно	Moderate	Орташа	O‘rtacha
+Уточнить норму	Adjust norm	Норманы нақтылау	Me’yorni aniqlashtirish
+Учитывать баланс недели	Account for the week balance	Апта теңгерімін ескеру	Hafta muvozanatini hisobga olish
+Ушло {n} кг, и организм постепенно привыкает к дефициту: расход снижается, голод растёт. Неделя на поддержании помогает восстановиться, после неё вес обычно снова идёт легче. План сдвинется на неделю.	{n} kg gone, and the body is gradually adapting to the deficit: expenditure drops and hunger grows. A maintenance week helps recover, after it the weight usually moves more easily again. The plan will shift by a week.	{n} кг кетті, ағза дефицитке біртіндеп үйренуде: шығын азайып, аштық артады. Сақтау аптасы қалпына келуге көмектеседі, одан кейін салмақ әдетте қайта жеңіл төмендейді. Жоспар бір аптаға жылжиды.	{n} kg ketdi, organizm defitsitga asta-sekin o‘rganmoqda: sarf kamayadi, ochlik ortadi. Saqlash haftasi tiklanishga yordam beradi, undan keyin vazn odatda yana osonroq kamayadi. Reja bir haftaga suriladi.
+Февраль	February	Ақпан	Fevral
+Финиш	Finish	Мәре	Marra
+Фото еды	Food photo	Тамақ фотосы	Ovqat surati
+Фото обновлено	Photo updated	Фото жаңартылды	Surat yangilandi
+Фото удалено	Photo deleted	Фото жойылды	Surat o‘chirildi
+Фотограф	Photographer	Фотограф	Fotograf
+Цель	Goal	Мақсат	Maqsad
+Цель достигнута	Goal reached	Мақсатқа жеттіңіз	Maqsadga erishildi
+Цель достигнута. Можно закрепить результат на поддержании или поставить новую цель.	Goal reached. You can lock in the result with maintenance or set a new goal.	Мақсатқа жеттіңіз. Нәтижені сақтау режимінде бекітуге немесе жаңа мақсат қоюға болады.	Maqsadga erishildi. Natijani saqlash rejimida mustahkamlash yoki yangi maqsad qo‘yish mumkin.
+Цель по весу	Weight goal	Салмақ мақсаты	Vazn maqsadi
+Цель по весу сброшена	Weight goal reset	Салмақ мақсаты жойылды	Vazn maqsadi bekor qilindi
+Цель поставлена	Goal set	Мақсат қойылды	Maqsad qo‘yildi
+Цель удалена	Goal deleted	Мақсат жойылды	Maqsad o‘chirildi
+Цель: {n} кг к {d}	Goal: {n} kg by {d}	Мақсат: {n} кг, мерзімі {d}	Maqsad: {n} kg, muddati {d}
+Четверг	Thursday	Бейсенбі	Payshanba
+Чистый набор	Clean gain	Таза салмақ қосу	Toza vazn to‘plash
+Чт	Thu	Бс	Pa
+Что дальше	What's next	Әрі қарай не	Keyin nima
+Что делать	What to do	Не істеу керек	Nima qilish kerak
+Что на тарелке	What's on the plate	Тәрелкеде не бар	Likopchada nima bor
+Что-то распознано не так?	Something recognized wrong?	Бірдеңе қате танылды ма?	Biror narsa noto‘g‘ri aniqlandimi?
+Чтобы потом добавлять в одно касание	To add it later in one tap	Кейін бір рет басып қосу үшін	Keyin bir bosishda qo‘shish uchun
+Шаг {n} из {n}	Step {n} of {n}	{n}/{n} қадам	{n}/{n} qadam
+Шаги в день	Steps per day	Күндік қадамдар	Kunlik qadamlar
+Этап	Stage	Кезең	Bosqich
+Этап {n}	Stage {n}	{n}-кезең	{n}-bosqich
+Этап {n} · до {d}	Stage {n} · until {d}	{n}-кезең · мерзімі {d}	{n}-bosqich · muddati {d}
+Этап пройден	Stage complete	Кезең өтілді	Bosqich o‘tildi
+Этапы цели	Goal stages	Мақсат кезеңдері	Maqsad bosqichlari
+Это нельзя отменить	This can't be undone	Мұны болдырмау мүмкін емес	Buni bekor qilib bo‘lmaydi
+Это первый день недели с записями, баланс появится со следующего дня.	This is the first day of the week with entries, the balance will appear from the next day.	Бұл аптадағы жазбасы бар алғашқы күн, теңгерім келесі күннен бастап көрінеді.	Bu haftaning yozuvli birinchi kuni, muvozanat keyingi kundan boshlab ko‘rinadi.
+Язык	Language	Тіл	Til
+Январь	January	Қаңтар	Yanvar
+Июль	July	Шілде	Iyul
+Август	August	Тамыз	Avgust
+а вес {n}	and weight {n}	ал салмақ {n}	vazn esa {n}
+авг	Aug	там	avg
+август	August	тамыз	avgust
+августа	August	тамыз	avgust
+апрель	April	сәуір	aprel
+апреля	April	сәуір	aprel
+было {n}	was {n}	бұрын {n}	edi {n}
+в месяц	per month	айына	oyiga
+в норме	within norm	нормада	me’yorda
+в норме {n} из {n}	within norm {n} of {n}	нормада {n} / {n}	me’yorda {n} / {n}
+вечером	in the evening	кешке	kechqurun
+взвешивания	weigh-ins	өлшеу	o‘lchash
+возвращения	comebacks	оралу	qaytish
+вторник	Tuesday	сейсенбі	seshanba
+г	g	г	g
+года	years	жас	yosh
+дек	Dec	жел	dek
+декабрь	December	желтоқсан	dekabr
+декабря	December	желтоқсан	dekabr
+для расчёта	for the calculation	есептеу үшін	hisoblash uchun
+дн.	d.	күн	kun
+дней	days	күн	kun
+день	day	күн	kun
+дня	days	күн	kun
+дней подряд	days in a row	күн қатарынан	kun ketma-ket
+дня подряд	days in a row	күн қатарынан	kun ketma-ket
+день подряд	day in a row	күн қатарынан	kun ketma-ket
+днём	in the afternoon	күндіз	kunduzi
+до	until	дейін	gacha
+до {d}	until {d}	мерзімі {d}	muddati {d}
+до нормы	to the norm	нормаға дейін	me’yorgacha
+до нормы {n}	{n} to the norm	нормаға дейін {n}	me’yorgacha {n}
+достижения	achievements	жетістік	yutuq
+закрыта	reached	толтырылды	to‘ldirildi
+записи	entries	жазба	yozuv
+запись	entry	жазба	yozuv
+из {n}	of {n}	/ {n}	/ {n}
+из {n} г	of {n} g	/ {n} г	/ {n} g
+из {n} ккал	of {n} kcal	/ {n} ккал	/ {n} kkal
+из {n} л	of {n} L	/ {n} л	/ {n} l
+июл	Jul	шіл	iyl
+июль	July	шілде	iyul
+июля	July	шілде	iyul
+июн	Jun	мау	iyn
+июнь	June	маусым	iyun
+июня	June	маусым	iyun
+кг	kg	кг	kg
+килограммы	kilograms	килограмм	kilogramm
+ккал	kcal	ккал	kkal
+ккал в день	kcal a day	күніне ккал	kuniga kkal
+май	May	мамыр	may
+мар	Mar	нау	mar
+март	March	наурыз	mart
+марта	March	наурыз	mart
+мая	May	мамыр	may
+между приёмами	between meals	тамақтану арасында	ovqatlar orasida
+меньше месяца	less than a month	бір айдан аз	bir oydan kam
+меньше нормы	below the norm	нормадан аз	me’yordan kam
+месяца	months	ай	oy
+месяцев	months	ай	oy
+месяц	month	ай	oy
+месячный этап	monthly stage	айлық кезең	oylik bosqich
+месячных этапа	monthly stages	айлық кезең	oylik bosqich
+месячных этапов	monthly stages	айлық кезең	oylik bosqich
+мин	min	мин	daq
+не знаю	don't know	білмеймін	bilmayman
+не обязательно	optional	міндетті емес	shart emas
+нед.	wk	апта	hafta
+необязательно	optional	міндетті емес	ixtiyoriy
+нет записей	no entries	жазба жоқ	yozuv yo‘q
+норма {n} г	norm {n} g	норма {n} г	me’yor {n} g
+норма выпита	norm reached	норма ішілді	me’yor ichildi
+норма закрыта	norm reached	норма толтырылды	me’yor to‘ldirildi
+ноя	Nov	қар	noy
+ноябрь	November	қараша	noyabr
+ноября	November	қараша	noyabr
+окт	Oct	қаз	okt
+октябрь	October	қазан	oktyabr
+октября	October	қазан	oktyabr
+позиции	items	позиция	pozitsiya
+позицию	item	позиция	pozitsiya
+позиций	items	позиция	pozitsiya
+полных лет	full years	толық жас	to‘liq yosh
+понедельник	Monday	дүйсенбі	dushanba
+порц.	serv.	порц.	pors.
+продукт	product	өнім	mahsulot
+продукта	products	өнім	mahsulot
+продуктов	products	өнім	mahsulot
+профицита	surplus	профицит	profitsit
+пятница	Friday	жұма	juma
+раза	times	рет	marta
+раз	times	рет	marta
+сантиметры	centimeters	сантиметр	santimetr
+сверх нормы	over the norm	нормадан артық	me’yordan ortiq
+своих блюда	own dishes	өз тағамы	o‘z taomi
+своих блюд	own dishes	өз тағамы	o‘z taomi
+своё блюдо	own dish	өз тағамы	o‘z taomi
+сентябрь	September	қыркүйек	sentyabr
+сентября	September	қыркүйек	sentyabr
+см	cm	см	sm
+среда	Wednesday	сәрсенбі	chorshanba
+съедено	eaten	жеді	yeildi
+тренд без скачков воды	trend without water swings	су ауытқуларынсыз үрдіс	suv tebranishlarisiz tendensiya
+ужин и перекус	dinner and snack	кешкі ас және жеңіл тамақ	kechki ovqat va gazak
+утром	in the morning	таңертең	ertalab
+фев	Feb	ақп	fev
+февраль	February	ақпан	fevral
+февраля	February	ақпан	fevral
+фото в день	photos a day	күніне фото	kuniga surat
+четверг	Thursday	бейсенбі	payshanba
+шт.	pcs	дана	dona
+эт.	st.	кез.	bosq.
+этап {n}	stage {n}	{n}-кезең	{n}-bosqich
+янв	Jan	қаң	yan
+январь	January	қаңтар	yanvar
+января	January	қаңтар	yanvar
+−{n} кг	−{n} kg	−{n} кг	−{n} kg
+−{n} кг за этап. Следующий этап: {n} кг к {d}.	−{n} kg this stage. Next stage: {n} kg by {d}.	Кезеңде −{n} кг. Келесі кезең: {n} кг, мерзімі {d}.	Bosqichda −{n} kg. Keyingi bosqich: {n} kg, muddati {d}.
+≈ {n} месяцев	≈ {n} {month|months}	≈ {n} ай	≈ {n} oy
+Повторить вчерашний ужин и перекус	Repeat yesterday's dinner and snack	Кешегі кешкі ас пен жеңіл тамақты қайталау	Kechagi kechki ovqat va gazakni takrorlash
+Каждые {n} достижений поднимают уровень.	Every {n} achievements raise your level.	Әр {n} жетістік деңгейді көтереді.	Har {n} ta yutuq darajani oshiradi.
+Nomi Fit · версия {n}.{n}	Nomi Fit · version {n}.{n}	Nomi Fit · нұсқа {n}.{n}	Nomi Fit · versiya {n}.{n}
+{f} домашние	Homemade {f}	{f} (үй)	{f} (uy)

@@ -6,6 +6,10 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
+  const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {} };
+  const LANG = I18N.LANG, tr = (x) => I18N.t(x);
+  I18N.start();
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
@@ -714,7 +718,7 @@
     if (S.profile.avatar) return `<img src="${S.profile.avatar}" alt="">`;
     const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (u && u.photo_url) return `<img src="${esc(u.photo_url)}" alt="">`;
-    return esc((S.profile.name || "П").slice(0, 1).toUpperCase());
+    return `<span data-notr>${esc((S.profile.name || "N").slice(0, 1).toUpperCase())}</span>`;
   }
   const macroTags = (v, noK) => `${noK ? "" : `<span class="mtag k">${fmt(v.k)} ккал</span>`}<span class="mtag p">Б ${r0(v.p)} г</span><span class="mtag f">Ж ${r0(v.f)} г</span><span class="mtag c">У ${r0(v.c)} г</span>`;
 
@@ -1797,7 +1801,7 @@
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
-      pf: (() => { const f = myProteinFoods()[0]; return f ? { n: f.n, g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(),
+      pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: LANG,
       stage: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;
     lastSync = body;
@@ -1845,7 +1849,7 @@
     b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
     const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.innerHTML = buyLbl(); } };
     try {
-      const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData } });
+      const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: LANG }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.link || !tg.openInvoice) throw 0;
       tg.openInvoice(j.link, async (st) => {
@@ -1979,7 +1983,7 @@
     let r, j;
     try {
       if (API) {
-        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "" }), signal: ctrl.signal });
+        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: LANG }), signal: ctrl.signal });
       } else {
         const body = {
           contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
@@ -2103,8 +2107,9 @@
       if (S.my.length) html += `<div class="subh">Мои блюда</div>` + S.my.slice(0, 8).map(foodRow).join("");
       html += `<div class="subh">Популярное</div>` + window.FOODS.slice(0, 16).map(foodRow).join("");
     } else {
-      const res = allFoods().filter((f) => normS(f.n).includes(q) || (f.t || []).some((t) => normS(t).includes(q)));
-      res.sort((a, b) => { const ia = normS(a.n).indexOf(q), ib = normS(b.n).indexOf(q); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      const nm = (f) => (LANG === "ru" ? normS(f.n) : normS(tr(f.n)));
+      const res = allFoods().filter((f) => nm(f).includes(q) || normS(f.n).includes(q) || (f.t || []).some((t) => normS(t).includes(q)));
+      res.sort((a, b) => { const ia = nm(a).indexOf(q), ib = nm(b).indexOf(q); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
       html = res.length ? res.slice(0, 40).map(foodRow).join("") : `<div class="empty"><div class="em">${icon("search")}</div><b>Ничего не нашлось</b><p>Добавь продукт вручную, он сохранится в «Мои продукты».</p><button class="btn sm" id="to-man">Ввести вручную</button></div>`;
     }
     fl.innerHTML = `<div class="stagger">${html}</div>`;
@@ -2380,7 +2385,7 @@
       <div class="card p-card">
         <div class="p-row">
           <button class="p-ava" id="pr-ava" aria-label="Сменить фото">${avatarInner()}<span class="p-ava-edit">${icon("cam")}</span></button>
-          <div class="p-id"><b>${esc(p.name || "Без имени")}</b><span>${p.age}&nbsp;${plural(p.age, "год", "года", "лет")} · ${p.height}&nbsp;см · ${dec(p.weight)}&nbsp;кг</span></div>
+          <div class="p-id"><b ${p.name ? "data-notr" : ""}>${esc(p.name || "Без имени")}</b><span>${p.age}&nbsp;${plural(p.age, "год", "года", "лет")} · ${p.height}&nbsp;см · ${dec(p.weight)}&nbsp;кг</span></div>
           <button class="p-edit" id="pr-name" aria-label="Изменить имя">${icon("edit")}</button>
         </div>
         <div class="p-stats">
@@ -2423,6 +2428,7 @@
       <button class="home-card" id="pr-home"><img src="logo.png?v=3" alt="Nomi"><span class="hc-t"><b>На рабочий стол</b><span>Nomi в одно касание</span></span><span class="hc-btn">${icon("plus")}</span></button>
       <div class="list">
         ${S.settings.dev ? `<button class="prow" id="pr-key"><span class="pi">${icon("key")}</span><span class="pl"><b>Ключ для разработки</b><span>${S.settings.key ? "Добавлен" : "Не задан"}</span></span><span class="pv">${icon("right")}</span></button>` : ""}
+        <button class="prow" id="pr-lang"><span class="pi">${icon("globe")}</span><span class="pl"><b>Язык</b></span><span class="pv"><span data-notr>${LANG_NAMES[LANG]}</span>${icon("right")}</span></button>
         <button class="prow" id="d-redo"><span class="pi">${icon("refresh")}</span><span class="pl"><b>Пройти анкету заново</b><span>Пересчитать норму с нуля</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
@@ -2433,6 +2439,7 @@
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
     $("#pr-ava").onclick = () => $("#f-ava").click();
     $("#pr-name").onclick = nameSheet;
+    $("#pr-lang").onclick = langSheet;
     bindAi("pr");
     if (premUse() && (!PREM || Date.now() - premT > 60000)) loadMe(); // данные о подписке освежаем при каждом заходе в профиль
     $("#pm-t").onclick = () => {
@@ -2470,6 +2477,19 @@
     openSheet("На рабочий стол", `<div class="hs-big"><img src="logo.png?v=3" alt=""><b>Nomi</b></div>
       <div class="card"><div class="card-t">Как добавить</div><div class="card-s" style="margin-top:8px;line-height:1.6">${inTg ? "Обнови Telegram до последней версии: тогда кнопка добавит иконку сама.<br><br>Или открой меню бота (три точки сверху) и выбери «Добавить на экран Домой»." : ios ? "1. Нажми «Поделиться» внизу Safari.<br>2. Выбери «На экран Домой».<br>3. Нажми «Добавить»." : "1. Открой меню браузера (три точки).<br>2. Выбери «Добавить на главный экран».<br>3. Подтверди."}</div></div>`, `<button class="btn" id="hs-ok">Понятно</button>`);
     $("#hs-ok").onclick = closeSheet;
+  }
+  // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
+  const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
+  function langSheet() {
+    haptic("light");
+    const cur = I18N.pref && I18N.pref !== "auto" ? I18N.pref : "auto";
+    const opt = (v, name, sub) => `<button class="prow" data-lang="${v}"><span class="pl"><b data-notr>${name}</b>${sub ? `<span>${sub}</span>` : ""}</span>${v === cur ? `<span class="pv">${icon("check")}</span>` : ""}</button>`;
+    openSheet("Язык", `<div class="list">${opt("auto", "Как в Telegram", `<span data-notr>${LANG_NAMES[I18N.auto()]}</span>`).replace('<b data-notr>Как в Telegram</b>', "<b>Как в Telegram</b>")}${["ru", "en", "kk", "uz"].map((l) => opt(l, LANG_NAMES[l])).join("")}</div>`);
+    $$("#sh-body [data-lang]").forEach((b) => (b.onclick = () => {
+      const v = b.dataset.lang; if (v === cur) { closeSheet(); return; }
+      haptic("sel"); I18N.setLang(v); S.settings.lang = v; save();
+      setTimeout(() => location.reload(), 120);
+    }));
   }
   function nameSheet() {
     openSheet("Имя", `<label class="field"><span>Как к тебе обращаться</span><input id="nm-in" maxlength="20" value="${esc(S.profile.name)}" placeholder="Имя"></label>${S.profile.avatar ? `<div class="list" style="margin-top:12px"><button class="prow danger" id="nm-ava"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить фото профиля</b></span></button></div>` : ""}`, `<button class="btn" id="nm-save">Сохранить</button>`);
@@ -2578,7 +2598,9 @@
     }
     applyTheme();
     cloudPull(() => {
-      load(); applyTheme(); loadMe(); const fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); }
+      load(); applyTheme(); loadMe();
+      // язык, выбранный на другом устройстве: применяем один раз и перезагружаемся
+      if (S.settings.lang && S.settings.lang !== I18N.pref && !(() => { try { return sessionStorage.getItem("nomi-lang-sync"); } catch (e) { return 1; } })()) { try { sessionStorage.setItem("nomi-lang-sync", "1"); } catch (e) {} I18N.setLang(S.settings.lang); location.reload(); return; } const fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
