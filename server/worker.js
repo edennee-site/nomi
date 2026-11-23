@@ -45,9 +45,11 @@ async function recognize(req, env, user) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
     body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: SCHEMA } }),
-  });
+    signal: AbortSignal.timeout(40000),
+  }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+  if (!r.ok) console.log("gemini", r.status, r.err || (await r.text().catch(() => "")).slice(0, 300));
   if (r.status === 429) return json(env, { error: "busy" }, 429);
-  if (!r.ok) return json(env, { error: "upstream" }, 502);
+  if (!r.ok) return json(env, { error: "upstream", status: r.status }, 502);
   const j = await r.json();
   let data;
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { return json(env, { error: "parse" }, 502); }
@@ -151,7 +153,7 @@ export default {
     // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
     // проверка без секретов в ответе: доступен ли Gemini с ключом сервера
     if (url.pathname === "/health") {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }) }).catch((e) => ({ status: 0, text: async () => String(e) }));
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) }));
       const t = await r.text();
       let msg = ""; try { const j = JSON.parse(t); msg = j.error ? `${j.error.status || ""} ${j.error.message || ""}` : ((j.candidates || [])[0] || {}).content ? "ok" : t.slice(0, 200); } catch (e) { msg = t.slice(0, 200); }
       return new Response(JSON.stringify({ model: env.MODEL || "gemini-flash-latest", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: msg.slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });

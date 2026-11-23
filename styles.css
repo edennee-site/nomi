@@ -1368,3 +1368,8 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 @media (max-width: 374px) { .tsec .seg button { font-size: 12.5px; } }
 #s-onboard { padding-top: 0; padding-bottom: 0; }
 .seg button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+/* пока печатаешь описание к фото, превью сворачивается, чтобы поле было видно над клавиатурой */
+.preview { transition: max-height .35s var(--ease-out); max-height: 600px; }
+#sheet.typing .preview { max-height: 120px; }
+/* переключатели: у каждой кнопки одинаковый отступ вокруг текста */
+.seg button { flex: 1 1 auto; padding: 0 10px; }
