@@ -1373,3 +1373,18 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 #sheet.typing #sh-body::after { content: ""; display: block; height: 45vh; }
 /* переключатели: у каждой кнопки одинаковый отступ вокруг текста */
 .seg button { flex: 1 1 auto; padding: 0 10px; }
+/* своя камера */
+.cam { position: fixed; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .25s var(--ease); display: flex; align-items: center; justify-content: center; }
+.cam.on { opacity: 1; }
+.cam video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease); }
+.cam.live video { opacity: 1; }
+.cam-top { position: absolute; top: calc(12px + var(--safe-t) + var(--tg-top)); left: 16px; right: 16px; display: flex; justify-content: flex-end; }
+.cam-x, .cam-g { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; display: grid; place-items: center; }
+.cam-x svg, .cam-g svg { width: 20px; height: 20px; }
+.cam-bot { position: absolute; left: 0; right: 0; bottom: calc(28px + var(--safe-b)); display: flex; align-items: center; justify-content: space-between; padding: 0 36px; }
+.cam-sp { width: 46px; }
+.cam-s { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; transition: transform .2s var(--spring); }
+.cam-s i { width: 60px; height: 60px; border-radius: 50%; background: #fff; transition: transform .2s var(--spring); }
+.cam-s:active i { transform: scale(.88); }
+.cam.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: camFlash .3s ease-out forwards; }
+@keyframes camFlash { from { opacity: .8; } to { opacity: 0; } }

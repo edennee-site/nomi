@@ -537,8 +537,8 @@
     updateBack();
   }
   const seenScr = new Set();
-  function updateBack() { if (!inTg) return; try { const ob = cur === "onboard" && ($("#ob-back") || S.onboarded); if (stageClose || sheetOpen || ob || (cur !== "today" && cur !== "onboard")) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {} }
-  function goBack() { if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
+  function updateBack() { if (!inTg) return; try { const ob = cur === "onboard" && ($("#ob-back") || S.onboarded); if (camClose || stageClose || sheetOpen || ob || (cur !== "today" && cur !== "onboard")) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {} }
+  function goBack() { if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
 
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0;
@@ -1708,7 +1708,7 @@
   function bindAddHome() {
     const go = (t) => { haptic("light"); add.tab = t; renderAdd(1); };
     bindMealLine("mp-btn", (v) => (add.meal = v));
-    $("#h-cam").onclick = () => $("#f-cam").click();
+    $("#h-cam").onclick = () => openCamera();
     $("#h-gal").onclick = () => $("#f-gal").click();
     $("#h-man").onclick = () => go("manual");
     $$(".stagger > *", $("#sh-body")).forEach((el, i) => (el.style.animationDelay = i * 0.03 + "s"));
@@ -1777,6 +1777,39 @@
     $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-cal">${icon("cam")}</span><div><b>Распознавание фото скоро заработает</b>Пока можно добавить блюдо вручную: название и калории.<div class="btn-row"><button class="btn sm" id="nk-s">Ввести вручную</button></div></div></div>`;
     $("#nk-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
     sheetFoot("");
+  }
+  // своя камера: Telegram на iPhone вместо камеры открывает галерею, поэтому снимаем через getUserMedia
+  let camClose = null;
+  async function openCamera() {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { $("#f-cam").click(); return; }
+    haptic("light");
+    const el = document.createElement("div"); el.className = "cam";
+    el.innerHTML = `<video playsinline autoplay muted></video><div class="cam-top"><button class="cam-x" aria-label="Закрыть">${icon("x")}</button></div>
+      <div class="cam-bot"><button class="cam-g" aria-label="Из галереи">${icon("img")}</button><button class="cam-s" aria-label="Снять"><i></i></button><span class="cam-sp"></span></div><div class="cam-msg"></div>`;
+    document.body.appendChild(el);
+    let stream = null;
+    const close = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); el.classList.remove("on"); setTimeout(() => el.remove(), 300); camClose = null; updateBack(); };
+    camClose = close; updateBack();
+    raf2(() => el.classList.add("on"));
+    $(".cam-x", el).onclick = () => { haptic("light"); close(); };
+    $(".cam-g", el).onclick = () => { close(); setTimeout(() => $("#f-gal").click(), 50); };
+    try {
+      stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      if (!camClose) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const v = $("video", el); v.srcObject = stream; await v.play().catch(() => {});
+      el.classList.add("live");
+    } catch (e) {
+      // нет доступа к камере: открываем обычный выбор фото
+      close(); setTimeout(() => $("#f-cam").click(), 50); return;
+    }
+    $(".cam-s", el).onclick = () => {
+      const v = $("video", el); if (!v.videoWidth) return;
+      haptic("medium"); el.classList.add("flash");
+      const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext("2d").drawImage(v, 0, 0);
+      c.toBlob((b) => { close(); if (b) onFile(new File([b], "camera.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.92);
+    };
   }
   async function onFile(file) {
     if (!file) return;
