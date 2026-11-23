@@ -18,7 +18,7 @@
   let pref = "auto";
   try { pref = localStorage.getItem("nomi-lang") || "auto"; } catch (e) {}
   try { const q = location.search.match(/[?&]lang=(ru|en|kk|uz)/); if (q) pref = q[1]; } catch (e) {}
-  const LANG = LANGS.includes(pref) ? pref : auto();
+  let LANG = LANGS.includes(pref) ? pref : auto();
   document.documentElement.lang = LANG;
 
   // ---- даты: приложение пишет «23 ноября», «23 ноя», «Ноябрь 2026» ----
@@ -116,10 +116,13 @@
   const AT = ["placeholder", "aria-label", "title", "alt"];
   const skip = (el) => el && el.closest && el.closest("[data-notr],textarea,script,style");
   const skipA = (el) => el && el.closest && el.closest("[data-notr]"); // подсказки в полях ввода переводим
-  // уже переведённое не трогаем повторно (казахский тоже кириллица)
-  const done = new WeakMap();
-  function doText(n) { if (done.get(n) === n.nodeValue || skip(n.parentElement)) return; const t = translate(n.nodeValue); if (t != null && t !== n.nodeValue) { n.nodeValue = t; done.set(n, t); } }
-  function doAttr(el, a) { if (skipA(el)) return; const v = el.getAttribute(a); const m = done.get(el); if (m && m[a] === v) return; const t = translate(v); if (t != null && t !== v) { el.setAttribute(a, t); const o = m || {}; o[a] = t; done.set(el, o); } }
+  // done: что мы сами записали в узел (казахский тоже кириллица, повторно не переводим);
+  // src: исходный русский текст узла, из него переводим заново при смене языка без перезагрузки
+  const done = new WeakMap(), src = new WeakMap(), done2 = new WeakMap(), src2 = new WeakMap();
+  function setText(n, from) { const t = translate(from); if (t != null && t !== n.nodeValue) { n.nodeValue = t; done.set(n, t); src.set(n, from); } }
+  function doText(n) { if (done.get(n) === n.nodeValue || skip(n.parentElement)) return; setText(n, n.nodeValue); }
+  function setAttr(el, a, from) { const t = translate(from); if (t != null && t !== el.getAttribute(a)) { el.setAttribute(a, t); const d = done2.get(el) || {}, s0 = src2.get(el) || {}; d[a] = t; s0[a] = from; done2.set(el, d); src2.set(el, s0); } }
+  function doAttr(el, a) { if (skipA(el)) return; const v = el.getAttribute(a), d = done2.get(el); if (d && d[a] === v) return; setAttr(el, a, v); }
   function walk(root) {
     if (!root) return;
     if (root.nodeType === 3) return doText(root);
@@ -129,20 +132,53 @@
     const w = document.createTreeWalker(root, 5, { acceptNode: (x) => (x.nodeType === 1 && skip(x) ? (AT.forEach((a) => x.hasAttribute(a) && doAttr(x, a)), 2) : 1) });
     let x; while ((x = w.nextNode())) { if (x.nodeType === 3) doText(x); else AT.forEach((a) => x.hasAttribute(a) && doAttr(x, a)); }
   }
+  let titleSrc = null;
   function start() {
-    if (LANG === "ru") return;
+    titleSrc = document.title;
     try { walk(document.body); } catch (e) {}
     if (document.title) { const t = translate(document.title); if (t) document.title = t; }
     new MutationObserver((ms) => {
-      for (const m of ms) {
-        if (m.type === "characterData") doText(m.target);
-        else if (m.type === "attributes") doAttr(m.target, m.attributeName);
-        else m.addedNodes.forEach(walk);
-      }
+      try {
+        for (const m of ms) {
+          if (m.type === "characterData") doText(m.target);
+          else if (m.type === "attributes") doAttr(m.target, m.attributeName);
+          else m.addedNodes.forEach(walk);
+        }
+      } catch (e) {}
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: AT });
     if (tg) ["showAlert", "showConfirm"].forEach((f) => { const o = tg[f]; if (o) tg[f] = function (msg, ...r) { return o.call(this, translate(msg) || msg, ...r); }; });
   }
+  // смена языка на лету: каждый узел переводится заново из исходного русского текста, без перезагрузки и прыжков
+  function relang(next) {
+    if (!LANGS.includes(next) || next === LANG) return;
+    LANG = next; document.documentElement.lang = LANG;
+    const w = document.createTreeWalker(document.body, 5, null);
+    let x;
+    while ((x = w.nextNode())) {
+      try {
+        if (x.nodeType === 3) {
+          if (skip(x.parentElement)) continue;
+          const from = done.get(x) === x.nodeValue && src.has(x) ? src.get(x) : x.nodeValue;
+          if (LANG === "ru") { if (from !== x.nodeValue) x.nodeValue = from; done.set(x, from); }
+          else { done.delete(x); if (from !== x.nodeValue) x.nodeValue = from; setText(x, from); }
+        } else {
+          if (skipA(x)) continue;
+          AT.forEach((a) => {
+            if (!x.hasAttribute(a)) return;
+            const v = x.getAttribute(a), d = done2.get(x), s0 = src2.get(x);
+            const from = d && d[a] === v && s0 && s0[a] != null ? s0[a] : v;
+            if (LANG === "ru") { if (from !== v) x.setAttribute(a, from); const dd = d || {}; dd[a] = from; done2.set(x, dd); }
+            else setAttr(x, a, from);
+          });
+        }
+      } catch (e) {}
+    }
+    if (titleSrc) document.title = LANG === "ru" ? titleSrc : translate(titleSrc) || titleSrc;
+  }
   // переводит строку из кода (для текстов вне страницы: подсказки, сообщения Telegram)
   const t = (s) => translate(s) || s;
-  window.NOMI_I18N = { LANG, pref, auto, t, start, miss, LANGS, setLang(l) { try { localStorage.setItem("nomi-lang", l); } catch (e) {} } };
+  window.NOMI_I18N = {
+    get LANG() { return LANG; }, get pref() { return pref; }, auto, t, start, miss, LANGS, relang,
+    setLang(l) { pref = l; try { localStorage.setItem("nomi-lang", l); } catch (e) {} },
+  };
 })();

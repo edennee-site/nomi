@@ -7,8 +7,8 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
-  const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {} };
-  const LANG = I18N.LANG, tr = (x) => I18N.t(x);
+  const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
+  const tr = (x) => I18N.t(x);
   // ошибки на устройстве пользователя: снимаем заставку, чтобы не было белого экрана, и отправляем отчёт на сервер (видно в логах)
   let errN = 0;
   function reportErr(e, where) {
@@ -1813,7 +1813,7 @@
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
-      pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: LANG,
+      pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
       stage: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;
     lastSync = body;
@@ -1861,7 +1861,7 @@
     b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
     const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.innerHTML = buyLbl(); } };
     try {
-      const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: LANG }) });
+      const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: I18N.LANG }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.link || !tg.openInvoice) throw 0;
       tg.openInvoice(j.link, async (st) => {
@@ -1995,7 +1995,7 @@
     let r, j;
     try {
       if (API) {
-        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: LANG }), signal: ctrl.signal });
+        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: I18N.LANG }), signal: ctrl.signal });
       } else {
         const body = {
           contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
@@ -2119,7 +2119,7 @@
       if (S.my.length) html += `<div class="subh">Мои блюда</div>` + S.my.slice(0, 8).map(foodRow).join("");
       html += `<div class="subh">Популярное</div>` + window.FOODS.slice(0, 16).map(foodRow).join("");
     } else {
-      const nm = (f) => (LANG === "ru" ? normS(f.n) : normS(tr(f.n)));
+      const nm = (f) => (I18N.LANG === "ru" ? normS(f.n) : normS(tr(f.n)));
       const res = allFoods().filter((f) => nm(f).includes(q) || normS(f.n).includes(q) || (f.t || []).some((t) => normS(t).includes(q)));
       res.sort((a, b) => { const ia = nm(a).indexOf(q), ib = nm(b).indexOf(q); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
       html = res.length ? res.slice(0, 40).map(foodRow).join("") : `<div class="empty"><div class="em">${icon("search")}</div><b>Ничего не нашлось</b><p>Добавь продукт вручную, он сохранится в «Мои продукты».</p><button class="btn sm" id="to-man">Ввести вручную</button></div>`;
@@ -2453,7 +2453,7 @@
       <button class="home-card" id="pr-home"><img src="logo.png?v=3" alt="Nomi"><span class="hc-t"><b>На рабочий стол</b><span>Nomi в одно касание</span></span><span class="hc-btn">${icon("plus")}</span></button>
       <div class="list">
         ${S.settings.dev ? `<button class="prow" id="pr-key"><span class="pi">${icon("key")}</span><span class="pl"><b>Ключ для разработки</b><span>${S.settings.key ? "Добавлен" : "Не задан"}</span></span><span class="pv">${icon("right")}</span></button>` : ""}
-        <button class="prow" id="pr-lang"><span class="pi">${icon("globe")}</span><span class="pl"><b>Язык</b></span><span class="pv"><span data-notr>${LANG_NAMES[LANG]}</span>${icon("right")}</span></button>
+        <button class="prow" id="pr-lang"><span class="pi">${icon("globe")}</span><span class="pl"><b>Язык</b></span><span class="pv"><span data-notr>${LANG_NAMES[I18N.LANG]}</span>${icon("right")}</span></button>
         <button class="prow" id="d-redo"><span class="pi">${icon("refresh")}</span><span class="pl"><b>Пройти анкету заново</b><span>Пересчитать норму с нуля</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
@@ -2512,9 +2512,10 @@
     openSheet("Язык", `<div class="list">${opt("auto", "Как в Telegram", `<span data-notr>${LANG_NAMES[I18N.auto()]}</span>`).replace('<b data-notr>Как в Telegram</b>', "<b>Как в Telegram</b>")}${["ru", "en", "kk", "uz"].map((l) => opt(l, LANG_NAMES[l])).join("")}</div>`);
     $$("#sh-body [data-lang]").forEach((b) => (b.onclick = () => {
       const v = b.dataset.lang; if (v === cur) { closeSheet(); return; }
-      haptic("sel"); I18N.setLang(v); S.settings.lang = v; save(); cloudPush();
-      closeSheet();
-      setTimeout(() => { window.scrollTo(0, 0); try { location.reload(); } catch (e) { location.href = location.href; } }, 250);
+      haptic("sel"); I18N.setLang(v); S.settings.lang = v; save();
+      // переводим всё, что уже на экране, и закрываем окно: без перезагрузки, прокрутка остаётся на месте
+      I18N.relang(v === "auto" ? I18N.auto() : v);
+      closeSheet(); renderProfile(); lastSync = ""; serverSync();
     }));
   }
   function nameSheet() {
