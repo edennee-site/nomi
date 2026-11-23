@@ -1733,12 +1733,12 @@
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание
   const premOut = () => !!(PREM && !PREM.premium && PREM.left <= 0);
   function shotHTML() {
-    const top = premOut()
-      ? `<div class="hshot g-cal"><span class="hs-ic">${icon("cam")}</span><b>Фото на сегодня закончились</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${PREM.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span><div class="hs-acts"><button class="btn white" id="h-plus">Подключить платный доступ</button></div></div>`
-      : `<div class="hshot g-cal"><span class="hs-ic">${icon("cam")}</span><b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
-    if (!PREM) return top;
-    const paid = PREM.premium;
-    return top + `<button class="ai-note" id="h-ai"><span class="ai-dot ${paid ? "on" : ""}"></span><span class="ai-t">${paid ? "Платный доступ к Gemini" : "Бесплатный доступ к Gemini"}</span><span class="ai-v">${PREM.owner ? "" : `${PREM.left} из ${PREM.limit} фото`}${icon("right")}</span></button>`;
+    const out = premOut(), P = PREM;
+    // справа сверху: через какой доступ к Gemini сейчас идёт распознавание и сколько фото осталось
+    const chip = P ? `<button class="hs-chip" id="h-ai" aria-label="Доступ к Gemini"><span class="ai-dot ${P.premium ? "on" : ""}"></span>Gemini${P.owner ? "" : ` · ${P.left} из ${P.limit}`}</button>` : "";
+    const top = `<div class="hs-top"><span class="hs-ic">${icon("cam")}</span>${chip}</div>`;
+    if (out) return `<div class="hshot g-cal">${top}<b>Фото на сегодня закончились</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Платный доступ · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`;
+    return `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
   }
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();

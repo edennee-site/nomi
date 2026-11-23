@@ -1394,12 +1394,10 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 /* звезда Telegram (XTR) рядом с ценой */
 svg.xtr { width: 16px !important; height: 16px !important; color: #ffb21e; flex: none; position: relative; top: -1px; margin: 0 1px 0 -2px; }
 .btn svg.xtr { margin: 0 -3px 0 -4px; }
-/* плашка: через какой доступ к Gemini идёт распознавание */
-.ai-note { width: 100%; margin-top: 8px; background: var(--card); border-radius: var(--r-lg); padding: 13px 16px; display: flex; align-items: center; gap: 10px; text-align: left; font-size: 14px; transition: transform .3s var(--spring); }
-.ai-note:active { transform: scale(.98); }
-.ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #f5a524; flex: none; }
-.ai-dot.on { background: #2fb36b; }
-.ai-t { flex: 1; font-weight: 500; }
-.ai-v { color: var(--g60); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.ai-v svg { width: 15px; height: 15px; }
+/* статус доступа к Gemini в карточке съёмки */
+.hs-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.hs-chip { height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 7px; transition: transform .3s var(--spring), background .2s; }
+.hs-chip:active { transform: scale(.95); background: rgba(255,255,255,.3); }
+.ai-dot { width: 7px; height: 7px; border-radius: 50%; background: #ffc24a; flex: none; box-shadow: 0 0 0 3px rgba(255,194,74,.25); }
+.ai-dot.on { background: #4fe08f; box-shadow: 0 0 0 3px rgba(79,224,143,.25); }
 .ai-cur { font-style: normal; font-size: 12px; font-weight: 500; color: var(--g60); background: var(--g10, rgba(127,127,127,.12)); border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
