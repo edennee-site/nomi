@@ -1,0 +1,121 @@
+// Тексты бота на четырёх языках. Русский: обращение на «ты», как в приложении;
+// казахский и узбекский: вежливое «сіз»/«siz», так принято в приложениях; узбекский латиницей.
+export const LANGS = ["ru", "en", "kk", "uz"];
+// язык пользователя: выбранный в приложении (приходит с синхронизацией) или язык Telegram
+export function langOf(code, saved) {
+  if (LANGS.includes(saved)) return saved;
+  const c = String(code || "").slice(0, 2).toLowerCase();
+  if (c === "kk" || c === "uz" || c === "en") return c;
+  if (["ru", "be", "uk", "ky", "tg", "tt", "ba", "hy", "az", "ka", "tk", "mn"].includes(c)) return "ru";
+  return c ? "en" : "ru";
+}
+const MON = {
+  ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"],
+  uz: ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"],
+};
+export function date(l, ms) {
+  const d = new Date(ms), n = d.getUTCDate(), m = d.getUTCMonth();
+  return l === "en" ? `${MON.en[m]} ${n}` : l === "uz" ? `${n}-${MON.uz[m]}` : `${n} ${MON[l][m]}`;
+}
+const fmt = (n, l) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, l === "en" ? "," : " ");
+const dec = (l, n) => { const s = String(Math.round(n * 10) / 10); return l === "en" ? s : s.replace(".", ","); };
+const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export const T = {
+  open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },
+  welcome: {
+    ru: (n) => `Добро пожаловать в Nomi Fit${n ? ", " + n : ""}!\n\nNomi помогает набрать массу или похудеть без сложных подсчётов. Фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи желаемый вес, чтобы получить норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`,
+    en: (n) => `Welcome to Nomi Fit${n ? ", " + n : ""}!\n\nNomi helps you gain weight or lose it without complicated counting. Take a photo of what you eat, and Nomi will count the calories, protein, fat and carbs. Set your target weight to get a daily norm and reach your goal step by step.\n\nOpen the app with the button below, setup takes a minute.`,
+    kk: (n) => `Nomi Fit-ке қош келдіңіз${n ? ", " + n : ""}!\n\nNomi күрделі есептеусіз салмақ қосуға немесе арықтауға көмектеседі. Жеген тамағыңызды суретке түсіріңіз, Nomi калорияны, ақуызды, майды және көмірсуды есептейді. Мақсатты салмақты көрсетсеңіз, күнделікті норма шығады және мақсатқа біртіндеп жетесіз.\n\nҚосымшаны төмендегі батырмамен ашыңыз, баптау бір минут алады.`,
+    uz: (n) => `Nomi Fit’ga xush kelibsiz${n ? ", " + n : ""}!\n\nNomi murakkab hisob-kitoblarsiz vazn to‘plash yoki ozishga yordam beradi. Yeydigan taomingizni suratga oling, Nomi kaloriya, oqsil, yog‘ va uglevodlarni hisoblaydi. Maqsad vazningizni kiriting: har kunlik me’yor chiqadi va maqsadga bosqichma-bosqich yetasiz.\n\nIlovani quyidagi tugma orqali oching, sozlash bir daqiqa oladi.`,
+  },
+  paysupport: {
+    ru: "Вопросы по оплате Nomi Plus: напиши сюда, что случилось, и мы ответим. Отменить подписку можно в Telegram: Настройки → Мои звёзды → Подписки.",
+    en: "Questions about Nomi Plus payments: describe what happened here and we will reply. You can cancel the subscription in Telegram: Settings → My Stars → Subscriptions.",
+    kk: "Nomi Plus төлемі бойынша сұрақтар: не болғанын осында жазыңыз, біз жауап береміз. Жазылымды Telegram-да тоқтатуға болады: Параметрлер → Менің жұлдыздарым → Жазылымдар.",
+    uz: "Nomi Plus to‘lovi bo‘yicha savollar: nima bo‘lganini shu yerga yozing, biz javob beramiz. Obunani Telegram’da bekor qilish mumkin: Sozlamalar → Mening yulduzlarim → Obunalar.",
+  },
+  stop: {
+    ru: "Напоминания отключены. Включить снова: /start.",
+    en: "Reminders are off. To turn them on again: /start.",
+    kk: "Еске салғыштар өшірілді. Қайта қосу: /start.",
+    uz: "Eslatmalar o‘chirildi. Qayta yoqish: /start.",
+  },
+  invoice: {
+    ru: (max) => `Распознавание фото Gemini без общей очереди бесплатного тарифа, до ${max} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`,
+    en: (max) => `Photo recognition by Gemini without the shared free-tier queue, up to ${max} photos a day. 30-day subscription, renews automatically, cancel any time.`,
+    kk: (max) => `Gemini фотоларды тегін тарифтің ортақ кезегінсіз таниды, күніне ${max} фотоға дейін. 30 күндік жазылым, өздігінен ұзартылады, кез келген уақытта тоқтатуға болады.`,
+    uz: (max) => `Gemini suratlarni bepul tarifning umumiy navbatisiz aniqlaydi, kuniga ${max} tagacha surat. 30 kunlik obuna, avtomatik uzaytiriladi, istalgan vaqtda bekor qilish mumkin.`,
+  },
+  invoiceLabel: { ru: "Nomi Plus на 30 дней", en: "Nomi Plus for 30 days", kk: "Nomi Plus, 30 күн", uz: "Nomi Plus, 30 kun" },
+  renewed: {
+    ru: (d) => `Nomi Plus продлён до ${d}.`,
+    en: (d) => `Nomi Plus renewed until ${d}.`,
+    kk: (d) => `Nomi Plus ұзартылды, мерзімі: ${d}.`,
+    uz: (d) => `Nomi Plus uzaytirildi, amal qilish muddati: ${d}.`,
+  },
+  activated: {
+    ru: (d, max) => `Nomi Plus подключён до ${d}.\n\nФото распознаются без общей очереди, до ${max} в день. Подписка продлевается сама, отменить можно в настройках Telegram, раздел «Звёзды».`,
+    en: (d, max) => `Nomi Plus is active until ${d}.\n\nPhotos are recognized without the shared queue, up to ${max} a day. The subscription renews automatically, you can cancel it in Telegram settings under “Stars”.`,
+    kk: (d, max) => `Nomi Plus қосылды, мерзімі: ${d}.\n\nФотолар ортақ кезексіз танылады, күніне ${max} дейін. Жазылым өздігінен ұзартылады, оны Telegram параметрлеріндегі «Жұлдыздар» бөлімінде тоқтатуға болады.`,
+    uz: (d, max) => `Nomi Plus ulandi, amal qilish muddati: ${d}.\n\nSuratlar umumiy navbatsiz aniqlanadi, kuniga ${max} tagacha. Obuna avtomatik uzaytiriladi, uni Telegram sozlamalaridagi «Yulduzlar» bo‘limida bekor qilish mumkin.`,
+  },
+  commands: {
+    ru: ["Открыть Nomi", "Отключить напоминания", "Помощь с оплатой"],
+    en: ["Open Nomi", "Turn off reminders", "Payment help"],
+    kk: ["Nomi ашу", "Еске салғыштарды өшіру", "Төлем бойынша көмек"],
+    uz: ["Nomi’ni ochish", "Eslatmalarni o‘chirish", "To‘lov bo‘yicha yordam"],
+  },
+  // язык названий блюд в ответе нейросети
+  prompt: { ru: "по-русски", en: "на английском языке", kk: "на казахском языке", uz: "на узбекском языке латиницей" },
+};
+
+// ---------- напоминания ----------
+export const R = {
+  streak: {
+    ru: (n) => `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь. Добавь хотя бы один приём пищи, это займёт полминуты.`,
+    en: (n) => `Your ${n}-day streak ends at midnight. Add at least one meal, it takes half a minute.`,
+    kk: (n) => `${n} күндік серия түн ортасында үзіледі. Кемінде бір тамақты қосыңыз, бұл жарты минут алады.`,
+    uz: (n) => `${n} kunlik seriya yarim tunda uziladi. Kamida bitta ovqatni qo‘shing, bu yarim daqiqa oladi.`,
+  },
+  prot: {
+    ru: (left, f) => `До нормы белка сегодня ${left} г.${f ? ` Из того, что ты обычно ешь, подойдёт ${f.n.toLowerCase()}${f.g ? `: ${f.g} г дают ${f.p} г белка` : ""}.` : ""}`,
+    en: (left, f) => `You are ${left} g short of today's protein norm.${f ? ` From what you usually eat, ${f.n.toLowerCase()} would work${f.g ? `: ${f.g} g gives ${f.p} g of protein` : ""}.` : ""}`,
+    kk: (left, f) => `Бүгінгі ақуыз нормасына дейін ${left} г қалды.${f ? ` Әдетте жейтініңізден ${f.n.toLowerCase()} жарайды${f.g ? `: ${f.g} г ішінде ${f.p} г ақуыз бар` : ""}.` : ""}`,
+    uz: (left, f) => `Bugungi oqsil me’yorigacha ${left} g qoldi.${f ? ` Odatda yeydiganlaringizdan ${f.n.toLowerCase()} mos keladi${f.g ? `: ${f.g} g da ${f.p} g oqsil bor` : ""}.` : ""}`,
+  },
+  gain: {
+    ru: (k) => `До нормы ещё ${fmt(k)} ккал. Для набора массы важно добирать калории каждый день, иначе вес стоит на месте.`,
+    en: (k) => `${fmt(k, "en")} kcal left to your norm. To gain weight, reach your calories every day, otherwise the weight stays where it is.`,
+    kk: (k) => `Нормаға дейін тағы ${fmt(k)} ккал қалды. Салмақ қосу үшін калорияны күн сайын толтыру маңызды, әйтпесе салмақ бір орнында тұрады.`,
+    uz: (k) => `Me’yorgacha yana ${fmt(k)} kkal qoldi. Vazn to‘plash uchun kaloriyani har kuni to‘ldirish muhim, aks holda vazn joyida qoladi.`,
+  },
+  weigh: {
+    ru: "Пора взвеситься: утром натощак, после туалета. Так прогресс к цели будет точным.",
+    en: "Time to weigh yourself: in the morning on an empty stomach, after the toilet. This keeps your progress accurate.",
+    kk: "Салмақ өлшейтін уақыт: таңертең аш қарынға, дәретханадан кейін. Сонда мақсатқа қарай прогресс дәл болады.",
+    uz: "Vazn o‘lchash vaqti: ertalab och qoringa, hojatxonadan keyin. Shunda maqsad sari natija aniq bo‘ladi.",
+  },
+  back: {
+    ru: "Три дня без записей. Ничего страшного, просто начни с сегодняшнего ужина. За возвращение есть отдельное достижение.",
+    en: "Three days without entries. That's fine, just start with today's dinner. There is a separate achievement for coming back.",
+    kk: "Үш күн бойы жазба жоқ. Ештеңе етпейді, бүгінгі кешкі астан бастаңыз. Қайта оралғаныңыз үшін жеке жетістік бар.",
+    uz: "Uch kundan beri yozuv yo‘q. Hech qisi yo‘q, bugungi kechki ovqatdan boshlang. Qaytganingiz uchun alohida yutuq bor.",
+  },
+  week(l, w, pc, st) {
+    const W = {
+      ru: [`Итоги недели\n\nДней с записями: ${w.days} из 7\nВ норме калорий: ${w.inNorm}\nВ среднем ${fmt(w.avgK)} ккал и ${fmt(w.avgP)} г белка в день`, "Темп", "по плану", (x) => `впереди плана на ${x} кг`, (x) => `отставание от плана ${x} кг`, (x) => `вес за неделю ${x} кг`, (x, d) => `Текущий этап цели: ${x} кг к ${d}.`, ["Сильная неделя. Так и держать.", "Неплохо. На следующей неделе добавь ещё пару дней в норме.", "Результат даёт регулярность: попробуй держать норму хотя бы 4 дня из 7."]],
+      en: [`Week summary\n\nDays with entries: ${w.days} of 7\nWithin the calorie norm: ${w.inNorm}\nOn average ${fmt(w.avgK, "en")} kcal and ${fmt(w.avgP, "en")} g of protein a day`, "Pace", "on plan", (x) => `ahead of plan by ${x} kg`, (x) => `behind plan by ${x} kg`, (x) => `weight this week ${x} kg`, (x, d) => `Current goal stage: ${x} kg by ${d}.`, ["Strong week. Keep it up.", "Not bad. Next week add a couple more days within the norm.", "Consistency brings results: try to stay within the norm at least 4 days out of 7."]],
+      kk: [`Апта қорытындысы\n\nЖазбасы бар күндер: ${w.days} / 7\nКалория нормасында: ${w.inNorm}\nОрта есеппен күніне ${fmt(w.avgK)} ккал және ${fmt(w.avgP)} г ақуыз`, "Қарқын", "жоспар бойынша", (x) => `жоспардан ${x} кг алда`, (x) => `жоспардан ${x} кг артта`, (x) => `аптадағы салмақ ${x} кг`, (x, d) => `Мақсаттың ағымдағы кезеңі: ${x} кг, мерзімі: ${d}.`, ["Күшті апта. Осылай жалғастырыңыз.", "Жаман емес. Келесі аптада нормада тағы бірнеше күн қосыңыз.", "Нәтижені тұрақтылық береді: 7 күннің кемінде 4 күнінде нормада болуға тырысыңыз."]],
+      uz: [`Hafta yakuni\n\nYozuvli kunlar: ${w.days} / 7\nKaloriya me’yorida: ${w.inNorm}\nO‘rtacha kuniga ${fmt(w.avgK)} kkal va ${fmt(w.avgP)} g oqsil`, "Sur’at", "reja bo‘yicha", (x) => `rejadan ${x} kg oldinda`, (x) => `rejadan ${x} kg orqada`, (x) => `haftalik vazn ${x} kg`, (x, d) => `Maqsadning joriy bosqichi: ${x} kg, muddati: ${d}.`, ["Kuchli hafta. Shunday davom eting.", "Yomon emas. Keyingi haftada me’yorda yana bir necha kun qo‘shing.", "Natijani muntazamlik beradi: 7 kundan kamida 4 kunida me’yorda bo‘lishga harakat qiling."]],
+    }[l];
+    let t = W[0];
+    if (pc && !pc.brk) t += `\n\n${W[1]}: ${Math.abs(pc.diff) <= 0.5 ? W[2] : pc.diff > 0 ? W[3](dec(l, pc.diff)) : W[4](dec(l, -pc.diff))}${pc.pw != null ? `, ${W[5]((pc.pw > 0 ? "+" : pc.pw < 0 ? "−" : "") + dec(l, Math.abs(pc.pw)))}` : ""}.`;
+    if (st) t += `\n\n${W[6](dec(l, st.to), date(l, st.d))}`;
+    return t + `\n\n${w.inNorm >= 5 ? W[7][0] : w.inNorm >= 3 ? W[7][1] : W[7][2]}`;
+  },
+};
+export { cap };

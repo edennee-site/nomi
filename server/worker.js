@@ -8,8 +8,10 @@
 // Переменные (wrangler.toml [vars]): APP_URL, ALLOW_ORIGIN, DAILY_LIMIT, MODEL
 // База: D1, привязка DB (схема в schema.sql)
 
+import { T, R, LANGS, langOf, date as dateL, cap } from "./texts.js";
+
 const CATS = ["dish", "soup", "dough", "meat", "fish", "egg", "milk", "bread", "grain", "fruit", "veg", "nut", "sweet", "drink", "fast", "shaker"];
-const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
+const PROMPT = (hint, lang = "ru") => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши ${T.prompt[lang] || T.prompt.ru}, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
 const SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATS }, grams: { type: "NUMBER" }, kcal: { type: "NUMBER" }, protein: { type: "NUMBER" }, fat: { type: "NUMBER" }, carbs: { type: "NUMBER" } }, required: ["name", "grams", "kcal", "protein", "fat", "carbs"] } } }, required: ["items"] };
 
 const json = (env, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
@@ -81,10 +83,17 @@ async function me(req, env, user) {
   return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
-  const stars = +(env.PREMIUM_STARS || 100);
-  const r = await tg(env, "createInvoiceLink", { title: "Nomi Plus", description: `Распознавание фото Gemini без общей очереди бесплатного тарифа, до ${env.DAILY_LIMIT || 50} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`, payload: "premium_30d", currency: "XTR", prices: [{ label: "Nomi Plus на 30 дней", amount: stars }], subscription_period: 2592000 }).then((x) => x.json()).catch(() => ({}));
+  const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;
+  const body = await req.json().catch(() => ({})), l = langOf(user.language_code, body.lang);
+  const r = await tg(env, "createInvoiceLink", { title: "Nomi Plus", description: T.invoice[l](max), payload: "premium_30d", currency: "XTR", prices: [{ label: T.invoiceLabel[l], amount: stars }], subscription_period: 2592000 }).then((x) => x.json()).catch(() => ({}));
   if (!r.ok) { console.log("invoice fail", JSON.stringify(r).slice(0, 200)); return json(env, { error: "invoice" }, 502); }
   return json(env, { link: r.result });
+}
+// язык для сообщений бота: выбранный в приложении (из сводки) или язык Telegram
+async function userLang(env, uid, code) {
+  const r = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first().catch(() => null);
+  let saved = null; try { saved = r && JSON.parse(r.summary).lang; } catch (e) {}
+  return langOf(code, saved);
 }
 async function paid(env, m) {
   const sp = m.successful_payment, uid = m.from.id; await premTable(env);
@@ -92,20 +101,20 @@ async function paid(env, m) {
   const base = Math.max(Date.now(), cur && cur.until ? cur.until : 0);
   const until = sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5;
   await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, sp.telegram_payment_charge_id || "").run();
-  const d = new Date(until), dd = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
-  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? `Nomi Plus продлён до ${dd}.` : `Nomi Plus подключён до ${dd}.\n\nФото распознаются без общей очереди, до ${env.DAILY_LIMIT || 50} в день. Подписка продлевается сама, отменить можно в настройках Telegram, раздел «Звёзды».`, reply_markup: openBtn(env) });
+  const l = await userLang(env, uid, m.from.language_code), dd = dateL(l, until);
+  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
 }
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
-async function openrouter(env, hint, image) {
+async function openrouter(env, hint, image, lang) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
   const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
   const t0 = Date.now();
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: PROMPT(hint) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] }],
+    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(SCHEMA) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
@@ -123,14 +132,14 @@ async function recognize(req, env, user) {
   const used = (row ? row.n : 1) - 1;
   const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run(); // при ошибке фото не списывается
   if (used >= limit) { await refund(); return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429); }
-  const hint = String(body.hint || "").slice(0, 300);
+  const hint = String(body.hint || "").slice(0, 300), lang = langOf(user.language_code, body.lang);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
-  const or = prem.on ? await openrouter(env, hint, body.image) : { ok: false }; // платный путь только для Premium
+  const or = prem.on ? await openrouter(env, hint, body.image, lang) : { ok: false }; // платный путь только для Premium
   if (or.ok) {
     console.log("recognized", or.model, (or.data.items || []).length, "items");
     return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
   }
-  const payload = { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
+  const payload = { contents: [{ parts: [{ text: PROMPT(hint, lang) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   let r = await gemini(env, payload);
   if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
   if (!r.ok) { console.log("recognize failed", r.err); await refund(); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
@@ -145,6 +154,7 @@ async function recognize(req, env, user) {
 async function sync(req, env, user) {
   const s = await req.json().catch(() => null);
   if (!s || typeof s.tz !== "number") return json(env, { error: "bad" }, 400);
+  s.lang = langOf(user.language_code, s.lang);
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now()).run();
@@ -162,55 +172,44 @@ async function bot(req, env) {
   const m = u.message;
   if (m && m.successful_payment) { await paid(env, m); return new Response("ok"); }
   if (!m || !m.text) return new Response("ok");
-  const id = m.from.id;
+  const id = m.from.id, l = await userLang(env, id, m.from.language_code);
   if (m.text.startsWith("/start")) {
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted) VALUES (?, ?, 300, '{}', ?, 0) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
-    const caption = `Добро пожаловать в Nomi Fit${name ? ", " + name : ""}!\n\nNomi помогает набрать массу или похудеть без сложных подсчётов. Фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи желаемый вес, чтобы получить норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`;
-    const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, "Открыть Nomi") });
-    if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env) }); // если картинка не загрузилась
+    const caption = T.welcome[l](name);
+    const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, T.open[l]) });
+    if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env, T.open[l]) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/paysupport")) {
-    await tg(env, "sendMessage", { chat_id: id, text: "Вопросы по оплате Nomi Plus: напиши сюда, что случилось, и мы ответим. Отменить подписку можно в Telegram: Настройки → Мои звёзды → Подписки." });
+    await tg(env, "sendMessage", { chat_id: id, text: T.paysupport[l] });
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
-    await tg(env, "sendMessage", { chat_id: id, text: "Напоминания отключены. Включить снова: /start." });
+    await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
   }
   return new Response("ok");
 }
 
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
-function pick(s, L, name) {
-  const today = s.day === L.day, logged = today && s.logged, hi = name ? name + ", " : "";
-  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1), P = (t) => cap(hi + t);
+function pick(s, L) {
+  const l = LANGS.includes(s.lang) ? s.lang : "ru";
+  const today = s.day === L.day, logged = today && s.logged;
   const RH = s.rh >= 19 && s.rh <= 22 ? s.rh : 21;
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
   // воскресенье 20:00: итоги недели
-  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) {
-    const w = s.week, st = s.stage;
-    let t = `Итоги недели\n\nДней с записями: ${w.days} из 7\nВ норме калорий: ${w.inNorm}\nВ среднем ${fmt(w.avgK)} ккал и ${fmt(w.avgP)} г белка в день`;
-    const pc = s.pace;
-    if (pc && !pc.brk) t += `\n\nТемп: ${Math.abs(pc.diff) <= 0.5 ? "по плану" : pc.diff > 0 ? `впереди плана на ${dec(pc.diff)} кг` : `отставание от плана ${dec(-pc.diff)} кг`}${pc.pw != null ? `, вес за неделю ${pc.pw > 0 ? "+" : pc.pw < 0 ? "−" : ""}${dec(Math.abs(pc.pw))} кг` : ""}.`;
-    if (st) t += `\n\nТекущий этап цели: ${String(st.to).replace(".", ",")} кг к ${new Date(st.d).getDate()} ${MON[new Date(st.d).getMonth()]}.`;
-    t += `\n\n${w.inNorm >= 5 ? "Сильная неделя. Так и держать." : w.inNorm >= 3 ? "Неплохо. На следующей неделе добавь ещё пару дней в норме." : "Результат даёт регулярность: попробуй держать норму хотя бы 4 дня из 7."}`;
-    return t;
-  }
+  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) return R.week(l, s.week, s.pace, s.stage);
   // 21:00: серия под угрозой
-  if (L.h === RH && !logged && s.streak > 0) return P(`серия ${s.streak} ${plural(s.streak, "день", "дня", "дней")} сгорит в полночь. Добавь хотя бы один приём пищи, это займёт полминуты.`);
-  // 21:00: белок не добран
-  // белок: не чаще раза в неделю, чтобы не надоедать
+  if (L.h === RH && !logged && s.streak > 0) return R.streak[l](s.streak);
+  // 21:00: белок не добран, не чаще раза в неделю, чтобы не надоедать
   if (L.h === RH && logged && s.np && s.p < s.np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 7)) {
     s._kind = "prot";
-    const left = Math.round(s.np - s.p);
-    const tip = s.pf ? ` Из того, что ты обычно ешь, подойдёт ${s.pf.n.toLowerCase()}${s.pf.g ? `: ${s.pf.g} г дают ${s.pf.p} г белка` : ""}.` : "";
-    return P(`до нормы белка сегодня ${left} г.${tip}`);
+    return R.prot[l](Math.round(s.np - s.p), s.pf);
   }
   // 20:00: набор массы, калории сильно не добраны
-  if (L.h === RH - 1 && logged && s.goal === "gain" && s.nk && s.k < s.nk * 0.65) return P(`до нормы ещё ${fmt(s.nk - s.k)} ккал. Для набора массы важно добирать калории каждый день, иначе вес стоит на месте.`);
+  if (L.h === RH - 1 && logged && s.goal === "gain" && s.nk && s.k < s.nk * 0.65) return R.gain[l](s.nk - s.k);
   // понедельник 9:00: взвешивание
-  if (L.dow === 1 && L.h === 9 && s.plan && (!s.lastWeigh || (Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5 >= 6)) return P(`пора взвеситься: утром натощак, после туалета. Так прогресс к цели будет точным.`);
+  if (L.dow === 1 && L.h === 9 && s.plan && (!s.lastWeigh || (Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5 >= 6)) return R.weigh[l];
   // 19:00: не заходил 3 дня, напоминаем один раз за перерыв
-  if (L.h === 19 && daysSince === 3) return P(`три дня без записей. Ничего страшного, просто начни с сегодняшнего ужина. За возвращение есть отдельное достижение.`);
+  if (L.h === 19 && daysSince === 3) return R.back[l];
   return null;
 }
 const dec = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
@@ -225,9 +224,9 @@ async function remind(env) {
     const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp] = String(r.sent || "").split("|");
     if (last === key) continue;
     s._lp = lp || null;
-    const text = pick(s, L, ""); // без обращения по имени: напоминание звучит спокойнее
+    const text = pick(s, L); // без обращения по имени: напоминание звучит спокойнее
     if (!text) continue;
-    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env) });
+    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env, T.open[LANGS.includes(s.lang) ? s.lang : "ru"]) });
     if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
     else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(key + "|" + (s._kind === "prot" ? L.day : lp || ""), r.uid).run();
   }
@@ -253,9 +252,20 @@ export default {
       const ork = env.OPENROUTER_KEY ? await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: "Bearer " + env.OPENROUTER_KEY } }).then((x) => x.json()).then((j) => ({ ok: true, limit: j.data && j.data.limit, usage: j.data && j.data.usage })).catch((e) => ({ ok: false, err: String(e).slice(0, 80) })) : { ok: false, err: "no key" };
       return new Response(JSON.stringify({ openrouter: ork, model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
+    // текущее описание бота (публичная информация, видна в профиле бота)
+    if (url.pathname === "/botinfo") {
+      const out = {};
+      for (const l of ["", ...LANGS]) { const d = await tg(env, "getMyDescription", l ? { language_code: l } : {}).then((r) => r.json()).catch(() => ({})); const sd = await tg(env, "getMyShortDescription", l ? { language_code: l } : {}).then((r) => r.json()).catch(() => ({})); out[l || "default"] = { description: (d.result || {}).description, short: (sd.result || {}).short_description }; }
+      return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
     if (url.pathname === "/setup") {
       const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "pre_checkout_query"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
-      await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Открыть Nomi" }, { command: "stop", description: "Отключить напоминания" }, { command: "paysupport", description: "Помощь с оплатой" }] }).catch(() => {});
+      // команды и описание бота на каждом языке; для остальных языков Telegram покажет английский вариант
+      for (const l of [...LANGS, ""]) {
+        const k = l || "en", c = T.commands[k], lc = l ? { language_code: l } : {};
+        await tg(env, "setMyCommands", { commands: [{ command: "start", description: c[0] }, { command: "stop", description: c[1] }, { command: "paysupport", description: c[2] }], ...lc }).catch(() => {});
+        if (T.desc) { await tg(env, "setMyDescription", { description: T.desc[k], ...lc }).catch(() => {}); await tg(env, "setMyShortDescription", { short_description: T.short[k], ...lc }).catch(() => {}); }
+      }
       const info = await tg(env, "getWebhookInfo", {}).then((r) => r.json()).catch(() => ({}));
       const R = info.result || {};
       return new Response(JSON.stringify({ webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
