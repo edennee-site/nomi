@@ -1865,7 +1865,9 @@
         <textarea id="p-hint" rows="2" placeholder="${has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
         <span class="hb-note">${has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
       </div>
+      ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Free Plan · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Сменить</span></button>` : ""}
       <div id="p-res"></div>`;
+    if ($("#p-plan")) $("#p-plan").onclick = () => premiumSheet();
     const img = $("#pv img"); const loaded = () => $("#pv").classList.add("loaded"); if (img.complete) raf2(loaded); else img.onload = loaded;
     const ta = $("#p-hint");
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
@@ -1953,6 +1955,7 @@
     const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
     $("#pv-tx").textContent = phrases[0];
     const pt = setInterval(() => { if (pi >= phrases.length - 1) return; pi++; const tx = $("#pv-tx"); if (tx) tx.textContent = phrases[pi]; }, 3500);
+    { const pn = $("#p-plan"); if (pn) pn.remove(); }
     $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Распознаю</button>`);
     try {
       const items = await recognize(add.photo, add.hint);
