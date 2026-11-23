@@ -1367,3 +1367,4 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 @media (max-width: 374px) { .tc-l { font-size: 14px !important; } }
 @media (max-width: 374px) { .tsec .seg button { font-size: 12.5px; } }
 #s-onboard { padding-top: 0; padding-bottom: 0; }
+.seg button { flex: 1 1 0; min-width: 0; padding: 0 4px; }

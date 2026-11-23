@@ -60,7 +60,12 @@
   const ficHTML = (e, cls = "") => (e.img ? `<span class="fic ${cls}"><img src="${e.img}" alt=""></span>` : "");
 
   // ---------- state ----------
-  const KEY = "porsiya.v1";
+  // демо: отдельное хранилище, без облака и сервера, настоящие данные не трогаются
+  // ссылки: ?demo, ?demo=train в браузере или t.me/бот?startapp=demo, startapp=demo_train в Telegram
+  const START = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+  const DEMO = /^demo/.test(START) || /[?&]demo/.test(location.search) || (() => { try { return sessionStorage.getItem("nomi-demo") === "1"; } catch (e) { return false; } })();
+  try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
+  const KEY = DEMO ? "porsiya.demo" : "porsiya.v1";
   const defaults = () => ({
     v: 2, onboarded: false,
     profile: { name: "", avatar: "", sex: "m", age: 26, height: 175, weight: 72, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 0, manual: { on: false, k: 0, p: 0, f: 0, c: 0 } },
@@ -90,7 +95,7 @@
   function pruneThumbs() { const keys = Object.keys(S.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 7))) S.days[k].forEach((e) => delete e.img); }
 
   // Telegram CloudStorage: резервная копия без фото
-  const CS = inTg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
+  const CS = !DEMO && inTg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
   function cloudPush() {
     if (!CS) return;
     try {
@@ -1729,7 +1734,7 @@
     return clamp(Math.round(hs[Math.floor(hs.length / 2)] + 1), 19, 22);
   }
   function serverSync() {
-    if (!API || !inTg || !tg.initData || !S.onboarded) return;
+    if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: nm.k, np: nm.p, streak: st.n, best: st.best,
       goal: S.profile.goal, plan: S.plan ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(),
@@ -2428,7 +2433,7 @@
     });
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause
-  const dsc = (location.search.match(/[?&]demo=(\w+)/) || [])[1];
+  const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
   const SCN = {
     adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, plan: { type: "lose", target: 78, pace: 1 } },
     gain: { p: { sex: "m", age: 24, height: 180, goal: "gain", train: { n: 4, min: 60, type: "strength" }, steps: 5000 }, w0: 66, w1: 68.2, plan: { type: "gain", target: 74, pace: 1 } },
@@ -2459,9 +2464,12 @@
       localStorage.setItem(KEY, JSON.stringify(d));
       history.replaceState(null, "", location.pathname);
     } catch (e) { console.error(e); }
-  } else if (/[?&]demo/.test(location.search)) {
+  } else if (/[?&]demo/.test(location.search) || /^demo/.test(START)) {
     try {
-      const d = defaults(); d.onboarded = true; d.profile.name = "Эдем"; d.profile.steps = 7000;
+      const d = defaults(), u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; d.onboarded = true; d.profile.name = (u && u.first_name) || "Эдем"; d.profile.steps = 7000;
+      const sd0 = dkey(addDays(new Date(), -40));
+      Object.assign(d.profile, { goal: "gain", weight: 72, train: { n: 3, min: 60, type: "strength", days: [0, 2, 4], since: sd0 } });
+      d.plan = { type: "gain", start: 70.6, startDate: sd0, target: 76, pace: 1 };
       d.my = [{ n: "Домашний суп мамы", g: 350, k: 52, p: 3.1, f: 2.2, c: 5, t: [] }, { n: "Сырники", g: 150, k: 220, p: 14, f: 9, c: 20, t: [] }];
       const now = new Date(), pick = (n) => window.FOODS.find((f) => f.n === n);
       const mk = (n, g, h, m, off) => { const f = pick(n); if (!f) return null; const v = scaleFood(f, g), t = addDays(now, -off); t.setHours(h, 10, 0, 0); return { id: uid(), n: f.n, cat: catOf(f.n, f.cat), g, k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c), meal: m, t: +t }; };
@@ -2476,7 +2484,7 @@
         if (o % 6 === 2) arr.push(mk("Шоколад", 50, 21, "snack", o));
         const ok = arr.filter(Boolean);
         if (ok.length) d.days[k] = ok;
-        if (o % 3 === 0) d.weights[k] = r1(72.6 - (40 - o) * 0.02 + ((o * 7) % 5) * 0.08);
+        if (o % 3 === 0) d.weights[k] = r1(70.6 + (40 - o) * 0.036 + (((o * 7) % 5) - 2) * 0.08);
       }
       localStorage.setItem(KEY, JSON.stringify(d));
       history.replaceState(null, "", location.pathname);
