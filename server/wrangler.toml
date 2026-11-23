@@ -10,7 +10,6 @@ DAILY_LIMIT = "50"
 FREE_LIMIT = "5"
 PREMIUM_STARS = "100"
 OWNER_IDS = "7522707503"
-PREVIEW_IDS = "130085913"
 MODEL = "gemini-flash-lite-latest"
 
 [[d1_databases]]

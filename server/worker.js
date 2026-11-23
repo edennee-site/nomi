@@ -249,7 +249,9 @@ export default {
     if (url.pathname === "/health") {
       const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] });
       const msg = r.ok ? "ok" : r.err;
-      return new Response(JSON.stringify({ model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      // OpenRouter: только наличие ключа, лимит и расход (сам ключ в ответ не попадает)
+      const ork = env.OPENROUTER_KEY ? await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: "Bearer " + env.OPENROUTER_KEY } }).then((x) => x.json()).then((j) => ({ ok: true, limit: j.data && j.data.limit, usage: j.data && j.data.usage })).catch((e) => ({ ok: false, err: String(e).slice(0, 80) })) : { ok: false, err: "no key" };
+      return new Response(JSON.stringify({ openrouter: ork, model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/setup") {
       const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "pre_checkout_query"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
