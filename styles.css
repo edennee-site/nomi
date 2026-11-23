@@ -472,7 +472,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .nrow .ns { font-size: 12.5px; color: var(--g60); display: block; margin-top: 1px; }
 .nrow .seg { box-shadow: none; background: var(--card-2); width: 196px; }
 .nrow .seg button { height: 36px; font-size: 13.5px; }
-.ob-foot { display: flex; gap: 10px; position: sticky; bottom: 0; z-index: 5; background: var(--bg); margin: 0 -16px; padding: 14px 16px calc(14px + var(--safe-b)); }
+.ob-foot { display: flex; gap: 10px; position: sticky; bottom: 0; z-index: 5; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent) 0, color-mix(in srgb, var(--bg) 85%, transparent) 22px, var(--bg) 40px); margin: -20px -16px 0; padding: 34px 16px calc(14px + var(--safe-b)); pointer-events: none; }
 .ob-foot .back { width: 54px; height: 54px; border-radius: 50%; background: var(--card); flex: none; display: grid; place-items: center; box-shadow: var(--shadow); }
 .ob-foot .back svg { width: 18px; height: 18px; }
 
@@ -1341,3 +1341,4 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
   .nrow .seg { width: 160px; }
   .nrow .seg button { font-size: 13px; }
 }
+.ob-foot > * { pointer-events: auto; }

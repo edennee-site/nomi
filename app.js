@@ -646,6 +646,8 @@
   function bindSteppers(root, obj, limits, onChange) {
     $$("[data-step]", root).forEach((st) => {
       const f = st.dataset.step, inc = parseFloat(st.dataset.inc) || 1;
+      if (!(f in limits) || st._sb) return; // поле привязывает свой обработчик (например, тренировки), второй не нужен
+      st._sb = 1;
       const L = () => limits[f] || [0, 99999];
       const out = $("[data-v]", st);
       const show = () => { out.textContent = STEP_FMT[f] ? STEP_FMT[f](obj[f]) : dec(obj[f]); };
