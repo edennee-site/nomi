@@ -319,3 +319,5 @@ Nomi Fit · версия {n}.{n}	Nomi Fit · version {n}.{n}	Nomi Fit · нұс�
 Блюдо удалено	Dish deleted	Тағам жойылды	Taom o‘chirildi
 Как в Telegram	Same as Telegram	Telegram-дағыдай	Telegram’dagidek
 В демо оплата недоступна	Payment is not available in the demo	Демода төлем қолжетімсіз	Demoda to‘lov mavjud emas
+Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом.	Couldn't confirm your Telegram sign-in. Close Nomi and open it again from the bot chat.	Telegram арқылы кіруді растау мүмкін болмады. Nomi-ді жауып, бот чатынан қайта ашыңыз.	Telegram orqali kirishni tasdiqlab bo‘lmadi. Nomi’ni yoping va bot chatidan qayta oching.
+Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.	Photo recognition works in Telegram. Open Nomi via the @nomifit_bot bot.	Фото тану Telegram-да жұмыс істейді. Nomi-ді @nomifit_bot боты арқылы ашыңыз.	Suratni aniqlash Telegram’da ishlaydi. Nomi’ni @nomifit_bot boti orqali oching.

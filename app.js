@@ -2018,7 +2018,7 @@
     if (!r.ok) {
       if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Free Plan даёт ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
       if (r.status === 429) throw new Error(API && j.error === "daily_limit" ? "Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную." : "Сейчас слишком много запросов. Попробуй через минуту.");
-      if (API && r.status === 401) throw new Error("Сессия устарела. Закрой Nomi и открой снова из чата с ботом.");
+      if (API && r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже.");
     }
     if (API && PREM && j.left != null) { PREM.left = j.left; PREM.limit = j.limit; premRefresh(); }
