@@ -78,7 +78,7 @@ async function bot(req, env) {
   if (m.text.startsWith("/start")) {
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted) VALUES (?, ?, 300, '{}', ?, 0) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
-    const caption = `Добро пожаловать в Nomi Fit${name ? ", " + name : ""}!\n\nNomi помогает следить за питанием и спокойно идти к нужному весу.\n\nВсё просто: фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи, к какому весу хочешь прийти, чтобы узнать норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`;
+    const caption = `Добро пожаловать в Nomi Fit${name ? ", " + name : ""}!\n\nNomi помогает набрать массу или похудеть без сложных подсчётов. Фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи желаемый вес, чтобы получить норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`;
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, "Открыть Nomi") });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/stop")) {
