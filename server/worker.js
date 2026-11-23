@@ -167,14 +167,19 @@ async function recognize(req, env, user) {
   return json(env, { items: data.items || [], left: Math.max(0, limit - used - 1), limit, premium: prem.on });
 }
 
+// дата первого появления пользователя (колонка добавляется один раз, у старых записей пусто)
+let createdReady = false;
+async function ensureCreated(env) { if (createdReady) return; try { await env.DB.prepare("ALTER TABLE users ADD COLUMN created INTEGER").run(); } catch (e) {} createdReady = true; }
+
 // ---------- сводка дня ----------
 async function sync(req, env, user) {
   const s = await req.json().catch(() => null);
   if (!s || typeof s.tz !== "number") return json(env, { error: "bad" }, 400);
   s.lang = langOf(user.language_code, s.lang);
-  await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated) VALUES (?, ?, ?, ?, ?)
+  await ensureCreated(env);
+  await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
-    .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now()).run();
+    .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
   return json(env, { ok: true });
 }
 
@@ -191,11 +196,14 @@ async function bot(req, env) {
   if (!m || !m.text) return new Response("ok");
   const id = m.from.id, l = await userLang(env, id, m.from.language_code);
   if (m.text.startsWith("/start")) {
-    await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted) VALUES (?, ?, 300, '{}', ?, 0) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now()).run();
+    await ensureCreated(env);
+    await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, '{}', ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now(), Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
     const caption = T.welcome[l](name);
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, T.open[l]) });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env, T.open[l]) }); // если картинка не загрузилась
+  } else if (m.text.startsWith("/stats") && admins(env).includes(String(id))) {
+    await tg(env, "sendMessage", { chat_id: id, text: await stats(env) });
   } else if (m.text.startsWith("/paysupport")) {
     await tg(env, "sendMessage", { chat_id: id, text: T.paysupport[l] });
   } else if (m.text.startsWith("/stop")) {
@@ -203,6 +211,33 @@ async function bot(req, env) {
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
   }
   return new Response("ok");
+}
+
+// ---------- статистика для владельца: команда /stats (только ADMIN_IDS) ----------
+const admins = (env) => String(env.ADMIN_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+async function stats(env) {
+  await ensureCreated(env); await premTable(env);
+  const now = Date.now(), d1 = now - 864e5, d7 = now - 7 * 864e5, day = new Date().toISOString().slice(0, 10);
+  const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
+  const [u, ph, pr, fb] = await Promise.all([
+    one("SELECT COUNT(*) AS all_, SUM(created > ?) AS n1, SUM(created > ?) AS n7, SUM(updated > ?) AS a1, SUM(updated > ?) AS a7, SUM(muted = 1) AS off FROM users", d1, d7, d1, d7),
+    one("SELECT COALESCE(SUM(n), 0) AS n, COUNT(*) AS who FROM usage WHERE day = ? AND n > 0", day),
+    one("SELECT COUNT(*) AS n FROM premium WHERE until > ?", now),
+    one("SELECT n FROM fallback WHERE day = ?", day),
+  ]);
+  const v = (x) => x || 0;
+  return [
+    "📊 Nomi Fit",
+    "",
+    `Всего пользователей: ${v(u.all_)}`,
+    `Новых за сутки: ${v(u.n1)}, за неделю: ${v(u.n7)}`,
+    `Заходили за сутки: ${v(u.a1)}, за неделю: ${v(u.a7)}`,
+    "",
+    `Фото сегодня (с 05:00): ${v(ph.n)}, у ${v(ph.who)} чел.`,
+    `Из них через платный запасной Gemini: ${v(fb.n)}`,
+    `Подписок Nomi Plus: ${v(pr.n)}`,
+    `Отключили напоминания или бота: ${v(u.off)}`,
+  ].join("\n");
 }
 
 // ---------- напоминания ----------
