@@ -1835,7 +1835,9 @@
       sheetFoot(buy ? (P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : `<button class="btn pop" disabled>Nomi Plus скоро появится</button>`) : "");
       if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
     };
-    $$("#sh-body .tier").forEach((t) => (t.onclick = () => { if (t.dataset.tier !== sel) { haptic("sel"); pick(t.dataset.tier); } }));
+    // с Nomi Plus выбирать нечего: плитки только показывают тарифы
+    if (!on) $$("#sh-body .tier").forEach((t) => (t.onclick = () => { if (t.dataset.tier !== sel) { haptic("sel"); pick(t.dataset.tier); } }));
+    else $$("#sh-body .tier").forEach((t) => (t.disabled = true));
     pick(sel);
   }
   async function buyPremium() {
