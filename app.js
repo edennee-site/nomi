@@ -631,9 +631,9 @@
       if (!drag) return; drag = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
       sh.style.transition = ""; scrim.style.transition = "";
       if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) {
-        // быстрый смахивающий жест закрывает окно быстрее, с той же скоростью, что и палец
-        const dur = Math.max(0.16, Math.min(0.38, (H - dy) / Math.max(1, vel * 1000)));
-        sh.style.transition = `transform ${dur}s cubic-bezier(.2,.7,.3,1), visibility 0s ${dur}s`; scrim.style.transition = `opacity ${dur}s ease`;
+        // быстрый смах закрывает чуть быстрее, но всегда с плавным замедлением в конце
+        const dur = Math.max(0.3, Math.min(0.42, ((H - dy) / Math.max(1, vel * 1000)) * 1.8));
+        sh.style.transition = `transform ${dur}s cubic-bezier(.32,.72,0,1), visibility 0s ${dur}s`; scrim.style.transition = `opacity ${dur}s ease`;
         scrim.style.opacity = ""; closeSheet(); setTimeout(() => { sh.style.transition = ""; scrim.style.transition = ""; }, dur * 1000 + 60);
       }
       else { sh.style.transform = ""; scrim.style.opacity = ""; }
