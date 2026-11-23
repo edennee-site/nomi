@@ -40,7 +40,9 @@ const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-latest", "gemini
 async function gemini(env, payload, ms = 18000) {
   let last = { ok: false, status: 0, err: "no_models" };
   for (const m of MODELS(env)) {
+    const t0 = Date.now();
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(ms) }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+    console.log("gemini try", m, r.status, Date.now() - t0 + "ms");
     if (r.ok) { r.model = m; return r; }
     const txt = r.text ? await r.text().catch(() => "") : r.err;
     console.log("gemini", m, r.status, String(txt).slice(0, 200));
@@ -61,7 +63,8 @@ async function recognize(req, env, user) {
   if (!r.ok) return json(env, { error: "upstream", status: r.status }, 502);
   const j = await r.json();
   let data;
-  try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { return json(env, { error: "parse" }, 502); }
+  try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); return json(env, { error: "parse" }, 502); }
+  console.log("recognized", r.model, (data.items || []).length, "items");
   await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
   return json(env, { items: data.items || [] });
 }

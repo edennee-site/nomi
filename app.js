@@ -1811,9 +1811,10 @@
     const my = ++anReq, pv = $("#pv");
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
-    const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ"]; let pi = 0;
+    // фразы идут по порядку и не повторяются: на последней ждём ответа
+    const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
     $("#pv-tx").textContent = phrases[0];
-    const pt = setInterval(() => { pi = (pi + 1) % phrases.length; const tx = $("#pv-tx"); if (tx) tx.textContent = phrases[pi]; }, 1500);
+    const pt = setInterval(() => { if (pi >= phrases.length - 1) return; pi++; const tx = $("#pv-tx"); if (tx) tx.textContent = phrases[pi]; }, 3500);
     $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Распознаю</button>`);
     try {
       const items = await recognize(add.photo, add.hint);
