@@ -99,6 +99,9 @@
     return null;
   }
   function translate(text) {
+    try { return translate0(text); } catch (e) { return null; } // перевод никогда не должен ломать приложение
+  }
+  function translate0(text) {
     if (LANG === "ru" || !text || !CY.test(text)) return null;
     const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
     const core = text.trim().replace(/\s+/g, " ");
@@ -128,7 +131,7 @@
   }
   function start() {
     if (LANG === "ru") return;
-    walk(document.body);
+    try { walk(document.body); } catch (e) {}
     if (document.title) { const t = translate(document.title); if (t) document.title = t; }
     new MutationObserver((ms) => {
       for (const m of ms) {

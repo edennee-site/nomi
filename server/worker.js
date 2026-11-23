@@ -270,6 +270,12 @@ export default {
       const R = info.result || {};
       return new Response(JSON.stringify({ webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
+    // отчёты об ошибках из приложения: только в лог Cloudflare, без хранения
+    if (url.pathname === "/log" && req.method === "POST") {
+      const t = (await req.text().catch(() => "")).slice(0, 2000);
+      console.log("client error", t);
+      return new Response("ok", { headers: cors(env) });
+    }
     if (req.method !== "POST") return new Response("Nomi", { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);

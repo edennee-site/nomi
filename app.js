@@ -9,6 +9,15 @@
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {} };
   const LANG = I18N.LANG, tr = (x) => I18N.t(x);
+  // ошибки на устройстве пользователя: снимаем заставку, чтобы не было белого экрана, и отправляем отчёт на сервер (видно в логах)
+  let errN = 0;
+  function reportErr(e, where) {
+    try { document.documentElement.classList.remove("boot"); } catch (x) {}
+    if (errN++ > 5 || !window.NOMI_API) return;
+    try { fetch(window.NOMI_API.replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ w: where || "", m: String((e && e.message) || e).slice(0, 300), s: String((e && e.stack) || "").slice(0, 900), v: window.NOMI_V, l: I18N.LANG, ua: navigator.userAgent.slice(0, 160) }) }).catch(() => {}); } catch (x) {}
+  }
+  window.addEventListener("error", (ev) => reportErr(ev.error || ev.message, "window"));
+  window.addEventListener("unhandledrejection", (ev) => reportErr(ev.reason, "promise"));
   I18N.start();
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -2500,8 +2509,9 @@
     openSheet("Язык", `<div class="list">${opt("auto", "Как в Telegram", `<span data-notr>${LANG_NAMES[I18N.auto()]}</span>`).replace('<b data-notr>Как в Telegram</b>', "<b>Как в Telegram</b>")}${["ru", "en", "kk", "uz"].map((l) => opt(l, LANG_NAMES[l])).join("")}</div>`);
     $$("#sh-body [data-lang]").forEach((b) => (b.onclick = () => {
       const v = b.dataset.lang; if (v === cur) { closeSheet(); return; }
-      haptic("sel"); I18N.setLang(v); S.settings.lang = v; save();
-      setTimeout(() => location.reload(), 120);
+      haptic("sel"); I18N.setLang(v); S.settings.lang = v; save(); cloudPush();
+      closeSheet();
+      setTimeout(() => { try { location.reload(); } catch (e) { location.href = location.href; } }, 250);
     }));
   }
   function nameSheet() {
@@ -2612,8 +2622,9 @@
     applyTheme();
     cloudPull(() => {
       load(); applyTheme(); loadMe();
-      // язык, выбранный на другом устройстве: применяем один раз и перезагружаемся
-      if (S.settings.lang && S.settings.lang !== I18N.pref && !(() => { try { return sessionStorage.getItem("nomi-lang-sync"); } catch (e) { return 1; } })()) { try { sessionStorage.setItem("nomi-lang-sync", "1"); } catch (e) {} I18N.setLang(S.settings.lang); location.reload(); return; } const fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); }
+      let fzUsed = 0;
+      try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
+      catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
