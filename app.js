@@ -1990,15 +1990,24 @@
     } catch (err) {
       if (my !== anReq) return;
       haptic("err");
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(err.message || err)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
+      // считаем неудачи подряд по этому фото: после второй предлагаем Nomi Plus
+      if (add.failFor !== add.photo) { add.failFor = add.photo; add.fails = 0; }
+      add.fails++;
+      const free = !(PREM && PREM.premium);
+      const msg = err.busy ? (free ? "Бесплатная модель Gemini сейчас перегружена. Попробуй ещё раз позже или введи блюдо вручную." : "Gemini сейчас не ответил. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
+      const offer = err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день, без очереди</span></span><span class="pn-a">Подключить</span></button>` : ""}`;
+      if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
     } finally { clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
+  // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану
+  const busyErr = () => { const e = new Error("busy"); e.busy = 1; return e; };
   async function recognize(dataUrl, hint) {
     // демо-сценарий ошибки распознавания: ?demo=err или startapp=demo_err
-    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже."); }
+    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw busyErr(); }
     const b64 = dataUrl.split(",")[1];
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
     let r, j;
@@ -2019,7 +2028,7 @@
       if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Free Plan даёт ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
       if (r.status === 429) throw new Error(API && j.error === "daily_limit" ? "Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную." : "Сейчас слишком много запросов. Попробуй через минуту.");
       if (API && r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.");
-      throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже.");
+      throw busyErr();
     }
     if (API && PREM && j.left != null) { PREM.left = j.left; PREM.limit = j.limit; premRefresh(); }
     let data = j;
