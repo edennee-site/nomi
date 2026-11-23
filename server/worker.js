@@ -77,7 +77,10 @@ async function bot(req, env) {
   const id = m.from.id;
   if (m.text.startsWith("/start")) {
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted) VALUES (?, ?, 300, '{}', ?, 0) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now()).run();
-    await tg(env, "sendMessage", { chat_id: id, text: "Nomi считает калории и БЖУ по фото тарелки, ведёт к цели по весу и напоминает о главном.\n\nНапоминания можно отключить командой /stop.", reply_markup: openBtn(env) });
+    const name = (m.from.first_name || "").trim().split(" ")[0];
+    const caption = `${name ? name + ", д" : "Д"}обро пожаловать в Nomi.\n\nСфотографируй тарелку, и Nomi посчитает калории и БЖУ. Поставь цель по весу: бот рассчитает норму, разобьёт путь на этапы и будет подсказывать по ходу.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.\n\nНапоминания отключаются командой /stop.`;
+    const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, "Открыть Nomi") });
+    if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: "Напоминания отключены. Включить снова: /start." });
