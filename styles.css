@@ -1388,3 +1388,4 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 .cam-s:active i { transform: scale(.88); }
 .cam.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: camFlash .3s ease-out forwards; }
 @keyframes camFlash { from { opacity: .8; } to { opacity: 0; } }
+.res-meal { background: var(--card); border-radius: var(--r-lg); padding: 10px 14px 10px 18px; margin-top: 10px; } .res-meal .mline { margin: 0; color: var(--ink); font-size: 15px; }

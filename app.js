@@ -1913,6 +1913,7 @@
         <div class="res-ed collapse" id="re-${i}"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-mv="${i}:${k}" value="${r0(x[k])}"></label>`).join("")}</div></div></div>
         <div class="res-bot"><span class="muted">Порция</span>${stepperHTML("g" + i, x.g, "г", 10)}</div>
       </div>`).join("") + `<button class="res-addi" id="r-more">${icon("plus")}Добавить то, чего нет в списке</button>
+      <div class="res-meal">${mealLine("rs-meal", add.meal)}</div>
       <div class="res-sum"><span class="muted">Итого</span><b><span class="num" id="r-sum">0</span> <span class="muted" style="font-size:15px">ккал</span></b></div>
       <p class="note" style="padding-top:4px">Порции оценены по фото. Если знаешь вес или состав точнее, поправь граммы или нажми на БЖУ и введи свои цифры.</p>`;
     const upd = () => {
@@ -1932,6 +1933,7 @@
       const vv = scaleFood(x.per, x.g); Object.assign(x, vv); $("#rm-" + i).innerHTML = macroTags(vv); $("#r-sum").textContent = fmt(add.items.reduce((a, y) => a + y.k, 0)); renderFoot();
     }));
     $("#r-more").onclick = addBlank;
+    bindMealLine("rs-meal", (v) => { add.meal = v; renderFoot(); });
     $$("[data-del]", box).forEach((b) => (b.onclick = () => {
       const i = +b.dataset.del, card = b.closest(".res-item");
       card.style.transition = "opacity .25s, transform .35s var(--ease-out)"; card.style.opacity = "0"; card.style.transform = "scale(.96)"; haptic("light");
