@@ -2449,7 +2449,9 @@
   $$(".tab").forEach((b) => (b.onclick = () => {
     const id = b.dataset.tab; haptic("light");
     if (id === "today" && cur === "today") { window.scrollTo({ top: 0, behavior: "smooth" }); if (selDay !== todayKey()) selectDay(todayKey()); return; }
-    if (id === "calendar" && cur !== "calendar") { calMonth = null; calSel = null; }
+    // повторное нажатие на открытую вкладку: плавно наверх, в календаре ещё и к текущему месяцу
+    if (id === cur) { window.scrollTo({ top: 0, behavior: "smooth" }); if (id === "calendar" && calMonth) { calMonth = null; calSel = null; renderCalendar(); } return; }
+    if (id === "calendar") { calMonth = null; calSel = null; }
     show(id);
   }));
   let hiddenAt = 0, lastToday = todayKey();
