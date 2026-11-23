@@ -6,7 +6,7 @@ workers_dev = true
 [vars]
 APP_URL = "https://edennee-site.github.io/nomi/"
 ALLOW_ORIGIN = "https://edennee-site.github.io"
-DAILY_LIMIT = "20"
+DAILY_LIMIT = "50"
 MODEL = "gemini-flash-lite-latest"
 
 [[d1_databases]]
