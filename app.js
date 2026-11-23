@@ -706,7 +706,7 @@
       { h: "Какая у тебя цель?", p: "От неё зависит норма калорий. Поменять можно в любой момент." },
       { h: "Немного о тебе", p: "Пол и возраст нужны для расчёта обмена веществ." },
       { h: "Рост и вес", p: "Вес потом можно отмечать в истории, норма пересчитается сама." },
-      { h: "Тренировки и шаги", p: "Чем точнее, тем точнее норма. Шаги указывать не обязательно." },
+      { h: "Активность", p: "Тренировки и шаги добавляют к норме расход. Если не тренируешься, оставь 0." },
     ];
     let body = "";
     if (st === 0) body = Object.entries(GOALS).map(([k, g]) => optHTML("goal", k, d.goal === k, g.i, g.n, g.s)).join("");
@@ -720,13 +720,12 @@
       <div class="ob-prog">${Array.from({ length: OB_STEPS }, (_, i) => `<i class="${i < st ? "done" : ""}"></i>`).join("")}</div>
       <div class="ob-q s${st} fade-sw"><div class="n">Шаг ${st + 1} из ${OB_STEPS}</div><h2>${Q[st].h}</h2><p>${Q[st].p}</p></div>
       <div class="ob-body">${body}</div>
-      ${st === 0 ? (S.onboarded ? `<div class="ob-foot"><button class="btn ghost" id="ob-next">Оставить как есть</button></div>` : "") : `<div class="ob-foot"><button class="back" id="ob-back" aria-label="Назад">${icon("back")}</button><button class="btn" id="ob-next">${st === OB_STEPS - 1 ? "Рассчитать норму" : "Далее"}</button></div>`}
+      ${st === 0 ? `<div class="ob-foot"><button class="btn" id="ob-next"${d.goal ? "" : " disabled"}>Далее</button></div>` : `<div class="ob-foot"><button class="back" id="ob-back" aria-label="Назад">${icon("back")}</button><button class="btn" id="ob-next">${st === OB_STEPS - 1 ? "Рассчитать норму" : "Далее"}</button></div>`}
     </div>`;
     raf2(() => { const bars = $$(".ob-prog i", s); if (bars[st]) bars[st].classList.add("done"); });
     $$("[data-goal]", s).forEach((b) => (b.onclick = () => {
-      if (ob.lock) return; ob.lock = true;
       d.goal = b.dataset.goal; $$("[data-goal]", s).forEach((x) => x.classList.toggle("on", x === b)); haptic("sel");
-      setTimeout(() => { ob.lock = false; ob.step = 1; renderOb(); obTop(); }, 420);
+      const nx = $("#ob-next", s); if (nx) nx.disabled = false;
     }));
     bindSeg(s, "sex", (v) => (d.sex = v));
     bindTrain(s, d);
@@ -738,13 +737,18 @@
   }
   function trainFields(d) {
     const t = d.train;
-    return `<div class="nrow"><span><b>Тренировки</b><span class="ns">раз в неделю</span></span>${stepperHTML("tn", t.n, "")}</div>
+    return `<div class="tcard">
+      <div class="tc-h"><span class="tc-ic">${icon("dumbbell")}</span><b>Тренировки</b></div>
+      <div class="trow"><span>В неделю</span>${stepperHTML("tn", t.n, "")}</div>
       <div class="collapse ${t.n ? "open" : ""}" id="tr-x"><div>
-      <div class="nrow" id="tr-more" style="margin-top:10px"><span><b>Длительность</b><span class="ns">тренировки</span></span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
-      <div class="nrow col" id="tr-type" style="margin-top:10px"><span><b>Тип тренировок</b></span>${segHTML("ttype", [["strength", "Силовые"], ["cardio", "Кардио"], ["mixed", "Смешанные"]], t.type)}</div>
-      <div class="nrow col" style="margin-top:10px"><span><b>Дни тренировок</b><span class="ns">по желанию: в эти дни норма выше, в&nbsp;остальные ниже</span></span><div class="wdays">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((n, i) => `<button class="wdc${(t.days || []).includes(i) ? " on" : ""}" data-wd="${i}">${n}</button>`).join("")}</div></div></div></div>
-
-      <div class="nrow"><span><b>Шаги</b><span class="ns">в день, по желанию</span></span>${stepperHTML("steps", d.steps, "", 1000)}</div>`;
+        <div class="trow" id="tr-more"><span>Длительность</span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
+        <div class="tsec" id="tr-type"><span>Тип</span>${segHTML("ttype", [["strength", "Силовые"], ["cardio", "Кардио"], ["mixed", "Смешанные"]], t.type)}</div>
+        <div class="tsec"><span>Дни <em>необязательно</em></span><div class="wdays">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((n, i) => `<button class="wdc${(t.days || []).includes(i) ? " on" : ""}" data-wd="${i}">${n}</button>`).join("")}</div><p class="tc-note">В дни тренировок норма чуть выше, в&nbsp;остальные чуть ниже. За&nbsp;неделю выходит столько же.</p></div>
+      </div></div>
+    </div>
+    <div class="tcard">
+      <div class="trow"><span class="tc-l">Шаги в день</span>${stepperHTML("steps", d.steps, "", 1000)}</div>
+    </div>`;
   }
   function bindTrain(root, d) {
     if (!$('[data-step="tn"]', root)) return;

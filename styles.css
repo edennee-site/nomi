@@ -1342,3 +1342,28 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
   .nrow .seg button { font-size: 13px; }
 }
 .ob-foot > * { pointer-events: auto; }
+/* активность: тренировки одной карточкой */
+.stepper button { flex: none; }
+.tcard { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 6px 18px; }
+.tcard + .tcard { margin-top: 10px; }
+.tc-h { display: flex; align-items: center; gap: 10px; padding: 12px 0 6px; }
+.tc-h b { font-weight: 500; font-size: 16.5px; letter-spacing: -0.01em; }
+.tc-ic { width: 30px; height: 30px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; flex: none; color: var(--g70); }
+.tc-ic svg { width: 15px; height: 15px; }
+.trow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; min-height: 60px; }
+.trow > span { font-size: 15px; white-space: nowrap; }
+.tc-l { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-size: 15.5px !important; }
+.tcard .collapse > div > * { border-top: 1px solid var(--hair); }
+.tcard > .tc-h + .trow { border-top: 1px solid var(--hair); }
+.tsec { padding: 14px 0 16px; }
+.tsec > span { display: block; font-size: 15px; margin-bottom: 10px; }
+.tsec > span em { font-style: normal; color: var(--g60); font-size: 13px; margin-left: 4px; }
+.tsec .seg { width: 100%; box-shadow: none; background: var(--card-2); }
+.tsec .seg button { height: 38px; font-size: 13.5px; }
+.tc-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--g60); }
+@media (max-width: 374px) { .tcard { padding: 4px 14px; } .tcard .stepper { gap: 4px; } .tcard .stepper button { width: 36px; height: 36px; } .tcard .stepper .val { min-width: 58px; font-size: 16px; } }
+.tcard .stepper .val { min-width: 72px; }
+@media (max-width: 374px) { .tcard { padding: 4px 12px; } .trow { gap: 6px; } .trow > span { font-size: 14px; } .tcard .stepper .val { min-width: 56px; } }
+@media (max-width: 374px) { .tc-l { font-size: 14px !important; } }
+@media (max-width: 374px) { .tsec .seg button { font-size: 12.5px; } }
+#s-onboard { padding-top: 0; padding-bottom: 0; }
