@@ -709,7 +709,7 @@
     let body = "";
     if (st === 0) body = Object.entries(GOALS).map(([k, g]) => optHTML("goal", k, d.goal === k, g.i, g.n, g.s)).join("");
     else if (st === 1) body = `<label class="field"><span>Как к тебе обращаться</span><input id="ob-name" maxlength="20" placeholder="Имя" value="${esc(d.name)}"></label>
-        <div class="nrow"><span><b>Пол</b><span class="ns">для формулы расчёта</span></span>${segHTML("sex", [["m", "Мужской"], ["f", "Женский"]], d.sex)}</div>
+        <div class="nrow"><span><b>Пол</b><span class="ns">для расчёта</span></span>${segHTML("sex", [["m", "Мужской"], ["f", "Женский"]], d.sex)}</div>
         <div class="nrow"><span><b>Возраст</b><span class="ns">полных лет</span></span>${stepperHTML("age", d.age, "")}</div>`;
     else if (st === 2) body = `<div class="nrow"><span><b>Рост</b><span class="ns">сантиметры</span></span>${stepperHTML("height", d.height, "см")}</div>
         <div class="nrow"><span><b>Вес</b><span class="ns">килограммы</span></span>${stepperHTML("weight", d.weight, "кг", 0.5)}</div>`;
@@ -724,7 +724,7 @@
     $$("[data-goal]", s).forEach((b) => (b.onclick = () => {
       if (ob.lock) return; ob.lock = true;
       d.goal = b.dataset.goal; $$("[data-goal]", s).forEach((x) => x.classList.toggle("on", x === b)); haptic("sel");
-      setTimeout(() => { ob.lock = false; ob.step = 1; renderOb(); window.scrollTo({ top: 0, behavior: "smooth" }); }, 420);
+      setTimeout(() => { ob.lock = false; ob.step = 1; renderOb(); obTop(); }, 420);
     }));
     bindSeg(s, "sex", (v) => (d.sex = v));
     bindTrain(s, d);
@@ -732,15 +732,15 @@
     const nm = $("#ob-name", s); if (nm) nm.oninput = () => (d.name = nm.value.trim());
     if ($("#ob-back", s)) $("#ob-back", s).onclick = () => { ob.step--; haptic("light"); renderOb(); };
     updateBack();
-    if ($("#ob-next", s)) $("#ob-next", s).onclick = () => { haptic("light"); if (ob.step < OB_STEPS - 1) { ob.step++; renderOb(); window.scrollTo({ top: 0, behavior: "smooth" }); } else showObResult(); };
+    if ($("#ob-next", s)) $("#ob-next", s).onclick = () => { haptic("light"); if (ob.step < OB_STEPS - 1) { ob.step++; renderOb(); obTop(); } else showObResult(); };
   }
   function trainFields(d) {
     const t = d.train;
     return `<div class="nrow"><span><b>Тренировки</b><span class="ns">раз в неделю</span></span>${stepperHTML("tn", t.n, "")}</div>
       <div class="collapse ${t.n ? "open" : ""}" id="tr-x"><div>
-      <div class="nrow" id="tr-more" style="margin-top:10px"><span><b>Длительность</b><span class="ns">одной тренировки</span></span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
+      <div class="nrow" id="tr-more" style="margin-top:10px"><span><b>Длительность</b><span class="ns">одного занятия</span></span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
       <div class="nrow col" id="tr-type" style="margin-top:10px"><span><b>Тип тренировок</b></span>${segHTML("ttype", [["strength", "Силовые"], ["cardio", "Кардио"], ["mixed", "Смешанные"]], t.type)}</div>
-      <div class="nrow col" style="margin-top:10px"><span><b>Дни тренировок</b><span class="ns">по желанию: в эти дни норма выше, в остальные ниже</span></span><div class="wdays">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((n, i) => `<button class="wdc${(t.days || []).includes(i) ? " on" : ""}" data-wd="${i}">${n}</button>`).join("")}</div></div></div></div>
+      <div class="nrow col" style="margin-top:10px"><span><b>Дни тренировок</b><span class="ns">по желанию: в эти дни норма выше, в&nbsp;остальные ниже</span></span><div class="wdays">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((n, i) => `<button class="wdc${(t.days || []).includes(i) ? " on" : ""}" data-wd="${i}">${n}</button>`).join("")}</div></div></div></div>
 
       <div class="nrow"><span><b>Шаги</b><span class="ns">в день, по желанию</span></span>${stepperHTML("steps", d.steps, "", 1000)}</div>`;
   }
@@ -759,7 +759,10 @@
       if (days.size) { d.train.n = days.size; syncN(); }
     }));
   }
+  // наверх сразу и ещё раз после закрытия клавиатуры (iOS возвращает прокрутку)
+  function obTop() { const go = () => window.scrollTo(0, 0); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); go(); setTimeout(go, 120); setTimeout(go, 450); }
   function showObResult() {
+    obTop();
     const n = calcNorm(ob.d), s = $("#s-onboard"), g = GOALS[ob.d.goal || "keep"];
     const parts = [["Белки", n.p, n.p * 4, "pro"], ["Углеводы", n.c, n.c * 4, "carb"], ["Жиры", n.f, n.f * 9, "fat"]];
     const tot = parts.reduce((a, x) => a + x[2], 0), N = 60;

@@ -1326,3 +1326,18 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 .coach p { margin: 8px 0 0; }
 .c-fat .tip-ic { color: var(--fat-t); background: color-mix(in srgb, var(--fat-b) 16%, transparent); }
 :root[data-theme="dark"] .coach { box-shadow: 0 12px 40px rgba(0,0,0,.55); }
+/* строки онбординга: подпись в одну строку, поле ввода с единицей в одну линию */
+.nrow:not(.col) > span:first-child { flex: 1 0 auto; }
+.nrow:not(.col) .ns { white-space: nowrap; }
+.nrow .stepper { flex: 0 1 auto; min-width: 0; }
+.stepper .val { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.stepper .val-in { width: 52px; padding: 5px 2px; }
+@media (max-width: 374px) {
+  .nrow { padding: 14px 14px 14px 16px; gap: 8px; }
+  .nrow .stepper { gap: 4px; }
+  .nrow .stepper button { width: 36px; height: 36px; }
+  .nrow .stepper .val { min-width: 58px; font-size: 16px; }
+  .nrow .stepper .val-in { width: 44px; font-size: 16px; }
+  .nrow .seg { width: 160px; }
+  .nrow .seg button { font-size: 13px; }
+}
