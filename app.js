@@ -603,8 +603,9 @@
   $("#sh-back").addEventListener("click", () => { if (sheetBack) { haptic("light"); sheetBack(); } });
   (function () { // перетаскивание окна вниз
     const sh = $("#sheet"), scrim = $("#scrim"), body = $("#sh-body");
-    let y0 = null, t0 = 0, dy = 0, decided = false, drag = false, raf = 0, lastY = 0, lastT = 0, vel = 0;
-    const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (sh.offsetHeight * 0.9))); };
+    let y0 = null, t0 = 0, dy = 0, decided = false, drag = false, raf = 0, lastY = 0, lastT = 0, vel = 0, H = 1;
+    // высоту окна меряем один раз в начале жеста: чтение размеров в каждом кадре заставляло браузер пересчитывать вёрстку и давало рывки
+    const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
       if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week")) { y0 = null; return; }
       y0 = lastY = e.touches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
@@ -612,17 +613,17 @@
     sh.addEventListener("touchmove", (e) => {
       if (y0 == null) return;
       const y = e.touches[0].clientY, now = performance.now(); dy = y - y0;
-      if (!decided) { if (Math.abs(dy) < 6) return; decided = true; drag = dy > 0 && (!body.contains(e.target) || body.scrollTop <= 0); if (drag) { sh.style.transition = "none"; scrim.style.transition = "none"; y0 = y; dy = 0; } }
+      if (!decided) { if (Math.abs(dy) < 6) return; decided = true; drag = dy > 0 && (!body.contains(e.target) || body.scrollTop <= 0); if (drag) { H = sh.offsetHeight || 1; sh.style.transition = "none"; scrim.style.transition = "none"; y0 = y; dy = 0; } }
       if (!drag) return;
       e.preventDefault();
       vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
-      if (!raf) raf = requestAnimationFrame(apply);
+      apply(); // сразу в обработчике касания: без лишнего кадра задержки окно идёт точно за пальцем
     }, { passive: false });
     const end = () => {
       if (y0 == null) return; y0 = null;
       if (!drag) return; drag = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
       sh.style.transition = ""; scrim.style.transition = "";
-      if (dy > sh.offsetHeight * 0.28 || (vel > 0.45 && dy > 30)) { scrim.style.opacity = ""; closeSheet(); }
+      if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) { scrim.style.opacity = ""; closeSheet(); }
       else { sh.style.transform = ""; scrim.style.opacity = ""; }
     };
     sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
