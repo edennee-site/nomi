@@ -592,7 +592,7 @@
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     document.body.style.overflow = "";
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
-    if (cur === "today") updateToday();
+    if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
     updateBack();
   }
   function sheetFades() { const b = $("#sh-body"); $("#sheet").classList.toggle("scrolled", b.scrollTop > 2); const rest = b.scrollHeight - b.clientHeight - b.scrollTop; $("#sheet").classList.toggle("more", rest > 2 && !!$("#sh-foot").innerHTML); }
@@ -603,27 +603,37 @@
   $("#sh-back").addEventListener("click", () => { if (sheetBack) { haptic("light"); sheetBack(); } });
   (function () { // перетаскивание окна вниз
     const sh = $("#sheet"), scrim = $("#scrim"), body = $("#sh-body");
-    let y0 = null, t0 = 0, dy = 0, decided = false, drag = false, raf = 0, lastY = 0, lastT = 0, vel = 0, H = 1;
+    let y0 = null, t0 = 0, dy = 0, decided = false, drag = false, raf = 0, lastY = 0, lastT = 0, vel = 0, H = 1, tid = null;
+    const myTouch = (e) => { for (const t of e.touches) if (t.identifier === tid) return t; return null; }; // следим только за первым пальцем
     // высоту окна меряем один раз в начале жеста: чтение размеров в каждом кадре заставляло браузер пересчитывать вёрстку и давало рывки
     const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
+      if (y0 != null) return; // второй палец не перехватывает жест
       if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week")) { y0 = null; return; }
-      y0 = lastY = e.touches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
+      tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {
       if (y0 == null) return;
-      const y = e.touches[0].clientY, now = performance.now(); dy = y - y0;
+      const tt = myTouch(e); if (!tt) return;
+      const y = tt.clientY, now = performance.now(); dy = y - y0;
       if (!decided) { if (Math.abs(dy) < 6) return; decided = true; drag = dy > 0 && (!body.contains(e.target) || body.scrollTop <= 0); if (drag) { H = sh.offsetHeight || 1; sh.style.transition = "none"; scrim.style.transition = "none"; y0 = y; dy = 0; } }
       if (!drag) return;
       e.preventDefault();
       vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
       apply(); // сразу в обработчике касания: без лишнего кадра задержки окно идёт точно за пальцем
     }, { passive: false });
-    const end = () => {
-      if (y0 == null) return; y0 = null;
+    const end = (e) => {
+      if (y0 == null) return;
+      if (e && e.touches && myTouch(e)) return; // поднят другой палец, первый ещё на экране
+      y0 = null; tid = null;
       if (!drag) return; drag = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
       sh.style.transition = ""; scrim.style.transition = "";
-      if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) { scrim.style.opacity = ""; closeSheet(); }
+      if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) {
+        // быстрый смахивающий жест закрывает окно быстрее, с той же скоростью, что и палец
+        const dur = Math.max(0.16, Math.min(0.38, (H - dy) / Math.max(1, vel * 1000)));
+        sh.style.transition = `transform ${dur}s cubic-bezier(.2,.7,.3,1), visibility 0s ${dur}s`; scrim.style.transition = `opacity ${dur}s ease`;
+        scrim.style.opacity = ""; closeSheet(); setTimeout(() => { sh.style.transition = ""; scrim.style.transition = ""; }, dur * 1000 + 60);
+      }
       else { sh.style.transform = ""; scrim.style.opacity = ""; }
     };
     sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
