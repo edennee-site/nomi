@@ -1314,9 +1314,12 @@
     m.innerHTML = MEALS.map((x) => `<button data-m="${x.id}" class="${x.id === cur ? "on" : ""}">${icon(x.i)}<span><b>${x.n}</b><em>${MEAL_HINT[x.id]}</em></span>${x.id === cur ? icon("check", "mk") : ""}</button>`).join("");
     document.body.appendChild(m);
     const w = 220, left = Math.min(window.innerWidth - w - 12, Math.max(12, r.right - w));
-    const below = r.bottom + 8 + 232 < window.innerHeight;
     m.style.left = left + "px"; m.style.width = w + "px";
-    if (below) m.style.top = r.bottom + 8 + "px"; else { m.style.bottom = window.innerHeight - r.top + 8 + "px"; m.classList.add("up"); }
+    // открываем туда, где помещается целиком, с отступом от краёв экрана
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight, mh = m.offsetHeight, gap = 8, pad = 16;
+    const fitsBelow = r.bottom + gap + mh <= vh - pad, fitsAbove = r.top - gap - mh >= pad;
+    if (fitsBelow || !fitsAbove && vh - r.bottom > r.top) m.style.top = Math.min(r.bottom + gap, vh - pad - mh) + "px";
+    else { m.style.top = Math.max(pad, r.top - gap - mh) + "px"; m.classList.add("up"); }
     raf2(() => m.classList.add("on"));
     const close = () => { m.classList.remove("on"); setTimeout(() => m.remove(), 250); document.removeEventListener("pointerdown", out, true); };
     const out = (e) => { if (!m.contains(e.target)) { e.stopPropagation(); close(); } };
