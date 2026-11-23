@@ -2117,6 +2117,17 @@
     $$(".fitem", fl).forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(allFoods().find((f) => f.n === el.dataset.n)))));
     if ($("#to-man")) $("#to-man").onclick = () => { add.tab = "manual"; add.man = { n: add.q, k: "", g: "", p: "", f: "", c: "", save: true }; renderAdd(0); };
   }
+  // свои блюда можно удалить прямо из окна порции (с возможностью отменить)
+  const poFoot = (f) => (S.my.includes(f) ? `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="po-del" aria-label="Удалить из «Мои блюда»">${icon("trash")}</button><button class="btn" id="po-add">Добавить</button></div>` : `<button class="btn" id="po-add">Добавить</button>`);
+  function bindPoDel(f) {
+    const b = $("#po-del"); if (!b) return;
+    b.onclick = () => {
+      const i = S.my.indexOf(f); if (i < 0) return;
+      S.my.splice(i, 1); save(); haptic("medium");
+      toast("Блюдо удалено", () => { S.my.splice(i, 0, f); save(); if (sheetOpen && add.tab === "home") renderAdd(0); });
+      renderAdd(-1);
+    };
+  }
   function portion(f, backFn, g0) {
     if (!f) return; haptic("light");
     if (!f.g) return portionQ(f, backFn);
@@ -2131,7 +2142,8 @@
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
-    if (sheetOpen) setSheet(f.n, body, `<button class="btn" id="po-add">Добавить</button>`, back, 1); else openSheet(f.n, body, `<button class="btn" id="po-add">Добавить</button>`, { back });
+    if (sheetOpen) setSheet(f.n, body, poFoot(f), back, 1); else openSheet(f.n, body, poFoot(f), { back });
+    bindPoDel(f);
     let first = true;
     const upd = () => {
       const v = scaleFood(f, st.g);
@@ -2159,7 +2171,8 @@
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
-    if (sheetOpen) setSheet(f.n, body, `<button class="btn" id="po-add">Добавить</button>`, back, 1); else openSheet(f.n, body, `<button class="btn" id="po-add">Добавить</button>`, { back });
+    if (sheetOpen) setSheet(f.n, body, poFoot(f), back, 1); else openSheet(f.n, body, poFoot(f), { back });
+    bindPoDel(f);
     const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
     bindMealLine("po-meal", (v) => (add.meal = v));
