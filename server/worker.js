@@ -224,7 +224,7 @@ async function remind(env) {
     const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp] = String(r.sent || "").split("|");
     if (last === key) continue;
     s._lp = lp || null;
-    const text = pick(s, L, (s.name || r.name || "").trim().split(" ")[0]);
+    const text = pick(s, L, ""); // без обращения по имени: напоминание звучит спокойнее
     if (!text) continue;
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env) });
     if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
