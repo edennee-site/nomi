@@ -159,7 +159,8 @@ async function recognize(req, env, user) {
     if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
   }
-  if (!r.ok) { console.log("recognize failed", r.err); await refund(); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
+  if (!r.ok) { console.log("recognize failed", r.err); await refund();
+    await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${r.status === 429 ? "бесплатный Gemini перегружен или кончилась квота" : "Gemini не ответил"}${!prem.on && env.OPENROUTER_KEY ? ", запасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); await refund(); return json(env, { error: "parse" }, 502); }
@@ -212,6 +213,27 @@ async function bot(req, env) {
   }
   return new Response("ok");
 }
+
+// ---------- уведомления владельцу об ошибках у пользователей ----------
+// одинаковая ошибка приходит не чаще раза в 3 часа (с числом повторов), всего не больше 30 сообщений в сутки
+let alertReady = false;
+async function alertAdmin(env, key, text) {
+  try {
+    const to = String(env.ALERT_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!to.length || !env.BOT_TOKEN) return;
+    if (!alertReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS alerts (k TEXT PRIMARY KEY, at INTEGER, n INTEGER DEFAULT 0)").run(); alertReady = true; }
+    const now = Date.now(), k = key.slice(0, 200);
+    const row = await env.DB.prepare("SELECT at, n FROM alerts WHERE k = ?").bind(k).first();
+    if (row && row.at > now - 3 * 36e5) { await env.DB.prepare("UPDATE alerts SET n = n + 1 WHERE k = ?").bind(k).run(); return; }
+    const capK = "_day:" + new Date().toISOString().slice(0, 10);
+    const cap = await env.DB.prepare("INSERT INTO alerts (k, at, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(capK, now).first();
+    if (cap && cap.n > 30) return;
+    await env.DB.prepare("INSERT INTO alerts (k, at, n) VALUES (?, ?, 0) ON CONFLICT(k) DO UPDATE SET at = excluded.at, n = 0").bind(k, now).run();
+    const more = row && row.n > 0 ? `\n\nС прошлого уведомления повторилась ещё ${row.n} раз.` : "";
+    for (const id of to) await tg(env, "sendMessage", { chat_id: id, text: (text + more).slice(0, 3900) });
+  } catch (e) { console.log("alert fail", String(e).slice(0, 200)); }
+}
+const who = (u) => (u ? `${u.first_name || ""}${u.username ? " @" + u.username : ""} (id ${u.id})`.trim() : "неизвестно");
 
 // ---------- статистика для владельца: команда /stats (только ADMIN_IDS) ----------
 const admins = (env) => String(env.ADMIN_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -326,6 +348,13 @@ export default {
     if (url.pathname === "/log" && req.method === "POST") {
       const t = (await req.text().catch(() => "")).slice(0, 2000);
       console.log("client error", t);
+      // владельцу пишем только об ошибках настоящих пользователей Telegram (подпись проверена), чтобы чужие запросы не слали спам
+      const u = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN).catch(() => null);
+      if (u) {
+        let e = {}; try { e = JSON.parse(t); } catch (x) { e = { m: t }; }
+        const dev = /iPhone|iPad/.test(e.ua || "") ? "iPhone" : /Android/.test(e.ua || "") ? "Android" : /Mac/.test(e.ua || "") ? "Mac" : /Windows/.test(e.ua || "") ? "Windows" : "другое";
+        await alertAdmin(env, "c:" + (e.m || "").slice(0, 120), `⚠️ Ошибка в приложении\n\nПользователь: ${who(u)}\nЯзык: ${e.l || "?"} · версия ${e.v != null ? "2.1." + (e.v - 119) : "?"} · ${dev}${e.p ? " · " + e.p : ""}\nГде: ${e.w || "?"}\n\n${(e.m || "").slice(0, 300)}\n\n${(e.s || "").slice(0, 700)}`);
+      }
       return new Response("ok", { headers: cors(env) });
     }
     if (req.method !== "POST") return new Response("Nomi", { status: 200 });
