@@ -1733,18 +1733,41 @@
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание
   const premOut = () => !!(PREM && !PREM.premium && PREM.left <= 0);
   function shotHTML() {
-    const out = premOut(), P = PREM;
-    // справа сверху: через какой доступ к Gemini сейчас идёт распознавание и сколько фото осталось
-    const chip = P ? `<button class="hs-chip" id="h-ai" aria-label="Доступ к Gemini"><span class="ai-dot ${P.premium ? "on" : ""}"></span>Gemini${P.owner ? "" : ` · ${P.left} из ${P.limit}`}</button>` : "";
-    const top = `<div class="hs-top"><span class="hs-ic">${icon("cam")}</span>${chip}</div>`;
-    if (out) return `<div class="hshot g-cal">${top}<b>Фото на сегодня закончились</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Платный доступ · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`;
-    return `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
+    const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
+    const shot = premOut()
+      ? `<div class="hshot g-cal">${top}<b>Фото на сегодня закончились</b><span class="hs-s">Бесплатный доступ к Gemini даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Платный доступ · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`
+      : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
+    return shot + aiCardHTML("h");
+  }
+  // блок «Нейросеть»: логотип, статус доступа, «?» с объяснением. Один и тот же на экране съёмки и в профиле
+  function aiCardHTML(id) {
+    const P = PREM; if (!P) return "";
+    const on = P.premium;
+    const sub = on ? (P.owner ? "Платный доступ" : `До ${premDate(P.until)} · ${P.left} из ${P.limit} фото`) : `Бесплатно · осталось ${P.left} из ${P.limit} фото`;
+    const right = on ? `<span class="ai-badge">${icon("check")}Подключён</span>` : P.ready ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}</span>` : icon("right", "ai-chev");
+    return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${icon("sparkles")}</span><span class="ai-tx"><span class="ai-h"><b>Gemini</b><button class="ai-q" id="${id}-q" aria-label="Как работает распознавание">?</button></span><span class="ai-s">${sub}</span></span>${right}</div>`;
+  }
+  function bindAi(id) {
+    const c = $("#" + id + "-ai"); if (!c) return;
+    c.onclick = (e) => { if (e.target.closest(".ai-q")) { e.stopPropagation(); aiInfoSheet(); } else premiumSheet(); };
+  }
+  function aiInfoSheet() {
+    haptic("light"); const P = PREM;
+    const rows = [
+      ["sparkles", "Как распознаётся фото", "Каждое фото обрабатывает Gemini, нейросеть Google. Обработка расходует токены, поэтому у каждого запроса есть цена."],
+      ["clock", "Бесплатный доступ", `Google ограничивает бесплатные запросы и ставит их в общую очередь. В часы нагрузки ответ приходит дольше или с ошибкой. ${P ? P.free : 3} фото в день.`],
+      ["bolt", "Платный доступ", `Запросы оплачены, поэтому идут без общей очереди. Модель та же, до ${P ? P.max : 50} фото в день.`],
+    ];
+    const body = `<div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div>`;
+    const buy = P && !P.premium && P.ready;
+    openSheet("Распознавание фото", body, buy ? `<button class="btn" id="pm-buy">${buyLbl()}</button>` : "");
+    if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
   }
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
     if ($("#h-gal")) $("#h-gal").onclick = () => $("#f-gal").click();
     if ($("#h-plus")) $("#h-plus").onclick = premiumSheet;
-    if ($("#h-ai")) $("#h-ai").onclick = premiumSheet;
+    bindAi("h");
   }
   function bindAddHome() {
     const go = (t) => { haptic("light"); add.tab = t; renderAdd(1); };
@@ -1802,15 +1825,10 @@
     return PREM;
   }
   function premRefresh() {
-    const w = $("#pr-prem-box"); if (w) { w.innerHTML = premSecHTML(); if ($("#pr-prem")) $("#pr-prem").onclick = premiumSheet; }
+    const w = $("#pr-prem-box"); if (w) { w.innerHTML = PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""; bindAi("pr"); }
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  function premSecHTML() {
-    if (!PREM) return "";
-    const sub = PREM.owner ? "Платный доступ подключён" : PREM.premium ? "Платный доступ до " + premDate(PREM.until) : `Бесплатный доступ · ${PREM.free} фото в день`;
-    return `<div class="ptitle">Нейросеть</div><div class="list"><button class="prow" id="pr-prem"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Gemini</b><span>${sub}</span></span><span class="pv">${PREM.premium || !PREM.ready ? "" : PREM.stars + icon("starf", "xtr")}${icon("right")}</span></button></div>`;
-  }
   const buyLbl = () => `Подключить за ${PREM.stars}${icon("starf", "xtr")}в месяц`;
   function premiumSheet() {
     if (!PREM) return; haptic("light");
@@ -1821,9 +1839,10 @@
       ["refresh", `${P.stars} звёзд в месяц`, "Оплата покрывает запросы к Gemini и работу Nomi. Отменить можно в любой момент в настройках Telegram, раздел «Звёзды»."],
     ];
     const status = P.owner ? "Платный доступ подключён." : on ? `Платный доступ до ${premDate(P.until)}. Сегодня осталось ${P.left} из ${P.limit} фото.` : P.ready ? `Сегодня осталось ${P.left} из ${P.limit} бесплатных фото.` : "Платный доступ скоро появится.";
-    const body = `<p class="note" style="margin:0 0 14px">Nomi распознаёт фото с помощью Gemini, нейросети Google.</p><div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div><p class="note" style="margin-top:14px">${status}</p>`;
+    const body = `<p class="note" style="margin:0 0 14px">Nomi распознаёт фото с помощью Gemini, нейросети Google. <button class="link" id="pm-why">Почему есть лимит</button></p><div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div><p class="note" style="margin-top:14px">${status}</p>`;
     openSheet("Доступ к Gemini", body, on || !P.ready ? "" : `<button class="btn" id="pm-buy">${buyLbl()}</button>`);
     if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
+    if ($("#pm-why")) $("#pm-why").onclick = aiInfoSheet;
   }
   async function buyPremium() {
     const b = $("#pm-buy"); if (!b || b.disabled) return;
@@ -2378,6 +2397,7 @@
         <div class="stats3"><div><span>Белки</span><b class="num"><span id="pr-p">0</span> г</b></div><div><span>Жиры</span><b class="num"><span id="pr-f">0</span> г</b></div><div><span>Углеводы</span><b class="num"><span id="pr-c">0</span> г</b></div></div>
         <div class="p-tdee" id="pr-tdee"></div>
       </div>
+      ${premUse() ? `<div id="pr-prem-box">${PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""}</div>` : ""}
       <div class="ptitle">Цель</div>
       <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${S.plan ? (S.plan.type === "lose" ? "До " : "До ") + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"}</span></span><span class="pv">${icon("right")}</span></button></div>
       ${segHTML("goal", [["gain", "Масса"], ["lose", "Похудеть"], ["keep", "Форма"]], p.goal)}
@@ -2398,7 +2418,6 @@
           <div class="row2" style="margin-top:10px"><label class="field"><span>Жиры, г</span><input data-m="f" inputmode="numeric" value="${p.manual.f}"></label><label class="field"><span>Углеводы, г</span><input data-m="c" inputmode="numeric" value="${p.manual.c}"></label></div>
         </div></div></div>
       </div>
-      ${premUse() ? `<div id="pr-prem-box">${premSecHTML()}</div>` : ""}
       <div class="ptitle">Оформление</div>
       ${segHTML("theme", [["auto", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]], S.settings.theme)}
       <div class="ptitle">Приложение</div>
@@ -2415,7 +2434,7 @@
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
     $("#pr-ava").onclick = () => $("#f-ava").click();
     $("#pr-name").onclick = nameSheet;
-    if ($("#pr-prem")) $("#pr-prem").onclick = premiumSheet;
+    bindAi("pr");
     if (premUse() && (!PREM || Date.now() - premT > 60000)) loadMe(); // данные о подписке освежаем при каждом заходе в профиль
     $("#pm-t").onclick = () => {
       p.manual.on = !p.manual.on;
