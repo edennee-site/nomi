@@ -1729,7 +1729,7 @@
       <div class="hshot g-cal">
         <span class="hs-ic">${icon("cam")}</span>
         <b>Сфотографируй тарелку</b>
-        <span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span>
+        <span class="hs-s" id="hs-left">${premLeftTxt()}</span>
         <div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div>
       </div>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
@@ -1738,8 +1738,11 @@
   function bindAddHome() {
     const go = (t) => { haptic("light"); add.tab = t; renderAdd(1); };
     bindMealLine("mp-btn", (v) => (add.meal = v));
-    $("#h-cam").onclick = () => openCamera();
-    $("#h-gal").onclick = () => $("#f-gal").click();
+    // бесплатные фото закончились: вместо съёмки показываем Premium (данные освежаем, вдруг уже новый день)
+    const out = () => PREM && !PREM.premium && PREM.left <= 0;
+    const guard = (fn) => async () => { if (out() && Date.now() - premT > 60000) await loadMe(); if (out()) premiumSheet(); else fn(); };
+    $("#h-cam").onclick = guard(() => openCamera());
+    $("#h-gal").onclick = out() ? guard(() => $("#f-gal").click()) : () => $("#f-gal").click();
     $("#h-man").onclick = () => go("manual");
     $$(".stagger > *", $("#sh-body")).forEach((el, i) => (el.style.animationDelay = i * 0.03 + "s"));
     $$("#sh-body .fitem").forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(S.my[+el.dataset.mi]))));
@@ -1780,6 +1783,54 @@
     if (body === lastSync) return;
     lastSync = body;
     fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).catch(() => { lastSync = ""; });
+  }
+  // ----- Premium (подписка через Telegram Stars) -----
+  // PREM = ответ /me: premium, owner, until, limit, left, stars, free, max. null — неизвестно (демо, браузер, нет связи)
+  let PREM = null, premT = 0;
+  const premUse = () => !DEMO && !!API && inTg && !!tg.initData;
+  async function loadMe() {
+    if (!premUse()) return null;
+    try { const r = await fetch(API.replace(/\/$/, "") + "/me", { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
+    return PREM;
+  }
+  function premRefresh() {
+    const w = $("#pr-prem-box"); if (w) { w.innerHTML = premSecHTML(); if ($("#pr-prem")) $("#pr-prem").onclick = premiumSheet; }
+    const hs = $("#hs-left"); if (hs) hs.textContent = premLeftTxt();
+  }
+  const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  function premLeftTxt() {
+    if (!PREM || PREM.premium) return "Нейросеть узнает блюда и посчитает калории и БЖУ";
+    return PREM.left > 0 ? `Сегодня осталось ${PREM.left} из ${PREM.limit} бесплатных фото` : "Бесплатные фото на сегодня закончились";
+  }
+  function premSecHTML() {
+    if (!PREM) return "";
+    const sub = PREM.owner ? "Подключён навсегда" : PREM.premium ? "Активен до " + premDate(PREM.until) : `Быстрое распознавание и ${PREM.max} фото в день`;
+    return `<div class="ptitle">Подписка</div><div class="list"><button class="prow" id="pr-prem"><span class="pi">${icon("crown")}</span><span class="pl"><b>Nomi Premium</b><span>${sub}</span></span><span class="pv">${PREM.premium ? "" : PREM.stars + " ⭐"}${icon("right")}</span></button></div>`;
+  }
+  function premiumSheet() {
+    if (!PREM) return; haptic("light");
+    const P = PREM, on = P.premium;
+    const rows = [["bolt", "Быстрое распознавание", "Фото обрабатывает более мощная нейросеть, ответ обычно за несколько секунд"], ["cam", `${P.max} фото в день`, `Без подписки ${P.free} фото в день`], ["refresh", "Продление раз в месяц", "Отменить можно в любой момент в настройках Telegram, раздел «Звёзды»"]];
+    const status = P.owner ? "Premium подключён навсегда." : on ? `Premium активен до ${premDate(P.until)}. Сегодня осталось ${P.left} из ${P.limit} фото.` : `Сегодня осталось ${P.left} из ${P.limit} бесплатных фото.`;
+    const body = `<div class="list">${rows.map(([ic, b, t]) => `<div class="prow"><span class="pi">${icon(ic)}</span><span class="pl"><b>${b}</b><span>${t}</span></span></div>`).join("")}</div><p class="note" style="margin-top:14px">${status}</p>`;
+    openSheet("Nomi Premium", body, on ? "" : `<button class="btn" id="pm-buy">Подключить за ${P.stars} ⭐ в месяц</button>`);
+    if (!on) $("#pm-buy").onclick = buyPremium;
+  }
+  async function buyPremium() {
+    const b = $("#pm-buy"); if (!b || b.disabled) return;
+    b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
+    const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.textContent = `Подключить за ${PREM.stars} ⭐ в месяц`; } };
+    try {
+      const r = await fetch(API.replace(/\/$/, "") + "/invoice", { method: "POST", headers: { "X-Init-Data": tg.initData } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.link || !tg.openInvoice) throw 0;
+      tg.openInvoice(j.link, async (st) => {
+        reset();
+        if (st !== "paid") return;
+        haptic("ok"); closeSheet(); toast("Premium подключён", null, "crown");
+        for (let i = 0; i < 6 && !(PREM && PREM.premium); i++) { await new Promise((ok) => setTimeout(ok, 1500)); await loadMe(); }
+      });
+    } catch (e) { reset(); toast("Не удалось открыть оплату. Попробуй чуть позже."); }
   }
   const canRecognize = () => !!(API || S.settings.key);
   function renderPhoto() {
@@ -1889,8 +1940,8 @@
     } catch (err) {
       if (my !== anReq) return;
       haptic("err");
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>Не получилось распознать</b>${esc(err.message || err)}<div class="btn-row al"><button class="btn sm" id="er-r">Ещё раз</button><button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
-      $("#er-r").onclick = analyze; $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит на сегодня" : "Не получилось распознать"}</b>${esc(err.message || err)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее о Premium</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
+      if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = premiumSheet; $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
     } finally { clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
@@ -1913,10 +1964,12 @@
     finally { clearTimeout(to); }
     j = await r.json().catch(() => ({}));
     if (!r.ok) {
+      if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Бесплатные ${j.limit || 3} фото на сегодня закончились. Завтра они обновятся, а с Premium можно распознавать до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
       if (r.status === 429) throw new Error(API && j.error === "daily_limit" ? "Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную." : "Сейчас слишком много запросов. Попробуй через минуту.");
       if (API && r.status === 401) throw new Error("Сессия устарела. Закрой Nomi и открой снова из чата с ботом.");
       throw new Error("Сервис распознавания временно недоступен. Попробуй чуть позже.");
     }
+    if (API && PREM && j.left != null) { PREM.left = j.left; PREM.limit = j.limit; premRefresh(); }
     let data = j;
     if (!API) { const parts = (((j.candidates || [])[0] || {}).content || {}).parts || []; try { data = JSON.parse(parts.map((p) => p.text || "").join("").replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("Не удалось разобрать ответ. Попробуй ещё раз."); } }
     return (data.items || []).filter((x) => x && x.name).map((x) => {
@@ -2336,6 +2389,7 @@
           <div class="row2" style="margin-top:10px"><label class="field"><span>Жиры, г</span><input data-m="f" inputmode="numeric" value="${p.manual.f}"></label><label class="field"><span>Углеводы, г</span><input data-m="c" inputmode="numeric" value="${p.manual.c}"></label></div>
         </div></div></div>
       </div>
+      ${premUse() ? `<div id="pr-prem-box">${premSecHTML()}</div>` : ""}
       <div class="ptitle">Оформление</div>
       ${segHTML("theme", [["auto", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]], S.settings.theme)}
       <div class="ptitle">Приложение</div>
@@ -2352,6 +2406,7 @@
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
     $("#pr-ava").onclick = () => $("#f-ava").click();
     $("#pr-name").onclick = nameSheet;
+    if ($("#pr-prem")) $("#pr-prem").onclick = premiumSheet;
     $("#pm-t").onclick = () => {
       p.manual.on = !p.manual.on;
       if (p.manual.on && !p.manual.k) { const a = calcNorm(); Object.assign(p.manual, { k: a.k, p: a.p, f: a.f, c: a.c }); $$("[data-m]", s).forEach((i) => (i.value = p.manual[i.dataset.m])); }
@@ -2495,7 +2550,7 @@
     }
     applyTheme();
     cloudPull(() => {
-      load(); applyTheme(); const fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); }
+      load(); applyTheme(); loadMe(); const fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
