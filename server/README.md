@@ -16,7 +16,8 @@ Cloudflare Worker на бесплатном тарифе.
 ## Что уже сделано в Cloudflare
 
 - База D1 `nomi` (id `1b8ff482-d15a-42f9-b189-da7ba559fe44`), таблицы созданы.
-- Воркер `nomi`, адрес `https://nomi.eden-nee-mail.workers.dev` (пока там заглушка Hello World).
+- Воркер `nomi`, адрес `https://nomi.eden-nee-mail.workers.dev`, собирается из папки `server/` этого репозитория при каждом push в `main`.
+- Секреты `BOT_TOKEN`, `GEMINI_KEY`, `WEBHOOK_SECRET` добавлены.
 - Привязка базы `DB` и переменные `APP_URL`, `ALLOW_ORIGIN`, `DAILY_LIMIT`, `MODEL`.
 
 ## Что осталось (5 минут, делает владелец)
