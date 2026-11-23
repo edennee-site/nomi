@@ -40,3 +40,9 @@ Cloudflare Worker на бесплатном тарифе.
 - `/setdescription`: «Nomi считает калории и БЖУ по фото тарелки, ведёт к цели по весу и напоминает о главном.»
 - `/setabouttext`: «Калории и БЖУ по фото. Цели по весу, серии и достижения.»
 - Политика конфиденциальности: `https://edennee-site.github.io/nomi/privacy.html`
+
+## Быстрое платное распознавание (OpenRouter)
+
+Бесплатный ключ Gemini часто перегружен. Если добавить секрет `OPENROUTER_KEY`, сервер сначала распознаёт через OpenRouter
+(модель `google/gemini-3.1-flash-lite`, запасная `google/gemini-3.5-flash-lite`), а бесплатный Gemini остаётся запасным путём.
+Пополнение баланса на openrouter.ai, ключ в Settings → Keys, затем Workers → nomi → Settings → Variables and secrets → Add → Secret `OPENROUTER_KEY`.

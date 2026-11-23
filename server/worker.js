@@ -62,6 +62,25 @@ function gemini(env, payload, total = 30000, step = 3000) {
     launch();
   });
 }
+// схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
+const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
+// платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
+async function openrouter(env, hint, image) {
+  if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
+  const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
+  const t0 = Date.now();
+  const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST", signal: AbortSignal.timeout(30000),
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
+    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: PROMPT(hint) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] }],
+      response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(SCHEMA) } } }),
+  }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
+  const t = await r.text().catch(() => "");
+  console.log("openrouter", r.status, Date.now() - t0 + "ms");
+  if (!r.ok) { console.log("openrouter fail", t.slice(0, 300)); return { ok: false, status: r.status, err: t.slice(0, 300) }; }
+  try { const j = JSON.parse(t), c = j.choices[0].message.content; return { ok: true, model: j.model, data: JSON.parse(String(c).replace(/^```json|```$/g, "").trim()) }; }
+  catch (e) { console.log("openrouter parse", t.slice(0, 300)); return { ok: false, status: 502, err: "parse" }; }
+}
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
@@ -69,6 +88,13 @@ async function recognize(req, env, user) {
   const row = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(user.id, day).first();
   if (row && row.n >= limit) return json(env, { error: "daily_limit" }, 429);
   const hint = String(body.hint || "").slice(0, 300);
+  // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
+  const or = await openrouter(env, hint, body.image);
+  if (or.ok) {
+    await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1").bind(user.id, day).run();
+    console.log("recognized", or.model, (or.data.items || []).length, "items");
+    return json(env, { items: or.data.items || [] });
+  }
   const payload = { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   let r = await gemini(env, payload);
   if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
