@@ -1862,7 +1862,7 @@
     } catch (err) {
       if (my !== anReq) return;
       haptic("err");
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>Не получилось распознать</b>${esc(err.message || err)}<div class="btn-row"><button class="btn sm ghost" id="er-s">Ввести вручную</button><button class="btn sm" id="er-r">Ещё раз</button></div></div></div>`;
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>Не получилось распознать</b>${esc(err.message || err)}<div class="btn-row al"><button class="btn sm" id="er-r">Ещё раз</button><button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       $("#er-r").onclick = analyze; $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
     } finally { clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
