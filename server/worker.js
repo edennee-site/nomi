@@ -148,6 +148,14 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
     if (url.pathname === "/bot" && req.method === "POST") return bot(req, env);
+    // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
+    if (url.pathname === "/setup") {
+      const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
+      await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Открыть Nomi" }, { command: "stop", description: "Отключить напоминания" }] }).catch(() => {});
+      const info = await tg(env, "getWebhookInfo", {}).then((r) => r.json()).catch(() => ({}));
+      const R = info.result || {};
+      return new Response(JSON.stringify({ webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
     if (req.method !== "POST") return new Response("Nomi", { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
