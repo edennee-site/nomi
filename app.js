@@ -1822,8 +1822,11 @@
   // ----- доступ к Gemini: бесплатный или платный (подписка через Telegram Stars) -----
   // PREM = ответ /me: premium, owner, until, limit, left, stars, free, max. null — неизвестно (демо, браузер, нет связи)
   let PREM = null, premT = 0;
-  const premUse = () => !DEMO && !!API && inTg && !!tg.initData;
+  const premUse = () => DEMO || (!!API && inTg && !!tg.initData);
+  // демо: блок Gemini и тарифы видны с примерными данными; ?demo=plus или startapp=demo_plus показывает активный Nomi Plus
+  const DEMO_PLUS = /[?&]demo=plus|^demo_plus/.test(location.search + " " + START) || /^demo_plus/.test(START);
   async function loadMe() {
+    if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: 3, stars: 100, free: 5, max: 50, ready: true }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
     try { const r = await fetch(API.replace(/\/$/, "") + "/me", { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
     return PREM;
@@ -1857,6 +1860,7 @@
     pick(sel);
   }
   async function buyPremium() {
+    if (DEMO) { toast("В демо оплата недоступна"); return; }
     const b = $("#pm-buy"); if (!b || b.disabled) return;
     b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
     const reset = () => { const x = $("#pm-buy"); if (x) { x.disabled = false; x.innerHTML = buyLbl(); } };
