@@ -2407,6 +2407,7 @@
     $("#pr-ava").onclick = () => $("#f-ava").click();
     $("#pr-name").onclick = nameSheet;
     if ($("#pr-prem")) $("#pr-prem").onclick = premiumSheet;
+    if (premUse() && (!PREM || Date.now() - premT > 60000)) loadMe(); // данные о подписке освежаем при каждом заходе в профиль
     $("#pm-t").onclick = () => {
       p.manual.on = !p.manual.on;
       if (p.manual.on && !p.manual.k) { const a = calcNorm(); Object.assign(p.manual, { k: a.k, p: a.p, f: a.f, c: a.c }); $$("[data-m]", s).forEach((i) => (i.value = p.manual[i.dataset.m])); }
