@@ -548,8 +548,8 @@
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
   // поле в окне не прячется под клавиатурой: после её появления прокручиваем поле в центр
   // поле в окне не прячется под клавиатурой: пока печатаешь, фото сворачивается, а поле прокручивается над клавиатурой
-  const kbFit = (t) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; if (r.bottom > bottom) b.scrollTop += r.bottom - bottom; else if (r.top < top) b.scrollTop -= top - r.top; };
-  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return; $("#sheet").classList.add("typing"); [60, 320, 650, 1000].forEach((ms) => setTimeout(() => kbFit(t), ms)); });
+  const kbFit = (t) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen); const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; if (r.bottom > bottom) b.scrollTop += r.bottom - bottom; else if (r.top < top) b.scrollTop -= top - r.top; };
+  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return; [60, 320, 650, 1000].forEach((ms) => setTimeout(() => kbFit(t), ms)); });
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
@@ -1800,8 +1800,9 @@
     try {
       stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!camClose) { stream.getTracks().forEach((t) => t.stop()); return; }
-      const v = $("video", el); v.srcObject = stream; await v.play().catch(() => {});
-      el.classList.add("live");
+      const v = $("video", el); v.srcObject = stream;
+      const live = () => el.classList.add("live"); v.addEventListener("playing", live, { once: true }); setTimeout(live, 1500);
+      await v.play().catch(() => {});
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
       close(); setTimeout(() => $("#f-cam").click(), 50); return;
@@ -1847,6 +1848,7 @@
     const my = ++anReq, pv = $("#pv");
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
+    { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur(); $("#sheet").classList.remove("typing"); }
     // фразы идут по порядку и не повторяются: на последней ждём ответа
     const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
     $("#pv-tx").textContent = phrases[0];
@@ -1905,7 +1907,7 @@
   }
   function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
   function renderResults() {
-    const box = $("#p-res");
+    const box = $("#p-res"); $("#sheet").classList.remove("typing");
     if (!add.items.length) {
       box.innerHTML = `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? "Добавь блюдо вручную или распознай фото ещё раз." : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
       $("#r-more").onclick = addBlank; renderFoot(); return;

@@ -35,21 +35,32 @@ async function verify(initData, token) {
 }
 
 // ---------- распознавание ----------
-// Gemini с запасными моделями: при перегрузке (503/429) или таймауте пробуем следующую
-const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
-async function gemini(env, payload, ms = 18000) {
-  let last = { ok: false, status: 0, err: "no_models" };
-  for (const [i, m] of MODELS(env).entries()) {
-    const t0 = Date.now();
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(i === 0 ? Math.min(ms, 12000) : ms) }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
-    console.log("gemini try", m, r.status, Date.now() - t0 + "ms");
-    if (r.ok) { r.model = m; return r; }
-    const txt = r.text ? await r.text().catch(() => "") : r.err;
-    console.log("gemini", m, r.status, String(txt).slice(0, 200));
-    last = { ok: false, status: r.status, err: String(txt).slice(0, 300), model: m };
-    if (![0, 429, 500, 503, 404].includes(r.status)) break; // ошибка ключа или запроса: другие модели не помогут
-  }
-  return last;
+// Gemini: несколько моделей «внахлёст». Первая стартует сразу, следующая через 3 с или сразу после отказа первой.
+// Берём первый успешный ответ, остальные запросы отменяем. Так перегрузка одной модели не тормозит распознавание.
+const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash"])];
+function gemini(env, payload, total = 30000, step = 3000) {
+  const list = MODELS(env), ctrls = [], fails = [];
+  return new Promise((resolve) => {
+    let done = false, next = 0, timer = null;
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(killer); ctrls.forEach((c) => c.abort()); resolve(r); };
+    const killer = setTimeout(() => finish({ ok: false, status: 0, err: "timeout: " + fails.join("; ") }), total);
+    const launch = () => {
+      clearTimeout(timer);
+      if (done || next >= list.length) { if (!done && fails.length >= list.length) finish({ ok: false, status: fails.some((f) => f.includes(" 429")) ? 429 : 503, err: fails.join("; ") }); return; }
+      const m = list[next++], c = new AbortController(), t0 = Date.now(); ctrls.push(c);
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: c.signal })
+        .then(async (r) => {
+          console.log("gemini try", m, r.status, Date.now() - t0 + "ms");
+          if (r.ok) { const j = await r.json().catch(() => null); if (j && (j.candidates || [])[0]) return finish({ ok: true, status: 200, model: m, data: j }); }
+          const txt = r.ok ? "empty" : (await r.text().catch(() => "")).slice(0, 160);
+          fails.push(`${m} ${r.status} ${txt}`); console.log("gemini fail", m, r.status, txt);
+          if (fails.length >= list.length) finish({ ok: false, status: fails.some((f) => f.includes(" 429")) ? 429 : 503, err: fails.join("; ") }); else launch();
+        })
+        .catch((e) => { if (done) return; fails.push(`${m} 0 ${e}`); if (fails.length >= list.length) finish({ ok: false, status: 0, err: fails.join("; ") }); else launch(); });
+      timer = setTimeout(launch, step);
+    };
+    launch();
+  });
 }
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
@@ -58,10 +69,11 @@ async function recognize(req, env, user) {
   const row = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(user.id, day).first();
   if (row && row.n >= limit) return json(env, { error: "daily_limit" }, 429);
   const hint = String(body.hint || "").slice(0, 300);
-  const r = await gemini(env, { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: SCHEMA } });
-  if (r.status === 429) return json(env, { error: "busy" }, 429);
-  if (!r.ok) return json(env, { error: "upstream", status: r.status }, 502);
-  const j = await r.json();
+  const payload = { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
+  let r = await gemini(env, payload);
+  if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
+  if (!r.ok) { console.log("recognize failed", r.err); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
+  const j = r.data;
   let data;
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); return json(env, { error: "parse" }, 502); }
   console.log("recognized", r.model, (data.items || []).length, "items");
@@ -171,7 +183,7 @@ export default {
       return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/health") {
-      const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }, 15000);
+      const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] });
       const msg = r.ok ? "ok" : r.err;
       return new Response(JSON.stringify({ model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
