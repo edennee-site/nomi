@@ -738,7 +738,7 @@
     const t = d.train;
     return `<div class="nrow"><span><b>Тренировки</b><span class="ns">раз в неделю</span></span>${stepperHTML("tn", t.n, "")}</div>
       <div class="collapse ${t.n ? "open" : ""}" id="tr-x"><div>
-      <div class="nrow" id="tr-more" style="margin-top:10px"><span><b>Длительность</b><span class="ns">одного занятия</span></span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
+      <div class="nrow" id="tr-more" style="margin-top:10px"><span><b>Длительность</b><span class="ns">тренировки</span></span>${stepperHTML("tmin", t.min, "мин", 15)}</div>
       <div class="nrow col" id="tr-type" style="margin-top:10px"><span><b>Тип тренировок</b></span>${segHTML("ttype", [["strength", "Силовые"], ["cardio", "Кардио"], ["mixed", "Смешанные"]], t.type)}</div>
       <div class="nrow col" style="margin-top:10px"><span><b>Дни тренировок</b><span class="ns">по желанию: в эти дни норма выше, в&nbsp;остальные ниже</span></span><div class="wdays">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((n, i) => `<button class="wdc${(t.days || []).includes(i) ? " on" : ""}" data-wd="${i}">${n}</button>`).join("")}</div></div></div></div>
 
