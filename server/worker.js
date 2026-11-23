@@ -149,6 +149,13 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
     if (url.pathname === "/bot" && req.method === "POST") return bot(req, env);
     // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
+    // проверка без секретов в ответе: доступен ли Gemini с ключом сервера
+    if (url.pathname === "/health") {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }) }).catch((e) => ({ status: 0, text: async () => String(e) }));
+      const t = await r.text();
+      let msg = ""; try { const j = JSON.parse(t); msg = j.error ? `${j.error.status || ""} ${j.error.message || ""}` : ((j.candidates || [])[0] || {}).content ? "ok" : t.slice(0, 200); } catch (e) { msg = t.slice(0, 200); }
+      return new Response(JSON.stringify({ model: env.MODEL || "gemini-flash-latest", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: msg.slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
     if (url.pathname === "/setup") {
       const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
       await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Открыть Nomi" }, { command: "stop", description: "Отключить напоминания" }] }).catch(() => {});
