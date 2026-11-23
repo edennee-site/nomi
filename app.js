@@ -2399,7 +2399,7 @@
       ${premUse() ? `<div id="pr-prem-box">${PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""}</div>` : ""}
       <div class="ptitle">Цель</div>
       <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${S.plan ? (S.plan.type === "lose" ? "До " : "До ") + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"}</span></span><span class="pv">${icon("right")}</span></button></div>
-      ${segHTML("goal", [["gain", "Набор"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
+      ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
       <div class="ptitle">Параметры</div>
       <div class="list">
         ${prow("pa", "user", "Пол и возраст", (p.sex === "f" ? "Жен." : "Муж.") + ", " + p.age)}
