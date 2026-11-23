@@ -35,6 +35,20 @@ async function verify(initData, token) {
 }
 
 // ---------- распознавание ----------
+// Gemini с запасными моделями: при перегрузке (503/429) или таймауте пробуем следующую
+const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+async function gemini(env, payload, ms = 18000) {
+  let last = { ok: false, status: 0, err: "no_models" };
+  for (const m of MODELS(env)) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(ms) }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+    if (r.ok) { r.model = m; return r; }
+    const txt = r.text ? await r.text().catch(() => "") : r.err;
+    console.log("gemini", m, r.status, String(txt).slice(0, 200));
+    last = { ok: false, status: r.status, err: String(txt).slice(0, 300), model: m };
+    if (![0, 429, 500, 503, 404].includes(r.status)) break; // ошибка ключа или запроса: другие модели не помогут
+  }
+  return last;
+}
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
@@ -42,12 +56,7 @@ async function recognize(req, env, user) {
   const row = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(user.id, day).first();
   if (row && row.n >= limit) return json(env, { error: "daily_limit" }, 429);
   const hint = String(body.hint || "").slice(0, 300);
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-    body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: SCHEMA } }),
-    signal: AbortSignal.timeout(40000),
-  }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
-  if (!r.ok) console.log("gemini", r.status, r.err || (await r.text().catch(() => "")).slice(0, 300));
+  const r = await gemini(env, { contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: SCHEMA } });
   if (r.status === 429) return json(env, { error: "busy" }, 429);
   if (!r.ok) return json(env, { error: "upstream", status: r.status }, 502);
   const j = await r.json();
@@ -153,10 +162,9 @@ export default {
     // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
     // проверка без секретов в ответе: доступен ли Gemini с ключом сервера
     if (url.pathname === "/health") {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-flash-latest"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) }));
-      const t = await r.text();
-      let msg = ""; try { const j = JSON.parse(t); msg = j.error ? `${j.error.status || ""} ${j.error.message || ""}` : ((j.candidates || [])[0] || {}).content ? "ok" : t.slice(0, 200); } catch (e) { msg = t.slice(0, 200); }
-      return new Response(JSON.stringify({ model: env.MODEL || "gemini-flash-latest", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: msg.slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] }, 15000);
+      const msg = r.ok ? "ok" : r.err;
+      return new Response(JSON.stringify({ model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/setup") {
       const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
