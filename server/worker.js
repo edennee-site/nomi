@@ -39,9 +39,9 @@ async function verify(initData, token) {
 const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
 async function gemini(env, payload, ms = 18000) {
   let last = { ok: false, status: 0, err: "no_models" };
-  for (const m of MODELS(env)) {
+  for (const [i, m] of MODELS(env).entries()) {
     const t0 = Date.now();
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(ms) }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(i === 0 ? Math.min(ms, 12000) : ms) }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
     console.log("gemini try", m, r.status, Date.now() - t0 + "ms");
     if (r.ok) { r.model = m; return r; }
     const txt = r.text ? await r.text().catch(() => "") : r.err;
