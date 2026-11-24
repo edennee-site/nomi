@@ -113,6 +113,24 @@ export const R = {
     kk: "Тек баптау қалды, бір минут.\nМақсатыңызды көрсетіңіз, Nomi нормаңызды есептейді.",
     uz: "Faqat sozlash qoldi, bir daqiqa.\nMaqsadingizni kiriting, Nomi me’yoringizni hisoblaydi.",
   },
+  halfK: {
+    ru: (pct) => `Половина дня позади, а съедено ${pct}% нормы.\nНе пропускай следующий приём пищи.`,
+    en: (pct) => `Half the day is gone and you've eaten ${pct}% of your norm.\nDon't skip your next meal.`,
+    kk: (pct) => `Күннің жартысы өтті, норманың ${pct}% ғана желінді.\nКелесі тамақты өткізіп алмаңыз.`,
+    uz: (pct) => `Kunning yarmi o‘tdi, me’yorning ${pct}% i yeyildi.\nKeyingi ovqatni o‘tkazib yubormang.`,
+  },
+  halfP: {
+    ru: (p, np) => `Белка пока ${p} г из ${np}.\nДобавь белок в следующий приём пищи.`,
+    en: (p, np) => `Protein so far: ${p} g of ${np}.\nAdd protein to your next meal.`,
+    kk: (p, np) => `Әзірге ақуыз ${np} г-ның ${p} г.\nКелесі тамаққа ақуыз қосыңыз.`,
+    uz: (p, np) => `Hozircha oqsil ${np} g dan ${p} g.\nKeyingi ovqatga oqsil qo‘shing.`,
+  },
+  forgot: {
+    ru: (k, nk) => `Сегодня записано ${fmt(k)} из ${fmt(nk)} ккал.\nЕсли ел ещё, добавь, чтобы день посчитался верно.`,
+    en: (k, nk) => `Logged today: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal.\nIf you ate more, add it so the day counts correctly.`,
+    kk: (k, nk) => `Бүгін ${fmt(nk)} ккал-дың ${fmt(k)} ккал жазылды.\nТағы жесеңіз, күн дұрыс есептелуі үшін қосыңыз.`,
+    uz: (k, nk) => `Bugun ${fmt(nk)} kkal dan ${fmt(k)} kkal yozildi.\nYana yegan bo‘lsangiz, kun to‘g‘ri hisoblanishi uchun qo‘shing.`,
+  },
   prot: {
     ru: (left) => `До нормы белка ещё ${left} г.\nДобери его до конца дня.`,
     en: (left) => `${left} g of protein left to your norm.\nTry to reach it by the end of the day.`,

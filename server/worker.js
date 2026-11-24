@@ -254,11 +254,17 @@ async function stats(env) {
 }
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
-function pick(s, L, created, tz = 300) {
+// Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
+// • не больше одного сообщения в слот и не больше двух за день (днём и вечером), итоги недели отдельно;
+// • дневные подсказки не шлём, если человек сидел в приложении последние 45 минут;
+// • вечером одно сообщение по приоритету: серия → пропуск → забыл записать → набор массы → белок.
+function pick(s, L, created, tz = 300, ctx = {}) {
   const l = LANGS.includes(s.lang) ? s.lang : "ru";
   const today = s.day === L.day, logged = (today && s.logged) || s.last === L.day;
   const RH = s.rh >= 19 && s.rh <= 22 ? s.rh : 21;
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
+  const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
+  const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
   // воскресенье 20:00: итоги недели
   if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) return R.week(l, s.week, s.pace, s.stage);
   // новичок без еды (или без настройки): на 1-й и 3-й день в 13:00; у старых записей без даты прихода — один раз
@@ -268,17 +274,24 @@ function pick(s, L, created, tz = 300) {
     if (age === 1 || age === 3 || (age === -1 && !s._once)) { s._kind = "once"; return s.day ? R.first[l] : R.setup[l]; }
     return null;
   }
-  // вечер: серия под угрозой, только если еда была вчера (иначе серия уже сгорела, а сводка могла устареть)
-  if (L.h === RH && !logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak);
-  // вечер: вчера пропуск, сегодня тоже пусто — мягко зовём начать новую серию
-  if (L.h === RH && !logged && daysSince === 2) return R.miss[l];
-  // вечер: белок не добран, не чаще раза в неделю, чтобы не надоедать
-  if (L.h === RH && today && s.logged && s.np && s.p < s.np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 7)) {
-    s._kind = "prot";
-    return R.prot[l](Math.round(s.np - s.p), s.pf);
+  // 17:00, половина дня позади: что-то записано, но съедено мало. Для похудения порог ниже: впереди ужин
+  if (L.h === 17 && logged && nk && !active) {
+    const lowK = k < nk * (s.goal === "lose" ? 0.35 : 0.5), lowP = np && p < np * 0.4;
+    if (lowK) { s._kind = "half"; return R.halfK[l](Math.round((k / nk) * 100)); }
+    if (lowP) { s._kind = "half"; return R.halfP[l](Math.round(p), np); }
   }
-  // за час до вечернего: набор массы, калории сильно не добраны
-  if (L.h === RH - 1 && today && s.logged && s.goal === "gain" && s.nk && s.k < s.nk * 0.65) return R.gain[l](s.nk - s.k);
+  if (L.h === RH) {
+    // серия под угрозой, только если еда была вчера (иначе серия уже сгорела, а сводка могла устареть)
+    if (!logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak);
+    // вчера пропуск, сегодня тоже пусто: зовём начать новую серию
+    if (!logged && daysSince === 2) return R.miss[l];
+    // дальше подсказки по сегодняшней еде: не дублируем дневную и не мешаем, если человек в приложении
+    if (logged && nk && !active && s._hd !== L.day) {
+      if (k < nk * 0.5) return R.forgot[l](Math.round(k), nk);
+      if (s.goal === "gain" && k < nk * 0.8) return R.gain[l](nk - Math.round(k));
+      if (np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
+    }
+  }
   // понедельник 9:00: взвешивание
   if (L.dow === 1 && L.h === 9 && s.plan && (!s.lastWeigh || (Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5 >= 6)) return R.weigh[l];
   // 19:00: давно без записей — на 3-й и 7-й день, потом оставляем в покое
@@ -292,18 +305,18 @@ const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n
 
 async function remind(env) {
   await ensureCreated(env);
-  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created FROM users WHERE muted = 0 AND updated > ?").bind(Date.now() - 14 * 864e5).all();
+  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created, updated FROM users WHERE muted = 0 AND updated > ?").bind(Date.now() - 14 * 864e5).all();
   for (const r of results) {
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
     if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
-    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once] = String(r.sent || "").split("|");
+    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd] = String(r.sent || "").split("|");
     if (last === key) continue;
-    s._lp = lp || null; s._once = once === "1";
-    const text = pick(s, L, r.created, r.tz); // без обращения по имени: напоминание звучит спокойнее
+    s._lp = lp || null; s._once = once === "1"; s._hd = hd || "";
+    const text = pick(s, L, r.created, r.tz, { updated: r.updated }); // без обращения по имени: напоминание звучит спокойнее
     if (!text) continue;
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env, T.open[LANGS.includes(s.lang) ? s.lang : "ru"]) });
     if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
-    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(key + "|" + (s._kind === "prot" ? L.day : lp || "") + "|" + (s._kind === "once" || once === "1" ? "1" : ""), r.uid).run();
+    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || ""].join("|"), r.uid).run();
   }
 }
 
