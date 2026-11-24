@@ -90,10 +90,10 @@ export const T = {
 export const R = {
   // короткие тексты: две строки, первая главное, вторая что сделать
   streak: {
-    ru: (n) => `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь.\nДобавь хотя бы один приём пищи.`,
-    en: (n) => `Your ${n}-day streak ends at midnight.\nAdd at least one meal.`,
-    kk: (n) => `${n} күндік серия түн ортасында үзіледі.\nКемінде бір тамақты қосыңыз.`,
-    uz: (n) => `${n} kunlik seriya yarim tunda uziladi.\nKamida bitta ovqatni qo‘shing.`,
+    ru: (n) => n === 1 ? "Вчера ты начал серию.\nДобавь еду сегодня, чтобы её не потерять." : `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь.\nДобавь хотя бы один приём пищи.`,
+    en: (n) => n === 1 ? "You started a streak yesterday.\nLog a meal today to keep it." : `Your ${n}-day streak ends at midnight.\nAdd at least one meal.`,
+    kk: (n) => n === 1 ? "Кеше серия бастадыңыз.\nОны жоғалтпау үшін бүгін тамақ қосыңыз." : `${n} күндік серия түн ортасында үзіледі.\nКемінде бір тамақты қосыңыз.`,
+    uz: (n) => n === 1 ? "Kecha seriya boshladingiz.\nUni yo‘qotmaslik uchun bugun ovqat qo‘shing." : `${n} kunlik seriya yarim tunda uziladi.\nKamida bitta ovqatni qo‘shing.`,
   },
   miss: {
     ru: "Вчера без записей, это не страшно.\nОтметь еду сегодня и начни новую серию.",
@@ -132,10 +132,10 @@ export const R = {
     uz: "Vazn o‘lchash vaqti.\nErtalab och qoringa, shunda natija aniq bo‘ladi.",
   },
   back: {
-    ru: "Три дня без записей.\nВернись сегодня, хватит одного приёма пищи.",
-    en: "Three days without entries.\nCome back today, one meal is enough.",
-    kk: "Үш күн бойы жазба жоқ.\nБүгін оралыңыз, бір тамақ жеткілікті.",
-    uz: "Uch kundan beri yozuv yo‘q.\nBugun qayting, bitta ovqat kifoya.",
+    ru: "Три дня без записей.\nПора возвращаться в режим, хватит одного приёма пищи.",
+    en: "Three days without entries.\nTime to get back on track, one meal is enough.",
+    kk: "Үш күн бойы жазба жоқ.\nРежимге оралатын уақыт, бір тамақ жеткілікті.",
+    uz: "Uch kundan beri yozuv yo‘q.\nRejimga qaytish vaqti, bitta ovqat kifoya.",
   },
   back7: {
     ru: "Неделя без записей.\nНачни заново с одного блюда, это полминуты.",
