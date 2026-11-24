@@ -114,10 +114,10 @@ export const R = {
     uz: "Faqat sozlash qoldi, bir daqiqa.\nMaqsadingizni kiriting, Nomi me’yoringizni hisoblaydi.",
   },
   prot: {
-    ru: (left, f) => `До нормы белка ${left} г.${f && f.g ? `\nПодойдёт ${f.n.toLowerCase()}: ${f.g} г дают ${f.p} г белка.` : ""}`,
-    en: (left, f) => `${left} g left to your protein norm.${f && f.g ? `\n${cap(f.n.toLowerCase())} would work: ${f.g} g gives ${f.p} g of protein.` : ""}`,
-    kk: (left, f) => `Ақуыз нормасына дейін ${left} г қалды.${f && f.g ? `\n${cap(f.n.toLowerCase())} жарайды: ${f.g} г ішінде ${f.p} г ақуыз.` : ""}`,
-    uz: (left, f) => `Oqsil me’yorigacha ${left} g qoldi.${f && f.g ? `\n${cap(f.n.toLowerCase())} mos keladi: ${f.g} g da ${f.p} g oqsil.` : ""}`,
+    ru: (left) => `До нормы белка ещё ${left} г.\nДобери его до конца дня.`,
+    en: (left) => `${left} g of protein left to your norm.\nTry to reach it by the end of the day.`,
+    kk: (left) => `Ақуыз нормасына дейін тағы ${left} г.\nОны күн соңына дейін толтырыңыз.`,
+    uz: (left) => `Oqsil me’yorigacha yana ${left} g.\nUni kun oxirigacha to‘ldiring.`,
   },
   gain: {
     ru: (k) => `До нормы ещё ${fmt(k)} ккал.\nДля набора массы важно добирать калории каждый день.`,
