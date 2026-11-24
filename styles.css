@@ -1874,3 +1874,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .ai-buy .usd { margin: 0 0 0 4px; }
 .alert > div { min-width: 0; }
 .alert .btn-row.al { flex-wrap: wrap; gap: 8px; }
+.ai-buy .usd { font-size: 12px; margin-left: 3px; }
+.ai-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-name { min-width: 0; }
+.ai-buy:has(.usd) { padding: 0 11px; }

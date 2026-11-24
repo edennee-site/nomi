@@ -2077,7 +2077,7 @@
     const P = PREM; if (!P) return "";
     const on = P.premium;
     const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free Plan · ${P.left} из ${P.limit} фото`;
-    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}${usd(P.stars)}</span>` : icon("right", "ai-chev");
+    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}<span class="usd" data-notr>$${(P.stars * 0.0199).toFixed(2)}</span></span>` : icon("right", "ai-chev");
     return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${GEM}</span><span class="ai-name"><b>Gemini</b><span>${sub}</span></span>${right}</div>`;
   }
   function bindAi(id) {
@@ -2155,8 +2155,8 @@
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $2 при покупке в Telegram)
-  const usd = (st) => `<span class="usd" data-notr>≈ $${Math.max(1, Math.round(st * 0.02))}</span>`;
+  // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $1.99 при покупке в Telegram)
+  const usd = (st) => `<span class="usd" data-notr>≈ $${(st * 0.0199).toFixed(2)}</span>`;
   const buyLbl = () => `Подключить Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}в месяц`;
   function premiumSheet() {
     if (!PREM) return; haptic("light");
