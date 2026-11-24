@@ -574,28 +574,15 @@
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
   // поле в окне не прячется под клавиатурой: после её появления прокручиваем поле в центр
   // поле в окне не прячется под клавиатурой: пока печатаешь, фото сворачивается, а поле прокручивается над клавиатурой
-  // smooth: плавный сдвиг; onlyClass: только включить запас снизу (#sheet.typing), ничего не прокручивая
-  const kbFit = (t, smooth, onlyClass) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen || (onlyClass && !!vv0)); if (onlyClass) return; const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; let d = 0; if (r.bottom > bottom) d = r.bottom - bottom; else if (r.top < top) d = -(top - r.top); if (Math.abs(d) < 2) return; if (smooth && b.scrollBy) b.scrollBy({ top: d, behavior: "smooth" }); else b.scrollTop += d; };
-  // пока выезжает клавиатура, iOS сам дёргает прокрутку окна. Держим её на месте, а после того как клавиатура встала, один раз
-  // плавно поднимаем поле, только если оно оказалось под клавиатурой. Если человек сам листает, не мешаем.
-  let kbLock = null;
-  const kbUnlock = () => { if (!kbLock) return; const L = kbLock; kbLock = null; L.b.removeEventListener("scroll", L.on); clearTimeout(L.tm); };
-  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return;
-    const b = $("#sh-body"); kbUnlock();
-    const L = { b, st: b.scrollTop, on: () => { if (kbLock === L && Math.abs(b.scrollTop - L.st) > 1) b.scrollTop = L.st; } };
-    L.tm = setTimeout(() => { kbUnlock(); kbFit(t, true); }, 700);
-    kbLock = L; b.addEventListener("scroll", L.on, { passive: true });
-    setTimeout(() => { if (kbLock === L) kbFit(t, false, true); }, 60);
-  });
-  document.addEventListener("touchmove", (e) => { if (kbLock && e.target.closest && e.target.closest("#sh-body")) kbUnlock(); }, { passive: true });
-  document.addEventListener("focusout", kbUnlock);
+  const kbFit = (t) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen); const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; if (r.bottom > bottom) b.scrollTop += r.bottom - bottom; else if (r.top < top) b.scrollTop -= top - r.top; };
+  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return; [60, 320, 650, 1000].forEach((ms) => setTimeout(() => kbFit(t), ms)); });
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (!kbLock && a && a.closest && a.closest("#sh-body")) setTimeout(() => { if (!kbLock) kbFit(a, true); }, 120); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
   // защита от двойного нажатия: кнопки, которые что-то сохраняют, срабатывают один раз за 0,8 с
-  const ONCE = "#sh-foot .btn, #rep-btn, #er-r, #sm-ok, #sm-re, #sm-brk, #sm-brk-end, #stg-ok, #stg-goal, .cam-s, #co-act, #ob-next, #ob-done, #m-save";
+  const ONCE = "#sh-foot .btn, #t-go .btn, #rep-btn, #er-r, #sm-ok, #sm-re, #sm-brk, #sm-brk-end, #stg-ok, #stg-goal, .cam-s, #co-act, #ob-next, #ob-done, #m-save";
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest(ONCE); if (!b) return;
     const now = Date.now(); if (b._once && now - b._once < 800) { e.stopImmediatePropagation(); e.preventDefault(); return; }
@@ -608,7 +595,7 @@
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
-    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0;
+    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = "";
     sheetFoot(foot); setBack(opts.back);
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
@@ -626,7 +613,7 @@
     const b = $("#sh-body");
     $("#sh-title").textContent = title;
     b.className = "sh-body"; void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back");
-    b.innerHTML = body; b.scrollTop = 0;
+    b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = "";
     sheetFoot(foot); setBack(back); freshSheet();
   }
   // подтверждение закрытия бота, пока распознанная еда не сохранена
@@ -2041,8 +2028,11 @@
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
     const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
+    const h0 = $("#sheet").offsetHeight;
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
+    // «Описать словами»: окно остаётся высоким, поле наверху. Тогда клавиатура его не закрывает и iPhone не двигает всю страницу
+    $("#sheet").style.minHeight = add.tab === "text" ? Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0))) + "px" : "";
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
@@ -2384,6 +2374,7 @@
         <textarea id="t-in" rows="3" maxlength="500" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
       </div>
+      <div id="t-go"></div>
       <div id="p-res"></div>`;
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
@@ -2396,7 +2387,8 @@
     const my = ++anReq, ta = $("#t-in");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $("#sheet").classList.remove("typing");
     if (ta) ta.readOnly = true; haptic("light");
-    $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Считаю КБЖУ</button>`);
+    const spin = `<button class="btn" disabled><span class="spin"></span>Считаю КБЖУ</button>`;
+    $("#p-res").innerHTML = ""; if ($("#t-go")) $("#t-go").innerHTML = spin; else sheetFoot(spin);
     try {
       const items = await recognizeText(text);
       if (my !== anReq) return;
@@ -2410,13 +2402,17 @@
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };
-      sheetFoot("");
+      sheetFoot(""); if ($("#t-go")) $("#t-go").innerHTML = "";
     } finally { if (my === anReq && $("#t-in")) $("#t-in").readOnly = false; }
   }
   function renderFoot() {
     const tx = add.tab === "text", run = tx ? analyzeText : analyze;
     const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
+    // кнопка «Посчитать» сразу под полем, а не внизу окна: внизу её закрыла бы клавиатура
+    const go = $("#t-go");
+    if (tx && !add.done && go) { sheetFoot(""); go.innerHTML = `<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`; $("#p-re").onclick = run; return; }
+    if (go) go.innerHTML = "";
     if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
     if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
