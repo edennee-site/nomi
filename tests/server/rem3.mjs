@@ -2,9 +2,10 @@ import w from "./wk.mjs";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
-const DB = { prepare(sql) { const st = sq.prepare(sql); let args = []; const o = { bind(...a) { args = a; return o; }, async first() { return st.get(...args) ?? null; }, async run() { st.run(...args); }, async all() { return { results: st.all(...args) }; } }; return o; } };
+const DB = { prepare(sql) { const st = sq.prepare(sql); let args = []; const o = { bind(...a) { args = a; return o; }, async first() { return st.get(...args) ?? null; }, async run() { st.run(...args); }, async all() { return { results: st.all(...args) }; } }; return o; }, async batch(l) { for (const x of l) await x.run(); return []; } };
 let sent = []; globalThis.fetch = async (u, o = {}) => { sent.push(JSON.parse(o.body)); return new Response('{"ok":true}'); };
 const env = { BOT_TOKEN: "t", DB, APP_URL: "https://a/" };
+const runAll = async (e) => { for (let i = 0; i < 30; i++) { let P; e._slot = i; await w.scheduled({}, e, { waitUntil: (p) => (P = p) }); await P; } delete e._slot; };
 const now = new Date(); const want = (h) => (h - now.getUTCHours()) * 60 - now.getUTCMinutes() + 1;
 const dAgo = (tz, n) => new Date(Date.now() + tz * 60000 - n * 864e5).toISOString().slice(0, 10);
 await w.fetch(new Request("https://x/none"), env).catch(() => {});
@@ -40,10 +41,10 @@ addRaw("без настройки, день 2 → ничего", 13, '{"lang":"r
 addRaw("старый без даты, без настройки → setup один раз", 13, '{}', null);
 add("старый без даты, настроен, без еды → first один раз", 13, { last: null }, 0);
 add("uz miss", 21, (tz) => ({ logged: false, last: dAgo(tz, 2) }), 30, "uz");
-let P; await w.scheduled({}, env, { waitUntil: (p) => (P = p) }); await P;
+await runAll(env);
 for (const [i, n] of cases) { const s = sent.find((x) => x.chat_id === i); console.log(n.padEnd(52), "→", s ? s.text.replace(/\n/g, " ⏎ ") : "—"); }
 // повторный запуск в тот же час не шлёт дубль
-sent = []; await w.scheduled({}, env, { waitUntil: (p) => (P = p) }); await P; console.log("дубли в тот же час:", sent.length);
+sent = []; await runAll(env); console.log("дубли в тот же час:", sent.length);
 // на следующий день в 13:00 старые без даты не получают повторно
 sq.exec("UPDATE users SET sent = REPLACE(sent, substr(sent, 1, instr(sent, '|') - 1), 'x')");
-sent = []; await w.scheduled({}, env, { waitUntil: (p) => (P = p) }); await P; console.log("повтор разовых:", sent.filter((x) => /настройка|одного блюда/.test(x.text)).map((x) => x.chat_id));
+sent = []; await runAll(env); console.log("повтор разовых:", sent.filter((x) => /настройка|одного блюда/.test(x.text)).map((x) => x.chat_id));

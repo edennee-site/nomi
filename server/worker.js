@@ -221,8 +221,10 @@ async function ensureCreated(env) { if (createdReady) return; try { await env.DB
 
 // ---------- сводка дня ----------
 async function sync(req, env, user) {
-  const s = await req.json().catch(() => null);
-  if (!s || typeof s.tz !== "number") return json(env, { error: "bad" }, 400);
+  const raw = await req.text().catch(() => "");
+  if (raw.length > 32000) return json(env, { error: "too_big" }, 413);
+  let s = null; try { s = JSON.parse(raw); } catch (e) {}
+  if (!s || typeof s !== "object" || typeof s.tz !== "number" || !isFinite(s.tz) || Math.abs(s.tz) > 16 * 60) return json(env, { error: "bad" }, 400);
   s.lang = langOf(user.language_code, s.lang);
   await ensureCreated(env);
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
@@ -318,7 +320,38 @@ async function bot(req, env) {
 // ---------- уведомления владельцу об ошибках у пользователей ----------
 // одинаковая ошибка приходит не чаще раза в 3 часа (с числом повторов), всего не больше 30 сообщений в сутки
 let alertReady = false;
+// Кэш для публичных служебных страниц (/health, /models): каждый их вызов тратит общую бесплатную квоту Gemini,
+// поэтому реальную проверку делаем не чаще раза в 5 минут, остальным отдаём сохранённый ответ (общий для всех экземпляров через базу)
+async function cached(env, key, ttl, fn) {
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER)").run();
+    const row = await env.DB.prepare("SELECT v, at FROM kv WHERE k = ?").bind(key).first();
+    if (row && Date.now() - row.at < ttl) return JSON.parse(row.v);
+  } catch (e) {}
+  const v = await fn();
+  try { await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(key, JSON.stringify(v), Date.now()).run(); } catch (e) {}
+  return v;
+}
+// Журнал ошибок без личных данных: текст ошибки, где, версия, устройство, сколько раз. Смотреть: GET /errors
+let errsReady = false;
+const scrub = (t) => String(t || "").replace(/[A-Za-z0-9+/_=-]{24,}/g, "…").replace(/\b\d{6,}\b/g, "#").slice(0, 300);
+async function logErr(env, m, w = "", v = "", p = "") {
+  try {
+    if (!errsReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS errs (sig TEXT PRIMARY KEY, m TEXT, w TEXT, v TEXT, p TEXT, n INTEGER DEFAULT 0, first INTEGER, last INTEGER)").run(); errsReady = true; }
+    m = scrub(m); w = scrub(w).slice(0, 80); const now = Date.now(), sig = (w + "|" + m).slice(0, 200);
+    await env.DB.prepare("INSERT INTO errs (sig, m, w, v, p, n, first, last) VALUES (?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT(sig) DO UPDATE SET n = n + 1, last = excluded.last, v = excluded.v, p = excluded.p").bind(sig, m, w, String(v).slice(0, 20), String(p).slice(0, 30), now, now).run();
+    if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM errs WHERE last < ?").bind(now - 14 * 864e5).run();
+  } catch (e) { console.log("logErr", String(e).slice(0, 120)); }
+}
+async function errList(env) {
+  try {
+    if (!errsReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS errs (sig TEXT PRIMARY KEY, m TEXT, w TEXT, v TEXT, p TEXT, n INTEGER DEFAULT 0, first INTEGER, last INTEGER)").run(); errsReady = true; }
+    const { results } = await env.DB.prepare("SELECT m, w, v, p, n, first, last FROM errs WHERE last > ? ORDER BY last DESC LIMIT 60").bind(Date.now() - 7 * 864e5).all();
+    return results.map((r) => ({ ...r, first: new Date(r.first).toISOString(), last: new Date(r.last).toISOString() }));
+  } catch (e) { return []; }
+}
 async function alertAdmin(env, key, text) {
+  if (!key.startsWith("c:")) await logErr(env, key, "server"); // ошибки приложения пишет /log сам, с подробностями
   try {
     const to = String(env.ALERT_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
     if (!to.length || !env.BOT_TOKEN) return;
@@ -416,10 +449,20 @@ const dec = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
 const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
 
+// Рассылка напоминаний. Бесплатный Cloudflare даёт за один запуск не больше 50 внешних запросов, 50 запросов к базе и ~10 мс процессора.
+// Поэтому cron идёт каждые 2 минуты, и каждый запуск проверяет только свою долю людей: uid % 30 = номер запуска в часе.
+// Каждый человек проверяется ровно раз в час UTC, без лишних записей в базу (пишем только тем, кому отправили).
+// За запуск: 1 выборка + до 45 сообщений + 1 общий batch. Если отправить нужно больше 45 (очень много людей), лишние пропустят этот час,
+// и владельцу придёт предупреждение «пора на платный Cloudflare».
+const REMIND_SLOTS = 30;
 async function remind(env) {
   await ensureCreated(env);
-  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created, updated FROM users WHERE muted = 0 AND updated > ?").bind(Date.now() - 14 * 864e5).all();
+  const slot = env._slot != null ? env._slot : Math.floor(new Date().getUTCMinutes() / 2) % REMIND_SLOTS, cap = Math.max(1, Math.min(45, +(env.REMIND_CAP || 45)));
+  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created, updated FROM users WHERE muted = 0 AND updated > ? AND uid % ? = ?")
+    .bind(Date.now() - 14 * 864e5, REMIND_SLOTS, slot).all();
+  const writes = []; let sentN = 0, over = 0;
   for (const r of results) {
+    const mark = (sent) => { if (sent != null) writes.push(env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(sent, r.uid)); };
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
     if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
     // sent = ключ_часа | день_белка | разовое | день_дневного | день_перебора | день_плато | день:сколько_сегодня
@@ -433,32 +476,48 @@ async function remind(env) {
     if (s._kind !== "week" && nToday >= 2) continue;
     const l = LANGS.includes(s.lang) ? s.lang : "ru";
     const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: env.APP_URL + (String(env.APP_URL).includes("?") ? "&" : "?") + "wrap=1" } }]] } : openBtn(env, T.open[l]);
-    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn });
-    if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
-    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
-      s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`].join("|"), r.uid).run();
+    if (sentN >= cap) { over++; continue; }
+    sentN++;
+    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
+    if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован
+    if (res.status !== 200) continue;
+    mark([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
+      s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`].join("|"));
   }
+  if (writes.length) await env.DB.batch(writes);
+  if (over) { console.log("remind overflow", over); await alertAdmin(env, "remind-overflow", `⚠️ Напоминания: за один запуск нужно было отправить больше ${cap} сообщений, ${over} пропущено.\nПользователей стало много, пора перейти на платный Cloudflare Workers ($5 в месяц).`); }
+  return { checked: results.length, sent: sentN, over };
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
+    // огромное тело отсекаем до разбора: разбор съел бы лимит процессора бесплатного тарифа (самое большое законное: фото ~1,5 МБ, дневник за годы)
+    if (req.method === "POST") {
+      const cl = +(req.headers.get("Content-Length") || 0), maxB = url.pathname === "/diary" ? 9e6 : url.pathname === "/sync" || url.pathname === "/log" ? 64e3 : url.pathname === "/bot" ? 1e6 : 2.2e6;
+      if (cl > maxB) return json(env, { error: "too_big" }, 413);
+    }
     if (url.pathname === "/bot" && req.method === "POST") return bot(req, env);
     // настройка бота без ручных ссылок: сервер сам привязывает webhook своим токеном и секретом
     // проверка без секретов в ответе: доступен ли Gemini с ключом сервера
     if (url.pathname === "/models") {
       // каждая модель по отдельности: статус и время ответа
+      const out = await cached(env, "models", 5 * 60000, async () => {
       const list = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash-lite"];
-      const out = await Promise.all(list.map(async (m) => { const t0 = Date.now(); const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "ok?" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) })); const t = await r.text(); let e = ""; try { const j = JSON.parse(t); e = j.error ? j.error.status + " " + String(j.error.message).slice(0, 90) : "ok"; } catch (x) { e = t.slice(0, 90); } return { m, status: r.status, ms: Date.now() - t0, e }; }));
+      return await Promise.all(list.map(async (m) => { const t0 = Date.now(); const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "ok?" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) })); const t = await r.text(); let e = ""; try { const j = JSON.parse(t); e = j.error ? j.error.status + " " + String(j.error.message).slice(0, 90) : "ok"; } catch (x) { e = t.slice(0, 90); } return { m, status: r.status, ms: Date.now() - t0, e }; }));
+      });
       return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/health") {
+      const h = await cached(env, "health", 5 * 60000, async () => {
       const r = await gemini(env, { contents: [{ parts: [{ text: "Ответь одним словом: ok" }] }] });
       const msg = r.ok ? "ok" : r.err;
       // OpenRouter: только наличие ключа, лимит и расход (сам ключ в ответ не попадает)
       const ork = env.OPENROUTER_KEY ? await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: "Bearer " + env.OPENROUTER_KEY } }).then((x) => x.json()).then((j) => ({ ok: true, limit: j.data && j.data.limit, usage: j.data && j.data.usage })).catch((e) => ({ ok: false, err: String(e).slice(0, 80) })) : { ok: false, err: "no key" };
-      return new Response(JSON.stringify({ openrouter: ork, model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300) }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      return { openrouter: ork, model: r.model || "", gemini_key: !!env.GEMINI_KEY, bot_token: !!env.BOT_TOKEN, db: !!env.DB, gemini_status: r.status, gemini: String(msg).slice(0, 300), checked: new Date().toISOString() };
+      });
+      return new Response(JSON.stringify(h, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     }
     // текущее описание бота (публичная информация, видна в профиле бота)
     if (url.pathname === "/botinfo") {
@@ -487,10 +546,13 @@ export default {
       if (u) {
         let e = {}; try { e = JSON.parse(t); } catch (x) { e = { m: t }; }
         const dev = /iPhone|iPad/.test(e.ua || "") ? "iPhone" : /Android/.test(e.ua || "") ? "Android" : /Mac/.test(e.ua || "") ? "Mac" : /Windows/.test(e.ua || "") ? "Windows" : "другое";
+        await logErr(env, e.m || t, e.w || "", e.v != null ? "2.1." + (e.v - 119) : "", dev + (e.p ? " " + e.p : ""));
         await alertAdmin(env, "c:" + (e.m || "").slice(0, 120), `⚠️ Ошибка в приложении\n\nПользователь: ${who(u)}\nЯзык: ${e.l || "?"} · версия ${e.v != null ? "2.1." + (e.v - 119) : "?"} · ${dev}${e.p ? " · " + e.p : ""}\nГде: ${e.w || "?"}\n\n${(e.m || "").slice(0, 300)}\n\n${(e.s || "").slice(0, 700)}`);
       }
       return new Response("ok", { headers: cors(env) });
     }
+    // обезличенный журнал ошибок за 7 дней (без имён и id), для разработчика
+    if (url.pathname === "/errors" && req.method === "GET") return new Response(JSON.stringify({ now: new Date().toISOString(), items: await errList(env) }, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
     // картинка итогов месяца для сторис: Telegram скачивает её по ссылке
     const sm = url.pathname.match(/^\/story\/([a-f0-9]{16})\.jpg$/);
     if (sm && req.method === "GET") {

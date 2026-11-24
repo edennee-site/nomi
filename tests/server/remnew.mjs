@@ -39,16 +39,17 @@ chk("нет плато → нет", pick({ ...pl, plat: 0 }, L(day, 12)), null);
 // remind(): не больше двух в день, кнопка итогов
 import { DatabaseSync } from "node:sqlite"; import fs from "node:fs";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
-const DB = { prepare(sql) { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); }, async all() { return { results: st.all(...a) }; } }; return o; } };
+const DB = { prepare(sql) { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); }, async all() { return { results: st.all(...a) }; } }; return o; }, async batch(l) { for (const x of l) await x.run(); return []; } };
 let sent = []; globalThis.fetch = async (u, o = {}) => { sent.push(JSON.parse(o.body)); return new Response('{"ok":true}'); };
 const env = { BOT_TOKEN: "t", DB, APP_URL: "https://a/" };
+const runAll = async (e) => { for (let i = 0; i < 30; i++) { let P; e._slot = i; await w.scheduled({}, e, { waitUntil: (p) => (P = p) }); await P; } delete e._slot; };
 try { sq.exec("ALTER TABLE users ADD COLUMN created INTEGER"); } catch (e) {}
 const now = new Date(), tzFor = (h) => (h - now.getUTCHours()) * 60 - now.getUTCMinutes() + 1;
 const tz = tzFor(21), today = new Date(Date.now() + tz * 60000).toISOString().slice(0, 10);
 const put = (uid, s, sentStr = "") => sq.prepare("INSERT INTO users (uid,name,tz,summary,updated,muted,sent,created) VALUES (?,?,?,?,?,0,?,?)").run(uid, "u", tz, JSON.stringify(s), Date.now() - 3 * 3600e3, sentStr, Date.now() - 30 * 864e5);
 put(1, { lang: "ru", day: today, last: today, logged: true, streak: 7, nk: 2500, np: 100, k: 2400, p: 99 }, `x||||||${today}:2`); // уже 2 сообщения сегодня
 put(2, { lang: "ru", day: today, last: today, logged: true, streak: 7, nk: 2500, np: 100, k: 2400, p: 99 }, `x||||||${today}:1`);
-await w.scheduled({}, env, { waitUntil: (p) => p }); await new Promise((r) => setTimeout(r, 50));
+await runAll(env);
 const to = sent.map((m) => m.chat_id);
 if (to.includes(1)) iss.push("третье сообщение за день ушло"); else console.log("ok третье за день не ушло");
 if (!to.includes(2)) iss.push("второе сообщение за день не ушло"); else console.log("ok второе за день ушло");
@@ -58,7 +59,7 @@ sent = []; sq.exec("DELETE FROM users");
 const tzW = Math.round((Date.UTC(2026, 11, 1, 11, 0, 30) - Date.now()) / 60000); // местное время пользователя: 1 декабря 11:00
 put(3, { lang: "ru", day: "2026-11-30", last: "2026-11-30", mon: { k: "2026-11", n: 10 } });
 sq.prepare("UPDATE users SET tz = ?, updated = ? WHERE uid = 3").run(tzW, Date.now() - 3600e3);
-await w.scheduled({}, env, { waitUntil: (p) => p }); await new Promise((r) => setTimeout(r, 50));
+await runAll(env);
 const m3 = sent.find((m) => m.chat_id === 3), b3 = m3 && m3.reply_markup.inline_keyboard[0][0];
 if (!m3 || !/^Итоги ноября/.test(m3.text) || b3.text !== "Открыть итоги" || b3.web_app.url !== "https://a/?wrap=1") iss.push("кнопка итогов " + JSON.stringify(m3)); else console.log("ok сообщение 1-го числа с кнопкой", b3.web_app.url);
 console.log("ISSUES", iss.length ? iss : "none");

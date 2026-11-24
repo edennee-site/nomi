@@ -22,7 +22,7 @@ database_name = "nomi"
 database_id = "1b8ff482-d15a-42f9-b189-da7ba559fe44"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/2 * * * *"]
 
 [observability]
 enabled = true
