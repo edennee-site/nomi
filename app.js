@@ -2032,7 +2032,8 @@
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     // «Описать словами»: окно остаётся высоким, поле наверху. Тогда клавиатура его не закрывает и iPhone не двигает всю страницу
-    $("#sheet").style.minHeight = add.tab === "text" ? Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0))) + "px" : "";
+    // min(…, 92vh): на Android окно Telegram при клавиатуре уменьшается, и окно не должно вылезать выше экрана
+    $("#sheet").style.minHeight = add.tab === "text" ? `min(${Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0)))}px, 92vh)` : "";
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
