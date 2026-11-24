@@ -681,7 +681,7 @@
   }
   const seenScr = new Set();
   function updateBack() { if (!inTg) return; try { const ob = cur === "onboard" && ($("#ob-back") || S.onboarded); if (camClose || stageClose || sheetOpen || ob || (cur !== "today" && cur !== "onboard")) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {} }
-  function goBack() { if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
+  function goBack() { if (menuOpen) { menuOpen.close(); return; } if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
 
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0;
@@ -707,25 +707,25 @@
   function qmSheet(q, st) {
     const P = (t) => `<p class="qa-t">${t}</p>`;
     let title, body;
-    const MON = P("В понедельник счёт начинается заново.");
+    const MON = P("С понедельника считается заново.");
     if (st === "over") {
       title = "Сверх нормы";
-      body = P("На столько калорий сегодня съедено больше нормы.") + P("Если так бывает редко, ничего страшного: важнее, как проходит неделя в целом.");
+      body = P(gx("Сегодня ты съел больше нормы на это число калорий.", "Сегодня ты съела больше нормы на это число калорий.")) + P("Один такой день не страшен.");
     } else if (st === "left") {
       title = "Осталось";
-      body = P("Сколько ещё можно съесть сегодня, чтобы не выйти за норму.");
+      body = P("Столько калорий ещё можно съесть сегодня.");
     } else if (st === "carry") {
       title = "Перенос недели";
-      body = P("Насколько изменена норма на сегодня из‑за прошлых дней недели.") + P("Недобор прибавляется к норме, перебор вычитается. Не больше четверти нормы.") + MON;
+      body = P("Норма на сегодня изменилась на это число из‑за прошлых дней.") + P(gx("Ел меньше, норма больше. Ел больше, норма меньше.", "Ела меньше, норма больше. Ела больше, норма меньше.")) + MON;
     } else if (st === "wover") {
       title = "Перебор недели";
-      body = P("На столько калорий за прошлые дни этой недели съедено больше нормы. В следующие дни можно немного придержаться.") + MON;
+      body = P(gx("За прошлые дни этой недели ты съел больше нормы на это число калорий.", "За прошлые дни этой недели ты съела больше нормы на это число калорий.")) + P("В ближайшие дни можно есть чуть меньше.") + MON;
     } else if (st === "res") {
       title = "Запас недели";
-      body = P("Сколько калорий недобрано за прошлые дни этой недели. Их можно добрать позже.") + MON;
+      body = P(gx("За прошлые дни этой недели ты съел меньше нормы на это число калорий.", "За прошлые дни этой недели ты съела меньше нормы на это число калорий.")) + P("Их можно доесть в другие дни.") + MON;
     } else {
       title = "Запас недели";
-      body = P("Здесь появится, сколько калорий недобрано или съедено сверх нормы за прошлые дни недели.") + P("Пока на этой неделе нет прошлых дней с записями.") + MON;
+      body = P(gx("Здесь будет видно, сколько ты съел меньше или больше нормы за прошлые дни недели.", "Здесь будет видно, сколько ты съела меньше или больше нормы за прошлые дни недели.")) + P("Пока прошлых дней с записями нет.") + MON;
     }
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
@@ -765,6 +765,16 @@
     if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; }
     else { sh.classList.remove("pin"); sh.style.top = ""; }
   }
+  // Кнопка внизу закреплённого окна: когда клавиатура выехала или убралась, Telegram меняет высоту экрана рывком,
+  // и кнопка оказывается на новом месте. Не двигаем её, а мягко проявляем на новом месте (прозрачность и небольшой подъём).
+  let vpH0 = innerHeight;
+  window.addEventListener("resize", () => {
+    const h = innerHeight, dh = h - vpH0; vpH0 = h;
+    const sh = $("#sheet"), f = $("#sh-foot");
+    if (!sheetOpen || !sh || !f || !sh.classList.contains("pin") || Math.abs(dh) < 100 || !f.children.length) return;
+    f.classList.remove("kbin"); void f.offsetWidth; f.classList.add("kbin");
+    clearTimeout(f._kbT); f._kbT = setTimeout(() => f.classList.remove("kbin"), 320);
+  });
   let pinT = 0;
   window.addEventListener("resize", () => {
     clearTimeout(pinT);
@@ -793,7 +803,7 @@
     sheetOpen = false; setBack(null);
     $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
-    unlockPage();
+    unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
     if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
@@ -1562,9 +1572,11 @@
   const mealLine = (id, cur) => `<div class="mline"><span>Приём пищи</span><button class="mchip" id="${id}" data-v="${cur}">${icon(meal(cur).i)}<b>${meal(cur).n}</b>${icon("down", "mc-ch")}</button></div>`;
   function bindMealLine(id, set) {
     const btn = $("#" + id); if (!btn) return;
-    btn.onclick = (e) => { e.stopPropagation(); haptic("light"); mealMenu(btn, btn.dataset.v, (v) => { btn.dataset.v = v; btn.innerHTML = `${icon(meal(v).i)}<b>${meal(v).n}</b>${icon("down", "mc-ch")}`; set(v); }); };
+    btn.onclick = (e) => { e.stopPropagation(); haptic("light"); if (menuOpen && menuOpen.anchor === btn) { menuOpen.close(); return; } mealMenu(btn, btn.dataset.v, (v) => { btn.dataset.v = v; btn.innerHTML = `${icon(meal(v).i)}<b>${meal(v).n}</b>${icon("down", "mc-ch")}`; set(v); }); };
   }
+  let menuOpen = null; // открытый выпадающий список: {anchor, close}
   function mealMenu(anchor, cur, cb) {
+    if (menuOpen) menuOpen.close(true);
     const old = $(".menu"); if (old) old.remove();
     const r = anchor.getBoundingClientRect();
     const m = document.createElement("div"); m.className = "menu";
@@ -1578,8 +1590,15 @@
     if (fitsBelow || !fitsAbove && vh - r.bottom > r.top) m.style.top = Math.min(r.bottom + gap, vh - pad - mh) + "px";
     else { m.style.top = Math.max(pad, r.top - gap - mh) + "px"; m.classList.add("up"); }
     raf2(() => m.classList.add("on"));
-    const close = () => { m.classList.remove("on"); setTimeout(() => m.remove(), 250); document.removeEventListener("pointerdown", out, true); };
-    const out = (e) => { if (!m.contains(e.target)) { e.stopPropagation(); close(); } };
+    anchor.classList.add("open");
+    const close = (now) => {
+      if (menuOpen && menuOpen.m === m) menuOpen = null;
+      anchor.classList.remove("open"); document.removeEventListener("pointerdown", out, true);
+      if (now) m.remove(); else { m.classList.remove("on"); setTimeout(() => m.remove(), 250); }
+    };
+    menuOpen = { anchor, m, close };
+    // тап по самой кнопке списка не ловим здесь: его обработает кнопка и закроет список
+    const out = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) { e.stopPropagation(); close(); } };
     setTimeout(() => document.addEventListener("pointerdown", out, true), 0);
     $$("button", m).forEach((b) => (b.onclick = () => { haptic("sel"); cb(b.dataset.m); close(); }));
   }

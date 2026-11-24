@@ -895,7 +895,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .portion ~ .mline .mchip, .sheet .card ~ .mline .mchip { background: var(--card); }
 .mchip b { font-weight: 500; }
 .mchip svg { width: 17px; height: 17px; }
-.mchip .mc-ch { width: 15px; height: 15px; color: var(--g60); }
+.mchip .mc-ch { width: 15px; height: 15px; color: var(--g60); transition: transform .25s var(--ease); }
+.mchip.open .mc-ch { transform: rotate(180deg); }
 .mchip:active { transform: scale(.95); }
 .menu { position: fixed; z-index: 95; background: var(--card); border-radius: 20px; padding: 6px; border: 1px solid var(--hair); opacity: 0; transform: scale(.92) translateY(-6px); transform-origin: top right; transition: opacity .2s var(--ease), transform .35s cubic-bezier(.32,.72,0,1); }
 .menu.up { transform-origin: bottom right; transform: scale(.92) translateY(6px); }
@@ -1893,3 +1894,6 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stats3 .qm::before { content: ""; position: absolute; inset: -12px; }
 .stats3 .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qa-t { margin: 0 0 12px; font-size: 16px; line-height: 1.45; }
+/* кнопка внизу окна мягко появляется на новом месте после смены высоты экрана (клавиатура) */
+@keyframes footIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.sheet .sh-foot.kbin { animation: footIn .26s cubic-bezier(.32,.72,0,1); }
