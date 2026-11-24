@@ -21,7 +21,7 @@ const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, GEMINI_KEY: "g", OPENROUT
 const mkInit = (id) => { const user = JSON.stringify({ id, first_name: "U" }); const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user }); const dcs = [...p.entries()].sort().map(([k, v]) => `${k}=${v}`).join("\n"); const sec = crypto.createHmac("sha256", "WebAppData").update("t").digest(); p.set("hash", crypto.createHmac("sha256", sec).update(dcs).digest("hex")); return p.toString(); };
 const call = async (path, id, body = {}) => { const r = await w.fetch(new Request("https://x" + path, { method: "POST", headers: { "X-Init-Data": mkInit(id) }, body: JSON.stringify(body) }), env); return [r.status, await r.json()]; };
 const bot = (upd) => w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify(upd) }), env);
-const pay = (id, first = true) => bot({ message: { from: { id }, chat: { id }, successful_payment: { currency: "XTR", total_amount: 100, telegram_payment_charge_id: "c" + id, subscription_expiration_date: Math.floor(Date.now() / 1000) + 30 * 86400, is_recurring: true, is_first_recurring: first } } });
+const pay = (id, first = true) => bot({ message: { from: { id }, chat: { id }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: "c" + id + (first ? "" : "r"), subscription_expiration_date: Math.floor(Date.now() / 1000) + 30 * 86400, is_recurring: true, is_first_recurring: first } } });
 const day = new Date().toISOString().slice(0, 10);
 const used = (id) => (sq.prepare("SELECT n FROM usage WHERE uid=? AND day=?").get(id, day) || { n: 0 }).n;
 const issues = [];
@@ -34,7 +34,7 @@ await Promise.all(users.map(async (id) => {
   const me = (await call("/me", id))[1]; if (me.left !== Math.max(0, 5 - u)) issues.push(`me.left ${id} ${me.left} vs used ${u}`);
   if (payers.has(id)) {
     const inv = await call("/invoice", id); if (inv[0] !== 200 || !inv[1].link) issues.push("invoice " + id);
-    await Promise.all([bot({ pre_checkout_query: { id: "q" + id, from: { id } } }), pay(id), pay(id)]); // дубль вебхука
+    await Promise.all([bot({ pre_checkout_query: { id: "q" + id, from: { id }, currency: "XTR", total_amount: 100, invoice_payload: "premium_30d" } }), pay(id), pay(id)]); // дубль вебхука
     const m = (await call("/me", id))[1]; if (!m.premium || m.limit !== 50) issues.push(`not premium after pay ${id}`);
     await burst(60); u = used(id); if (u > 50) issues.push(`plus ${id} used ${u} > 50`);
     if (u < 45) issues.push(`plus ${id} used only ${u}`);

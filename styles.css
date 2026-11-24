@@ -1897,3 +1897,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* кнопка внизу окна мягко появляется на новом месте после смены высоты экрана (клавиатура) */
 @keyframes footIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .sheet .sh-foot.kbin { animation: footIn .26s cubic-bezier(.32,.72,0,1); }
+
+.pm-until { margin-top: 8px; background: var(--card); border-radius: var(--r-lg); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+.pm-until span { color: var(--g60); }
+.pm-until b { color: var(--ink); font-weight: 500; }

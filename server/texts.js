@@ -53,6 +53,18 @@ export const T = {
     uz: (max) => `Gemini suratlarni bepul tarifning umumiy navbatisiz aniqlaydi, kuniga ${max} tagacha surat. 30 kunlik obuna, avtomatik uzaytiriladi, istalgan vaqtda bekor qilish mumkin.`,
   },
   invoiceLabel: { ru: "Nomi Plus на 30 дней", en: "Nomi Plus for 30 days", kk: "Nomi Plus, 30 күн", uz: "Nomi Plus, 30 kun" },
+  payOld: {
+    ru: "Этот счёт устарел. Открой Nomi и нажми оплату ещё раз.",
+    en: "This invoice is outdated. Open Nomi and tap pay again.",
+    kk: "Бұл шот ескірген. Nomi ашып, төлемді қайта басыңыз.",
+    uz: "Bu hisob eskirgan. Nomi’ni oching va to‘lovni qayta bosing.",
+  },
+  refunded: {
+    ru: "Звёзды возвращены, Nomi Plus отключён.",
+    en: "Stars refunded, Nomi Plus is turned off.",
+    kk: "Жұлдыздар қайтарылды, Nomi Plus өшірілді.",
+    uz: "Yulduzlar qaytarildi, Nomi Plus o‘chirildi.",
+  },
   renewed: {
     ru: (d) => `Nomi Plus продлён до ${d}.`,
     en: (d) => `Nomi Plus renewed until ${d}.`,

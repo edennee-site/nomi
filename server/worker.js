@@ -103,14 +103,29 @@ async function userLang(env, uid, code) {
   let saved = null; try { saved = r && JSON.parse(r.summary).lang; } catch (e) {}
   return langOf(code, saved);
 }
+// оплата: проверяем, что это наш счёт (payload, звёзды, сумма). Повтор того же платежа (тот же charge id) не продлевает второй раз.
+// Срок никогда не укорачивается: если подписка уже действует дольше, оставляем больший.
+const okPay = (env, x) => x && x.invoice_payload === "premium_30d" && x.currency === "XTR" && +x.total_amount === +(env.PREMIUM_STARS || 100);
 async function paid(env, m) {
   const sp = m.successful_payment, uid = m.from.id; await premTable(env);
-  const cur = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
+  if (sp.invoice_payload !== "premium_30d" || sp.currency !== "XTR") { await alertAdmin(env, "pay odd", `Странная оплата от ${uid}: ${sp.currency} ${sp.total_amount} ${String(sp.invoice_payload).slice(0, 40)}`); return; }
+  const cur = await env.DB.prepare("SELECT until, charge FROM premium WHERE uid = ?").bind(uid).first();
+  const ch = sp.telegram_payment_charge_id || "";
+  if (cur && ch && cur.charge === ch) return; // Telegram прислал тот же платёж ещё раз
   const base = Math.max(Date.now(), cur && cur.until ? cur.until : 0);
-  const until = sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5;
-  await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, sp.telegram_payment_charge_id || "").run();
+  const until = Math.max(sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5, cur && cur.until ? cur.until : 0);
+  await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, ch).run();
   const l = await userLang(env, uid, m.from.language_code), dd = dateL(l, until);
   await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
+}
+// возврат звёзд (делается вручную через Telegram): Plus отключается сразу, если возвращён последний платёж
+async function refunded(env, m) {
+  const rp = m.refunded_payment, uid = m.from.id; await premTable(env);
+  const cur = await env.DB.prepare("SELECT until, charge FROM premium WHERE uid = ?").bind(uid).first();
+  if (!cur || cur.charge !== rp.telegram_payment_charge_id || cur.until <= Date.now()) return;
+  await env.DB.prepare("UPDATE premium SET until = ? WHERE uid = ?").bind(Date.now(), uid).run();
+  const l = await userLang(env, uid, m.from.language_code);
+  await tg(env, "sendMessage", { chat_id: uid, text: T.refunded[l] });
 }
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
@@ -306,13 +321,22 @@ const openBtn = (env, text = "Открыть Nomi") => ({ inline_keyboard: [[{ t
 async function bot(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
-  try { await botUpdate(env, u); } catch (e) { console.log("bot fail", String(e).slice(0, 200)); await logErr(env, String(e && e.message || e), "bot"); }
+  try { await botUpdate(env, u); } catch (e) {
+    console.log("bot fail", String(e).slice(0, 200)); await logErr(env, String(e && e.message || e), "bot");
+    // оплату терять нельзя: просим Telegram прислать её ещё раз (повтор безопасен, тот же платёж не засчитается дважды)
+    if (u.message && u.message.successful_payment) { await alertAdmin(env, "pay fail", "Оплата Nomi Plus не записалась, Telegram повторит: " + String(e && e.message || e).slice(0, 120)).catch(() => {}); return new Response("retry", { status: 500 }); }
+  }
   return new Response("ok");
 }
 async function botUpdate(env, u) {
-  if (u.pre_checkout_query) { await tg(env, "answerPreCheckoutQuery", { pre_checkout_query_id: u.pre_checkout_query.id, ok: true }); return; }
+  if (u.pre_checkout_query) {
+    const q = u.pre_checkout_query, good = okPay(env, q);
+    await tg(env, "answerPreCheckoutQuery", good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: T.payOld[langOf(q.from && q.from.language_code)] });
+    return;
+  }
   const m = u.message;
   if (m && m.successful_payment) { await paid(env, m); return; }
+  if (m && m.refunded_payment) { await refunded(env, m); return; }
   if (!m || !m.text || (m.chat && m.chat.type !== "private")) return; // в группах бот молчит
   const id = m.from.id, l = await userLang(env, id, m.from.language_code);
   if (m.text.startsWith("/start")) {

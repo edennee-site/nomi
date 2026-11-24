@@ -2353,19 +2353,21 @@
     const w = $("#pr-prem-box"); if (w) { w.innerHTML = PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""; bindAi("pr"); }
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
-  const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $1.99 при покупке в Telegram)
   // цена и хвост («в месяц») одним блоком: внутри кнопки иначе flex ставит между ними большой отступ
   const usd = (st, tail) => `<span class="pm"><span class="usd" data-notr>$${(st * 0.0199).toFixed(2)}</span>${tail ? `<span> ${tail}</span>` : ""}</span>`;
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
+  // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
+  const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
   function premiumSheet() {
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
     let sel = on ? "pro" : "free";
-    const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? `<small>до </small>` : ""}${n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
+    const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="ai-big">${GEM}<span class="ai-shine"></span></div><b>Gemini</b><span>Нейросеть Google, которая распознаёт блюда на фото.</span></div>
       <div class="tiers">${tier("free", "Free Plan", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
       <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото расходует токены нейросети, и у каждого запроса есть стоимость. Бесплатных запросов у Google мало, в часы нагрузки они идут медленнее и возможны сбои.</div></div>
+      ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>`;
     openSheet("Доступ к Gemini", body, "");
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
