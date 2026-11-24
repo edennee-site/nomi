@@ -1689,9 +1689,9 @@
     const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
     const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
     const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return `${df > 0 ? "+" : df < 0 ? "−" : "±"}${Math.abs(df)}${unit} к ${MONG[pm[1]].replace(/я$/, "ю").replace(/а$/, "у")}`; };
-    const name = S.profile.name ? `${esc(S.profile.name)}, вот` : "Вот";
+    const name = S.profile.name ? `${esc(S.profile.name)}, твои итоги за месяц` : "Твои итоги за месяц";
     // 1. обложка
-    const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name} каким был твой</p><div class="wr-cover wa">${mn}<em class="num">${d.y}</em></div>
+    const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
       ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
     // 2. дневник: календарь, где яркость клетки = насколько полно записан день
     const wdOff = (new Date(d.y, d.m, 1).getDay() + 6) % 7;
@@ -1713,7 +1713,7 @@
     const S4 = `<div class="wr-s g3"><div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><span class="wr-badge wa">Чаще всего</span><div class="wr-dish wa">${esc(t0.n)}</div>
       <p class="wr-t wa">Было в меню ${t0.c} ${plural(t0.c, "день", "дня", "дней")} из ${d.base}. Твоё главное блюдо месяца.</p>
       ${stats([[d.uniq, plural(d.uniq, "разное блюдо", "разных блюда", "разных блюд")], [fmt(r0(t0.k)), "ккал дало это блюдо"], [r0((t0.k / (d.tot.k || 1)) * 100) + "%", "всех калорий"]])}</div>
-      ${d.top.length > 1 ? `<div class="wr-body"><div class="wr-top5">${d.top.map((x, i) => `<div style="--d:${(0.45 + i * 0.08).toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(x.n)}<small>${days(x.c)} · ${fmt(avgP(x))} ккал за день</small></b><em class="num">${r0((x.c / d.n) * 100)}%</em><s style="--w:${((x.c / tmax) * 100).toFixed(0)}%"></s></div>`).join("")}</div></div>` : ""}</div></div>`;
+      ${d.top.length > 1 ? `<div class="wr-body"><div class="wr-top5">${d.top.map((x, i) => `<div style="--d:${(0.45 + i * 0.08).toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(x.n)}<small>в среднем ${fmt(avgP(x))} ккал за день</small></b><em class="num">${days(x.c)}</em><s style="--w:${((x.c / tmax) * 100).toFixed(0)}%"></s></div>`).join("")}</div></div>` : ""}</div></div>`;
     // 5. БЖУ против нормы
     const nm = norm(), breasts = Math.round(d.tot.p / 46);
     const ring = (r, v, op, dl) => { const C = 2 * Math.PI * r, f = clamp(v, 0, 1.5); return `<circle r="${r}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="16"/><circle class="rg" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${(C * f).toFixed(1)} ${(C * 2).toFixed(1)}" style="--c:${(C * f).toFixed(1)};--d:${dl}s"/>`; };
@@ -1772,11 +1772,11 @@
       <div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div><span class="wc-bot">@nomifit_bot</span></div>`;
   }
   // фон итогов: поле точек, по которому идёт мягкая волна (точки — мотив приложения)
-  function dotField(c, W, H, T, fx, fy, lim, sp = 20) {
+  function dotField(c, W, H, T, fx, fy, lim, sp = 20, q = null) {
     const cx = fx * W, cy = fy * H; c.clearRect(0, 0, W, H); c.fillStyle = "#fff";
     for (let y = sp / 2; y < lim; y += sp) for (let x = sp / 2; x < W; x += sp) {
       const w = 0.5 + 0.5 * Math.sin(T * 1.5 - Math.hypot(x - cx, y - cy) * 0.045), f = 1 - y / lim, a = (0.12 + 0.4 * w) * f * f;
-      if (a < 0.012) continue; c.globalAlpha = a; c.beginPath(); c.arc(x, y, 0.9 + 1.5 * w, 0, 6.2832); c.fill();
+      if (q && x > q[0] && x < q[2] && y > q[1] && y < q[3]) continue; if (a < 0.012) continue; c.globalAlpha = a; c.beginPath(); c.arc(x, y, 0.9 + 1.5 * w, 0, 6.2832); c.fill();
     }
     c.globalAlpha = 1;
   }
@@ -1792,7 +1792,7 @@
     const FOC = [[0.85, 0.08], [0.12, 0.12], [0.9, 0.22], [0.5, 0.02], [0.15, 0.06], [0.82, 0.16], [0.3, 0.1], [0.7, 0.05], [0.5, 0.04]];
     let praf = 0, PW = 0, PH = 0;
     const psize = () => { PW = innerWidth; PH = innerHeight; pat.width = PW * dpr; pat.height = PH * dpr; };
-    const pdraw = (t) => { const c = pat.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); const f = FOC[Math.max(0, i) % FOC.length]; dotField(c, PW, PH, reduced ? 1 : t / 1000, f[0], f[1], PH * 0.68); if (!reduced) praf = requestAnimationFrame(pdraw); };
+    const pdraw = (t) => { const c = pat.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); const f = FOC[Math.max(0, i) % FOC.length], qv = i >= 0 && $(".wr-vis > *", ss[i]); let q = null; if (qv) { const r = qv.getBoundingClientRect(); q = [r.left - 14, r.top - 14, r.right + 14, r.bottom + 14]; } dotField(c, PW, PH, reduced ? 1 : t / 1000, f[0], f[1], PH * 0.68, 20, q); if (!reduced) praf = requestAnimationFrame(pdraw); };
     const fit = () => ss.forEach((sl) => { const inn = $(".wr-in", sl); sl.classList.remove("t1", "t2", "t3"); for (const c of ["t1", "t2", "t3"]) { if (inn.scrollHeight <= inn.clientHeight + 1) break; sl.classList.add(c); } });
     const onRs = () => { psize(); fit(); };
     psize(); window.addEventListener("resize", onRs);
@@ -1826,7 +1826,55 @@
     $("#wr-share", el).onclick = () => shareWrap(d);
     fit(); updateBack(); raf2(() => { el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
   }
-  function shareWrap(d) { haptic("light"); toast("Скоро"); }
+  // картинка для сторис 1080×1920 в том же стиле, что последний экран
+  async function drawWrapCard(d) {
+    try { await Promise.all([document.fonts.load('400 120px "Inter"'), document.fonts.load('500 40px "Inter"')]); } catch (e) {}
+    const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+    const TC = { cal: ["#4636C4", "#7C6EEA", "#CBCAFB"], pro: ["#D9405F", "#F07C7A", "#FDBE86"], carb: ["#2F8A52", "#4FAE6C", "#B9D766"], fat: ["#3A5ED6", "#6E95EF", "#BBD0FB"] }[d.type[3]] || ["#4636C4", "#7C6EEA", "#CBCAFB"];
+    const g = x.createLinearGradient(0, 0, W * 0.55, H); g.addColorStop(0, TC[0]); g.addColorStop(0.5, TC[1]); g.addColorStop(1, TC[2]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    { const dc = document.createElement("canvas"); dc.width = W; dc.height = 1000; dotField(dc.getContext("2d"), W, 1000, 2.2, 0.85, 0.06, 980, 54); x.drawImage(dc, 0, 0); }
+    const F = (w, s) => `${w} ${s}px Inter, system-ui, sans-serif`, txt = (t, X, Y, f, a = 1, al = "left") => { x.globalAlpha = a; x.font = f; x.textAlign = al; x.fillStyle = "#fff"; x.fillText(t, X, Y); x.globalAlpha = 1; };
+    const ls = (v) => { if ("letterSpacing" in x) x.letterSpacing = v; };
+    const P = 84;
+    const logo = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = "logo.png"; });
+    if (logo) { x.save(); x.beginPath(); x.roundRect ? x.roundRect(P, 120, 84, 84, 24) : x.rect(P, 120, 84, 84); x.clip(); x.drawImage(logo, P, 120, 84, 84); x.restore(); }
+    txt("Nomi Fit", P + 108, 178, F(500, 44)); txt(tr(`${cap(MONN[d.m])} ${d.y}`), W - P, 178, F(500, 40), 0.8, "right");
+    // заголовок: итог месяца, переносим по словам
+    const words = tr(d.type[1]).split(" "), lines = []; x.font = F(400, 132); ls("-5px");
+    words.forEach((w) => { const l = lines.length ? lines[lines.length - 1] + " " + w : w; if (lines.length && x.measureText(l).width <= W - P * 2) lines[lines.length - 1] = l; else lines.push(w); });
+    let y = 1010 - (lines.length - 1) * 128;
+    ls("0px"); txt(tr("Главное за месяц"), P, y - 140, F(500, 40), 0.85);
+    ls("-5px"); lines.forEach((l, i) => txt(l, P, y + i * 128, F(400, 132))); ls("0px"); y += (lines.length - 1) * 128 + 80;
+    const on = Math.round(clamp(d.n / d.base, 0, 1) * 24); for (let i = 0; i < 24; i++) { x.globalAlpha = i < on ? 1 : 0.3; x.beginPath(); x.arc(P + 8 + i * ((W - P * 2 - 16) / 23), y, 8, 0, 6.2832); x.fillStyle = "#fff"; x.fill(); } x.globalAlpha = 1;
+    y += 60;
+    const dw = d.w ? r1(d.w.to - d.w.from) : null;
+    const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " с записями")], [String(d.best), tr("лучшая серия")], [r0(d.pct * 100) + "%", tr("средний день от нормы")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
+    const line = (x0, y0, x1, y1) => { x.globalAlpha = 0.28; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.globalAlpha = 1; };
+    const cw = (W - P * 2) / 2, ch = 190;
+    line(P, y, W - P, y); line(P, y + ch, W - P, y + ch); line(P, y + ch * 2, W - P, y + ch * 2); line(P + cw, y, P + cw, y + ch * 2);
+    cells.forEach(([v, l], i) => { const cx = P + (i % 2) * cw + (i % 2 ? 40 : 0), cy = y + Math.floor(i / 2) * ch; ls("-1px"); txt(v, cx, cy + 96, F(400, 76)); ls("0px"); txt(l, cx, cy + 148, F(400, 32), 0.8); });
+    y += ch * 2 + 70;
+    txt(tr("Блюдо месяца"), P, y, F(400, 32), 0.8); x.font = F(500, 48); let dn = d.top[0].n; while (x.measureText(dn).width > W - P * 2 && dn.length > 4) dn = dn.slice(0, -2); if (dn !== d.top[0].n) dn = dn.trim() + "…"; txt(dn, P, y + 64, F(500, 48));
+    txt("@nomifit_bot", P, H - 110, F(500, 38), 0.75); txt(tr("Подсчёт калорий по фото"), W - P, H - 110, F(400, 34), 0.75, "right");
+    return c;
+  }
+  async function shareWrap(d) {
+    const b = $("#wr-share"); if (!b || b.disabled) return; b.disabled = true; const lbl = b.innerHTML; b.textContent = "Готовлю картинку…"; haptic("light");
+    try {
+      const c = await drawWrapCard(d), dataUrl = c.toDataURL("image/jpeg", 0.88);
+      const story = inTg && API && tg.initData && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast("7.8");
+      if (story) {
+        const r = await fetch(API.replace(/\/$/, "") + "/story", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ img: dataUrl.split(",")[1] }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.url) throw new Error("story upload " + r.status);
+        tg.shareToStory(j.url, { text: tr("Мои итоги месяца в Nomi Fit") + " @nomifit_bot" });
+      } else {
+        const blob = await (await fetch(dataUrl)).blob(), file = new File([blob], `nomi-${d.key}.jpg`, { type: "image/jpeg" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+        else { const a = document.createElement("a"); a.href = dataUrl; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast("Картинка сохранена"); }
+      }
+    } catch (e) { if (!(e && e.name === "AbortError")) { toast("Не получилось поделиться. Попробуй ещё раз"); reportErr(e, "wrap share"); } }
+    b.disabled = false; b.innerHTML = lbl;
+  }
   function renderWrapBanner() {
     const box = $("#t-wrap"); if (!box) return;
     const now = new Date(), d = wrapOn() && now.getDate() <= 7 ? lastWrap() : null, show = d && (!S.settings.wrapSeen || S.settings.wrapSeen < d.key);

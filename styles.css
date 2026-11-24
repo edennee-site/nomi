@@ -1832,3 +1832,5 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wr-s.t3 .wr-wch { max-width: 240px; }
 .wr-s.t2 .wr-wch { max-width: 290px; }
 .wr-s.g7 .wr-in { gap: 14px; }
+.wr-heat em { opacity: .95; font-weight: 600; }
+.wr-acts .btn:disabled { opacity: .7; }

@@ -184,6 +184,22 @@ async function sync(req, env, user) {
   return json(env, { ok: true });
 }
 
+// ---------- картинка для сторис ----------
+let storyReady = false;
+async function storyTable(env) { if (storyReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS stories (id TEXT PRIMARY KEY, uid INTEGER, at INTEGER, img TEXT)").run(); storyReady = true; }
+async function story(req, env, user, url) {
+  const b = await req.json().catch(() => null), img = b && typeof b.img === "string" ? b.img : "";
+  if (!img.startsWith("/9j/") || img.length > 1600000) return json(env, { error: "bad" }, 400); // только JPEG до ~1,2 МБ
+  await storyTable(env);
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  // у пользователя хранится одна последняя картинка, всё старше трёх дней удаляется
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM stories WHERE uid = ? OR at < ?").bind(user.id, Date.now() - 3 * 864e5),
+    env.DB.prepare("INSERT INTO stories (id, uid, at, img) VALUES (?, ?, ?, ?)").bind(id, user.id, Date.now(), img),
+  ]);
+  return json(env, { url: `${url.origin}/story/${id}.jpg` });
+}
+
 // ---------- Telegram ----------
 const tg = (env, method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 const openBtn = (env, text = "Открыть Nomi") => ({ inline_keyboard: [[{ text, web_app: { url: env.APP_URL } }]] });
@@ -371,6 +387,15 @@ export default {
       }
       return new Response("ok", { headers: cors(env) });
     }
+    // картинка итогов месяца для сторис: Telegram скачивает её по ссылке
+    const sm = url.pathname.match(/^\/story\/([a-f0-9]{16})\.jpg$/);
+    if (sm && req.method === "GET") {
+      await storyTable(env);
+      const r = await env.DB.prepare("SELECT img FROM stories WHERE id = ?").bind(sm[1]).first();
+      if (!r) return new Response("not found", { status: 404 });
+      const bin = Uint8Array.from(atob(r.img), (c) => c.charCodeAt(0));
+      return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
+    }
     if (req.method !== "POST") return new Response("Nomi", { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
@@ -378,6 +403,7 @@ export default {
     if (url.pathname === "/me") return me(req, env, user);
     if (url.pathname === "/invoice") return invoice(req, env, user);
     if (url.pathname === "/sync") return sync(req, env, user);
+    if (url.pathname === "/story") return story(req, env, user, url);
     return json(env, { error: "not_found" }, 404);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },
