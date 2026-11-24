@@ -1,0 +1,21 @@
+Описать словами	Describe in words	Сөзбен сипаттау	So‘z bilan tasvirlash
+Например: гречка {n} г, {n} яйца, кофе с молоком	For example: buckwheat {n} g, {n} eggs, coffee with milk	Мысалы: қарақұмық {n} г, {n} жұмыртқа, сүтті кофе	Masalan: grechka {n} g, {n} ta tuxum, sutli qahva
+Что ты съел	What did you eat	Не жедіңіз	Nima yedingiz
+Что ты съела	What did you eat	Не жедіңіз	Nima yedingiz
+Например: гречка {n} г, куриная грудка {n} г, {n} яйца, кофе с молоком	For example: buckwheat {n} g, chicken breast {n} g, {n} eggs, coffee with milk	Мысалы: қарақұмық {n} г, тауық төсі {n} г, {n} жұмыртқа, сүтті кофе	Masalan: grechka {n} g, tovuq ko‘kragi {n} g, {n} ta tuxum, sutli qahva
+Пиши вес или количество, если знаешь: так точнее	Add weight or amount if you know it: it’s more accurate	Салмағын не мөлшерін білсеңіз, жазыңыз: дәлірек болады	Og‘irligi yoki miqdorini bilsangiz, yozing: aniqroq bo‘ladi
+Посчитать	Calculate	Есептеу	Hisoblash
+Считаю КБЖУ	Calculating	Есептеп жатырмын	Hisoblayapman
+Посчитано	Calculated	Есептелді	Hisoblandi
+Не нашёл еды в описании	No food found in the description	Сипаттамада тағам табылмады	Tavsifda ovqat topilmadi
+Напиши, что и сколько было, например: плов {n} г, чай с сахаром.	Write what and how much, for example: plov {n} g, tea with sugar.	Не және қанша болғанын жазыңыз, мысалы: палау {n} г, қантты шай.	Nima va qancha bo‘lganini yozing, masalan: palov {n} g, shakarli choy.
+Добавь блюдо вручную или посчитай описание ещё раз.	Add a dish manually or calculate the description again.	Тағамды қолмен қосыңыз немесе сипаттаманы қайта есептеңіз.	Taomni qo‘lda qo‘shing yoki tavsifni qayta hisoblang.
+Где вес не был указан, взята обычная порция. Если знаешь точнее, поправь граммы или нажми на БЖУ и введи свои цифры.	Where no weight was given, a typical portion was used. If you know better, adjust the grams or tap the macros and enter your numbers.	Салмағы көрсетілмеген жерде әдеттегі порция алынды. Дәлірек білсеңіз, грамды түзетіңіз немесе БЖУ-ға басып, өз сандарыңызды енгізіңіз.	Og‘irlik ko‘rsatilmagan joyda odatiy porsiya olindi. Aniqroq bilsangiz, grammni tuzating yoki OYU ga bosib, o‘z raqamlaringizni kiriting.
+Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.	Describing in words works in Telegram. Open Nomi via the @nomifit_bot bot.	Сөзбен сипаттау Telegram-да жұмыс істейді. Nomi-ді @nomifit_bot боты арқылы ашыңыз.	So‘z bilan tasvirlash Telegram’da ishlaydi. Nomi’ni @nomifit_bot boti orqali oching.
+Завтра снова можно описывать еду словами, а сейчас добавь блюдо вручную.	Tomorrow you can describe food in words again; for now, add the dish manually.	Ертең тағамды қайтадан сөзбен сипаттауға болады, ал қазір тағамды қолмен қосыңыз.	Ertaga ovqatni yana so‘z bilan tasvirlash mumkin, hozircha taomni qo‘lda qo‘shing.
+Лимит на сегодня исчерпан	Today’s limit is used up	Бүгінгі лимит таусылды	Bugungi limit tugadi
+Не получилось посчитать	Couldn’t calculate	Есептеу мүмкін болмады	Hisoblab bo‘lmadi
+Gemini сейчас перегружен. Попробуй ещё раз через минуту или введи блюдо вручную.	Gemini is overloaded right now. Try again in a minute or enter the dish manually.	Gemini қазір шамадан тыс жүктелген. Бір минуттан соң қайталаңыз немесе тағамды қолмен енгізіңіз.	Gemini hozir haddan tashqari band. Bir daqiqadan so‘ng qayta urinib ko‘ring yoki taomni qo‘lda kiriting.
+Добавить вручную	Add manually	Қолмен қосу	Qo‘lda qo‘shish
+Пересчитать	Recalculate	Қайта есептеу	Qayta hisoblash
+Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную.	Tomorrow you can describe food in words again. Nomi Plus has much higher limits, and for now you can add the dish manually.	Ертең тағамды қайтадан сөзбен сипаттауға болады. Nomi Plus-та лимиттер әлдеқайда көп, ал қазір тағамды қолмен қосуға болады.	Ertaga ovqatni yana so‘z bilan tasvirlash mumkin. Nomi Plus’da limitlar ancha ko‘p, hozircha taomni qo‘lda qo‘shish mumkin.

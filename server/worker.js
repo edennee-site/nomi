@@ -12,6 +12,8 @@ import { T, R, LANGS, langOf, date as dateL, cap } from "./texts.js";
 
 const CATS = ["dish", "soup", "dough", "meat", "fish", "egg", "milk", "bread", "grain", "fruit", "veg", "nut", "sweet", "drink", "fast", "shaker"];
 const PROMPT = (hint, lang = "ru") => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши ${T.prompt[lang] || T.prompt.ru}, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
+// еда, описанная текстом: граммы и штуки из текста важнее любых оценок
+const PROMPT_TEXT = (text, lang = "ru") => `Ты нутрициолог. Пользователь описал словами, что съел. Раздели описание на отдельные блюда и продукты. Если вес или количество указаны (граммы, штуки, ложки, стаканы, порции), используй именно их и переведи в граммы. Если не указаны, возьми обычную порцию для этого блюда. Посчитай калорийность и БЖУ именно этой порции, учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши ${T.prompt[lang] || T.prompt.ru}, коротко, как в меню, без веса в названии. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если в описании нет еды или напитков, верни пустой список.\nОписание: ${text}`;
 const SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATS }, grams: { type: "NUMBER" }, kcal: { type: "NUMBER" }, protein: { type: "NUMBER" }, fat: { type: "NUMBER" }, carbs: { type: "NUMBER" } }, required: ["name", "grams", "kcal", "protein", "fat", "carbs"] } } }, required: ["items"] };
 
 const json = (env, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
@@ -107,14 +109,14 @@ async function paid(env, m) {
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
-async function openrouter(env, hint, image, lang) {
+async function openrouter(env, hint, image, lang, prompt) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
   const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
   const t0 = Date.now();
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] }],
+    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(SCHEMA) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
@@ -136,6 +138,7 @@ async function fallbackSlot(env, day) {
 }
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
+  if (typeof body.text === "string" && !body.image) return recognizeText(env, user, body);
   if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
   const day = new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = limits(env, prem);
   // место в лимите занимаем сразу одним запросом: параллельные фото одного человека не проскочат лимит
@@ -166,6 +169,38 @@ async function recognize(req, env, user) {
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); await refund(); return json(env, { error: "parse" }, 502); }
   console.log("recognized", r.model, (data.items || []).length, "items");
   return json(env, { items: data.items || [], left: Math.max(0, limit - used - 1), limit, premium: prem.on });
+}
+
+// еда текстом: свой дневной лимит (в интерфейсе о нём не пишем), тот же порядок: Gemini, потом запасной платный канал
+const textLimit = (env, prem) => (prem.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 15));
+async function recognizeText(env, user, body) {
+  const text = body.text.replace(/\s+/g, " ").trim().slice(0, 500);
+  if (text.length < 2) return json(env, { error: "bad_text" }, 400);
+  const day = "t:" + new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = textLimit(env, prem);
+  const row = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(user.id, day).first();
+  const used = (row ? row.n : 1) - 1;
+  const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run();
+  if (used >= limit) { await refund(); return json(env, { error: "text_limit" }, 429); }
+  const lang = langOf(user.language_code, body.lang), prompt = PROMPT_TEXT(text, lang);
+  const or = prem.on ? await openrouter(env, "", null, lang, prompt) : { ok: false };
+  if (or.ok) return json(env, { items: or.data.items || [] });
+  const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
+  let r = await gemini(env, payload);
+  // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска
+  for (let i = 0; i < 2 && !r.ok; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, 12000); }
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && (await fallbackSlot(env, day.slice(2)))) {
+    const fb = await openrouter(env, "", null, lang, prompt);
+    if (fb.ok) return json(env, { items: fb.data.items || [] });
+    await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day.slice(2)).run().catch(() => {});
+  }
+  if (!r.ok) {
+    await refund();
+    await alertAdmin(env, "x:" + (r.status === 429 ? "busy" : "upstream"), `⚠️ Текст не распознался\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${r.status === 429 ? "бесплатный Gemini перегружен или кончилась квота" : "Gemini не ответил"}\n\n${String(r.err || "").slice(0, 300)}`);
+    return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502);
+  }
+  let data;
+  try { data = JSON.parse(((r.data.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { await refund(); return json(env, { error: "parse" }, 502); }
+  return json(env, { items: data.items || [] });
 }
 
 // дата первого появления пользователя (колонка добавляется один раз, у старых записей пусто)

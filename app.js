@@ -579,6 +579,20 @@
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
+  // окно добавления еды постоянной высоты: верх стоит на месте, а при клавиатуре поднимается только нижний край
+  let sheetGap = 0;
+  const kbSync = () => {
+    const sh = $("#sheet"); if (!sh) return;
+    if (!sheetOpen || !sh.classList.contains("tall")) { sh.style.height = ""; sh.style.bottom = ""; sh.classList.remove("kb"); return; }
+    const vv = window.visualViewport, vh = vv ? vv.height : innerHeight, off = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    if (!sheetGap) sheetGap = Math.round(Math.max(innerHeight, vh) * 0.08);
+    sh.style.height = Math.max(260, Math.round(vh - sheetGap)) + "px"; sh.style.bottom = Math.round(off) + "px";
+    sh.classList.toggle("kb", vh < (sheetGap / 0.08) - 80);
+  };
+  function setTall(on) { const sh = $("#sheet"); if (on && !sh.classList.contains("tall")) sheetGap = 0; sh.classList.toggle("tall", !!on); kbSync(); }
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", kbSync); window.visualViewport.addEventListener("scroll", kbSync); }
+  window.addEventListener("resize", kbSync);
+  try { if (inTg && tg.onEvent) tg.onEvent("viewportChanged", kbSync); } catch (e) {}
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
   // защита от двойного нажатия: кнопки, которые что-то сохраняют, срабатывают один раз за 0,8 с
@@ -594,6 +608,7 @@
   function freshSheet() { const sh = $("#sheet"); sh.classList.remove("scrolled", "more"); sh.classList.add("fresh"); requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove("fresh"))); }
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
+    if (!opts.keepTall) setTall(false);
     $("#sh-title").textContent = title;
     const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0;
     sheetFoot(foot); setBack(opts.back);
@@ -621,7 +636,7 @@
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);
-    sheetOpen = false; setBack(null);
+    sheetOpen = false; setBack(null); setTall(false);
     $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     document.body.style.overflow = "";
@@ -2020,16 +2035,17 @@
   // =====================================================================
   // ADD FOOD
   // =====================================================================
-  const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? mealByTime() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null });
+  const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? mealByTime() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
   function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); }
-  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную" };
+  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами" };
   function renderAdd(dir = 0) {
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
-    const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; anReq++; renderAdd(-1); };
+    const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
+    setTall(!home);
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
@@ -2042,6 +2058,7 @@
     const combos = S.combos.slice(0, 5);
     return `${mealLine("mp-btn", add.meal)}
       <div id="hs-box">${shotHTML()}</div>
+      <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
       ${combos.length || mine.length ? `<div class="subh">Мои блюда</div><div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : ""}`;
   }
@@ -2050,7 +2067,7 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}в месяц</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars)}в месяц</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
@@ -2060,7 +2077,7 @@
     const P = PREM; if (!P) return "";
     const on = P.premium;
     const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free Plan · ${P.left} из ${P.limit} фото`;
-    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}</span>` : icon("right", "ai-chev");
+    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}${usd(P.stars)}</span>` : icon("right", "ai-chev");
     return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${GEM}</span><span class="ai-name"><b>Gemini</b><span>${sub}</span></span>${right}</div>`;
   }
   function bindAi(id) {
@@ -2078,12 +2095,13 @@
     bindShot();
     if (premOut() && Date.now() - premT > 60000) loadMe(); // вдруг уже новый день и лимит обновился
     $("#h-man").onclick = () => go("manual");
+    $("#h-txt").onclick = () => go("text");
     $$(".stagger > *", $("#sh-body")).forEach((el, i) => (el.style.animationDelay = i * 0.03 + "s"));
     $$("#sh-body .fitem").forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(S.my[+el.dataset.mi]))));
     footBtn("");
   }
   function renderAddBody() {
-    if (add.tab === "photo") renderPhoto(); else if (add.tab === "search") renderSearch(); else renderManual();
+    if (add.tab === "photo") renderPhoto(); else if (add.tab === "text") renderText(); else if (add.tab === "search") renderSearch(); else renderManual();
   }
   function footBtn(label, id, disabled) { sheetFoot(label ? `<button class="btn" id="${id}" ${disabled ? "disabled" : ""}>${label}</button>` : ""); }
 
@@ -2137,7 +2155,9 @@
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  const buyLbl = () => `Подключить Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}в месяц`;
+  // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $2 при покупке в Telegram)
+  const usd = (st) => `<span class="usd" data-notr>≈ $${Math.max(1, Math.round(st * 0.02))}</span>`;
+  const buyLbl = () => `Подключить Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}в месяц`;
   function premiumSheet() {
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
@@ -2333,27 +2353,85 @@
     if (API && PREM && j.left != null) { PREM.left = j.left; PREM.limit = j.limit; premRefresh(); }
     let data = j;
     if (!API) { const parts = (((j.candidates || [])[0] || {}).content || {}).parts || []; try { data = JSON.parse(parts.map((p) => p.text || "").join("").replace(/^```json|```$/g, "").trim()); } catch (e) { throw new Error("Не удалось разобрать ответ. Попробуй ещё раз."); } }
+    return mapItems(data);
+  }
+  function mapItems(data) {
     return (data.items || []).filter((x) => x && x.name).map((x) => {
       const it = { n: String(x.name).slice(0, 60), cat: catOf(String(x.name), x.category), g: clamp(Math.round(+x.grams || 100), 1, 3000), k: Math.max(0, +x.kcal || 0), p: Math.max(0, +x.protein || 0), f: Math.max(0, +x.fat || 0), c: Math.max(0, +x.carbs || 0) };
       it.per = { k: (it.k / it.g) * 100, p: (it.p / it.g) * 100, f: (it.f / it.g) * 100, c: (it.c / it.g) * 100 };
       return it;
     });
   }
+  // ---------- еда словами ----------
+  async function recognizeText(text) {
+    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2000)); throw busyErr(); }
+    if (!API) throw new Error("Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
+    const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
+    let r;
+    try { r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ text, lang: I18N.LANG }), signal: ctrl.signal }); }
+    catch (e) { throw new Error(e.name === "AbortError" ? "Слишком долго нет ответа. Проверь интернет и попробуй ещё раз." : "Нет соединения. Проверь интернет и попробуй ещё раз."); }
+    finally { clearTimeout(to); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 429 && j.error === "text_limit") { const e = new Error("Завтра снова можно описывать еду словами, а сейчас добавь блюдо вручную."); e.lim = 1; throw e; }
+      if (r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
+      throw busyErr();
+    }
+    return mapItems(j);
+  }
+  function renderText() {
+    const b = $("#a-body");
+    b.innerHTML = `<div class="hint-box tx-box">
+        <label for="t-in">Что ты съел${gx("", "а")}</label>
+        <textarea id="t-in" rows="3" maxlength="500" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
+        <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
+      </div>
+      <div id="p-res"></div>`;
+    const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
+    ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
+    ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
+    raf2(grow);
+    if (add.done) renderResults(); else { renderFoot(); if (!add.txt) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
+  }
+  async function analyzeText() {
+    const text = add.txt.trim(); if (text.length < 2) return;
+    const my = ++anReq, ta = $("#t-in");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $("#sheet").classList.remove("typing");
+    if (ta) ta.readOnly = true; haptic("light");
+    $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Считаю КБЖУ</button>`);
+    try {
+      const items = await recognizeText(text);
+      if (my !== anReq) return;
+      add.items = items; add.done = true; add.cleared = false; add.lastTxt = text; closeGuard(true); haptic(items.length ? "ok" : "err");
+      renderResults();
+    } catch (err) {
+      if (my !== anReq) return;
+      haptic("err");
+      const plusOffer = err.lim && premUse() && PREM && !PREM.premium && PREM.ready;
+      const msg = err.busy ? "Gemini сейчас перегружен. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
+      if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
+      $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };
+      sheetFoot("");
+    } finally { if (my === anReq && $("#t-in")) $("#t-in").readOnly = false; }
+  }
   function renderFoot() {
-    const changed = (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
+    const tx = add.tab === "text", run = tx ? analyzeText : analyze;
+    const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
-    if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = analyze; return; }
+    if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
+    if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
-    $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = analyze;
+    $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = run;
   }
   function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
   function renderResults() {
     const box = $("#p-res"); $("#sheet").classList.remove("typing");
     if (!add.items.length) {
-      box.innerHTML = `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? "Добавь блюдо вручную или распознай фото ещё раз." : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
+      box.innerHTML = add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
       $("#r-more").onclick = addBlank; renderFoot(); return;
     }
-    box.innerHTML = `<div class="subh">Распознано</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
+    box.innerHTML = `<div class="subh">${add.tab === "text" ? "Посчитано" : "Распознано"}</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
         <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done">${esc(x.n)}</textarea><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
         <button class="res-mac" data-edit="${i}"><span class="macros" id="rm-${i}"></span>${icon("edit")}</button>
         <div class="res-ed collapse" id="re-${i}"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-mv="${i}:${k}" value="${r0(x[k])}"></label>`).join("")}</div></div></div>
@@ -2361,7 +2439,7 @@
       </div>`).join("") + `<button class="res-addi" id="r-more">${icon("plus")}Добавить то, чего нет в списке</button>
       <div class="res-meal">${mealLine("rs-meal", add.meal)}</div>
       <div class="res-sum"><span class="muted">Итого</span><b><span class="num" id="r-sum">0</span> <span class="muted" style="font-size:15px">ккал</span></b></div>
-      <p class="note" style="padding-top:4px">Порции оценены по фото. Если знаешь вес или состав точнее, поправь граммы или нажми на БЖУ и введи свои цифры.</p>`;
+      <p class="note" style="padding-top:4px">${add.tab === "text" ? "Где вес не был указан, взята обычная порция. Если знаешь точнее, поправь граммы или нажми на БЖУ и введи свои цифры." : "Порции оценены по фото. Если знаешь вес или состав точнее, поправь граммы или нажми на БЖУ и введи свои цифры."}</p>`;
     const upd = () => {
       let sum = 0;
       add.items.forEach((x, i) => { const v = scaleFood(x.per, x.g); Object.assign(x, { k: v.k, p: v.p, f: v.f, c: v.c }); const m = $("#rm-" + i); if (m) m.innerHTML = macroTags(v); sum += v.k; $$(`[data-mv^="${i}:"]`).forEach((inp) => { if (document.activeElement !== inp) inp.value = r0(x[inp.dataset.mv.split(":")[1]]); }); });
@@ -2393,7 +2471,7 @@
     }));
     upd();
   }
-  function commitPhoto() { const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.thumb, src: "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
+  function commitPhoto() { const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
   function afterAdd(k) {
     closeSheet(); haptic("ok"); if (cur !== "today") show("today"); else { renderWeek(); updateToday(); }
     const bump = streakBump; streakBump = 0;
