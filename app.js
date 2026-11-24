@@ -925,12 +925,12 @@
     ["p", "c", "f"].forEach((k) => {
       countUp($("#v-" + k), r0(t[k]), { key: k });
       const rest = r0(nm[k] - t[k]);
-      $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : "норма закрыта";
+      $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : rest < 0 ? `+${-rest} г сверх нормы` : "норма закрыта";
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
     updWater(); renderTodayGoal(); renderTrainWeek(); renderSmart();
     const av = $("#t-ava"), ai = avatarInner(); if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
-    setDots($("#c-p .drow"), t.p, nm.p); setDots($("#c-c .drow"), t.c, nm.c); setDots($("#c-f .drow"), t.f, nm.f);
+    setDots($("#c-p .drow"), t.p, nm.p, { over: true }); setDots($("#c-c .drow"), t.c, nm.c, { over: true }); setDots($("#c-f .drow"), t.f, nm.f, { over: true });
     if (first) raf2(() => $$("#s-today .drow").forEach((r) => r.classList.add("go")));
     $("#t-ins").innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), isToday);
     $("#m-title").textContent = isToday ? "Приёмы пищи" : "Приёмы пищи · " + dayLabel(selDay).toLowerCase();
@@ -2657,7 +2657,7 @@
       });
     });
   }
-  // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause
+  // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
   const SCN = {
     adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, plan: { type: "lose", target: 78, pace: 1 } },
@@ -2666,6 +2666,7 @@
     train: { p: { sex: "m", age: 27, height: 178, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 5000 }, w0: 70, w1: 71.3, plan: { type: "gain", target: 76, pace: 1 }, trainDays: true },
     behind: { p: { sex: "m", age: 34, height: 180, goal: "lose", train: { n: 0, min: 0, type: "strength" }, steps: 6000 }, w0: 90, w1: 89.7, plan: { type: "lose", target: 82, pace: 1 }, eat: 1.08 },
     pause: { p: { sex: "f", age: 31, height: 167, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 8000 }, w0: 82, w1: 77.3, days: 90, plan: { type: "lose", target: 70, pace: 1 } },
+    over: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 70.6, w1: 72, plan: { type: "gain", target: 80, pace: 1 }, today: { p: 1.25, f: 1.4, c: 0.8 } },
     stage: { p: { sex: "m", age: 30, height: 180, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 6000 }, w0: 80, w1: 77.8, last: 77.5, days: 40, plan: { type: "lose", target: 72, pace: 1 } },
   };
   if (dsc && SCN[dsc]) {
@@ -2681,8 +2682,9 @@
         if (i % 3 === 0 || i === days) { const w = i === days && sc.last ? sc.last : r1(sc.w0 + (sc.w1 - sc.w0) * (i / days) + (rnd() - 0.5) * 0.6); d.weights[k] = w; d.profile.weight = w; }
         if (sc.skip && sc.skip(i)) continue;
         const n = calcNorm(d.profile, d.plan), target = n.k * (sc.eat || 1) * (1 + (rnd() - 0.5) * 0.06);
-        const arr = meals.filter((m) => i < days || now.getHours() > m[2]).map(([meal, f, h, nm]) => { const t = new Date(day); t.setHours(h, 5, 0, 0);
-          return { id: uid(), n: nm, cat: "dish", g: 250, k: r0(target * f), p: r1(n.p * f), f: r1(n.f * f), c: r1(n.c * f), meal, t: +t }; });
+        const mm = i === days && sc.today ? sc.today : { p: 1, f: 1, c: 1 }; // сценарий перебора БЖУ: сегодня все приёмы уже записаны
+        const arr = meals.filter((m) => i < days || sc.today || now.getHours() > m[2]).map(([meal, f, h, nm]) => { const t = new Date(day); t.setHours(h, 5, 0, 0);
+          return { id: uid(), n: nm, cat: "dish", g: 250, k: r0(target * f), p: r1(n.p * f * mm.p), f: r1(n.f * f * mm.f), c: r1(n.c * f * mm.c), meal, t: +t }; });
         if (arr.length) d.days[k] = arr;
       }
       if (dsc === "stage") { const pl = d.plan; pl.ms = { sig: [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|"), n: 0 }; }
