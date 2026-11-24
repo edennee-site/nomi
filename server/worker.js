@@ -241,11 +241,15 @@ async function stats(env) {
   await ensureCreated(env); await premTable(env);
   const now = Date.now(), d1 = now - 864e5, d7 = now - 7 * 864e5, day = new Date().toISOString().slice(0, 10);
   const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
-  const [u, ph, pr, fb] = await Promise.all([
+  // воронка по данным, которые приложение присылает после настройки (summary): прошли настройку, записали еду, вели 2+ дня подряд
+  const fun = one(`SELECT SUM(summary IS NOT NULL AND summary != '{}') AS ob, SUM(json_extract(summary, '$.last') IS NOT NULL) AS ate,
+    SUM(COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS d2, SUM(COALESCE(json_extract(summary, '$.best'), 0) >= 7) AS d7 FROM users`);
+  const [u, ph, pr, fb, fu] = await Promise.all([
     one("SELECT COUNT(*) AS all_, SUM(created > ?) AS n1, SUM(created > ?) AS n7, SUM(updated > ?) AS a1, SUM(updated > ?) AS a7, SUM(muted = 1) AS off FROM users", d1, d7, d1, d7),
     one("SELECT COALESCE(SUM(n), 0) AS n, COUNT(*) AS who FROM usage WHERE day = ? AND n > 0", day),
     one("SELECT COUNT(*) AS n FROM premium WHERE until > ?", now),
     one("SELECT n FROM fallback WHERE day = ?", day),
+    fun,
   ]);
   const v = (x) => x || 0;
   return [
@@ -254,6 +258,10 @@ async function stats(env) {
     `Всего пользователей: ${v(u.all_)}`,
     `Новых за сутки: ${v(u.n1)}, за неделю: ${v(u.n7)}`,
     `Заходили за сутки: ${v(u.a1)}, за неделю: ${v(u.a7)}`,
+    "",
+    `Прошли настройку: ${v(fu.ob)}`,
+    `Записали еду хотя бы раз: ${v(fu.ate)}`,
+    `Вели дневник 2+ дня подряд: ${v(fu.d2)}, 7+ дней: ${v(fu.d7)}`,
     "",
     `Фото с 05:00 ${+day.slice(8)} ${MON[+day.slice(5, 7) - 1]} (Ташкент): ${v(ph.n)}, у ${v(ph.who)} чел.`,
     `Из них через платный запасной Gemini: ${v(fb.n)}`,
