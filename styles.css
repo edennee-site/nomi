@@ -1888,7 +1888,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .btn .usd { margin-left: 1px !important; }
 /* кнопка «?» у подписей в карточке калорий */
 .stats3 > div > span:has(.qm) { display: flex; align-items: center; min-width: 0; }
-.stats3 .qm { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 0 0 5px; padding: 0; border: 0; background: none; color: inherit; opacity: .55; position: relative; cursor: pointer; }
+.stats3 .qm { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 0 0 3px; padding: 0; border: 0; background: none; color: inherit; opacity: .55; position: relative; cursor: pointer; }
 .stats3 .qm svg { width: 16px; height: 16px; display: block; }
 .stats3 .qm::before { content: ""; position: absolute; inset: -12px; }
 .stats3 .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

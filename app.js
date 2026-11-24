@@ -687,7 +687,7 @@
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0;
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
-  const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (Math.abs(window.scrollY - sheetY) > 1) window.scrollTo(0, sheetY); };
+  const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
@@ -704,18 +704,28 @@
   // новое содержимое окна появляется сразу, без переходов цвета (Safari иначе проявлял текст с задержкой)
   function freshSheet() { const sh = $("#sheet"); sh.classList.remove("scrolled", "more"); sh.classList.add("fresh"); requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove("fresh"))); }
   // пояснения к цифрам в карточке калорий (кнопки «?»)
-  function qmSheet(q) {
+  function qmSheet(q, st) {
     const P = (t) => `<p class="qa-t">${t}</p>`;
     let title, body;
-    if (q === "left") {
+    const MON = P("В понедельник счёт начинается заново.");
+    if (st === "over") {
+      title = "Сверх нормы";
+      body = P("На столько калорий сегодня съедено больше нормы.") + P("Если так бывает редко, ничего страшного: важнее, как проходит неделя в целом.");
+    } else if (st === "left") {
       title = "Осталось";
-      body = P("Сколько ещё можно съесть сегодня, чтобы не выйти за норму.") + P("«Сверх нормы» значит, что норма уже превышена на это число.");
-    } else if (S.settings.carry) {
+      body = P("Сколько ещё можно съесть сегодня, чтобы не выйти за норму.");
+    } else if (st === "carry") {
       title = "Перенос недели";
-      body = P("Насколько изменена норма на сегодня из‑за прошлых дней недели.") + P("Недобор прибавляется к норме, перебор вычитается. Не больше четверти нормы.") + P("В понедельник счёт начинается заново.");
+      body = P("Насколько изменена норма на сегодня из‑за прошлых дней недели.") + P("Недобор прибавляется к норме, перебор вычитается. Не больше четверти нормы.") + MON;
+    } else if (st === "wover") {
+      title = "Перебор недели";
+      body = P("На столько калорий за прошлые дни этой недели съедено больше нормы. В следующие дни можно немного придержаться.") + MON;
+    } else if (st === "res") {
+      title = "Запас недели";
+      body = P("Сколько калорий недобрано за прошлые дни этой недели. Их можно добрать позже.") + MON;
     } else {
       title = "Запас недели";
-      body = P("Сколько калорий недобрано за прошлые дни этой недели. Их можно добрать позже.") + P("Если за неделю съедено больше нормы, здесь будет «Перебор недели».") + P("В понедельник счёт начинается заново.");
+      body = P("Здесь появится, сколько калорий недобрано или съедено сверх нормы за прошлые дни недели.") + P("Пока на этой неделе нет прошлых дней с записями.") + MON;
     }
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
@@ -732,7 +742,7 @@
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
-      document.body.style.overflow = "hidden"; sheetY = window.scrollY;
+      lockPage();
       haptic("light");
     }
     updateBack();
@@ -765,13 +775,25 @@
       if (r.bottom > br.bottom - 8 || r.top < br.top) a.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }, 350);
   });
+  // Пока открыто окно, страница под ним «прибита» (body position: fixed). Тогда iPhone не может прокрутить её,
+  // когда выезжает клавиатура: раньше вся страница вместе с окном на мгновение уезжала вверх и возвращалась.
+  function lockPage() {
+    sheetY = window.scrollY;
+    const b = document.body.style;
+    b.overflow = "hidden"; b.position = "fixed"; b.top = -sheetY + "px"; b.left = "0"; b.right = "0"; b.height = "auto";
+  }
+  function unlockPage() {
+    const b = document.body.style;
+    b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
+    window.scrollTo(0, sheetY);
+  }
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);
     sheetOpen = false; setBack(null);
     $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
-    document.body.style.overflow = "";
+    unlockPage();
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
     if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
@@ -1046,7 +1068,7 @@
     $("#wk-month").onclick = () => { haptic("light"); const d = weekAnchor || fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calSel = selDay; show("calendar"); };
     $("#wk-today").onclick = () => { haptic("light"); const tk = todayKey(); if (selDay === tk) { weekAnchor = fromKey(tk); renderWeek(); updateToday(); } else selectDay(tk); };
     $("#c-cal").onclick = () => openCalDetail();
-    $$("#c-cal .qm").forEach((q) => (q.onclick = (e) => { e.stopPropagation(); haptic("light"); qmSheet(q.dataset.q); }));
+    $$("#c-cal .qm").forEach((q) => (q.onclick = (e) => { e.stopPropagation(); haptic("light"); qmSheet(q.dataset.q, q.dataset.st || (q.dataset.q === "left" ? "left" : "none")); }));
     $("#c-p").onclick = () => openMacroDetail("p");
     $("#c-c").onclick = () => openMacroDetail("c");
     $("#c-f").onclick = () => openMacroDetail("f");
@@ -1074,8 +1096,10 @@
     $("#v-kn").textContent = "из " + fmt(kN) + " ккал";
     countUp($("#v-k"), r0(t.k), { key: "k" });
     const lb = $("#v-left"); countUp(lb, left >= 0 ? r0(left) : r0(-left), { key: "left" }); lb.previousElementSibling.querySelector(".lbl").textContent = left > -0.5 ? "Осталось" : "Сверх нормы";
+    lb.previousElementSibling.querySelector(".qm").dataset.st = left > -0.5 ? "left" : "over";
     const wb = weekBalance(selDay);
     const wl = $("#v-week").previousElementSibling.querySelector(".lbl");
+    wl.nextElementSibling.dataset.st = S.settings.carry && wb.days ? "carry" : wb.days ? (wb.bal >= 0 ? "res" : "wover") : "none";
     if (S.settings.carry && wb.days) { wl.textContent = "Перенос недели"; countUp($("#v-week"), kN - nm.k, { key: "wk", sign: true }); }
     else if (wb.days) { wl.textContent = wb.bal >= 0 ? "Запас недели" : "Перебор недели"; countUp($("#v-week"), r0(Math.abs(wb.bal)), { key: "wk" }); }
     else { wl.textContent = "Запас недели"; $("#v-week").textContent = "—"; lastVals.delete("wk"); }
