@@ -1843,3 +1843,5 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wr-gcap { max-width: 250px; margin: 16px auto 4px; line-height: 1.45; }
 .wr-gw .wr-split3 { margin-top: 30px; }
 .wr-card .wc-dots { margin-top: 18px; }
+.wc-grid > div { padding-right: 12px; min-width: 0; }
+.wc-grid span { overflow-wrap: anywhere; }

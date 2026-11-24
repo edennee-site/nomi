@@ -1703,7 +1703,7 @@
     const miss = d.base - d.n;
     const S2 = `<div class="wr-s g2"><div class="wr-in">${top("Дневник")}<div class="wr-vis">${heat}</div><div class="wr-body">${prev ? `<span class="wr-badge wa">${vs(d.n, prev.n)}</span>` : ""}<div class="wr-num wa"><b class="num" data-cu="${d.n}">0</b><span class="num">из ${d.base}</span></div>
       <p class="wr-t wa">${miss === 0 ? `Ты ${gx("записывал", "записывала")} еду каждый день. Ни одного пропуска!` : `дней ты ${gx("записывал", "записывала")} еду. ${miss <= 3 ? "Пропущено всего" : "Пропущено"} ${days(miss)}.`}</p>
-      ${stats([[days(d.best), "лучшая серия подряд"], [cap(WDF[d.topWd]), "самый активный день"]])}</div></div></div>`;
+      ${stats([[days(d.best), "подряд без пропусков"], [cap(WDF[d.topWd]), "самый активный день"]])}</div></div></div>`;
     // 3. ритм дня: циферблат, где точки — часы, когда ты ешь
     const hmax = Math.max(1, ...d.hours);
     const arc = (a0, a1, r) => { const p = (a) => [Math.cos(a) * r, Math.sin(a) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
@@ -1772,8 +1772,8 @@
     return `<div class="wr-card wt-${d.type[3]} wa"><canvas class="wc-pat"></canvas><div class="wc-top"><span><img src="logo.png" alt="">Nomi Fit</span><span>${cap(MONN[d.m])} ${d.y}</span></div>
       <b class="wc-type">${d.type[1]}</b>
       <div class="wc-dots">${d.daily.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</div>
-      <div class="wc-grid"><div><b class="num">${d.n}</b><span>${plural(d.n, "день", "дня", "дней")} с записями</span></div><div><b class="num">${d.best}</b><span>лучшая серия</span></div>
-      <div><b class="num">${r0(d.pct * 100)}%</b><span>средний день от нормы</span></div><div><b class="num">${dw != null ? (dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " кг" : fmt(d.entries)}</b><span>${dw != null ? "вес за месяц" : plural(d.entries, "запись", "записи", "записей")}</span></div></div>
+      <div class="wc-grid"><div><b class="num">${d.n}</b><span>${plural(d.n, "день", "дня", "дней")} в дневнике</span></div><div><b class="num">${d.best}</b><span>${plural(d.best, "день", "дня", "дней")} подряд без пропусков</span></div>
+      <div><b class="num">${r0(d.pct * 100)}%</b><span>нормы калорий в среднем</span></div><div><b class="num">${dw != null ? (dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " кг" : fmt(d.entries)}</b><span>${dw != null ? "вес за месяц" : plural(d.entries, "запись", "записи", "записей")}</span></div></div>
       <div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div><span class="wc-bot">@nomifit_bot</span></div>`;
   }
   // фон итогов: поле точек, по которому идёт мягкая волна (точки — мотив приложения)
@@ -1852,11 +1852,11 @@
     ls("-5px"); lines.forEach((l, i) => txt(l, P, y + i * 128, F(400, 132))); ls("0px"); y += (lines.length - 1) * 128 + 80;
     { const n = d.daily.length, st = (W - P * 2 - 14) / (n - 1); d.daily.forEach((v, k) => { x.globalAlpha = v ? 1 : 0.3; x.fillStyle = "#fff"; x.beginPath(); x.arc(P + 7 + k * st, y, 7, 0, 6.2832); x.fill(); }); x.globalAlpha = 1; y += 60; }
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
-    const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " с записями")], [String(d.best), tr("лучшая серия")], [r0(d.pct * 100) + "%", tr("средний день от нормы")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
+    const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " в дневнике")], [String(d.best), tr(plural(d.best, "день", "дня", "дней") + " подряд без пропусков")], [r0(d.pct * 100) + "%", tr("нормы калорий в среднем")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
     const line = (x0, y0, x1, y1) => { x.globalAlpha = 0.28; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.globalAlpha = 1; };
     const cw = (W - P * 2) / 2, ch = 190;
     line(P, y, W - P, y); line(P, y + ch, W - P, y + ch); line(P, y + ch * 2, W - P, y + ch * 2); line(P + cw, y, P + cw, y + ch * 2);
-    cells.forEach(([v, l], i) => { const cx = P + (i % 2) * cw + (i % 2 ? 40 : 0), cy = y + Math.floor(i / 2) * ch; ls("-1px"); txt(v, cx, cy + 96, F(400, 76)); ls("0px"); txt(l, cx, cy + 148, F(400, 32), 0.8); });
+    cells.forEach(([v, l], i) => { const cx = P + (i % 2) * cw + (i % 2 ? 40 : 0), cy = y + Math.floor(i / 2) * ch; ls("-1px"); txt(v, cx, cy + 96, F(400, 76)); ls("0px"); let fs = 32; x.font = F(400, fs); while (x.measureText(l).width > cw - 56 && fs > 24) x.font = F(400, --fs); txt(l, cx, cy + 148, F(400, fs), 0.8); });
     y += ch * 2 + 70;
     txt(tr("Блюдо месяца"), P, y, F(400, 32), 0.8); x.font = F(500, 48); let dn = d.top[0].n; while (x.measureText(dn).width > W - P * 2 && dn.length > 4) dn = dn.slice(0, -2); if (dn !== d.top[0].n) dn = dn.trim() + "…"; txt(dn, P, y + 64, F(500, 48));
     txt("@nomifit_bot", P, H - 110, F(500, 38), 0.75); txt(tr("Подсчёт калорий по фото"), W - P, H - 110, F(400, 34), 0.75, "right");
