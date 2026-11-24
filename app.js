@@ -1337,15 +1337,16 @@
   const nameSet = (a) => a.map((x) => x.n).sort().join("\u0001");
   const comboOf = (items) => { const s = nameSet(items); return S.combos.find((c) => c.items.length === items.length && nameSet(c.items) === s); };
   const savedSig = (list) => list.map((e) => (myOf(e) ? 1 : 0)).join("") + S.combos.map((c) => c.id).join(",");
-  function toggleMy(e) {
+  // quiet: из карточки записи — звёздочка сама показывает состояние, тост закрыл бы кнопки внизу
+  function toggleMy(e, quiet) {
     const ex = myOf(e);
     if (ex) {
       const i = S.my.indexOf(ex); S.my.splice(i, 1); save(); haptic("medium"); refreshAll();
-      toast("Убрано из «Моих блюд»", () => { if (!myOf(ex)) S.my.splice(i, 0, ex); save(); refreshAll(); });
+      if (!quiet) toast("Убрано из «Моих блюд»", () => { if (!myOf(ex)) S.my.splice(i, 0, ex); save(); refreshAll(); });
       return false;
     }
     S.my.unshift(asMy(e)); save(); haptic("ok"); refreshAll();
-    const a = checkAch(); if (a) celebrate(a); else toast("Добавлено в «Мои блюда»");
+    const a = checkAch(); if (a) celebrate(a); else if (!quiet) toast("Добавлено в «Мои блюда»");
     return true;
   }
   function mealStar(mealId) {
@@ -1668,7 +1669,7 @@
     });
     const avgT = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
     Object.assign(d, { lu: avgT(lu), meals: mealsN / n, topH: hours.indexOf(Math.max(...hours)), hours, late, bf: avgT(bf), dn: avgT(dn), tot, uniq: Object.keys(dish).length, topWd: wdN.indexOf(Math.max(...wdN)),
-      weDiff: wkN && weN ? Math.round(((weK / weN) / (wkK / wkN) - 1) * 100) : null, wMin: ws.length ? Math.min(...ws.map((x) => x[1])) : null, wMax: ws.length ? Math.max(...ws.map((x) => x[1])) : null, wN: ws.length });
+      weDiff: wkN && weN && wkK > 0 ? Math.round(((weK / weN) / (wkK / wkN) - 1) * 100) : null, wMin: ws.length ? Math.min(...ws.map((x) => x[1])) : null, wMax: ws.length ? Math.max(...ws.map((x) => x[1])) : null, wN: ws.length });
     const wd = w ? r1(w.to - w.from) : 0, toGoal = w && ((goal === "lose" && wd <= -1) || (goal === "gain" && wd >= 0.8));
     d.type = n / base >= 0.8 && inNorm / n >= 0.6 ? ["precise", "В точку", "Почти каждый день в пределах нормы. Так и выглядит стабильный результат.", "cal"]
       : d.pro >= 0.95 ? ["protein", "Белок под контролем", "Белок закрыт почти каждый день. Это главное для мышц и сытости.", "pro"]
@@ -1714,7 +1715,7 @@
       ${stats([d.lu != null ? [hm(d.lu), "обед в среднем"] : null, d.dn != null ? [hm(d.dn), "ужин в среднем"] : null, [d.late ? days(d.late) : "Ни разу", gx("ел после 22:00", "ела после 22:00")]])}</div></div></div>`;
     // 4. блюдо месяца с рейтингом
     const t0 = d.top[0], tmax = t0.c, avgP = (x) => r0(x.k / x.c);
-    const S4 = `<div class="wr-s g3"><div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><span class="wr-badge wa">Чаще всего</span><div class="wr-dish wa">${esc(t0.n)}</div>
+    const S4 = `<div class="wr-s g3"><div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><span class="wr-badge wa">Чаще всего</span><div class="wr-dish wa${t0.n.length > 26 ? " long" : ""}">${esc(t0.n)}</div>
       <p class="wr-t wa">Было в меню ${t0.c} ${plural(t0.c, "день", "дня", "дней")} из ${d.base}. Твоё главное блюдо месяца.</p>
       ${stats([[d.uniq, plural(d.uniq, "разное блюдо", "разных блюда", "разных блюд")], [fmt(r0(t0.k)), "ккал дало это блюдо"], [r0((t0.k / (d.tot.k || 1)) * 100) + "%", "всех калорий"]])}</div>
       ${d.top.length > 1 ? `<div class="wr-body"><div class="wr-top5">${d.top.map((x, i) => `<div style="--d:${(0.45 + i * 0.08).toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(x.n)}<small>в среднем ${fmt(avgP(x))} ккал за день</small></b><em class="num">${days(x.c)}</em><s style="--w:${((x.c / tmax) * 100).toFixed(0)}%"></s></div>`).join("")}</div></div>` : ""}</div></div>`;
@@ -1754,10 +1755,10 @@
     const dbars = `<svg class="wr-gauge wa" viewBox="-152 -150 304 168"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" pathLength="1" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
       ${[[0.6, "мало"], [1, "норма"], [1.4, "много"]].map(([v, l]) => { const [x, y] = gp(v, 132); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${l}</text>`; }).join("")}
       <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg><p class="wr-gcap wa">Стрелка показывает твой средний день, белая зона это норма</p>
-      <div class="wr-split3 wa">${[[under, plural(under, "день", "дня", "дней") + " ниже нормы", 0.35], [d.inNorm, plural(d.inNorm, "день", "дня", "дней") + " в норме", 1], [over, plural(over, "день", "дня", "дней") + " выше нормы", 0.6]].map(([n, l, o], i) => `<div style="--f:${Math.max(n, 0.4)};--o:${o};--d:${(0.6 + i * 0.12).toFixed(2)}s"><i></i><b class="num">${n}</b><span>${l}</span></div>`).join("")}</div>`;
+      <div class="wr-split3 wa"><div class="sb">${[[under, 0.35], [d.inNorm, 1], [over, 0.6]].map(([n, o], i) => (n ? `<i style="--f:${n};--o:${o};--d:${(0.6 + i * 0.12).toFixed(2)}s"></i>` : "")).join("")}</div><div class="sl">${[[under, "ниже нормы", 0.35], [d.inNorm, "в норме", 1], [over, "выше нормы", 0.6]].map(([n, l, o]) => `<div style="--o:${o}"><b class="num"><em></em>${n}</b><span>${plural(n, "день", "дня", "дней")} ${l}</span></div>`).join("")}</div></div>`;
     const pctT = Math.abs(d.pct - 1) <= 0.05 ? "почти ровно по норме" : d.pct > 1 ? `на ${r0((d.pct - 1) * 100)}% больше нормы` : `на ${r0((1 - d.pct) * 100)}% меньше нормы`;
     const we = d.weDiff == null ? "" : Math.abs(d.weDiff) < 3 ? "В выходные и будни ты ешь одинаково." : d.weDiff > 0 ? `В выходные ты ешь на ${d.weDiff}% больше, чем в будни.` : `В выходные ты ешь на ${-d.weDiff}% меньше, чем в будни.`;
-    const S7 = `<div class="wr-s g5"><div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
+    const S7 = `<div class="wr-s g5"><div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa${d.avgK >= 9999.5 ? " xs" : ""}"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
       <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p>
       ${we ? `<p class="wr-note wa">${we}</p>` : ""}</div></div></div>`;
     const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
@@ -1847,19 +1848,19 @@
     // заголовок: итог месяца, переносим по словам
     const words = tr(d.type[1]).split(" "), lines = []; x.font = F(400, 132); ls("-5px");
     words.forEach((w) => { const l = lines.length ? lines[lines.length - 1] + " " + w : w; if (lines.length && x.measureText(l).width <= W - P * 2) lines[lines.length - 1] = l; else lines.push(w); });
-    let y = 1010 - (lines.length - 1) * 128;
-    ls("0px"); txt(tr("Главное за месяц"), P, y - 140, F(500, 40), 0.85);
+    let y = 950 - (lines.length - 1) * 128;
+    ls("0px"); txt(tr("Главное за месяц"), P + 3, y - 162, F(500, 40), 0.85);
     ls("-5px"); lines.forEach((l, i) => txt(l, P, y + i * 128, F(400, 132))); ls("0px"); y += (lines.length - 1) * 128 + 80;
     { const n = d.daily.length, st = (W - P * 2 - 14) / (n - 1); d.daily.forEach((v, k) => { x.globalAlpha = v ? 1 : 0.3; x.fillStyle = "#fff"; x.beginPath(); x.arc(P + 7 + k * st, y, 7, 0, 6.2832); x.fill(); }); x.globalAlpha = 1; y += 60; }
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " в дневнике")], [String(d.best), tr(plural(d.best, "день", "дня", "дней") + " подряд без пропусков")], [r0(d.pct * 100) + "%", tr("нормы калорий в среднем")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
     const line = (x0, y0, x1, y1) => { x.globalAlpha = 0.28; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.globalAlpha = 1; };
-    const cw = (W - P * 2) / 2, ch = 190;
+    const cw = (W - P * 2) / 2, ch = 212;
     line(P, y, W - P, y); line(P, y + ch, W - P, y + ch); line(P, y + ch * 2, W - P, y + ch * 2); line(P + cw, y, P + cw, y + ch * 2);
-    cells.forEach(([v, l], i) => { const cx = P + (i % 2) * cw + (i % 2 ? 40 : 0), cy = y + Math.floor(i / 2) * ch; ls("-1px"); txt(v, cx, cy + 96, F(400, 76)); ls("0px"); let fs = 32; x.font = F(400, fs); while (x.measureText(l).width > cw - 56 && fs > 24) x.font = F(400, --fs); txt(l, cx, cy + 148, F(400, fs), 0.8); });
-    y += ch * 2 + 70;
+    cells.forEach(([v, l], i) => { const cx = P + (i % 2) * cw + (i % 2 ? 40 : 0), cy = y + Math.floor(i / 2) * ch; ls("-1px"); txt(v, cx, cy + 104, F(400, 76)); ls("0px"); let fs = 32; x.font = F(400, fs); while (x.measureText(l).width > cw - 56 && fs > 24) x.font = F(400, --fs); txt(l, cx, cy + 160, F(400, fs), 0.8); });
+    y += ch * 2 + 96;
     txt(tr("Блюдо месяца"), P, y, F(400, 32), 0.8); x.font = F(500, 48); let dn = d.top[0].n; while (x.measureText(dn).width > W - P * 2 && dn.length > 4) dn = dn.slice(0, -2); if (dn !== d.top[0].n) dn = dn.trim() + "…"; txt(dn, P, y + 64, F(500, 48));
-    txt("@nomifit_bot", P, H - 110, F(500, 38), 0.75); txt(tr("Подсчёт калорий по фото"), W - P, H - 110, F(400, 34), 0.75, "right");
+    txt("@nomifit_bot", P, H - 110, F(500, 38), 0.75); txt(tr("Трекер КБЖУ"), W - P, H - 110, F(400, 34), 0.75, "right");
     return c;
   }
   async function shareWrap(d) {

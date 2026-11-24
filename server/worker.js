@@ -189,7 +189,7 @@ let storyReady = false;
 async function storyTable(env) { if (storyReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS stories (id TEXT PRIMARY KEY, uid INTEGER, at INTEGER, img TEXT)").run(); storyReady = true; }
 async function story(req, env, user, url) {
   const b = await req.json().catch(() => null), img = b && typeof b.img === "string" ? b.img : "";
-  if (!img.startsWith("/9j/") || img.length > 1600000) return json(env, { error: "bad" }, 400); // только JPEG до ~1,2 МБ
+  if (!img.startsWith("/9j/") || img.length > 1600000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(img)) return json(env, { error: "bad" }, 400); // только JPEG до ~1,2 МБ
   await storyTable(env);
   const id = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
   // у пользователя хранится одна последняя картинка, всё старше трёх дней удаляется

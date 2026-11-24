@@ -23,3 +23,14 @@ if ((await w.fetch(new Request(j2.url), env)).status !== 200) issues.push("new m
 await post(6, { img: jpg }); if (sq.prepare("SELECT COUNT(*) n FROM stories").get().n !== 2) issues.push("count");
 if ((await w.fetch(new Request("https://nomi.test/story/zzz.jpg"), env)).headers.get("Content-Type") === "image/jpeg") issues.push("bad id served");
 console.log("ISSUES", issues.length ? issues : "none");
+// мусор и нагрузка
+const iss2 = [];
+for (const bad of ["/9j/@@@", "/9j/<script>", "/9j/ AAAA", null, 123, "/9j/" + "A".repeat(10) + "\n"]) { const r = await post(7, { img: bad }); if (r.status !== 400) iss2.push("bad accepted " + JSON.stringify(bad).slice(0, 20)); }
+const rj = await w.fetch(new Request("https://nomi.test/story", { method: "POST", headers: { "X-Init-Data": mkInit(7) }, body: "{not json" }), env); if (rj.status !== 400) iss2.push("broken json " + rj.status);
+const fake = mkInit(8).replace(/hash=[a-f0-9]+/, "hash=" + "0".repeat(64)); const rf = await w.fetch(new Request("https://nomi.test/story", { method: "POST", headers: { "X-Init-Data": fake }, body: JSON.stringify({ img: jpg }) }), env); if (rf.status !== 401) iss2.push("fake sig " + rf.status);
+const rs = await Promise.all(Array.from({ length: 40 }, (_, i) => post(100 + (i % 10), { img: jpg }).then((r) => r.status)));
+if (rs.some((x) => x !== 200)) iss2.push("parallel statuses " + [...new Set(rs)]);
+const per = sq.prepare("SELECT uid, COUNT(*) n FROM stories GROUP BY uid HAVING n > 1").all(); if (per.length) iss2.push("more than one per user " + JSON.stringify(per));
+sq.prepare("UPDATE stories SET at = ? WHERE uid = 100").run(Date.now() - 4 * 864e5); await post(101, { img: jpg });
+if (sq.prepare("SELECT COUNT(*) n FROM stories WHERE uid = 100").get().n) iss2.push("old not pruned");
+console.log("ISSUES2", iss2.length ? iss2 : "none");
