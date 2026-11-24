@@ -1771,7 +1771,7 @@
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     return `<div class="wr-card wt-${d.type[3]} wa"><canvas class="wc-pat"></canvas><div class="wc-top"><span><img src="logo.png" alt="">Nomi Fit</span><span>${cap(MONN[d.m])} ${d.y}</span></div>
       <b class="wc-type">${d.type[1]}</b>
-      <div class="wc-bars">${d.daily.map((x) => `<i class="${x ? "on" : ""}" style="--h:${x ? ((clamp(x.k / (x.nk || 1), 0.25, 1.25) / 1.25) * 100).toFixed(0) : 10}%"></i>`).join("")}</div><span class="wc-cap">${cap(mn0(d))} по дням: чем выше столбик, тем больше съедено</span>
+      <div class="wc-dots">${d.daily.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</div>
       <div class="wc-grid"><div><b class="num">${d.n}</b><span>${plural(d.n, "день", "дня", "дней")} с записями</span></div><div><b class="num">${d.best}</b><span>лучшая серия</span></div>
       <div><b class="num">${r0(d.pct * 100)}%</b><span>средний день от нормы</span></div><div><b class="num">${dw != null ? (dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " кг" : fmt(d.entries)}</b><span>${dw != null ? "вес за месяц" : plural(d.entries, "запись", "записи", "записей")}</span></div></div>
       <div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div><span class="wc-bot">@nomifit_bot</span></div>`;
@@ -1847,12 +1847,10 @@
     // заголовок: итог месяца, переносим по словам
     const words = tr(d.type[1]).split(" "), lines = []; x.font = F(400, 132); ls("-5px");
     words.forEach((w) => { const l = lines.length ? lines[lines.length - 1] + " " + w : w; if (lines.length && x.measureText(l).width <= W - P * 2) lines[lines.length - 1] = l; else lines.push(w); });
-    let y = 900 - (lines.length - 1) * 128;
+    let y = 1010 - (lines.length - 1) * 128;
     ls("0px"); txt(tr("Главное за месяц"), P, y - 140, F(500, 40), 0.85);
     ls("-5px"); lines.forEach((l, i) => txt(l, P, y + i * 128, F(400, 132))); ls("0px"); y += (lines.length - 1) * 128 + 80;
-    { const n = d.daily.length, gap = 8, bw = (W - P * 2 - gap * (n - 1)) / n, bh = 150, base = y + bh - 40;
-      d.daily.forEach((v, i) => { const h = v ? (clamp(v.k / (v.nk || 1), 0.25, 1.25) / 1.25) * bh : 14; x.globalAlpha = v ? 1 : 0.3; x.fillStyle = "#fff"; x.beginPath(); x.roundRect ? x.roundRect(P + i * (bw + gap), base - h, bw, h, 6) : x.rect(P + i * (bw + gap), base - h, bw, h); x.fill(); });
-      x.globalAlpha = 1; txt(tr(`${cap(MONN[d.m])} по дням`), P, base + 48, F(400, 30), 0.8); y = base + 100; }
+    { const n = d.daily.length, st = (W - P * 2 - 14) / (n - 1); d.daily.forEach((v, k) => { x.globalAlpha = v ? 1 : 0.3; x.fillStyle = "#fff"; x.beginPath(); x.arc(P + 7 + k * st, y, 7, 0, 6.2832); x.fill(); }); x.globalAlpha = 1; y += 60; }
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " с записями")], [String(d.best), tr("лучшая серия")], [r0(d.pct * 100) + "%", tr("средний день от нормы")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
     const line = (x0, y0, x1, y1) => { x.globalAlpha = 0.28; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.globalAlpha = 1; };
