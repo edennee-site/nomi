@@ -1654,6 +1654,7 @@
     const half = Math.ceil(dim / 2), h1 = logged.filter((k) => +k.slice(8) <= half).length, h2 = n - h1;
     const d = { y, m, key: wrapKey(y, m), dim, base, keys, n, best, entries, photos, top, w, goal, avgK: kSum / n, pct: pctSum / n, pro: pSum / n, inNorm };
     // ритм дня, БЖУ, дни недели, будни и выходные
+    let mealsN = 0; const lu = [];
     const hours = Array(24).fill(0), wdN = Array(7).fill(0), bf = [], dn = [], tot = { k: 0, p: 0, f: 0, c: 0 }; let late = 0, wkK = 0, wkN = 0, weK = 0, weN = 0;
     logged.forEach((k) => {
       const arr = S.days[k], t = totals(k), wd = fromKey(k).getDay(); wdN[wd]++;
@@ -1661,11 +1662,12 @@
       if (wd === 0 || wd === 6) { weK += t.k; weN++; } else { wkK += t.k; wkN++; }
       arr.forEach((e) => { const h = new Date(e.t).getHours(); hours[h]++; });
       const mins = (m) => { const xs = arr.filter((e) => e.meal === m).map((e) => { const x = new Date(e.t); return x.getHours() * 60 + x.getMinutes(); }); return xs.length ? Math.min(...xs) : null; };
-      const b = mins("breakfast"), dd = mins("dinner"); if (b != null) bf.push(b); if (dd != null) dn.push(dd);
+      const b = mins("breakfast"), dd = mins("dinner"), ln = mins("lunch"); if (b != null) bf.push(b); if (dd != null) dn.push(dd); if (ln != null) lu.push(ln);
+      mealsN += new Set(arr.map((e) => e.meal)).size;
       if (arr.some((e) => new Date(e.t).getHours() >= 22)) late++;
     });
     const avgT = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
-    Object.assign(d, { topH: hours.indexOf(Math.max(...hours)), hours, late, bf: avgT(bf), dn: avgT(dn), tot, uniq: Object.keys(dish).length, topWd: wdN.indexOf(Math.max(...wdN)),
+    Object.assign(d, { lu: avgT(lu), meals: mealsN / n, topH: hours.indexOf(Math.max(...hours)), hours, late, bf: avgT(bf), dn: avgT(dn), tot, uniq: Object.keys(dish).length, topWd: wdN.indexOf(Math.max(...wdN)),
       weDiff: wkN && weN ? Math.round(((weK / weN) / (wkK / wkN) - 1) * 100) : null, wMin: ws.length ? Math.min(...ws.map((x) => x[1])) : null, wMax: ws.length ? Math.max(...ws.map((x) => x[1])) : null, wN: ws.length });
     const wd = w ? r1(w.to - w.from) : 0, toGoal = w && ((goal === "lose" && wd <= -1) || (goal === "gain" && wd >= 0.8));
     d.type = n / base >= 0.8 && inNorm / n >= 0.6 ? ["precise", "В точку", "Почти каждый день в пределах нормы. Так и выглядит стабильный результат.", "cal"]
@@ -1681,15 +1683,17 @@
   function lastWrap() { const now = new Date(), y = now.getMonth() ? now.getFullYear() : now.getFullYear() - 1, m = (now.getMonth() + 11) % 12; return wrapData(y, m); }
   const MONG = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
   const WDP = ["по воскресеньям", "по понедельникам", "по вторникам", "по средам", "по четвергам", "по пятницам", "по субботам"];
+  const MONP2 = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
   const hm = (m) => `${Math.floor(m / 60)}:${pad(m % 60)}`;
   const perDayN = (d) => (d.entries / d.n).toFixed(1).replace(".", ",");
+  const gx = (m, f) => (S.profile.sex === "f" ? f : m); // род глагола по полу из профиля
   function wrapSlides(d) {
     const mn = MONN[d.m], my = `${cap(mn)} ${d.y}`, pm = d.m ? [d.y, d.m - 1] : [d.y - 1, 11], prev = wrapData(pm[0], pm[1]);
     const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
     const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
     const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
-    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return `${df > 0 ? "+" : df < 0 ? "−" : "±"}${Math.abs(df)}${unit} к ${MONG[pm[1]].replace(/я$/, "ю").replace(/а$/, "у")}`; };
-    const name = S.profile.name ? `${esc(S.profile.name)}, твои итоги за месяц` : "Твои итоги за месяц";
+    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); const mp = MONP2[pm[1]]; return df > 0 ? `На ${days(df)} больше, чем в ${mp}` : df < 0 ? `На ${days(-df)} меньше, чем в ${mp}` : `Столько же, сколько в ${mp}`; };
+    const name = "Твои итоги месяца";
     // 1. обложка
     const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
       ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
@@ -1698,16 +1702,16 @@
     const heat = `<div class="wr-heat wa">${["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => `<em>${x}</em>`).join("")}${"<i class='e'></i>".repeat(wdOff)}${d.daily.map((x, i) => { const v = x ? clamp(x.k / (x.nk || 1), 0.25, 1) : 0; return `<i class="${x ? "on" : ""}" style="--a:${v.toFixed(2)};--d:${(i * 0.02).toFixed(2)}s"><span>${i + 1}</span></i>`; }).join("")}</div>`;
     const miss = d.base - d.n;
     const S2 = `<div class="wr-s g2"><div class="wr-in">${top("Дневник")}<div class="wr-vis">${heat}</div><div class="wr-body">${prev ? `<span class="wr-badge wa">${vs(d.n, prev.n)}</span>` : ""}<div class="wr-num wa"><b class="num" data-cu="${d.n}">0</b><span class="num">из ${d.base}</span></div>
-      <p class="wr-t wa">${miss === 0 ? "Ты записывал еду каждый день. Ни одного пропуска!" : `дней ты записывал еду. ${miss <= 3 ? "Пропущено всего" : "Пропущено"} ${days(miss)}.`}</p>
+      <p class="wr-t wa">${miss === 0 ? `Ты ${gx("записывал", "записывала")} еду каждый день. Ни одного пропуска!` : `дней ты ${gx("записывал", "записывала")} еду. ${miss <= 3 ? "Пропущено всего" : "Пропущено"} ${days(miss)}.`}</p>
       ${stats([[days(d.best), "лучшая серия подряд"], [cap(WDF[d.topWd]), "самый активный день"]])}</div></div></div>`;
     // 3. ритм дня: циферблат, где точки — часы, когда ты ешь
     const hmax = Math.max(1, ...d.hours);
     const arc = (a0, a1, r) => { const p = (a) => [Math.cos(a) * r, Math.sin(a) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-    const clock = `<svg class="wr-clock wa" viewBox="-120 -120 240 240"><circle r="88" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="16"/>${d.hours.map((v, h) => { if (!v) return ""; const a0 = (h / 24) * Math.PI * 2 - Math.PI / 2 + 0.035, a1 = ((h + 1) / 24) * Math.PI * 2 - Math.PI / 2 - 0.035; return `<path pathLength="1" d="${arc(a0, a1, 88)}" fill="none" stroke="#fff" stroke-opacity="${(0.45 + 0.55 * (v / hmax)).toFixed(2)}" stroke-width="16" style="--d:${(h * 0.035).toFixed(2)}s"/>`; }).join("")}${[0, 6, 12, 18].map((h) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(Math.cos(a) * 60).toFixed(1)}" y="${(Math.sin(a) * 60 + 4).toFixed(1)}" text-anchor="middle">${h}</text>`; }).join("")}<text class="ct" y="6" text-anchor="middle">${perDayN(d)}</text><text y="22" text-anchor="middle">раз в день</text></svg>`;
+    const clock = `<svg class="wr-clock wa" viewBox="-120 -120 240 240"><circle r="88" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="16"/>${d.hours.map((v, h) => { if (!v) return ""; const a0 = (h / 24) * Math.PI * 2 - Math.PI / 2 + 0.035, a1 = ((h + 1) / 24) * Math.PI * 2 - Math.PI / 2 - 0.035; return `<path pathLength="1" d="${arc(a0, a1, 88)}" fill="none" stroke="#fff" stroke-opacity="${(0.45 + 0.55 * (v / hmax)).toFixed(2)}" stroke-width="16" style="--d:${(h * 0.035).toFixed(2)}s"/>`; }).join("")}${[0, 6, 12, 18].map((h) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(Math.cos(a) * 60).toFixed(1)}" y="${(Math.sin(a) * 60 + 4).toFixed(1)}" text-anchor="middle">${h}</text>`; }).join("")}<text class="ct" y="4" text-anchor="middle">${dec(r1(d.meals))}</text><text y="20" text-anchor="middle">${d.meals >= 2 && d.meals < 5 ? "приёма пищи" : "приёмов пищи"}</text><text y="33" text-anchor="middle">в день</text></svg>`;
     const perDay = perDayN(d);
     const S3 = `<div class="wr-s g8"><div class="wr-in">${top("Ритм дня")}<div class="wr-vis">${clock}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${hm(d.bf != null ? d.bf : d.dn || 0)}</b></div>
-      <p class="wr-t wa">${d.bf != null ? `Обычно в это время ты завтракаешь${d.dn != null ? `, а ужинаешь около ${hm(d.dn)}` : ""}.` : "Обычно в это время ты ужинаешь."}</p>
-      ${stats([[`${d.topH}:00`, "самый частый час"], [d.late ? days(d.late) : "Ни разу", "ел после 22:00"]])}</div></div></div>`;
+      <p class="wr-t wa">${d.bf != null ? "В это время ты обычно завтракаешь. На круге видно, в какие часы ты ешь чаще всего." : "В это время ты обычно ужинаешь. На круге видно, в какие часы ты ешь чаще всего."}</p>
+      ${stats([d.lu != null ? [hm(d.lu), "обед в среднем"] : null, d.dn != null ? [hm(d.dn), "ужин в среднем"] : null, [d.late ? days(d.late) : "Ни разу", gx("ел после 22:00", "ела после 22:00")]])}</div></div></div>`;
     // 4. блюдо месяца с рейтингом
     const t0 = d.top[0], tmax = t0.c, avgP = (x) => r0(x.k / x.c);
     const S4 = `<div class="wr-s g3"><div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><span class="wr-badge wa">Чаще всего</span><div class="wr-dish wa">${esc(t0.n)}</div>
@@ -1735,7 +1739,7 @@
         <line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
         <text x="0" y="22">${dec(mx0)} кг</text><text x="0" y="172">${dec(mn0)} кг</text>
         <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
-      const verb = dw > 0 ? "Ты набрал" : "Ты сбросил";
+      const verb = dw > 0 ? gx("Ты набрал", "Ты набрала") : gx("Ты сбросил", "Ты сбросила");
       S6 = `<div class="wr-s g4"><div class="wr-in">${top("Вес")}<div class="wr-vis">${chart}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dw > 0 ? "+" : dw < 0 ? "−" : ""}${dec(Math.abs(dw))}</b><span>кг</span></div>
         <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за ${mn}.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
         ${pi ? `<div class="wr-goal wa"><span>Путь к цели</span><em class="num">${r0(pi.done * 100)}%</em><div class="wr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(pi.done * 24) ? "on" : ""}" style="--d:${(i * 0.03).toFixed(2)}s"></i>`).join("")}</div></div>` : ""}
@@ -1748,13 +1752,13 @@
     const garc = (v0, v1, r) => { const [x0, y0] = gp(v0, r), [x1, y1] = gp(v1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
     const needle = ((clamp(d.pct, G0, G1) - G0) / (G1 - G0)) * 180 - 90;
     const dbars = `<svg class="wr-gauge wa" viewBox="-152 -150 304 168"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" pathLength="1" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
-      ${[0.6, 0.8, 1, 1.2, 1.4].map((v) => { const [x, y] = gp(v, 132); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${r0(v * 100)}%</text>`; }).join("")}
-      <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg>
-      <div class="wr-split3 wa">${[[under, "ниже нормы", 0.35], [d.inNorm, "в норме", 1], [over, "выше нормы", 0.6]].map(([n, l, o], i) => `<div style="--f:${Math.max(n, 0.4)};--o:${o};--d:${(0.6 + i * 0.12).toFixed(2)}s"><i></i><b class="num">${n}</b><span>${l}</span></div>`).join("")}</div>`;
+      ${[[0.6, "мало"], [1, "норма"], [1.4, "много"]].map(([v, l]) => { const [x, y] = gp(v, 132); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${l}</text>`; }).join("")}
+      <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg><p class="wr-gcap wa">Стрелка показывает твой средний день, белая зона это норма</p>
+      <div class="wr-split3 wa">${[[under, plural(under, "день", "дня", "дней") + " ниже нормы", 0.35], [d.inNorm, plural(d.inNorm, "день", "дня", "дней") + " в норме", 1], [over, plural(over, "день", "дня", "дней") + " выше нормы", 0.6]].map(([n, l, o], i) => `<div style="--f:${Math.max(n, 0.4)};--o:${o};--d:${(0.6 + i * 0.12).toFixed(2)}s"><i></i><b class="num">${n}</b><span>${l}</span></div>`).join("")}</div>`;
     const pctT = Math.abs(d.pct - 1) <= 0.05 ? "почти ровно по норме" : d.pct > 1 ? `на ${r0((d.pct - 1) * 100)}% больше нормы` : `на ${r0((1 - d.pct) * 100)}% меньше нормы`;
     const we = d.weDiff == null ? "" : Math.abs(d.weDiff) < 3 ? "В выходные и будни ты ешь одинаково." : d.weDiff > 0 ? `В выходные ты ешь на ${d.weDiff}% больше, чем в будни.` : `В выходные ты ешь на ${-d.weDiff}% меньше, чем в будни.`;
     const S7 = `<div class="wr-s g5"><div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
-      <p class="wr-t wa">Столько ты съедал в среднем за день, ${pctT}.</p>
+      <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p>
       ${we ? `<p class="wr-note wa">${we}</p>` : ""}</div></div></div>`;
     const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
     const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой ${mn} одной фразой</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
@@ -1762,11 +1766,12 @@
     const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
     return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
   }
+  const mn0 = (d) => MONN[d.m];
   function wrapCardHTML(d) {
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     return `<div class="wr-card wt-${d.type[3]} wa"><canvas class="wc-pat"></canvas><div class="wc-top"><span><img src="logo.png" alt="">Nomi Fit</span><span>${cap(MONN[d.m])} ${d.y}</span></div>
       <b class="wc-type">${d.type[1]}</b>
-      <div class="wc-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(clamp(d.n / d.base, 0, 1) * 24) ? "on" : ""}"></i>`).join("")}</div>
+      <div class="wc-bars">${d.daily.map((x) => `<i class="${x ? "on" : ""}" style="--h:${x ? ((clamp(x.k / (x.nk || 1), 0.25, 1.25) / 1.25) * 100).toFixed(0) : 10}%"></i>`).join("")}</div><span class="wc-cap">${cap(mn0(d))} по дням: чем выше столбик, тем больше съедено</span>
       <div class="wc-grid"><div><b class="num">${d.n}</b><span>${plural(d.n, "день", "дня", "дней")} с записями</span></div><div><b class="num">${d.best}</b><span>лучшая серия</span></div>
       <div><b class="num">${r0(d.pct * 100)}%</b><span>средний день от нормы</span></div><div><b class="num">${dw != null ? (dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " кг" : fmt(d.entries)}</b><span>${dw != null ? "вес за месяц" : plural(d.entries, "запись", "записи", "записей")}</span></div></div>
       <div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div><span class="wc-bot">@nomifit_bot</span></div>`;
@@ -1842,11 +1847,12 @@
     // заголовок: итог месяца, переносим по словам
     const words = tr(d.type[1]).split(" "), lines = []; x.font = F(400, 132); ls("-5px");
     words.forEach((w) => { const l = lines.length ? lines[lines.length - 1] + " " + w : w; if (lines.length && x.measureText(l).width <= W - P * 2) lines[lines.length - 1] = l; else lines.push(w); });
-    let y = 1010 - (lines.length - 1) * 128;
+    let y = 900 - (lines.length - 1) * 128;
     ls("0px"); txt(tr("Главное за месяц"), P, y - 140, F(500, 40), 0.85);
     ls("-5px"); lines.forEach((l, i) => txt(l, P, y + i * 128, F(400, 132))); ls("0px"); y += (lines.length - 1) * 128 + 80;
-    const on = Math.round(clamp(d.n / d.base, 0, 1) * 24); for (let i = 0; i < 24; i++) { x.globalAlpha = i < on ? 1 : 0.3; x.beginPath(); x.arc(P + 8 + i * ((W - P * 2 - 16) / 23), y, 8, 0, 6.2832); x.fillStyle = "#fff"; x.fill(); } x.globalAlpha = 1;
-    y += 60;
+    { const n = d.daily.length, gap = 8, bw = (W - P * 2 - gap * (n - 1)) / n, bh = 150, base = y + bh - 40;
+      d.daily.forEach((v, i) => { const h = v ? (clamp(v.k / (v.nk || 1), 0.25, 1.25) / 1.25) * bh : 14; x.globalAlpha = v ? 1 : 0.3; x.fillStyle = "#fff"; x.beginPath(); x.roundRect ? x.roundRect(P + i * (bw + gap), base - h, bw, h, 6) : x.rect(P + i * (bw + gap), base - h, bw, h); x.fill(); });
+      x.globalAlpha = 1; txt(tr(`${cap(MONN[d.m])} по дням`), P, base + 48, F(400, 30), 0.8); y = base + 100; }
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     const cells = [[String(d.n), tr(plural(d.n, "день", "дня", "дней") + " с записями")], [String(d.best), tr("лучшая серия")], [r0(d.pct * 100) + "%", tr("средний день от нормы")], dw != null ? [(dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " " + tr("кг"), tr("вес за месяц")] : [fmt(d.entries), tr(plural(d.entries, "запись", "записи", "записей"))]];
     const line = (x0, y0, x1, y1) => { x.globalAlpha = 0.28; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.globalAlpha = 1; };
@@ -1957,7 +1963,7 @@
       </div>
       <div class="gap"></div>
       <div class="card"><div class="card-t">Баланс недели</div>
-        <div class="card-s">${wb.days ? (wb.bal >= 0 ? `В прошлые дни этой недели недобор ${fmt(wb.bal)} ккал. Их можно добавить к сегодняшней норме, недельная сумма не изменится.` : `В прошлые дни этой недели ты съел на ${fmt(-wb.bal)} ккал больше нормы. Можно немного уменьшить порции в оставшиеся дни.`) : logged.length ? "Это первый день недели с записями, баланс появится со следующего дня." : "На этой неделе пока нет записей."}</div>
+        <div class="card-s">${wb.days ? (wb.bal >= 0 ? `В прошлые дни этой недели недобор ${fmt(wb.bal)} ккал. Их можно добавить к сегодняшней норме, недельная сумма не изменится.` : `В прошлые дни этой недели ты ${gx("съел", "съела")} на ${fmt(-wb.bal)} ккал больше нормы. Можно немного уменьшить порции в оставшиеся дни.`) : logged.length ? "Это первый день недели с записями, баланс появится со следующего дня." : "На этой неделе пока нет записей."}</div>
         <div class="wbal" id="d-wbal">${wk.map((x, i) => { const on = Math.round(Math.min(x.v, nb * 1.3) / wUnit); const ovFrom = Math.round(nb / wUnit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= ovFrom ? "ov" : "on") : r < ovFrom ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.025).toFixed(3)}s"></i>`; return `<div class="wb ${x.k === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
         <div class="legend"><span><i style="background:var(--cal-b)"></i>съедено</span><span><i style="background:var(--g20)"></i>до нормы</span><span><i style="background:var(--pro-b)"></i>сверх нормы</span></div>
       </div>

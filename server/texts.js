@@ -126,7 +126,7 @@ export const R = {
     uz: (p, np) => `Hozircha oqsil ${np} g dan ${p} g.\nKeyingi ovqatga oqsil qo‘shing.`,
   },
   forgot: {
-    ru: (k, nk) => `Сегодня записано ${fmt(k)} из ${fmt(nk)} ккал.\nЕсли ел ещё, добавь, чтобы день посчитался верно.`,
+    ru: (k, nk) => `Сегодня записано ${fmt(k)} из ${fmt(nk)} ккал.\nЕсли было что-то ещё, добавь, чтобы день посчитался верно.`,
     en: (k, nk) => `Logged today: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal.\nIf you ate more, add it so the day counts correctly.`,
     kk: (k, nk) => `Бүгін ${fmt(nk)} ккал-дың ${fmt(k)} ккал жазылды.\nТағы жесеңіз, күн дұрыс есептелуі үшін қосыңыз.`,
     uz: (k, nk) => `Bugun ${fmt(nk)} kkal dan ${fmt(k)} kkal yozildi.\nYana yegan bo‘lsangiz, kun to‘g‘ri hisoblanishi uchun qo‘shing.`,
