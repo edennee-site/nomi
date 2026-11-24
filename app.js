@@ -574,10 +574,23 @@
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
   // поле в окне не прячется под клавиатурой: после её появления прокручиваем поле в центр
   // поле в окне не прячется под клавиатурой: пока печатаешь, фото сворачивается, а поле прокручивается над клавиатурой
-  const kbFit = (t) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen); const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; if (r.bottom > bottom) b.scrollTop += r.bottom - bottom; else if (r.top < top) b.scrollTop -= top - r.top; };
-  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return; [60, 320, 650, 1000].forEach((ms) => setTimeout(() => kbFit(t), ms)); });
+  // smooth: плавный сдвиг; onlyClass: только включить запас снизу (#sheet.typing), ничего не прокручивая
+  const kbFit = (t, smooth, onlyClass) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen || (onlyClass && !!vv0)); if (onlyClass) return; const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; let d = 0; if (r.bottom > bottom) d = r.bottom - bottom; else if (r.top < top) d = -(top - r.top); if (Math.abs(d) < 2) return; if (smooth && b.scrollBy) b.scrollBy({ top: d, behavior: "smooth" }); else b.scrollTop += d; };
+  // пока выезжает клавиатура, iOS сам дёргает прокрутку окна. Держим её на месте, а после того как клавиатура встала, один раз
+  // плавно поднимаем поле, только если оно оказалось под клавиатурой. Если человек сам листает, не мешаем.
+  let kbLock = null;
+  const kbUnlock = () => { if (!kbLock) return; const L = kbLock; kbLock = null; L.b.removeEventListener("scroll", L.on); clearTimeout(L.tm); };
+  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return;
+    const b = $("#sh-body"); kbUnlock();
+    const L = { b, st: b.scrollTop, on: () => { if (kbLock === L && Math.abs(b.scrollTop - L.st) > 1) b.scrollTop = L.st; } };
+    L.tm = setTimeout(() => { kbUnlock(); kbFit(t, true); }, 700);
+    kbLock = L; b.addEventListener("scroll", L.on, { passive: true });
+    setTimeout(() => { if (kbLock === L) kbFit(t, false, true); }, 60);
+  });
+  document.addEventListener("touchmove", (e) => { if (kbLock && e.target.closest && e.target.closest("#sh-body")) kbUnlock(); }, { passive: true });
+  document.addEventListener("focusout", kbUnlock);
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (!kbLock && a && a.closest && a.closest("#sh-body")) setTimeout(() => { if (!kbLock) kbFit(a, true); }, 120); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
