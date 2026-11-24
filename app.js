@@ -1213,7 +1213,7 @@
   function renderMeals() {
     const box = $("#meals"); const list = dayEntries(selDay);
     // если записи дня не менялись, список не перерисовываем: иначе он мигает при любом обновлении экрана
-    const sig = selDay + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + (selDay === todayKey() ? mealByTime() : "") + "|" + fresh.size;
+    const sig = selDay + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + (selDay === todayKey() ? mealByTime() : "") + "|" + fresh.size + "|" + savedSig(list);
     if (box._sig === sig && box.children.length) return;
     const dayChanged = box._day !== selDay; box._sig = sig; box._day = selDay;
     if (dayChanged) { box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw"); }
@@ -1235,11 +1235,13 @@
     box.innerHTML = MEALS.map((m) => {
       const items = list.filter((e) => e.meal === m.id).sort((a, b) => a.t - b.t); if (!items.length) return "";
       const sum = items.reduce((a, e) => a + e.k, 0);
-      return `<div class="meal-group"><div class="mg-head"><span class="mg-t">${icon(m.i)}<span class="mg-n">${m.n}<em>${fmt(sum)} ккал</em></span></span>${items.length > 1 ? `<button class="mg-save" data-save="${m.id}" aria-label="Сохранить как набор">${icon("star")}</button>` : ""}</div>
+      const one = items.length === 1, on = one ? !!myOf(items[0]) : !!comboOf(items);
+      const lbl = one ? (on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»") : on ? "Удалить набор" : "Сохранить как набор";
+      return `<div class="meal-group"><div class="mg-head"><span class="mg-t">${icon(m.i)}<span class="mg-n">${m.n}<em>${fmt(sum)} ккал</em></span></span><button class="mg-save ${on ? "on" : ""}" data-save="${m.id}" aria-label="${lbl}">${icon(on ? "starf" : "star")}</button></div>
         ${items.map((e) => itemHTML(e, fresh.has(e.id))).join("")}</div>`;
     }).join("");
     fresh.clear();
-    $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); saveCombo(b.dataset.save); }));
+    $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); mealStar(b.dataset.save); }));
     $$(".item", box).forEach((el) => { el.onclick = () => { if (!el.dataset.sw) editEntry(el.dataset.id); }; bindSwipe(el); });
   }
   const qTxt = (q) => `${dec(q)} ${plural(Math.ceil(q), "порция", "порции", "порций")}`;
@@ -1310,7 +1312,7 @@
       ${byQ ? `<div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>` : `<div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div><input type="range" id="pe-r" min="10" max="${Math.max(800, st.g * 2)}" step="5" value="${st.g}">`}
     </div>
     ${mealLine("pe-meal", st.meal)}`;
-    openSheet("Запись", body, `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="pe-del" aria-label="Удалить">${icon("trash")}</button><button class="btn" id="pe-save">Сохранить</button></div>`);
+    openSheet("Запись", body, `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="pe-del" aria-label="Удалить">${icon("trash")}</button><button class="btn ghost icon-btn" id="pe-fav"></button><button class="btn" id="pe-save">Сохранить</button></div>`);
     const mult = () => (byQ ? st.q : st.g / 100);
     const upd = () => { const v = scaleFood(per, byQ ? st.q * 100 : st.g); $("#pe-k").textContent = fmt(v.k); $("#pe-m").innerHTML = macroTags(v, true); $$("[data-pv]").forEach((inp) => { if (document.activeElement !== inp) inp.value = r0(v[inp.dataset.pv]); }); const r = $("#pe-r"); if (r) { r.value = st.g; setRangeFill(r); } };
     upd();
@@ -1321,8 +1323,37 @@
     bindMealLine("pe-meal", (v) => (st.meal = v));
     $("#pe-save").onclick = () => { if (byQ) Object.assign(e, roundM(scaleFood(per, st.q * 100)), { q: st.q }); else Object.assign(e, roundM(scaleFood(per, st.g)), { g: st.g }); e.meal = st.meal; const nn = $("#pe-n").value.trim(); if (nn && nn !== e.n) { e.n = nn; e.cat = catOf(nn); } save(); closeSheet(); refreshAll(); toast("Сохранено"); haptic("ok"); };
     $("#pe-del").onclick = () => { closeSheet(); setTimeout(() => deleteEntry(id), 200); };
+    const favE = () => { const n = $("#pe-n").value.trim() || e.n, v = scaleFood(per, byQ ? st.q * 100 : st.g); return Object.assign({ n, cat: catOf(n) }, byQ ? { g: 0, q: st.q } : { g: st.g }, v); };
+    const favUpd = () => { const b = $("#pe-fav"); if (!b) return; const on = !!myOf(favE()); b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»"); b.innerHTML = icon(on ? "starf" : "star"); };
+    favUpd(); $("#pe-n").addEventListener("input", favUpd);
+    $("#pe-fav").onclick = () => { toggleMy(favE()); favUpd(); };
   }
   const roundM = (v) => ({ k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c) });
+
+  // ---------- мои блюда: звёздочка у приёма пищи и в записи ----------
+  const myOf = (e) => S.my.find((x) => x.n === e.n);
+  const asMy = (e) => { const q = e.g ? e.g / 100 : e.q || 1; return { n: e.n, cat: e.cat, g: e.g || 0, k: r1(e.k / q), p: r1(e.p / q), f: r1(e.f / q), c: r1(e.c / q), t: [] }; };
+  const nameSet = (a) => a.map((x) => x.n).sort().join("\u0001");
+  const comboOf = (items) => { const s = nameSet(items); return S.combos.find((c) => c.items.length === items.length && nameSet(c.items) === s); };
+  const savedSig = (list) => list.map((e) => (myOf(e) ? 1 : 0)).join("") + S.combos.map((c) => c.id).join(",");
+  function toggleMy(e) {
+    const ex = myOf(e);
+    if (ex) {
+      const i = S.my.indexOf(ex); S.my.splice(i, 1); save(); haptic("medium"); refreshAll();
+      toast("Убрано из «Моих блюд»", () => { if (!myOf(ex)) S.my.splice(i, 0, ex); save(); refreshAll(); });
+      return false;
+    }
+    S.my.unshift(asMy(e)); save(); haptic("ok"); refreshAll();
+    const a = checkAch(); if (a) celebrate(a); else toast("Добавлено в «Мои блюда»");
+    return true;
+  }
+  function mealStar(mealId) {
+    const items = dayEntries(selDay).filter((e) => e.meal === mealId); if (!items.length) return;
+    if (items.length === 1) return toggleMy(items[0]);
+    const c = comboOf(items); if (!c) return saveCombo(mealId);
+    const i = S.combos.indexOf(c); S.combos.splice(i, 1); save(); haptic("medium"); refreshAll();
+    toast("Набор удалён", () => { S.combos.splice(i, 0, c); save(); refreshAll(); });
+  }
 
   // ---------- наборы ----------
   function saveCombo(mealId) {
@@ -1336,7 +1367,7 @@
       const n = $("#cb-n").value.trim() || def;
       S.combos = S.combos.filter((c) => c.n !== n);
       S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, g: e.g, k: e.k, p: e.p, f: e.f, c: e.c })) });
-      save(); closeSheet(); haptic("ok"); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
+      save(); closeSheet(); haptic("ok"); refreshAll(); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
     };
   }
   function comboSheet(id) {

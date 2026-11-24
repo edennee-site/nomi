@@ -199,6 +199,8 @@ svg.i { width: 20px; height: 20px; flex: none; }
 .mg-save { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--g60); background: var(--card-2); transition: transform .3s var(--spring); }
 .mg-save svg { width: 15px; height: 15px; }
 .mg-save:active { transform: scale(.93); }
+.mg-save.on, .btn.ghost.icon-btn.on { color: var(--cal-t); }
+.mg-save.on { background: color-mix(in srgb, var(--cal-b) 18%, transparent); }
 
 .item-wrap { position: relative; border-radius: 20px; overflow: hidden; }
 .item-del { position: absolute; inset: 1px; background: var(--warn); color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; border-radius: 20px; opacity: 0; transition: opacity .2s; }
