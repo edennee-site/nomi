@@ -181,7 +181,9 @@
   }
   // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
   function svMerge(loc, srv) {
-    const main = !loc.onboarded || (srv.onboarded && nEnt(srv) > nEnt(loc)) ? srv : loc, other = main === srv ? loc : srv;
+    // профиль и цель берём с того телефона, где данных больше: сначала цель по весу, потом число записей
+    const score = (x) => (x.onboarded ? 1e7 : 0) + (x.plan ? 1e6 : 0) + nEnt(x) * 10 + Object.keys(x.weights || {}).length;
+    const main = score(srv) > score(loc) ? srv : loc, other = main === srv ? loc : srv;
     const out = JSON.parse(JSON.stringify(main));
     out.days = out.days || {};
     Object.entries(other.days || {}).forEach(([k, arr]) => { const have = new Set((out.days[k] || []).map((e) => e.id)); const add = arr.filter((e) => !have.has(e.id)); if (add.length) out.days[k] = (out.days[k] || []).concat(add).sort((a, b) => (a.t || 0) - (b.t || 0)); });
@@ -189,6 +191,7 @@
     const byKey = (a, b, key) => { const m = new Set((a || []).map((x) => x[key])); return (a || []).concat((b || []).filter((x) => !m.has(x[key]))); };
     out.my = byKey(main.my, other.my, "n"); out.combos = byKey(main.combos, other.combos, "id");
     out.onboarded = !!(loc.onboarded || srv.onboarded);
+    if (!out.plan && other.plan) { out.plan = other.plan; out.profile = Object.assign({}, out.profile, { goal: other.plan.type }); }
     return out;
   }
   // поставить версию с сервера, сохранив фото и аватар этого телефона
@@ -693,7 +696,7 @@
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
   // защита от двойного нажатия: кнопки, которые что-то сохраняют, срабатывают один раз за 0,8 с
-  const ONCE = "#sh-foot .btn, #t-go .btn, #rep-btn, #er-r, #sm-ok, #sm-re, #sm-brk, #sm-brk-end, #stg-ok, #stg-goal, .cam-s, #co-act, #ob-next, #ob-done, #m-save";
+  const ONCE = "#sh-foot .btn, #rep-btn, #er-r, #sm-ok, #sm-re, #sm-brk, #sm-brk-end, #stg-ok, #stg-goal, .cam-s, #co-act, #ob-next, #ob-done, #m-save";
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest(ONCE); if (!b) return;
     const now = Date.now(); if (b._once && now - b._once < 800) { e.stopImmediatePropagation(); e.preventDefault(); return; }
@@ -706,7 +709,7 @@
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
-    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = ""; tallInputs();
+    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0;
     sheetFoot(foot); setBack(opts.back);
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
@@ -724,18 +727,11 @@
     const b = $("#sh-body");
     $("#sh-title").textContent = title;
     b.className = "sh-body"; void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back");
-    b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = ""; tallInputs();
+    b.innerHTML = body; b.scrollTop = 0;
     sheetFoot(foot); setBack(back); freshSheet();
   }
   // подтверждение закрытия бота, пока распознанная еда не сохранена
   function closeGuard(on) { if (inTg && tg.enableClosingConfirmation && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {} }
-  // iPhone: если клавиатура закрывает поле, Telegram сдвигает всю страницу, и всё дёргается.
-  // Поэтому окна с полями ввода на iPhone сразу высокие: поля наверху, над клавиатурой. На Android окно само уменьшается, там не нужно.
-  function tallInputs() {
-    if (!(inTg && tg.platform === "ios")) return;
-    const b = $("#sh-body");
-    if (b && b.querySelector("input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio]), textarea")) $("#sheet").style.minHeight = `min(${Math.round(innerHeight * 0.86)}px, 92vh)`;
-  }
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);
@@ -2147,12 +2143,8 @@
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
     const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
-    const h0 = $("#sheet").offsetHeight;
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
-    // «Описать словами», «Ввести вручную», «Найти блюдо»: окно остаётся высоким, поля наверху. Тогда клавиатура его не закрывает и iPhone не двигает всю страницу
-    // min(…, 92vh): на Android окно Telegram при клавиатуре уменьшается, и окно не должно вылезать выше экрана
-    $("#sheet").style.minHeight = ["text", "manual", "search"].includes(add.tab) ? `min(${Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0)))}px, 92vh)` : "";
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
@@ -2495,7 +2487,6 @@
         <textarea id="t-in" rows="3" maxlength="500" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
       </div>
-      <div id="t-go"></div>
       <div id="p-res"></div>`;
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
@@ -2511,7 +2502,7 @@
     // окно могли закрыть или уйти на другую вкладку, пока шёл расчёт: тогда ответ просто не показываем
     const alive = () => my === anReq && sheetOpen && add.tab === "text" && !!$("#p-res");
     const spin = `<button class="btn" disabled><span class="spin"></span>Считаю КБЖУ</button>`;
-    $("#p-res").innerHTML = ""; if ($("#t-go")) $("#t-go").innerHTML = spin; else sheetFoot(spin);
+    $("#p-res").innerHTML = ""; sheetFoot(spin);
     try {
       const items = await recognizeText(text);
       if (!alive()) return;
@@ -2525,17 +2516,13 @@
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };
-      sheetFoot(""); if ($("#t-go")) $("#t-go").innerHTML = "";
+      sheetFoot("");
     } finally { if (my === anReq && $("#t-in")) $("#t-in").readOnly = false; }
   }
   function renderFoot() {
     const tx = add.tab === "text", run = tx ? analyzeText : analyze;
     const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
-    // кнопка «Посчитать» сразу под полем, а не внизу окна: внизу её закрыла бы клавиатура
-    const go = $("#t-go");
-    if (tx && !add.done && go) { sheetFoot(""); go.innerHTML = `<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`; $("#p-re").onclick = run; return; }
-    if (go) go.innerHTML = "";
     if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
     if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
@@ -3224,5 +3211,5 @@
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
