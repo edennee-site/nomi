@@ -706,7 +706,7 @@
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
-    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = "";
+    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = ""; tallInputs();
     sheetFoot(foot); setBack(opts.back);
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
@@ -724,11 +724,18 @@
     const b = $("#sh-body");
     $("#sh-title").textContent = title;
     b.className = "sh-body"; void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back");
-    b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = "";
+    b.innerHTML = body; b.scrollTop = 0; $("#sheet").style.minHeight = ""; tallInputs();
     sheetFoot(foot); setBack(back); freshSheet();
   }
   // подтверждение закрытия бота, пока распознанная еда не сохранена
   function closeGuard(on) { if (inTg && tg.enableClosingConfirmation && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {} }
+  // iPhone: если клавиатура закрывает поле, Telegram сдвигает всю страницу, и всё дёргается.
+  // Поэтому окна с полями ввода на iPhone сразу высокие: поля наверху, над клавиатурой. На Android окно само уменьшается, там не нужно.
+  function tallInputs() {
+    if (!(inTg && tg.platform === "ios")) return;
+    const b = $("#sh-body");
+    if (b && b.querySelector("input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio]), textarea")) $("#sheet").style.minHeight = `min(${Math.round(innerHeight * 0.86)}px, 92vh)`;
+  }
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);
@@ -2143,9 +2150,9 @@
     const h0 = $("#sheet").offsetHeight;
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
-    // «Описать словами»: окно остаётся высоким, поле наверху. Тогда клавиатура его не закрывает и iPhone не двигает всю страницу
+    // «Описать словами», «Ввести вручную», «Найти блюдо»: окно остаётся высоким, поля наверху. Тогда клавиатура его не закрывает и iPhone не двигает всю страницу
     // min(…, 92vh): на Android окно Telegram при клавиатуре уменьшается, и окно не должно вылезать выше экрана
-    $("#sheet").style.minHeight = add.tab === "text" ? `min(${Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0)))}px, 92vh)` : "";
+    $("#sheet").style.minHeight = ["text", "manual", "search"].includes(add.tab) ? `min(${Math.round(Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.62, h0)))}px, 92vh)` : "";
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
@@ -2394,6 +2401,7 @@
   async function analyze() {
     if (!canRecognize()) return noService();
     const my = ++anReq, pv = $("#pv");
+    const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
     { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur(); $("#sheet").classList.remove("typing"); }
@@ -2405,11 +2413,11 @@
     $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Распознаю</button>`);
     try {
       const items = await recognize(add.photo, add.hint);
-      if (my !== anReq) return;
+      if (!alive()) return;
       add.items = items; add.done = true; add.cleared = false; closeGuard(true); add.lastHint = add.hint; haptic(items.length ? "ok" : "err");
       renderPhoto();
     } catch (err) {
-      if (my !== anReq) return;
+      if (!alive()) return;
       haptic("err");
       // считаем неудачи подряд по этому фото: после второй предлагаем Nomi Plus
       if (add.failFor !== add.photo) { add.failFor = add.photo; add.fails = 0; }
@@ -2500,15 +2508,17 @@
     const my = ++anReq, ta = $("#t-in");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $("#sheet").classList.remove("typing");
     if (ta) ta.readOnly = true; haptic("light");
+    // окно могли закрыть или уйти на другую вкладку, пока шёл расчёт: тогда ответ просто не показываем
+    const alive = () => my === anReq && sheetOpen && add.tab === "text" && !!$("#p-res");
     const spin = `<button class="btn" disabled><span class="spin"></span>Считаю КБЖУ</button>`;
     $("#p-res").innerHTML = ""; if ($("#t-go")) $("#t-go").innerHTML = spin; else sheetFoot(spin);
     try {
       const items = await recognizeText(text);
-      if (my !== anReq) return;
+      if (!alive()) return;
       add.items = items; add.done = true; add.cleared = false; add.lastTxt = text; closeGuard(true); haptic(items.length ? "ok" : "err");
       renderResults();
     } catch (err) {
-      if (my !== anReq) return;
+      if (!alive()) return;
       haptic("err");
       const plusOffer = err.lim && premUse() && PREM && !PREM.premium && PREM.ready;
       const msg = err.busy ? "Gemini сейчас перегружен. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
@@ -3214,5 +3224,5 @@
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, get sm() { return SM; }, confirmReset, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
