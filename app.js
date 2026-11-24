@@ -579,20 +579,6 @@
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
-  // окно добавления еды постоянной высоты: верх стоит на месте, а при клавиатуре поднимается только нижний край
-  let sheetGap = 0;
-  const kbSync = () => {
-    const sh = $("#sheet"); if (!sh) return;
-    if (!sheetOpen || !sh.classList.contains("tall")) { sh.style.height = ""; sh.style.bottom = ""; sh.classList.remove("kb"); return; }
-    const vv = window.visualViewport, vh = vv ? vv.height : innerHeight, off = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
-    if (!sheetGap) sheetGap = Math.round(Math.max(innerHeight, vh) * 0.08);
-    sh.style.height = Math.max(260, Math.round(vh - sheetGap)) + "px"; sh.style.bottom = Math.round(off) + "px";
-    sh.classList.toggle("kb", vh < (sheetGap / 0.08) - 80);
-  };
-  function setTall(on) { const sh = $("#sheet"); if (on && !sh.classList.contains("tall")) sheetGap = 0; sh.classList.toggle("tall", !!on); kbSync(); }
-  if (window.visualViewport) { window.visualViewport.addEventListener("resize", kbSync); window.visualViewport.addEventListener("scroll", kbSync); }
-  window.addEventListener("resize", kbSync);
-  try { if (inTg && tg.onEvent) tg.onEvent("viewportChanged", kbSync); } catch (e) {}
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
   // защита от двойного нажатия: кнопки, которые что-то сохраняют, срабатывают один раз за 0,8 с
@@ -608,7 +594,6 @@
   function freshSheet() { const sh = $("#sheet"); sh.classList.remove("scrolled", "more"); sh.classList.add("fresh"); requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove("fresh"))); }
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
-    if (!opts.keepTall) setTall(false);
     $("#sh-title").textContent = title;
     const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0;
     sheetFoot(foot); setBack(opts.back);
@@ -636,7 +621,7 @@
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);
-    sheetOpen = false; setBack(null); setTall(false);
+    sheetOpen = false; setBack(null);
     $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     document.body.style.overflow = "";
@@ -2045,7 +2030,6 @@
     const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
     if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
     else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
-    setTall(!home);
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
