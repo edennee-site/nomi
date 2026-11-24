@@ -1464,3 +1464,17 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* нижний отступ под полоску iPhone: внутри прокрутки и под кнопкой, а не сплошной полосой у края окна */
 .sheet .sh-foot { padding-bottom: calc(14px + var(--safe-b)); }
 .sheet:has(.sh-foot:empty) .sh-body { padding-bottom: calc(24px + var(--safe-b)); }
+
+/* иллюстрации достижений */
+.aa { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; flex: none; background: var(--aa-bg, var(--card-2)); }
+.aa svg { width: 50px; height: 50px; display: block; }
+.aa.c-pro { --aa-bg: #FFE7E3; } .aa.c-cal { --aa-bg: #ECE7FF; } .aa.c-carb { --aa-bg: #E3F5E8; } .aa.c-fat { --aa-bg: #E3EDFF; }
+:root[data-theme="dark"] .aa.c-pro { --aa-bg: #3A2A2C; } :root[data-theme="dark"] .aa.c-cal { --aa-bg: #2D2945; } :root[data-theme="dark"] .aa.c-carb { --aa-bg: #213328; } :root[data-theme="dark"] .aa.c-fat { --aa-bg: #232F45; }
+.aa.off, :root[data-theme="dark"] .aa.off { --aa-bg: var(--card-2); }
+.aa.off svg { filter: grayscale(1); opacity: .38; }
+.aa > svg:not([viewBox="0 0 64 64"]) { width: 24px; height: 24px; color: var(--g40); }
+.tr .tr-aa { margin: -2px 0 0 -2px; }
+.tr.fresh .tr-aa:not(.off) svg { animation: aaIn .8s var(--spring) both .2s; }
+@keyframes aaIn { 0% { transform: scale(.3) rotate(-12deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ab-aa { width: 44px; height: 44px; border-radius: 14px; }
+.ab-aa svg { width: 38px; height: 38px; }
