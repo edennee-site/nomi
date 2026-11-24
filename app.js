@@ -738,6 +738,20 @@
     if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; }
     else { sh.classList.remove("pin"); sh.style.top = ""; }
   }
+  // кнопка внизу окна: после смены высоты экрана не прыгает, а плавно доезжает до нового места
+  let footY = null;
+  const footTop = () => { const f = $("#sh-foot"); return f && f.offsetHeight ? f.getBoundingClientRect().top : null; };
+  document.addEventListener("focusin", () => { if (sheetOpen) footY = footTop(); });
+  document.addEventListener("focusout", () => { if (sheetOpen) footY = footTop(); });
+  window.addEventListener("resize", () => {
+    const f = $("#sh-foot"), was = footY; footY = null;
+    if (!sheetOpen || !f || was == null || !$("#sheet").classList.contains("pin")) return;
+    const now = footTop(); if (now == null) return;
+    const d = now - was; if (Math.abs(d) < 30) return;
+    f.style.transition = "none"; f.style.transform = `translateY(${-d}px)`; void f.offsetHeight;
+    f.style.transition = "transform .28s cubic-bezier(.32,.72,0,1)"; f.style.transform = "";
+    clearTimeout(f._t); f._t = setTimeout(() => { f.style.transition = ""; }, 320);
+  });
   let pinT = 0;
   window.addEventListener("resize", () => {
     clearTimeout(pinT);
