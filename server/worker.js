@@ -241,13 +241,17 @@ async function diaryTable(env) { if (diaryReady) return; await env.DB.prepare("C
 const diaryOn = (env, uid) => { const v = String(env.DIARY_IDS || "").trim(); return v === "*" || v.split(",").map((x) => x.trim()).includes(String(uid)); };
 async function gz(str) { const b = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); let o = ""; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); }
 async function gunz(b64) { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
+// Процессор бесплатного Cloudflare — ~10 мс на запрос, а разбор и сжатие дневника за год занимают десятки мс.
+// Поэтому новые версии приложения сжимают дневник сами (gz = base64 gzip JSON) и получают его сжатым: сервер хранит строку как есть.
+// Старые версии приложения (поле data) продолжают работать по-старому.
+const isGz = (z) => typeof z === "string" && z.length >= 20 && z.length <= 1.9e6 && z.startsWith("H4sI") && /^[A-Za-z0-9+/]+={0,2}$/.test(z);
 async function diary(req, env, user) {
   if (!diaryOn(env, user.id)) return json(env, { off: true });
   const b = await req.json().catch(() => null);
   if (!b || !["get", "put", "del"].includes(b.op)) return json(env, { error: "bad" }, 400);
   await diaryTable(env);
   const cur = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first();
-  const out = async (r) => json(env, { rev: r.rev, data: JSON.parse(await gunz(r.data)) });
+  const out = async (r, status = 200) => b.gz ? json(env, { rev: r.rev, gz: r.data }, status) : json(env, { rev: r.rev, data: JSON.parse(await gunz(r.data)) }, status);
   if (b.op === "get") return cur ? out(cur) : json(env, { rev: 0, data: null });
   // «Удалить всё»: оставляем отметку, чтобы второй телефон тоже очистился, а не загрузил старый дневник обратно
   if (b.op === "del") {
@@ -255,19 +259,25 @@ async function diary(req, env, user) {
     const r = await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO UPDATE SET rev = rev + 1, at = excluded.at, data = excluded.data RETURNING rev").bind(user.id, Date.now(), z).first();
     return json(env, { ok: true, rev: r.rev });
   }
-  const d = b.data;
-  if (!d || typeof d !== "object" || Array.isArray(d) || typeof d.days !== "object") return json(env, { error: "bad" }, 400);
-  const str = JSON.stringify(d);
-  if (str.length > 8e6) return json(env, { error: "too_big" }, 413);
+  let z;
+  if (b.gz != null && typeof b.gz === "string") {
+    if (!isGz(b.gz)) return json(env, { error: b.gz.length > 1.9e6 ? "too_big" : "bad" }, b.gz.length > 1.9e6 ? 413 : 400);
+    z = b.gz;
+  } else {
+    const d = b.data;
+    if (!d || typeof d !== "object" || Array.isArray(d) || typeof d.days !== "object") return json(env, { error: "bad" }, 400);
+    const str = JSON.stringify(d);
+    if (str.length > 8e6) return json(env, { error: "too_big" }, 413);
+    z = await gz(str);
+    if (z.length > 1.9e6) return json(env, { error: "too_big" }, 413); // ограничение D1 на одну строку
+  }
   const base = Number.isInteger(b.base) ? b.base : -1;
-  if ((cur ? cur.rev : 0) !== base) return cur ? (async () => { const r = await out(cur); return new Response(r.body, { status: 409, headers: r.headers }); })() : json(env, { rev: 0, data: null }, 409);
-  const z = await gz(str);
-  if (z.length > 1.9e6) return json(env, { error: "too_big" }, 413); // ограничение D1 на одну строку
+  if ((cur ? cur.rev : 0) !== base) return cur ? out(cur, 409) : json(env, { rev: 0, data: null }, 409);
   // запись только если версия не поменялась, иначе второе устройство успело раньше
   const r = cur
     ? await env.DB.prepare("UPDATE diary SET rev = rev + 1, at = ?, data = ? WHERE uid = ? AND rev = ? RETURNING rev").bind(Date.now(), z, user.id, base).first()
     : await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO NOTHING RETURNING rev").bind(user.id, Date.now(), z).first();
-  if (!r) { const c2 = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first(); const o = await out(c2); return new Response(o.body, { status: 409, headers: o.headers }); }
+  if (!r) { const c2 = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first(); return out(c2, 409); }
   return json(env, { rev: r.rev });
 }
 

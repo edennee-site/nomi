@@ -171,15 +171,25 @@
   // фото блюд остаются на телефоне; аватарка маленькая (до ~40 КБ) и едет вместе с дневником
   const liteS = (x) => { const l = JSON.parse(JSON.stringify(x)); Object.values(l.days || {}).forEach((arr) => arr.forEach((e) => delete e.img)); if (l.profile) l.profile.avatar = l.profile.avatar || ""; return l; };
   const nEnt = (x) => Object.values((x && x.days) || {}).reduce((a, b) => a + b.length, 0);
+  // Дневник ездит сжатым (gzip + base64): сервер на бесплатном тарифе почти не тратит процессор, а трафик в ~30 раз меньше.
+  // Старые телефоны без CompressionStream (iOS до 16.4) шлют обычный JSON, сервер понимает оба вида.
+  const CSOK = typeof CompressionStream === "function" && typeof DecompressionStream === "function";
+  async function gzB64(str) { const u = new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); let o = ""; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); }
+  async function gunzB64(b64) { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
   async function svCall(body, ms = 12000) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
-      const r = await fetch(API.replace(/\/$/, "") + "/diary", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify(body), signal: c.signal });
+      if (CSOK) body.gz = body.gz || 1; // просим ответ сжатым
+      const payload = JSON.stringify(body);
+      // keepalive: если приложение закрыли сразу после записи, небольшая отправка всё равно дойдёт
+      const r = await fetch(API.replace(/\/$/, "") + "/diary", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: payload, signal: c.signal, keepalive: payload.length < 60000 });
       const j = await r.json().catch(() => ({}));
       if (j.off) svOff = true;
+      if (typeof j.gz === "string") { try { j.data = JSON.parse(await gunzB64(j.gz)); } catch (e) { return { st: 0, j: {} }; } }
       return { st: r.status, j };
     } catch (e) { return { st: 0, j: {} }; } finally { clearTimeout(t); }
   }
+  let svFail = 0, svSent = "", svSentRev = -1; // что последним ушло на сервер: одинаковое не шлём второй раз
   // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
   function svMerge(loc, srv) {
     // профиль и цель берём с того телефона, где данных больше: сначала цель по весу, потом число записей
@@ -225,7 +235,7 @@
       if (st !== 200) return "fail";
       const wiped = !!(j.data && j.data.wiped); // на другом телефоне нажали «Удалить всё»
       if (!j.data || !j.rev || (wiped && (SM.rev === 0 || SM.dirty))) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
-      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); return "same"; }
+      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } return "same"; }
       if (sheetOpen) { svPend = "pull"; return "later"; }
       if (wiped) {
         const theme = S.settings.theme; S = defaults(); S.settings.theme = theme;
@@ -237,6 +247,7 @@
       const both = (SM.rev === 0 ? S.onboarded : SM.dirty) || svChg !== chg0; // данные на обоих концах или правки, пока шёл запрос
       const was = svApply(both ? svMerge(S, j.data) : j.data);
       SM.rev = j.rev; SM.dirty = both; smSave();
+      if (!both) { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } // телефон теперь совпадает с сервером
       svRedraw(was);
       svBusy = false;
       if (both) svPush(true);
@@ -250,8 +261,12 @@
     if (svBusy) { clearTimeout(svT); svT = setTimeout(() => svPush(), 1500); return; }
     svBusy = true; const chg = svChg;
     try {
-      const { st, j } = await svCall({ op: "put", base: SM.rev, data: liteS(S) });
-      if (st === 200 && j.rev) { SM.rev = j.rev; if (svChg === chg) SM.dirty = false; smSave(); return; }
+      const lite = liteS(S), str = JSON.stringify(lite);
+      if (str === svSent && SM.rev === svSentRev) { if (svChg === chg) { SM.dirty = false; smSave(); } return; } // ничего не изменилось: запрос не нужен
+      const { st, j } = await svCall(CSOK ? { op: "put", base: SM.rev, gz: await gzB64(str) } : { op: "put", base: SM.rev, data: lite });
+      if (st === 200 && j.rev) { SM.rev = j.rev; svSent = str; svSentRev = j.rev; svFail = 0; if (svChg === chg) SM.dirty = false; smSave(); return; }
+      // нет связи или сервер ответил ошибкой: повторим сами через 20 с, 40 с … до 5 минут, даже если человек больше ничего не трогает
+      if (st === 0 || st >= 500) { svFail = Math.min(svFail + 1, 5); clearTimeout(svT); svT = setTimeout(() => svPush(), Math.min(300000, 20000 * 2 ** (svFail - 1))); return; }
       if (st === 409 && tries < 3) {
         if (sheetOpen) { svPend = "pull"; return; }
         if (j.data && j.data.wiped) { SM.rev = j.rev; smSave(); }

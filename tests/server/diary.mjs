@@ -30,4 +30,14 @@ if ((await call(5, "{oops")).status !== 400) issues.push("broken json");
 const rs = await Promise.all([1, 2, 3, 4, 5].map((n) => call(7, { op: "put", base: 0, data: { days: { d: [n] } } }).then((r) => r.status)));
 if (rs.filter((x) => x === 200).length !== 1) issues.push("race " + rs);
 const row = sq.prepare("SELECT length(data) l FROM diary WHERE uid = 5").get(); console.log("compressed bytes for 1 day", row.l, "| 1500 entries:", JSON.stringify(big).length, "→ stored", sq.prepare("SELECT length(data) l FROM diary WHERE uid=7").get().l);
+// сжатый дневник от новых версий приложения: сервер хранит как есть и отдаёт сжатым; старые клиенты получают обычный JSON
+const gzB64 = async (str) => Buffer.from(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()).toString("base64");
+const unB64 = async (b) => await new Response(new Blob([Buffer.from(b, "base64")]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+const D = { days: { "2026-11-25": [{ id: "z1", n: "Гречка", k: 300 }] }, profile: { name: "Тест" } }, Z = await gzB64(JSON.stringify(D));
+[c, j] = await st(await call(5, { op: "get", gz: 1 })); const rev5 = j.rev;
+[c, j] = await st(await call(5, { op: "put", base: rev5, gz: Z })); if (c !== 200 || j.rev !== rev5 + 1) issues.push("gz put " + c + JSON.stringify(j));
+[c, j] = await st(await call(5, { op: "get", gz: 1 })); if (j.gz !== Z || JSON.parse(await unB64(j.gz)).days["2026-11-25"][0].n !== "Гречка") issues.push("gz get");
+[c, j] = await st(await call(5, { op: "get" })); if (!j.data || j.data.profile.name !== "Тест") issues.push("old client get after gz put");
+[c, j] = await st(await call(5, { op: "put", base: 1, gz: Z })); if (c !== 409 || j.gz !== Z) issues.push("gz 409 " + c);
+for (const bad of ["H4sI@@@@@@@@@@@@@@@@@@@@", "notgzip" + "A".repeat(40), 123, "H4sI" + "A".repeat(2000000)]) { const r = await call(5, { op: "put", base: rev5 + 1, gz: bad }); if (r.status < 400) issues.push("bad gz accepted " + String(bad).slice(0, 12)); }
 console.log("ISSUES", issues.length ? issues : "none");
