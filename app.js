@@ -2057,7 +2057,7 @@
       $("#r-more").onclick = addBlank; renderFoot(); return;
     }
     box.innerHTML = `<div class="subh">Распознано</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
-        <div class="res-top"><input value="${esc(x.n)}" data-name="${i}" aria-label="Название"><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
+        <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done">${esc(x.n)}</textarea><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
         <button class="res-mac" data-edit="${i}"><span class="macros" id="rm-${i}"></span>${icon("edit")}</button>
         <div class="res-ed collapse" id="re-${i}"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-mv="${i}:${k}" value="${r0(x[k])}"></label>`).join("")}</div></div></div>
         <div class="res-bot"><span class="muted">Порция</span>${stepperHTML("g" + i, x.g, "г", 10)}</div>
@@ -2074,7 +2074,13 @@
     const lim = {}; add.items.forEach((x, i) => (lim["g" + i] = [5, 3000]));
     const proxy = new Proxy({}, { get: (_, k) => add.items[+String(k).slice(1)].g, set: (_, k, v) => { add.items[+String(k).slice(1)].g = v; return true; } });
     bindSteppers(box, proxy, lim, upd);
-    $$("[data-name]", box).forEach((inp) => (inp.oninput = () => { const x = add.items[+inp.dataset.name]; x.n = inp.value; x.cat = undefined; }));
+    // длинное название переносится на новые строки, поле растёт по высоте; Enter закрывает клавиатуру
+    const fitName = (inp) => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
+    $$("[data-name]", box).forEach((inp) => {
+      fitName(inp); requestAnimationFrame(() => fitName(inp));
+      inp.oninput = () => { const x = add.items[+inp.dataset.name]; inp.value = inp.value.replace(/\n/g, " "); x.n = inp.value; x.cat = undefined; fitName(inp); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } };
+    });
     $$("[data-edit]", box).forEach((b) => (b.onclick = () => { haptic("sel"); $("#re-" + b.dataset.edit).classList.toggle("open"); b.classList.toggle("on"); }));
     $$("[data-mv]", box).forEach((inp) => (inp.oninput = () => {
       const [i, k] = inp.dataset.mv.split(":"), x = add.items[+i], v = Math.max(0, parseFloat(inp.value.replace(",", ".")) || 0);
