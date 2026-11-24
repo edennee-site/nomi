@@ -43,7 +43,12 @@ async function verify(initData, token) {
 // Gemini: несколько моделей «внахлёст». Первая стартует сразу, следующая через 3 с или сразу после отказа первой.
 // Берём первый успешный ответ, остальные запросы отменяем. Так перегрузка одной модели не тормозит распознавание.
 const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash"])];
-function gemini(env, payload, total = 30000, step = 3000) {
+// step: через сколько запускать следующую модель, если первая молчит. Распознавание фото обычно идёт 2–6 с,
+// поэтому раньше (шаг 3 с) почти каждое фото отправлялось в две модели сразу и вдвое быстрее съедало общую бесплатную квоту.
+// Теперь следующая модель стартует сразу только при отказе (429/503), а «внахлёст» лишь если первая молчит 8 с.
+let gemBusyUntil = 0; // у всех моделей кончилась ДНЕВНАЯ квота: 10 минут не дёргаем Gemini зря, сразу запасной канал (поминутный лимит не кэшируем)
+function gemini(env, payload, total = 30000, step = 8000) {
+  if (Date.now() < gemBusyUntil) return Promise.resolve({ ok: false, status: 429, err: "quota (cached)" });
   const list = MODELS(env), ctrls = [], fails = [];
   return new Promise((resolve) => {
     let done = false, next = 0, timer = null;
@@ -57,9 +62,9 @@ function gemini(env, payload, total = 30000, step = 3000) {
         .then(async (r) => {
           console.log("gemini try", m, r.status, Date.now() - t0 + "ms");
           if (r.ok) { const j = await r.json().catch(() => null); if (j && (j.candidates || [])[0]) return finish({ ok: true, status: 200, model: m, data: j }); }
-          const txt = r.ok ? "empty" : (await r.text().catch(() => "")).slice(0, 160);
+          const full = r.ok ? "empty" : await r.text().catch(() => ""), txt = full.slice(0, 160) + (/PerDay/i.test(full) ? " [PerDay]" : ""); // признак дневной квоты стоит в конце ответа Google
           fails.push(`${m} ${r.status} ${txt}`); console.log("gemini fail", m, r.status, txt);
-          if (fails.length >= list.length) finish({ ok: false, status: fails.some((f) => f.includes(" 429")) ? 429 : 503, err: fails.join("; ") }); else launch();
+          if (fails.length >= list.length) { const allDay = fails.every((f) => f.includes(" 429") && /per ?day|PerDay/i.test(f)); if (allDay) gemBusyUntil = Date.now() + 10 * 60000; finish({ ok: false, status: fails.some((f) => f.includes(" 429")) ? 429 : 503, err: fails.join("; ") }); } else launch();
         })
         .catch((e) => { if (done) return; fails.push(`${m} 0 ${e}`); if (fails.length >= list.length) finish({ ok: false, status: 0, err: fails.join("; ") }); else launch(); });
       timer = setTimeout(launch, step);
@@ -110,12 +115,12 @@ async function paid(env, m) {
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
-async function openrouter(env, hint, image, lang, prompt) {
+async function openrouter(env, hint, image, lang, prompt, ms = 30000) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
   const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
   const t0 = Date.now();
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST", signal: AbortSignal.timeout(30000),
+    method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
     body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(SCHEMA) } } }),
@@ -148,18 +153,22 @@ async function recognize(req, env, user) {
   const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run(); // при ошибке фото не списывается
   if (used >= limit) { await refund(); return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429); }
   const hint = String(body.hint || "").slice(0, 300), lang = langOf(user.language_code, body.lang);
+  // весь ответ должен уложиться в бюджет (приложение ждёт 70 с): иначе человек видит ошибку, а запасной канал уже потрачен
+  const t0 = Date.now(), BUDGET = +(env.RECOG_BUDGET || 58000), left = () => BUDGET - (Date.now() - t0);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
-  const or = prem.on ? await openrouter(env, hint, body.image, lang) : { ok: false }; // платный путь только для Premium
+  const or = prem.on ? await openrouter(env, hint, body.image, lang, undefined, Math.min(25000, left() - 15000)) : { ok: false }; // платный путь только для Premium
   if (or.ok) {
     console.log("recognized", or.model, (or.data.items || []).length, "items");
     return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
   }
   const payload = { contents: [{ parts: [{ text: PROMPT(hint, lang) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
-  let r = await gemini(env, payload);
-  if (!r.ok && r.status !== 429) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, 25000); } // короткий всплеск перегрузки: ещё один круг
+  const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(20000, BUDGET * 0.35) : 0; // время, оставленное на запасной канал
+  let r = await gemini(env, payload, Math.max(3000, Math.min(30000, left() - orRes - 2000)));
+  // короткий всплеск перегрузки: ещё один круг, если есть время
+  if (!r.ok && r.status !== 429 && left() - orRes > 9000) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, Math.min(25000, left() - orRes - 1000)); }
   // бесплатный Gemini не ответил (кончилась общая квота или перегрузка): запасной платный канал с дневным потолком
-  if (!r.ok && !prem.on && env.OPENROUTER_KEY && (await fallbackSlot(env, day))) {
-    const fb = await openrouter(env, hint, body.image, lang);
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day))) {
+    const fb = await openrouter(env, hint, body.image, lang, undefined, left() - 1000);
     if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
   }
@@ -183,14 +192,16 @@ async function recognizeText(env, user, body) {
   const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run();
   if (used >= limit) { await refund(); return json(env, { error: "text_limit" }, 429); }
   const lang = langOf(user.language_code, body.lang), prompt = PROMPT_TEXT(text, lang);
-  const or = prem.on ? await openrouter(env, "", null, lang, prompt) : { ok: false };
+  const t0 = Date.now(), BUDGET = +(env.RECOG_BUDGET || 58000), left = () => BUDGET - (Date.now() - t0);
+  const or = prem.on ? await openrouter(env, "", null, lang, prompt, Math.min(20000, left() - 15000)) : { ok: false };
   if (or.ok) return json(env, { items: or.data.items || [] });
   const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
-  let r = await gemini(env, payload);
-  // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска
-  for (let i = 0; i < 2 && !r.ok; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, 12000); }
-  if (!r.ok && !prem.on && env.OPENROUTER_KEY && (await fallbackSlot(env, day.slice(2)))) {
-    const fb = await openrouter(env, "", null, lang, prompt);
+  const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(15000, BUDGET * 0.3) : 0;
+  let r = await gemini(env, payload, Math.max(3000, Math.min(20000, left() - orRes - 2000)), 6000);
+  // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска (если есть время)
+  for (let i = 0; i < 2 && !r.ok && Date.now() >= gemBusyUntil && left() - orRes > 8000; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, Math.min(12000, left() - orRes - 1000), 6000); }
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day.slice(2)))) {
+    const fb = await openrouter(env, "", null, lang, prompt, left() - 1000);
     if (fb.ok) return json(env, { items: fb.data.items || [] });
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day.slice(2)).run().catch(() => {});
   }
