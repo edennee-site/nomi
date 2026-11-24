@@ -88,35 +88,60 @@ export const T = {
 
 // ---------- напоминания ----------
 export const R = {
+  // короткие тексты: две строки, первая главное, вторая что сделать
   streak: {
-    ru: (n) => `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь. Добавь хотя бы один приём пищи, это займёт полминуты.`,
-    en: (n) => `Your ${n}-day streak ends at midnight. Add at least one meal, it takes half a minute.`,
-    kk: (n) => `${n} күндік серия түн ортасында үзіледі. Кемінде бір тамақты қосыңыз, бұл жарты минут алады.`,
-    uz: (n) => `${n} kunlik seriya yarim tunda uziladi. Kamida bitta ovqatni qo‘shing, bu yarim daqiqa oladi.`,
+    ru: (n) => `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь.\nДобавь хотя бы один приём пищи.`,
+    en: (n) => `Your ${n}-day streak ends at midnight.\nAdd at least one meal.`,
+    kk: (n) => `${n} күндік серия түн ортасында үзіледі.\nКемінде бір тамақты қосыңыз.`,
+    uz: (n) => `${n} kunlik seriya yarim tunda uziladi.\nKamida bitta ovqatni qo‘shing.`,
+  },
+  miss: {
+    ru: "Вчера без записей, это не страшно.\nОтметь еду сегодня и начни новую серию.",
+    en: "No entries yesterday, that's fine.\nLog a meal today to start a new streak.",
+    kk: "Кеше жазба болмады, ештеңе етпейді.\nБүгін тамақты белгілеп, жаңа серия бастаңыз.",
+    uz: "Kecha yozuv bo‘lmadi, hech qisi yo‘q.\nBugun ovqatni belgilab, yangi seriya boshlang.",
+  },
+  first: {
+    ru: "Начни с одного блюда.\nСфотографируй еду, и Nomi посчитает калории.",
+    en: "Start with one meal.\nTake a photo of your food and Nomi will count the calories.",
+    kk: "Бір тағамнан бастаңыз.\nТамақты суретке түсіріңіз, Nomi калорияны есептейді.",
+    uz: "Bitta taomdan boshlang.\nOvqatni suratga oling, Nomi kaloriyani hisoblaydi.",
+  },
+  setup: {
+    ru: "Осталась настройка, это минута.\nУкажи цель, и Nomi рассчитает твою норму.",
+    en: "Just the setup left, it takes a minute.\nSet your goal and Nomi will calculate your norm.",
+    kk: "Тек баптау қалды, бір минут.\nМақсатыңызды көрсетіңіз, Nomi нормаңызды есептейді.",
+    uz: "Faqat sozlash qoldi, bir daqiqa.\nMaqsadingizni kiriting, Nomi me’yoringizni hisoblaydi.",
   },
   prot: {
-    ru: (left, f) => `До нормы белка сегодня ${left} г.${f ? ` Из того, что ты обычно ешь, подойдёт ${f.n.toLowerCase()}${f.g ? `: ${f.g} г дают ${f.p} г белка` : ""}.` : ""}`,
-    en: (left, f) => `You are ${left} g short of today's protein norm.${f ? ` From what you usually eat, ${f.n.toLowerCase()} would work${f.g ? `: ${f.g} g gives ${f.p} g of protein` : ""}.` : ""}`,
-    kk: (left, f) => `Бүгінгі ақуыз нормасына дейін ${left} г қалды.${f ? ` Әдетте жейтініңізден ${f.n.toLowerCase()} жарайды${f.g ? `: ${f.g} г ішінде ${f.p} г ақуыз бар` : ""}.` : ""}`,
-    uz: (left, f) => `Bugungi oqsil me’yorigacha ${left} g qoldi.${f ? ` Odatda yeydiganlaringizdan ${f.n.toLowerCase()} mos keladi${f.g ? `: ${f.g} g da ${f.p} g oqsil bor` : ""}.` : ""}`,
+    ru: (left, f) => `До нормы белка ${left} г.${f && f.g ? `\nПодойдёт ${f.n.toLowerCase()}: ${f.g} г дают ${f.p} г белка.` : ""}`,
+    en: (left, f) => `${left} g left to your protein norm.${f && f.g ? `\n${cap(f.n.toLowerCase())} would work: ${f.g} g gives ${f.p} g of protein.` : ""}`,
+    kk: (left, f) => `Ақуыз нормасына дейін ${left} г қалды.${f && f.g ? `\n${cap(f.n.toLowerCase())} жарайды: ${f.g} г ішінде ${f.p} г ақуыз.` : ""}`,
+    uz: (left, f) => `Oqsil me’yorigacha ${left} g qoldi.${f && f.g ? `\n${cap(f.n.toLowerCase())} mos keladi: ${f.g} g da ${f.p} g oqsil.` : ""}`,
   },
   gain: {
-    ru: (k) => `До нормы ещё ${fmt(k)} ккал. Для набора массы важно добирать калории каждый день, иначе вес стоит на месте.`,
-    en: (k) => `${fmt(k, "en")} kcal left to your norm. To gain weight, reach your calories every day, otherwise the weight stays where it is.`,
-    kk: (k) => `Нормаға дейін тағы ${fmt(k)} ккал қалды. Салмақ қосу үшін калорияны күн сайын толтыру маңызды, әйтпесе салмақ бір орнында тұрады.`,
-    uz: (k) => `Me’yorgacha yana ${fmt(k)} kkal qoldi. Vazn to‘plash uchun kaloriyani har kuni to‘ldirish muhim, aks holda vazn joyida qoladi.`,
+    ru: (k) => `До нормы ещё ${fmt(k)} ккал.\nДля набора массы важно добирать калории каждый день.`,
+    en: (k) => `${fmt(k, "en")} kcal left to your norm.\nTo gain weight, reach your calories every day.`,
+    kk: (k) => `Нормаға дейін тағы ${fmt(k)} ккал.\nСалмақ қосу үшін калорияны күн сайын толтырыңыз.`,
+    uz: (k) => `Me’yorgacha yana ${fmt(k)} kkal.\nVazn to‘plash uchun kaloriyani har kuni to‘ldiring.`,
   },
   weigh: {
-    ru: "Пора взвеситься: утром натощак, после туалета. Так прогресс к цели будет точным.",
-    en: "Time to weigh yourself: in the morning on an empty stomach, after the toilet. This keeps your progress accurate.",
-    kk: "Салмақ өлшейтін уақыт: таңертең аш қарынға, дәретханадан кейін. Сонда мақсатқа қарай прогресс дәл болады.",
-    uz: "Vazn o‘lchash vaqti: ertalab och qoringa, hojatxonadan keyin. Shunda maqsad sari natija aniq bo‘ladi.",
+    ru: "Пора взвеситься.\nУтром натощак, так прогресс будет точным.",
+    en: "Time to weigh yourself.\nIn the morning on an empty stomach, for accurate progress.",
+    kk: "Салмақ өлшейтін уақыт.\nТаңертең аш қарынға, сонда прогресс дәл болады.",
+    uz: "Vazn o‘lchash vaqti.\nErtalab och qoringa, shunda natija aniq bo‘ladi.",
   },
   back: {
-    ru: "Три дня без записей. Ничего страшного, просто начни с сегодняшнего ужина. За возвращение есть отдельное достижение.",
-    en: "Three days without entries. That's fine, just start with today's dinner. There is a separate achievement for coming back.",
-    kk: "Үш күн бойы жазба жоқ. Ештеңе етпейді, бүгінгі кешкі астан бастаңыз. Қайта оралғаныңыз үшін жеке жетістік бар.",
-    uz: "Uch kundan beri yozuv yo‘q. Hech qisi yo‘q, bugungi kechki ovqatdan boshlang. Qaytganingiz uchun alohida yutuq bor.",
+    ru: "Три дня без записей.\nВернись сегодня, хватит одного приёма пищи.",
+    en: "Three days without entries.\nCome back today, one meal is enough.",
+    kk: "Үш күн бойы жазба жоқ.\nБүгін оралыңыз, бір тамақ жеткілікті.",
+    uz: "Uch kundan beri yozuv yo‘q.\nBugun qayting, bitta ovqat kifoya.",
+  },
+  back7: {
+    ru: "Неделя без записей.\nНачни заново с одного блюда, это полминуты.",
+    en: "A week without entries.\nStart again with one meal, it takes half a minute.",
+    kk: "Бір апта бойы жазба жоқ.\nБір тағамнан қайта бастаңыз, бұл жарты минут.",
+    uz: "Bir haftadan beri yozuv yo‘q.\nBitta taomdan qayta boshlang, bu yarim daqiqa.",
   },
   week(l, w, pc, st) {
     const W = {

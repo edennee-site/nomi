@@ -198,7 +198,7 @@ async function bot(req, env) {
   const id = m.from.id, l = await userLang(env, id, m.from.language_code);
   if (m.text.startsWith("/start")) {
     await ensureCreated(env);
-    await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, '{}', ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", Date.now(), Date.now()).run();
+    await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, ?, ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", JSON.stringify({ lang: l }), Date.now(), Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
     const caption = T.welcome[l](name);
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, T.open[l]) });
@@ -254,26 +254,36 @@ async function stats(env) {
 }
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
-function pick(s, L) {
+function pick(s, L, created, tz = 300) {
   const l = LANGS.includes(s.lang) ? s.lang : "ru";
-  const today = s.day === L.day, logged = today && s.logged;
+  const today = s.day === L.day, logged = (today && s.logged) || s.last === L.day;
   const RH = s.rh >= 19 && s.rh <= 22 ? s.rh : 21;
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
   // воскресенье 20:00: итоги недели
   if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) return R.week(l, s.week, s.pace, s.stage);
-  // 21:00: серия под угрозой
-  if (L.h === RH && !logged && s.streak > 0) return R.streak[l](s.streak);
-  // 21:00: белок не добран, не чаще раза в неделю, чтобы не надоедать
-  if (L.h === RH && logged && s.np && s.p < s.np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 7)) {
+  // новичок без еды (или без настройки): на 1-й и 3-й день в 13:00; у старых записей без даты прихода — один раз
+  if (!s.last) {
+    if (L.h !== 13) return null;
+    const age = created ? Math.round((Date.parse(L.day) - Date.parse(new Date(created + tz * 60000).toISOString().slice(0, 10))) / 864e5) : -1;
+    if (age === 1 || age === 3 || (age === -1 && !s._once)) { s._kind = "once"; return s.day ? R.first[l] : R.setup[l]; }
+    return null;
+  }
+  // вечер: серия под угрозой, только если еда была вчера (иначе серия уже сгорела, а сводка могла устареть)
+  if (L.h === RH && !logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak);
+  // вечер: вчера пропуск, сегодня тоже пусто — мягко зовём начать новую серию
+  if (L.h === RH && !logged && daysSince === 2) return R.miss[l];
+  // вечер: белок не добран, не чаще раза в неделю, чтобы не надоедать
+  if (L.h === RH && today && s.logged && s.np && s.p < s.np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 7)) {
     s._kind = "prot";
     return R.prot[l](Math.round(s.np - s.p), s.pf);
   }
-  // 20:00: набор массы, калории сильно не добраны
-  if (L.h === RH - 1 && logged && s.goal === "gain" && s.nk && s.k < s.nk * 0.65) return R.gain[l](s.nk - s.k);
+  // за час до вечернего: набор массы, калории сильно не добраны
+  if (L.h === RH - 1 && today && s.logged && s.goal === "gain" && s.nk && s.k < s.nk * 0.65) return R.gain[l](s.nk - s.k);
   // понедельник 9:00: взвешивание
   if (L.dow === 1 && L.h === 9 && s.plan && (!s.lastWeigh || (Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5 >= 6)) return R.weigh[l];
-  // 19:00: не заходил 3 дня, напоминаем один раз за перерыв
+  // 19:00: давно без записей — на 3-й и 7-й день, потом оставляем в покое
   if (L.h === 19 && daysSince === 3) return R.back[l];
+  if (L.h === 19 && daysSince === 7) return R.back7[l];
   return null;
 }
 const dec = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
@@ -281,18 +291,19 @@ const MON = ["января", "февраля", "марта", "апреля", "м
 const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
 
 async function remind(env) {
-  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent FROM users WHERE muted = 0 AND updated > ?").bind(Date.now() - 14 * 864e5).all();
+  await ensureCreated(env);
+  const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created FROM users WHERE muted = 0 AND updated > ?").bind(Date.now() - 14 * 864e5).all();
   for (const r of results) {
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
-    if (!s.day) continue;
-    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp] = String(r.sent || "").split("|");
+    if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
+    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once] = String(r.sent || "").split("|");
     if (last === key) continue;
-    s._lp = lp || null;
-    const text = pick(s, L); // без обращения по имени: напоминание звучит спокойнее
+    s._lp = lp || null; s._once = once === "1";
+    const text = pick(s, L, r.created, r.tz); // без обращения по имени: напоминание звучит спокойнее
     if (!text) continue;
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env, T.open[LANGS.includes(s.lang) ? s.lang : "ru"]) });
     if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
-    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(key + "|" + (s._kind === "prot" ? L.day : lp || ""), r.uid).run();
+    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(key + "|" + (s._kind === "prot" ? L.day : lp || "") + "|" + (s._kind === "once" || once === "1" ? "1" : ""), r.uid).run();
   }
 }
 
