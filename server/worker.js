@@ -238,37 +238,29 @@ const who = (u) => (u ? `${u.first_name || ""}${u.username ? " @" + u.username :
 // ---------- статистика для владельца: команда /stats (только ADMIN_IDS) ----------
 const admins = (env) => String(env.ADMIN_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
 async function stats(env) {
-  await ensureCreated(env); await premTable(env);
-  const now = Date.now(), d1 = now - 864e5, d7 = now - 7 * 864e5, day = new Date().toISOString().slice(0, 10);
+  await ensureCreated(env); await opensTable(env);
+  const now = Date.now(), tz = 5 * 36e5, d0 = Math.floor((now + tz) / 864e5) * 864e5 - tz, d7 = now - 7 * 864e5, day = tkDay();
   const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
-  // воронка по данным, которые приложение присылает после настройки (summary): прошли настройку, записали еду, вели 2+ дня подряд
-  const fun = one(`SELECT SUM(summary IS NOT NULL AND summary != '{}') AS ob, SUM(json_extract(summary, '$.last') IS NOT NULL) AS ate,
-    SUM(COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS d2, SUM(COALESCE(json_extract(summary, '$.best'), 0) >= 7) AS d7 FROM users`);
-  const [u, ph, pr, fb, fu] = await Promise.all([
-    one("SELECT COUNT(*) AS all_, SUM(created > ?) AS n1, SUM(created > ?) AS n7, SUM(updated > ?) AS a1, SUM(updated > ?) AS a7, SUM(muted = 1) AS off FROM users", d1, d7, d1, d7),
-    one("SELECT COALESCE(SUM(n), 0) AS n, COUNT(*) AS who FROM usage WHERE day = ? AND n > 0", day),
-    one("SELECT COUNT(*) AS n FROM premium WHERE until > ?", now),
-    one("SELECT n FROM fallback WHERE day = ?", day),
-    fun,
+  // постоянные: вели дневник 2+ дня подряд и заходили на этой неделе
+  const [u, op] = await Promise.all([
+    one(`SELECT COUNT(*) AS all_, SUM(created > ?) AS n0, SUM(updated > ? AND COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS reg FROM users`, d0, d7),
+    one("SELECT COALESCE(SUM(CASE WHEN day = ? THEN n END), 0) AS today, COALESCE(SUM(n), 0) AS total FROM opens", day),
   ]);
   const v = (x) => x || 0;
   return [
     "📊 Nomi Fit",
     "",
     `Всего пользователей: ${v(u.all_)}`,
-    `Новых за сутки: ${v(u.n1)}, за неделю: ${v(u.n7)}`,
-    `Заходили за сутки: ${v(u.a1)}, за неделю: ${v(u.a7)}`,
-    "",
-    `Прошли настройку: ${v(fu.ob)}`,
-    `Записали еду хотя бы раз: ${v(fu.ate)}`,
-    `Вели дневник 2+ дня подряд: ${v(fu.d2)}, 7+ дней: ${v(fu.d7)}`,
-    "",
-    `Фото с 05:00 ${+day.slice(8)} ${MON[+day.slice(5, 7) - 1]} (Ташкент): ${v(ph.n)}, у ${v(ph.who)} чел.`,
-    `Из них через платный запасной Gemini: ${v(fb.n)}`,
-    `Подписок Nomi Plus: ${v(pr.n)}`,
-    `Отключили напоминания или бота: ${v(u.off)}`,
+    `Новых сегодня: ${v(u.n0)}`,
+    `Постоянных: ${v(u.reg)}`,
+    `Открытий сегодня: ${v(op.today)}, всего: ${v(op.total)}`,
   ].join("\n");
 }
+// открытия приложения: при запуске приложение запрашивает /me?open=1; сутки по Ташкенту
+const tkDay = () => new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+let opensReady = false;
+async function opensTable(env) { if (opensReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS opens (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)").run(); opensReady = true; }
+async function countOpen(env) { try { await opensTable(env); await env.DB.prepare("INSERT INTO opens (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1").bind(tkDay()).run(); } catch (e) {} }
 
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
@@ -369,7 +361,7 @@ export default {
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
     if (url.pathname === "/recognize") return recognize(req, env, user);
-    if (url.pathname === "/me") return me(req, env, user);
+    if (url.pathname === "/me") { if (url.searchParams.get("open")) await countOpen(env); return me(req, env, user); }
     if (url.pathname === "/invoice") return invoice(req, env, user);
     if (url.pathname === "/sync") return sync(req, env, user);
     return json(env, { error: "not_found" }, 404);

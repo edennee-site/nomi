@@ -1835,10 +1835,10 @@
   const DEMO_PLUS = /[?&]demo=plus/.test(location.search) || /^demo_plus/.test(START);
   // демо исчерпанного лимита: ?demo=limit или startapp=demo_limit
   const DEMO_LIMIT = /[?&]demo=limit/.test(location.search) || /^demo_limit/.test(START);
-  async function loadMe() {
+  async function loadMe(open) {
     if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
-    try { const r = await fetch(API.replace(/\/$/, "") + "/me", { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
+    try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
     return PREM;
   }
   function premRefresh() {
@@ -2656,7 +2656,7 @@
     }
     applyTheme();
     cloudPull(() => {
-      load(); applyTheme(); loadMe();
+      load(); applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
       let fzUsed = 0;
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
