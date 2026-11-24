@@ -25,6 +25,7 @@ const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const T = {
+  wrapOpen: { ru: "Открыть итоги", en: "Open recap", kk: "Қорытындыны ашу", uz: "Yakunlarni ochish" },
   open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },
   welcome: {
     ru: (n) => `Добро пожаловать в Nomi Fit${n ? ", " + n : ""}!\n\nNomi помогает набрать массу или похудеть без сложных подсчётов. Фотографируй, что ешь, и Nomi посчитает калории и БЖУ. Укажи желаемый вес, чтобы получить норму на каждый день и дойти до цели шаг за шагом.\n\nОткрой приложение кнопкой ниже, настройка займёт минуту.`,
@@ -88,9 +89,37 @@ export const T = {
 
 // ---------- напоминания ----------
 export const R = {
+  // 1-го числа: итоги прошлого месяца готовы (m — номер месяца 0…11)
+  wrap: {
+    ru: (m) => `Итоги ${MON.ru[m]} готовы.\nПосмотри, как прошёл твой месяц.`,
+    en: (m) => `Your ${MON.en[m]} recap is ready.\nSee how your month went.`,
+    kk: (m) => `${cap(MON.kk[m])} айының қорытындысы дайын.\nАйыңыз қалай өткенін қараңыз.`,
+    uz: (m) => `${cap(MON.uz[m])} yakunlari tayyor.\nOyingiz qanday o‘tganini ko‘ring.`,
+  },
+  // 7 дней подряд с записями
+  week7: {
+    ru: (sx) => `Неделя без пропусков.\nТы ${sx === "f" ? "записывала" : "записывал"} еду 7 дней подряд, так и складывается привычка.`,
+    en: () => "A week without gaps.\nYou logged food 7 days in a row, that’s how a habit forms.",
+    kk: () => "Бір апта үзіліссіз.\nТамақты 7 күн қатарынан жаздыңыз, әдет осылай қалыптасады.",
+    uz: () => "Bir hafta uzilishsiz.\nOvqatni 7 kun ketma-ket yozdingiz, odat shunday shakllanadi.",
+  },
+  // похудение, сегодня сильно больше нормы: спокойно, без упрёков
+  overLose: {
+    ru: "Сегодня вышло больше нормы, и это нормально.\nОдин день не сбивает прогресс, завтра просто продолжай как обычно.",
+    en: "Today went over your norm, and that’s okay.\nOne day doesn’t undo your progress, just carry on as usual tomorrow.",
+    kk: "Бүгін нормадан асып кетті, бұл қалыпты.\nБір күн нәтижені бұзбайды, ертең әдеттегідей жалғастырыңыз.",
+    uz: "Bugun me’yordan oshdi, bu normal.\nBir kun natijani buzmaydi, ertaga odatdagidek davom eting.",
+  },
+  // вес стоит на месте около трёх недель (в приложении есть подсказка, что поменять)
+  plat: {
+    ru: "Вес стоит на месте уже около трёх недель.\nТак бывает. В приложении есть подсказка, что можно поменять.",
+    en: "Your weight has held steady for about three weeks.\nIt happens. The app has a tip on what to change.",
+    kk: "Салмақ үш аптадай бір орнында тұр.\nБұл болады. Қосымшада не өзгертуге болатыны туралы кеңес бар.",
+    uz: "Vazn qariyb uch haftadan beri joyida turibdi.\nBu bo‘ladi. Ilovada nimani o‘zgartirish mumkinligi haqida maslahat bor.",
+  },
   // короткие тексты: две строки, первая главное, вторая что сделать
   streak: {
-    ru: (n) => n === 1 ? "Вчера ты начал серию.\nДобавь еду сегодня, чтобы её не потерять." : `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь.\nДобавь хотя бы один приём пищи.`,
+    ru: (n, sx) => n === 1 ? `Вчера ты ${sx === "f" ? "начала" : "начал"} серию.\nДобавь еду сегодня, чтобы её не потерять.` : `Серия ${n} ${plural(n, "день", "дня", "дней")} сгорит в полночь.\nДобавь хотя бы один приём пищи.`,
     en: (n) => n === 1 ? "You started a streak yesterday.\nLog a meal today to keep it." : `Your ${n}-day streak ends at midnight.\nAdd at least one meal.`,
     kk: (n) => n === 1 ? "Кеше серия бастадыңыз.\nОны жоғалтпау үшін бүгін тамақ қосыңыз." : `${n} күндік серия түн ортасында үзіледі.\nКемінде бір тамақты қосыңыз.`,
     uz: (n) => n === 1 ? "Kecha seriya boshladingiz.\nUni yo‘qotmaslik uchun bugun ovqat qo‘shing." : `${n} kunlik seriya yarim tunda uziladi.\nKamida bitta ovqatni qo‘shing.`,

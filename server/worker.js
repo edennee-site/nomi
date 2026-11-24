@@ -356,7 +356,15 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
   // воскресенье 20:00: итоги недели
-  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) return R.week(l, s.week, s.pace, s.stage);
+  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage); }
+  // 1-е число, 11:00: итоги прошлого месяца, если в нём было хотя бы 3 дня с записями (сводку приложение шлёт про этот и прошлый месяц)
+  if (L.day.slice(8) === "01" && L.h === 11) {
+    const [yy, mm] = L.day.split("-").map(Number), pk = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;
+    const mo = [s.mon, s.pmon].find((x) => x && x.k === pk);
+    if (mo && mo.n >= 3) { s._kind = "wrap"; return R.wrap[l](Number(pk.slice(5)) - 1); }
+  }
+  // 12:00: вес стоит около трёх недель (приложение само это определяет), не чаще раза в 14 дней, сводка свежая
+  if (L.h === 12 && s.plat && s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= 2 && (!s._pl || (Date.parse(L.day) - Date.parse(s._pl)) / 864e5 >= 14)) { s._kind = "plat"; return R.plat[l]; }
   // новичок без еды (или без настройки): на 1-й и 3-й день в 13:00; у старых записей без даты прихода — один раз
   if (!s.last) {
     if (L.h !== 13) return null;
@@ -372,7 +380,11 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   }
   if (L.h === RH) {
     // серия под угрозой, только если еда была вчера (иначе серия уже сгорела, а сводка могла устареть)
-    if (!logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak);
+    if (!logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak, s.sex);
+    // сегодня седьмой день подряд с записями: похвала
+    if (logged && today && s.streak === 7) { s._kind = "week7"; return R.week7[l](s.sex); }
+    // похудение, сегодня заметно больше нормы: спокойное сообщение, не чаще раза в 4 дня
+    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
     // вчера пропуск, сегодня тоже пусто: зовём начать новую серию
     if (!logged && daysSince === 2) return R.miss[l];
     // дальше подсказки по сегодняшней еде: не дублируем дневную и не мешаем, если человек в приложении
@@ -399,14 +411,21 @@ async function remind(env) {
   for (const r of results) {
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
     if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
-    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd] = String(r.sent || "").split("|");
+    // sent = ключ_часа | день_белка | разовое | день_дневного | день_перебора | день_плато | день:сколько_сегодня
+    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd, ol, pl, dc] = String(r.sent || "").split("|");
     if (last === key) continue;
-    s._lp = lp || null; s._once = once === "1"; s._hd = hd || "";
+    s._lp = lp || null; s._once = once === "1"; s._hd = hd || ""; s._ol = ol || ""; s._pl = pl || "";
     const text = pick(s, L, r.created, r.tz, { updated: r.updated }); // без обращения по имени: напоминание звучит спокойнее
     if (!text) continue;
-    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: openBtn(env, T.open[LANGS.includes(s.lang) ? s.lang : "ru"]) });
+    // не больше двух сообщений в день (итоги недели не считаются)
+    const [dcDay, dcN] = String(dc || "").split(":"), nToday = dcDay === L.day ? Number(dcN) || 0 : 0;
+    if (s._kind !== "week" && nToday >= 2) continue;
+    const l = LANGS.includes(s.lang) ? s.lang : "ru";
+    const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: env.APP_URL + (String(env.APP_URL).includes("?") ? "&" : "?") + "wrap=1" } }]] } : openBtn(env, T.open[l]);
+    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn });
     if (res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run(); // бот заблокирован
-    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || ""].join("|"), r.uid).run();
+    else await env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
+      s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`].join("|"), r.uid).run();
   }
 }
 
@@ -483,3 +502,4 @@ export default {
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },
 };
+export { pick as _pick }; // для тестов напоминаний

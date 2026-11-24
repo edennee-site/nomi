@@ -1822,7 +1822,7 @@
     }, 700);
   }
   // ---------- итоги месяца: сторис как Spotify Wrapped ----------
-  const wrapOn = () => DEMO || !!S.settings.dev; // пока итоги видны только в демо, до готовности переводов и кнопки «Поделиться»
+  const wrapOn = () => true; // итоги месяца для всех (нужно хотя бы 3 дня с записями за месяц, см. wrapData)
   const wrapKey = (y, m) => `${y}-${pad(m + 1)}`;
   function wrapData(y, m) {
     const dim = new Date(y, m + 1, 0).getDate(), keys = [];
@@ -1885,7 +1885,7 @@
     const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
     const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
     const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
-    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); const mp = MONP2[pm[1]]; return df > 0 ? `На ${days(df)} больше, чем в ${mp}` : df < 0 ? `На ${days(-df)} меньше, чем в ${mp}` : `Столько же, сколько в ${mp}`; };
+    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return df > 0 ? `На ${days(df)} больше, чем в прошлом месяце` : df < 0 ? `На ${days(-df)} меньше, чем в прошлом месяце` : "Столько же, сколько в прошлом месяце"; };
     const name = "Твои итоги месяца";
     // 1. обложка
     const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
@@ -1934,7 +1934,7 @@
         <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
       const verb = dw > 0 ? gx("Ты набрал", "Ты набрала") : gx("Ты сбросил", "Ты сбросила");
       S6 = `<div class="wr-s g4"><div class="wr-in">${top("Вес")}<div class="wr-vis">${chart}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dw > 0 ? "+" : dw < 0 ? "−" : ""}${dec(Math.abs(dw))}</b><span>кг</span></div>
-        <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за ${mn}.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
+        <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за месяц.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
         ${pi ? `<div class="wr-goal wa"><span>Путь к цели</span><em class="num">${r0(pi.done * 100)}%</em><div class="wr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(pi.done * 24) ? "on" : ""}" style="--d:${(i * 0.03).toFixed(2)}s"></i>`).join("")}</div></div>` : ""}
         ${stats([[d.wN, plural(d.wN, "взвешивание", "взвешивания", "взвешиваний")]])}</div></div></div>`;
     }
@@ -1954,7 +1954,7 @@
       <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p>
       ${we ? `<p class="wr-note wa">${we}</p>` : ""}</div></div></div>`;
     const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
-    const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой ${mn} одной фразой</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
+    const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой месяц одной фразой</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
       <div class="wr-body"><div class="wr-why">${why.map(([v, l], i) => `<div style="--d:${(0.45 + i * 0.1).toFixed(2)}s"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div></div></div>`;
     const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
     return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
@@ -2299,6 +2299,12 @@
     if (hs.length < 5) return 21;
     return clamp(Math.round(hs[Math.floor(hs.length / 2)] + 1), 19, 22);
   }
+  // сколько дней с записями в месяце (0 — этот, -1 — прошлый): бот по этому решает, присылать ли итоги месяца 1-го числа
+  function monLogged(off) {
+    const now = new Date(), d = new Date(now.getFullYear(), now.getMonth() + off, 1), y = d.getFullYear(), m = d.getMonth(), dim = new Date(y, m + 1, 0).getDate();
+    let n = 0; for (let i = 1; i <= dim; i++) if (isLogged(dkey(new Date(y, m, i)))) n++;
+    return { k: `${y}-${pad(m + 1)}`, n };
+  }
   function serverSync() {
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
@@ -2307,6 +2313,7 @@
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
+      mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() ? 1 : 0,
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
       stage: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;
@@ -3216,6 +3223,8 @@
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
+      // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
+      if (!DEMO && S.onboarded && (/[?&]wrap=1/.test(location.search) || START === "wrap")) setTimeout(() => { const w = lastWrap(); if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями за прошлый месяц"); }, 1100);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
         const wait = Math.max(0, 650 - performance.now());
@@ -3289,5 +3298,5 @@
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
