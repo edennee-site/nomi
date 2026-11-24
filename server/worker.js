@@ -1,6 +1,7 @@
 // Nomi server: Cloudflare Worker (бесплатный тариф).
 // POST /recognize  — распознавание фото через Gemini с ключом владельца, дневной лимит на пользователя
 // POST /sync       — сводка дня из приложения (для напоминаний)
+// POST /diary      — дневник пользователя на сервере (загрузка и сохранение, см. diary())
 // POST /bot        — webhook Telegram: /start, кнопка «Открыть Nomi», отписка от напоминаний
 // cron (каждый час) — напоминания: серия в 21:00, белок в 21:00, взвешивание в понедельник 9:00, итоги недели в воскресенье 20:00
 //
@@ -217,6 +218,44 @@ async function sync(req, env, user) {
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
   return json(env, { ok: true });
+}
+
+// ---------- дневник на сервере: одна сжатая копия на пользователя ----------
+// POST /diary {op:"get"} → {rev, data} ; {op:"put", base, data} → {rev} или 409 {rev, data}, если на сервере уже новее
+// Включено для DIARY_IDS ("*" — для всех). Фото и аватар в копию не входят (их убирает приложение).
+let diaryReady = false;
+async function diaryTable(env) { if (diaryReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL)").run(); diaryReady = true; }
+const diaryOn = (env, uid) => { const v = String(env.DIARY_IDS || "").trim(); return v === "*" || v.split(",").map((x) => x.trim()).includes(String(uid)); };
+async function gz(str) { const b = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); let o = ""; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); }
+async function gunz(b64) { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
+async function diary(req, env, user) {
+  if (!diaryOn(env, user.id)) return json(env, { off: true });
+  const b = await req.json().catch(() => null);
+  if (!b || !["get", "put", "del"].includes(b.op)) return json(env, { error: "bad" }, 400);
+  await diaryTable(env);
+  const cur = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first();
+  const out = async (r) => json(env, { rev: r.rev, data: JSON.parse(await gunz(r.data)) });
+  if (b.op === "get") return cur ? out(cur) : json(env, { rev: 0, data: null });
+  // «Удалить всё»: оставляем отметку, чтобы второй телефон тоже очистился, а не загрузил старый дневник обратно
+  if (b.op === "del") {
+    const z = await gz('{"wiped":1}');
+    const r = await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO UPDATE SET rev = rev + 1, at = excluded.at, data = excluded.data RETURNING rev").bind(user.id, Date.now(), z).first();
+    return json(env, { ok: true, rev: r.rev });
+  }
+  const d = b.data;
+  if (!d || typeof d !== "object" || Array.isArray(d) || typeof d.days !== "object") return json(env, { error: "bad" }, 400);
+  const str = JSON.stringify(d);
+  if (str.length > 8e6) return json(env, { error: "too_big" }, 413);
+  const base = Number.isInteger(b.base) ? b.base : -1;
+  if ((cur ? cur.rev : 0) !== base) return cur ? (async () => { const r = await out(cur); return new Response(r.body, { status: 409, headers: r.headers }); })() : json(env, { rev: 0, data: null }, 409);
+  const z = await gz(str);
+  if (z.length > 1.9e6) return json(env, { error: "too_big" }, 413); // ограничение D1 на одну строку
+  // запись только если версия не поменялась, иначе второе устройство успело раньше
+  const r = cur
+    ? await env.DB.prepare("UPDATE diary SET rev = rev + 1, at = ?, data = ? WHERE uid = ? AND rev = ? RETURNING rev").bind(Date.now(), z, user.id, base).first()
+    : await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO NOTHING RETURNING rev").bind(user.id, Date.now(), z).first();
+  if (!r) { const c2 = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first(); const o = await out(c2); return new Response(o.body, { status: 409, headers: o.headers }); }
+  return json(env, { rev: r.rev });
 }
 
 // ---------- картинка для сторис ----------
@@ -439,6 +478,7 @@ export default {
     if (url.pathname === "/invoice") return invoice(req, env, user);
     if (url.pathname === "/sync") return sync(req, env, user);
     if (url.pathname === "/story") return story(req, env, user, url);
+    if (url.pathname === "/diary") return diary(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },

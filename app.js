@@ -110,6 +110,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { pruneThumbs(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} }
     clearTimeout(saveT); saveT = setTimeout(() => { cloudPush(); serverSync(); }, 1200);
+    svSoon();
   }
   function pruneThumbs() { const keys = Object.keys(S.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 7))) S.days[k].forEach((e) => delete e.img); }
 
@@ -156,6 +157,116 @@
         });
       });
     } catch (e) { end(); }
+  }
+
+  // ---------- дневник на сервере ----------
+  // Главная копия дневника хранится на сервере (привязана к аккаунту Telegram), телефон держит свою копию для скорости.
+  // SM = {rev: версия сервера, с которой совпадает этот телефон; dirty: есть неотправленные изменения}
+  // Фото блюд и аватар остаются только на телефоне.
+  const SKEY = KEY + ".srv";
+  let SM = (() => { try { return Object.assign({ rev: 0, dirty: false }, JSON.parse(localStorage.getItem(SKEY) || "{}")); } catch (e) { return { rev: 0, dirty: false }; } })();
+  const smSave = () => { try { localStorage.setItem(SKEY, JSON.stringify(SM)); } catch (e) {} };
+  let svOff = DEMO, svBusy = false, svT = 0, svChg = 0, svPend = null;
+  const svCan = () => !svOff && !!API && inTg && !!tg.initData;
+  const liteS = (x) => { const l = JSON.parse(JSON.stringify(x)); Object.values(l.days || {}).forEach((arr) => arr.forEach((e) => delete e.img)); if (l.profile) delete l.profile.avatar; return l; };
+  const nEnt = (x) => Object.values((x && x.days) || {}).reduce((a, b) => a + b.length, 0);
+  async function svCall(body, ms = 12000) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(API.replace(/\/$/, "") + "/diary", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify(body), signal: c.signal });
+      const j = await r.json().catch(() => ({}));
+      if (j.off) svOff = true;
+      return { st: r.status, j };
+    } catch (e) { return { st: 0, j: {} }; } finally { clearTimeout(t); }
+  }
+  // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
+  function svMerge(loc, srv) {
+    const main = !loc.onboarded || (srv.onboarded && nEnt(srv) > nEnt(loc)) ? srv : loc, other = main === srv ? loc : srv;
+    const out = JSON.parse(JSON.stringify(main));
+    out.days = out.days || {};
+    Object.entries(other.days || {}).forEach(([k, arr]) => { const have = new Set((out.days[k] || []).map((e) => e.id)); const add = arr.filter((e) => !have.has(e.id)); if (add.length) out.days[k] = (out.days[k] || []).concat(add).sort((a, b) => (a.t || 0) - (b.t || 0)); });
+    out.weights = Object.assign({}, other.weights || {}, main.weights || {});
+    const byKey = (a, b, key) => { const m = new Set((a || []).map((x) => x[key])); return (a || []).concat((b || []).filter((x) => !m.has(x[key]))); };
+    out.my = byKey(main.my, other.my, "n"); out.combos = byKey(main.combos, other.combos, "id");
+    out.onboarded = !!(loc.onboarded || srv.onboarded);
+    return out;
+  }
+  // поставить версию с сервера, сохранив фото и аватар этого телефона
+  function svApply(d) {
+    const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
+    const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
+    S = migrate(d); S.profile.avatar = S.profile.avatar || ava; if (theme) S.settings.theme = theme;
+    Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { pruneThumbs(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} }
+    return was;
+  }
+  // перерисовать экран после замены данных (окна не трогаем: подождём, пока закроются)
+  let svBooted = false;
+  function svRedraw(wasOnb) {
+    if (!svBooted) return;
+    lastVals.clear(); applyTheme();
+    if (!wasOnb && S.onboarded) { show("today", { force: true }); return; }
+    if (cur && cur !== "onboard") show(cur, { force: true });
+  }
+  // забрать изменения с сервера. first: этот телефон ещё ни разу не сверялся с сервером
+  async function svPull() {
+    if (!svCan() || svBusy) return "skip";
+    if (sheetOpen) { svPend = "pull"; return "later"; }
+    svBusy = true; const chg0 = svChg;
+    try {
+      const { st, j } = await svCall({ op: "get" });
+      if (svOff) return "off";
+      if (st !== 200) return "fail";
+      const wiped = !!(j.data && j.data.wiped); // на другом телефоне нажали «Удалить всё»
+      if (!j.data || !j.rev || (wiped && (SM.rev === 0 || SM.dirty))) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
+      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); return "same"; }
+      if (sheetOpen) { svPend = "pull"; return "later"; }
+      if (wiped) {
+        const theme = S.settings.theme; S = defaults(); S.settings.theme = theme;
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        SM = { rev: j.rev, dirty: false }; smSave();
+        if (svBooted) { lastVals.clear(); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding(); }
+        return "wiped";
+      }
+      const both = (SM.rev === 0 ? S.onboarded : SM.dirty) || svChg !== chg0; // данные на обоих концах или правки, пока шёл запрос
+      const was = svApply(both ? svMerge(S, j.data) : j.data);
+      SM.rev = j.rev; SM.dirty = both; smSave();
+      svRedraw(was);
+      svBusy = false;
+      if (both) svPush(true);
+      return "got";
+    } finally { svBusy = false; }
+  }
+  // отправить дневник на сервер (не чаще раза в 2,5 с; при конфликте объединяем и пробуем снова)
+  function svSoon() { if (!svCan() || !S.onboarded) return; svChg++; SM.dirty = true; smSave(); clearTimeout(svT); svT = setTimeout(() => svPush(), 2500); }
+  async function svPush(now, tries = 0) {
+    if (!svCan() || !S.onboarded || !SM.dirty) return;
+    if (svBusy) { clearTimeout(svT); svT = setTimeout(() => svPush(), 1500); return; }
+    svBusy = true; const chg = svChg;
+    try {
+      const { st, j } = await svCall({ op: "put", base: SM.rev, data: liteS(S) });
+      if (st === 200 && j.rev) { SM.rev = j.rev; if (svChg === chg) SM.dirty = false; smSave(); return; }
+      if (st === 409 && tries < 3) {
+        if (sheetOpen) { svPend = "pull"; return; }
+        if (j.data && j.data.wiped) { SM.rev = j.rev; smSave(); }
+        else if (j.data && j.rev) { const was = svApply(svMerge(S, j.data)); SM.rev = j.rev; smSave(); svRedraw(was); }
+        else { SM.rev = 0; smSave(); }
+        svBusy = false; return svPush(true, tries + 1);
+      }
+    } finally { svBusy = false; }
+  }
+  // «Удалить всё»: стереть и копию на сервере
+  function svWipe() { if (!svCan()) return; SM = { rev: 0, dirty: false }; smSave(); clearTimeout(svT); svBusy = true; svCall({ op: "del" }).then(({ j }) => { if (j.rev) { SM.rev = j.rev; smSave(); } }).finally(() => { svBusy = false; }); }
+  // запуск: телефон, который уже сверялся с сервером, открывается сразу и проверяет сервер в фоне.
+  // Новый телефон сначала спрашивает сервер (не дольше 4 с), потом старую копию в облаке Telegram.
+  function svBoot(go) {
+    const start = () => { go(); svBooted = true; };
+    if (!svCan()) return cloudPull(go);
+    if (SM.rev > 0) { start(); svPull(); return; }
+    let done = false;
+    const viaCloud = () => cloudPull(() => { start(); svPull(); });
+    const t = setTimeout(() => { if (!done) { done = true; viaCloud(); } }, 4000);
+    svPull().then((r) => { clearTimeout(t); if (done) return; done = true; if (r === "got" || r === "same" || (r === "empty" && S.onboarded)) start(); else viaCloud(); });
   }
 
   // ---------- nutrition math ----------
@@ -626,6 +737,7 @@
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     document.body.style.overflow = "";
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
+    if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
     if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
     updateBack();
   }
@@ -2980,7 +3092,7 @@
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rs-no">Отмена</button><button class="btn danger" id="rs-yes">Удалить</button></div>`);
     $("#rs-no").onclick = closeSheet;
     $("#rs-yes").onclick = () => {
-      const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; save();
+      const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; svWipe(); save();
       if (CS) { try { CS.getKeys((e, keys) => { if (keys && keys.length) CS.removeItems(keys); }); } catch (e) {} }
       closeSheet(); lastVals.clear(); haptic("medium"); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding();
     };
@@ -2999,8 +3111,9 @@
   let hiddenAt = 0, lastToday = todayKey();
   setInterval(() => { if (document.visibilityState === "visible" && lastToday !== todayKey()) document.dispatchEvent(new Event("visibilitychange")); }, 60000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") hiddenAt = Date.now();
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); if (SM.dirty) { clearTimeout(svT); svPush(true); } }
     else {
+      if (svBooted && Date.now() - hiddenAt > 5000) svPull();
       const tk = todayKey(); coachLater(1500);
       if (lastToday !== tk) { if (selDay === lastToday) { selDay = tk; weekAnchor = null; } lastToday = tk; if (cur === "today" && !sheetOpen) { buildToday(); return; } }
       if (cur === "today" && !sheetOpen && Date.now() - hiddenAt > 10 * 60 * 1000) buildToday();
@@ -3022,7 +3135,7 @@
       } catch (e) {}
     }
     applyTheme();
-    cloudPull(() => {
+    svBoot(() => {
       load(); applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
       let fzUsed = 0;
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
@@ -3101,5 +3214,5 @@
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { openWrap, lastWrap, wrapData, get state() { return S; }, save, svPull, get sm() { return SM; }, confirmReset, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
