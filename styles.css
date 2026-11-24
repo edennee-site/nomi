@@ -1874,3 +1874,14 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .ai-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-name { min-width: 0; }
 .ai-buy:has(.usd) { padding: 0 11px; }
+.pm { white-space: nowrap; }
+.pm .usd { margin: 0; }
+.ai-buy svg.xtr { top: .5px; }
+.btn svg.xtr { top: 0; }
+.btn .pm { margin-left: -2px; }
+/* цена в долларах отделена тонкой чертой: 100 ⭐ | $1.99 */
+.usd { position: relative; padding-left: 9px; margin-left: 7px !important; }
+.usd::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 1em; transform: translateY(-50%); background: currentColor; opacity: .45; }
+.btn .pm { margin-left: 0; }
+.ai-buy .usd { padding-left: 8px; margin-left: 7px !important; }
+.btn .usd { margin-left: 1px !important; }

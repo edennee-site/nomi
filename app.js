@@ -2051,7 +2051,7 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars)}в месяц</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
@@ -2140,8 +2140,9 @@
   }
   const premDate = (ms) => new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $1.99 при покупке в Telegram)
-  const usd = (st) => `<span class="usd" data-notr>≈ $${(st * 0.0199).toFixed(2)}</span>`;
-  const buyLbl = () => `Подключить Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}в месяц`;
+  // цена и хвост («в месяц») одним блоком: внутри кнопки иначе flex ставит между ними большой отступ
+  const usd = (st, tail) => `<span class="pm"><span class="usd" data-notr>$${(st * 0.0199).toFixed(2)}</span>${tail ? `<span> ${tail}</span>` : ""}</span>`;
+  const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   function premiumSheet() {
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
