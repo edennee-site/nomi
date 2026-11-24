@@ -25,6 +25,7 @@ const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const T = {
+  useApp: { ru: "Дневник ведётся в приложении: нажми кнопку ниже.", en: "Your diary lives in the app: tap the button below.", kk: "Күнделік қосымшада жүргізіледі: төмендегі батырманы басыңыз.", uz: "Kundalik ilovada yuritiladi: pastdagi tugmani bosing." },
   wrapOpen: { ru: "Открыть итоги", en: "Open recap", kk: "Қорытындыны ашу", uz: "Yakunlarni ochish" },
   open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },
   welcome: {

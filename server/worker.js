@@ -301,13 +301,19 @@ async function story(req, env, user, url) {
 const tg = (env, method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 const openBtn = (env, text = "Открыть Nomi") => ({ inline_keyboard: [[{ text, web_app: { url: env.APP_URL } }]] });
 
+// Ответ Telegram всегда «ok»: если обработка упала и вернуть ошибку, Telegram будет присылать то же сообщение снова и снова
+// (например, человек получит приветствие много раз). Ошибку пишем в журнал.
 async function bot(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
-  if (u.pre_checkout_query) { await tg(env, "answerPreCheckoutQuery", { pre_checkout_query_id: u.pre_checkout_query.id, ok: true }); return new Response("ok"); }
+  try { await botUpdate(env, u); } catch (e) { console.log("bot fail", String(e).slice(0, 200)); await logErr(env, String(e && e.message || e), "bot"); }
+  return new Response("ok");
+}
+async function botUpdate(env, u) {
+  if (u.pre_checkout_query) { await tg(env, "answerPreCheckoutQuery", { pre_checkout_query_id: u.pre_checkout_query.id, ok: true }); return; }
   const m = u.message;
-  if (m && m.successful_payment) { await paid(env, m); return new Response("ok"); }
-  if (!m || !m.text) return new Response("ok");
+  if (m && m.successful_payment) { await paid(env, m); return; }
+  if (!m || !m.text || (m.chat && m.chat.type !== "private")) return; // в группах бот молчит
   const id = m.from.id, l = await userLang(env, id, m.from.language_code);
   if (m.text.startsWith("/start")) {
     await ensureCreated(env);
@@ -323,8 +329,11 @@ async function bot(req, env) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
+  } else if (!m.text.startsWith("/")) {
+    // обычный текст в чат: подсказываем, где вести дневник, с кнопкой
+    await tg(env, "sendMessage", { chat_id: id, text: T.useApp[l], reply_markup: openBtn(env, T.open[l]) });
   }
-  return new Response("ok");
+  return;
 }
 
 // ---------- уведомления владельцу об ошибках у пользователей ----------
@@ -479,7 +488,8 @@ async function remind(env) {
     const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd, ol, pl, dc] = String(r.sent || "").split("|");
     if (last === key) continue;
     s._lp = lp || null; s._once = once === "1"; s._hd = hd || ""; s._ol = ol || ""; s._pl = pl || "";
-    const text = pick(s, L, r.created, r.tz, { updated: r.updated }); // без обращения по имени: напоминание звучит спокойнее
+    let text = null;
+    try { text = pick(s, L, r.created, r.tz, { updated: r.updated }); } catch (e) { await logErr(env, "pick: " + String(e && e.message || e), "remind"); continue; } // кривая сводка одного человека не ломает рассылку остальным
     if (!text) continue;
     // не больше двух сообщений в день (итоги недели не считаются)
     const [dcDay, dcN] = String(dc || "").split(":"), nToday = dcDay === L.day ? Number(dcN) || 0 : 0;
@@ -583,6 +593,6 @@ export default {
     if (url.pathname === "/diary") return diary(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(remind(env).catch((e) => logErr(env, String(e && e.message || e), "cron"))); },
 };
 export { pick as _pick }; // для тестов напоминаний
