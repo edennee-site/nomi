@@ -52,7 +52,7 @@ async def main():
         await resume(A)
         ok("выключено: данные на месте", await n(A)==nA+3 and await screen(A)=="s-today", await n(A))
         ok("выключено: один запрос и тишина", len(CALLS)==1, len(CALLS))
-        ok("выключено: на сервере ничего", "6" not in srv("/peek"), srv("/peek"))
+        ok("выключено: на сервере ничего", all(r["uid"]!=6 for r in json.loads(srv("/peek"))), srv("/peek"))
         print("ERRS",errs); print("FAILS",[r[0] for r in res if not r[1]])
         await b.close()
 asyncio.run(main())

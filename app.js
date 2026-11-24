@@ -168,7 +168,8 @@
   const smSave = () => { try { localStorage.setItem(SKEY, JSON.stringify(SM)); } catch (e) {} };
   let svOff = DEMO, svBusy = false, svT = 0, svChg = 0, svPend = null;
   const svCan = () => !svOff && !!API && inTg && !!tg.initData;
-  const liteS = (x) => { const l = JSON.parse(JSON.stringify(x)); Object.values(l.days || {}).forEach((arr) => arr.forEach((e) => delete e.img)); if (l.profile) delete l.profile.avatar; return l; };
+  // фото блюд остаются на телефоне; аватарка маленькая (до ~40 КБ) и едет вместе с дневником
+  const liteS = (x) => { const l = JSON.parse(JSON.stringify(x)); Object.values(l.days || {}).forEach((arr) => arr.forEach((e) => delete e.img)); if (l.profile) l.profile.avatar = l.profile.avatar || ""; return l; };
   const nEnt = (x) => Object.values((x && x.days) || {}).reduce((a, b) => a + b.length, 0);
   async function svCall(body, ms = 12000) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -191,6 +192,7 @@
     const byKey = (a, b, key) => { const m = new Set((a || []).map((x) => x[key])); return (a || []).concat((b || []).filter((x) => !m.has(x[key]))); };
     out.my = byKey(main.my, other.my, "n"); out.combos = byKey(main.combos, other.combos, "id");
     out.onboarded = !!(loc.onboarded || srv.onboarded);
+    if (!(out.profile || {}).avatar && (other.profile || {}).avatar) out.profile = Object.assign({}, out.profile, { avatar: other.profile.avatar });
     if (!out.plan && other.plan) { out.plan = other.plan; out.profile = Object.assign({}, out.profile, { goal: other.plan.type }); }
     return out;
   }
@@ -198,7 +200,8 @@
   function svApply(d) {
     const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
     const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
-    S = migrate(d); S.profile.avatar = S.profile.avatar || ava; if (theme) S.settings.theme = theme;
+    const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
+    S = migrate(d); if (!srvAva) S.profile.avatar = ava; if (theme) S.settings.theme = theme;
     Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { pruneThumbs(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} }
     return was;
@@ -732,6 +735,23 @@
   }
   // подтверждение закрытия бота, пока распознанная еда не сохранена
   function closeGuard(on) { if (inTg && tg.enableClosingConfirmation && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {} }
+  // Клавиатура: Telegram уменьшает окно приложения, и шторка, прижатая к низу, прыгает вверх рывком.
+  // Оставляем её на прежнем месте и плавно доводим до нового (так же при закрытии клавиатуры).
+  // Запоминаем, где была шторка до клавиатуры (в момент нажатия в поле и ухода из него), и после изменения окна
+  // ставим её на старое место и плавно доводим до нового.
+  let kbTop = null;
+  const shTop = () => { const sh = $("#sheet"); return sh ? sh.getBoundingClientRect().top : null; };
+  document.addEventListener("focusin", () => { if (sheetOpen) kbTop = shTop(); });
+  document.addEventListener("focusout", () => { if (sheetOpen) kbTop = shTop(); });
+  window.addEventListener("resize", () => {
+    const sh = $("#sheet"), was = kbTop; kbTop = null;
+    if (!sheetOpen || !sh || was == null || sh.style.transform) return;
+    const d = shTop() - was;
+    if (Math.abs(d) < 40) return;
+    sh.style.transition = "none"; sh.style.transform = `translateY(${-d}px)`; void sh.offsetHeight;
+    sh.style.transition = "transform .3s cubic-bezier(.32,.72,0,1)"; sh.style.transform = "";
+    clearTimeout(sh._kbT); sh._kbT = setTimeout(() => { sh.style.transition = ""; }, 340);
+  });
   function closeSheet() {
     if (!sheetOpen) return;
     closeGuard(false);

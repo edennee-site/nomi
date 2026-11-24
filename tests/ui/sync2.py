@@ -78,6 +78,11 @@ async def main():
         # 6. перезапуск телефона: открывается сразу, данные те же
         await B.reload(); await B.wait_for_timeout(2500)
         ok("6 Android после перезапуска", await n(B)==await n(A) and await screen(B)=="s-today")
+        # 6b. аватарка переезжает, удаление тоже
+        await A.evaluate("__porsiya.state.profile.avatar='data:image/jpeg;base64,/9j/AVA';__porsiya.save()"); await A.wait_for_timeout(3500); await resume(B)
+        ok("6b аватарка с iPhone на Android", await B.evaluate("__porsiya.state.profile.avatar")=="data:image/jpeg;base64,/9j/AVA")
+        await B.evaluate("__porsiya.state.profile.avatar='';__porsiya.save()"); await B.wait_for_timeout(3500); await resume(A)
+        ok("6b удаление аватарки дошло", await A.evaluate("__porsiya.state.profile.avatar")=="")
         # 7. «Удалить всё» на iPhone чистит и Android, старый дневник не возвращается
         await A.evaluate("__porsiya.confirmReset()"); await A.wait_for_timeout(500); await A.click("#rs-yes"); await A.wait_for_timeout(2500)
         await resume(B)
