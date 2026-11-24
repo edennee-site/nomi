@@ -1371,7 +1371,8 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 .seg button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
 /* пока печатаешь описание к фото, превью сворачивается, чтобы поле было видно над клавиатурой */
 /* пока печатаешь, снизу появляется запас, чтобы поле можно было поднять над клавиатурой, фото не меняется */
-#sheet.typing #sh-body::after { content: ""; display: block; height: 45vh; }
+/* окно с полями ввода держится за верх экрана (top задаёт pinSheet), низ идёт за клавиатурой */
+.sheet.pin { max-height: none; bottom: 0; }
 /* переключатели: у каждой кнопки одинаковый отступ вокруг текста */
 .seg button { flex: 1 1 auto; padding: 0 10px; }
 /* своя камера */

@@ -689,12 +689,6 @@
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
   const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (Math.abs(window.scrollY - sheetY) > 1) window.scrollTo(0, sheetY); };
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
-  // поле в окне не прячется под клавиатурой: после её появления прокручиваем поле в центр
-  // поле в окне не прячется под клавиатурой: пока печатаешь, фото сворачивается, а поле прокручивается над клавиатурой
-  const kbFit = (t) => { const b = $("#sh-body"); if (!b || document.activeElement !== t) return; const vv0 = window.visualViewport, kbOpen = vv0 && vv0.height < window.screen.height * 0.75; $("#sheet").classList.toggle("typing", !!kbOpen); const vv = vv0, vh = vv ? vv.height + vv.offsetTop : innerHeight, br = b.getBoundingClientRect(), r = t.getBoundingClientRect(), bottom = Math.min(br.bottom, vh) - 14, top = br.top + 10; if (r.bottom > bottom) b.scrollTop += r.bottom - bottom; else if (r.top < top) b.scrollTop -= top - r.top; };
-  document.addEventListener("focusin", (e) => { const t = e.target; if (!sheetOpen || !t.matches || !t.matches("input:not([type=file]):not([type=range]),textarea") || !t.closest("#sh-body")) return; [60, 320, 650, 1000].forEach((ms) => setTimeout(() => kbFit(t), ms)); });
-  document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("input,textarea")) $("#sheet").classList.remove("typing"); }, 80));
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const a = document.activeElement; if (a && a.closest && a.closest("#sh-body")) setTimeout(() => kbFit(a), 30); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
   window.addEventListener("resize", measureHead);
@@ -712,7 +706,7 @@
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
-    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0;
+    const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; pinSheet();
     sheetFoot(foot); setBack(opts.back);
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
@@ -730,27 +724,29 @@
     const b = $("#sh-body");
     $("#sh-title").textContent = title;
     b.className = "sh-body"; void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back");
-    b.innerHTML = body; b.scrollTop = 0;
+    b.innerHTML = body; b.scrollTop = 0; pinSheet();
     sheetFoot(foot); setBack(back); freshSheet();
   }
   // подтверждение закрытия бота, пока распознанная еда не сохранена
   function closeGuard(on) { if (inTg && tg.enableClosingConfirmation && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {} }
-  // Клавиатура: Telegram уменьшает окно приложения, и шторка, прижатая к низу, прыгает вверх рывком.
-  // Оставляем её на прежнем месте и плавно доводим до нового (так же при закрытии клавиатуры).
-  // Запоминаем, где была шторка до клавиатуры (в момент нажатия в поле и ухода из него), и после изменения окна
-  // ставим её на старое место и плавно доводим до нового.
-  let kbTop = null;
-  const shTop = () => { const sh = $("#sheet"); return sh ? sh.getBoundingClientRect().top : null; };
-  document.addEventListener("focusin", () => { if (sheetOpen) kbTop = shTop(); });
-  document.addEventListener("focusout", () => { if (sheetOpen) kbTop = shTop(); });
+  // Клавиатура. Telegram при клавиатуре уменьшает экран приложения снизу. Окна, прижатые к низу, при этом прыгали целиком.
+  // Окна с полями ввода закрепляем за верх экрана: заголовок и поля стоят на месте, меняется только низ окна.
+  // Если поле всё же ушло ниже видимой части (маленький экран), один раз плавно подводим его.
+  const TXT_IN = "input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio]), textarea";
+  function pinSheet(force) {
+    const sh = $("#sheet"), b = $("#sh-body"); if (!sh || !b) return;
+    if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; }
+    else { sh.classList.remove("pin"); sh.style.top = ""; }
+  }
+  let pinT = 0;
   window.addEventListener("resize", () => {
-    const sh = $("#sheet"), was = kbTop; kbTop = null;
-    if (!sheetOpen || !sh || was == null || sh.style.transform) return;
-    const d = shTop() - was;
-    if (Math.abs(d) < 40) return;
-    sh.style.transition = "none"; sh.style.transform = `translateY(${-d}px)`; void sh.offsetHeight;
-    sh.style.transition = "transform .3s cubic-bezier(.32,.72,0,1)"; sh.style.transform = "";
-    clearTimeout(sh._kbT); sh._kbT = setTimeout(() => { sh.style.transition = ""; }, 340);
+    clearTimeout(pinT);
+    pinT = setTimeout(() => {
+      const a = document.activeElement, b = $("#sh-body");
+      if (!sheetOpen || !b || !a || !a.matches || !a.matches(TXT_IN) || !b.contains(a)) return;
+      const r = a.getBoundingClientRect(), br = b.getBoundingClientRect();
+      if (r.bottom > br.bottom - 8 || r.top < br.top) a.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 350);
   });
   function closeSheet() {
     if (!sheetOpen) return;
@@ -2221,6 +2217,7 @@
   }
   function renderAddBody() {
     if (add.tab === "photo") renderPhoto(); else if (add.tab === "text") renderText(); else if (add.tab === "search") renderSearch(); else renderManual();
+    pinSheet(true); // во вкладках окна «Добавить еду» поля появляются позже (результаты фото), поэтому закрепляем сразу
   }
   function footBtn(label, id, disabled) { sheetFoot(label ? `<button class="btn" id="${id}" ${disabled ? "disabled" : ""}>${label}</button>` : ""); }
 
@@ -2416,7 +2413,7 @@
     const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
-    { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur(); $("#sheet").classList.remove("typing"); }
+    { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur();  }
     // фразы идут по порядку и не повторяются: на последней ждём ответа
     const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
     $("#pv-tx").textContent = phrases[0];
@@ -2517,7 +2514,7 @@
   async function analyzeText() {
     const text = add.txt.trim(); if (text.length < 2) return;
     const my = ++anReq, ta = $("#t-in");
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $("#sheet").classList.remove("typing");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); 
     if (ta) ta.readOnly = true; haptic("light");
     // окно могли закрыть или уйти на другую вкладку, пока шёл расчёт: тогда ответ просто не показываем
     const alive = () => my === anReq && sheetOpen && add.tab === "text" && !!$("#p-res");
@@ -2550,7 +2547,7 @@
   }
   function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
   function renderResults() {
-    const box = $("#p-res"); $("#sheet").classList.remove("typing");
+    const box = $("#p-res"); 
     if (!add.items.length) {
       box.innerHTML = add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
       $("#r-more").onclick = addBlank; renderFoot(); return;
