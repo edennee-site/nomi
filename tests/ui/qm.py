@@ -5,7 +5,7 @@ import sys
 LANG=sys.argv[1] if len(sys.argv)>1 else 'ru'
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(); pg=await (await b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,has_touch=True)).new_page(); errs=[]; mode={"r":"ok"}; seen=[]
+        b=await p.chromium.launch(); pg=await (await b.new_context(viewport={"width":390,"height":844},device_scale_factor=3,has_touch=True)).new_page(); errs=[]; mode={"r":"ok"}; seen=[]
         pg.on("pageerror",lambda e: errs.append(str(e)))
         async def h(r):
             u=r.request.url
