@@ -512,7 +512,10 @@
     let t = S.settings.theme;
     if (t === "auto") t = (inTg && tg.colorScheme) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     const root = document.documentElement;
-    if (animate && root.dataset.theme !== t && document.startViewTransition && !reduced) { document.startViewTransition(() => { root.dataset.theme = t; }); }
+    if (animate && root.dataset.theme !== t && document.startViewTransition && !reduced) {
+      // Telegram иногда присылает смену темы дважды подряд: вторая анимация прерывает первую, это не ошибка, тема всё равно применяется
+      try { const vt = document.startViewTransition(() => { root.dataset.theme = t; }); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p && p.catch(() => {})); } catch (e) { root.dataset.theme = t; }
+    }
     else root.dataset.theme = t;
     const bg = t === "dark" ? "#0E0E14" : "#F3F3F5";
     const mt = $('meta[name="theme-color"]'); if (mt) mt.setAttribute("content", bg);
