@@ -238,14 +238,11 @@ const who = (u) => (u ? `${u.first_name || ""}${u.username ? " @" + u.username :
 // ---------- статистика для владельца: команда /stats (только ADMIN_IDS) ----------
 const admins = (env) => String(env.ADMIN_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
 async function stats(env) {
-  await ensureCreated(env); await opensTable(env);
-  const now = Date.now(), tz = 5 * 36e5, d0 = Math.floor((now + tz) / 864e5) * 864e5 - tz, d7 = now - 7 * 864e5, day = tkDay();
+  await ensureCreated(env);
+  const now = Date.now(), tz = 5 * 36e5, d0 = Math.floor((now + tz) / 864e5) * 864e5 - tz, d7 = now - 7 * 864e5;
   const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
   // постоянные: вели дневник 2+ дня подряд и заходили на этой неделе
-  const [u, op] = await Promise.all([
-    one(`SELECT COUNT(*) AS all_, SUM(created > ?) AS n0, SUM(updated > ? AND COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS reg FROM users`, d0, d7),
-    one("SELECT COALESCE(SUM(CASE WHEN day = ? THEN n END), 0) AS today, COALESCE(SUM(n), 0) AS total FROM opens", day),
-  ]);
+  const u = await one(`SELECT COUNT(*) AS all_, SUM(created > ?) AS n0, SUM(updated > ? AND COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS reg FROM users`, d0, d7);
   const v = (x) => x || 0;
   return [
     "📊 Nomi Fit",
@@ -253,15 +250,8 @@ async function stats(env) {
     `Всего пользователей: ${v(u.all_)}`,
     `Новых сегодня: ${v(u.n0)}`,
     `Постоянных: ${v(u.reg)}`,
-    `Открытий сегодня: ${v(op.today)}, всего: ${v(op.total)}`,
   ].join("\n");
 }
-// открытия приложения: при запуске приложение запрашивает /me?open=1; сутки по Ташкенту
-const tkDay = () => new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
-let opensReady = false;
-async function opensTable(env) { if (opensReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS opens (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)").run(); opensReady = true; }
-async function countOpen(env) { try { await opensTable(env); await env.DB.prepare("INSERT INTO opens (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1").bind(tkDay()).run(); } catch (e) {} }
-
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
 function pick(s, L) {
@@ -361,7 +351,7 @@ export default {
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
     if (url.pathname === "/recognize") return recognize(req, env, user);
-    if (url.pathname === "/me") { if (url.searchParams.get("open")) await countOpen(env); return me(req, env, user); }
+    if (url.pathname === "/me") return me(req, env, user);
     if (url.pathname === "/invoice") return invoice(req, env, user);
     if (url.pathname === "/sync") return sync(req, env, user);
     return json(env, { error: "not_found" }, 404);
