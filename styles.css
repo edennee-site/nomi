@@ -1372,8 +1372,7 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 /* пока печатаешь описание к фото, превью сворачивается, чтобы поле было видно над клавиатурой */
 /* пока печатаешь, снизу появляется запас, чтобы поле можно было поднять над клавиатурой, фото не меняется */
 /* окно с полями ввода держится за верх экрана (top задаёт pinSheet), низ идёт за клавиатурой */
-.sheet.pin { max-height: none; bottom: -40vh; padding-bottom: 40vh; }
-/* низ закреплённого окна продолжается за край экрана: пока клавиатура уезжает, под окном не видно страницу */
+.sheet.pin { max-height: none; bottom: 0; }
 /* переключатели: у каждой кнопки одинаковый отступ вокруг текста */
 .seg button { flex: 1 1 auto; padding: 0 10px; }
 /* своя камера */
@@ -1887,3 +1886,9 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .btn .pm { margin-left: 0; }
 .ai-buy .usd { padding-left: 8px; margin-left: 7px !important; }
 .btn .usd { margin-left: 1px !important; }
+/* кнопка «?» у подписей в карточке калорий */
+.stats3 > div > span:has(.qm) { display: flex; align-items: center; min-width: 0; }
+.stats3 .qm { flex: none; display: grid; place-items: center; width: 15px; height: 15px; margin: 0 0 0 5px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: none; color: inherit; font: 600 10px/1 inherit; font-family: inherit; vertical-align: middle; opacity: .85; position: relative; cursor: pointer; }
+.stats3 .qm::before { content: ""; position: absolute; inset: -12px; }
+.stats3 .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-t { margin: 0 0 12px; font-size: 16px; line-height: 1.45; }

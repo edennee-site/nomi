@@ -703,6 +703,23 @@
   function setBack(fn) { sheetBack = fn || null; $("#sheet").classList.toggle("has-back", !!fn); }
   // новое содержимое окна появляется сразу, без переходов цвета (Safari иначе проявлял текст с задержкой)
   function freshSheet() { const sh = $("#sheet"); sh.classList.remove("scrolled", "more"); sh.classList.add("fresh"); requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove("fresh"))); }
+  // пояснения к цифрам в карточке калорий (кнопки «?»)
+  function qmSheet(q) {
+    const P = (t) => `<p class="qa-t">${t}</p>`;
+    let title, body;
+    if (q === "left") {
+      title = "Осталось";
+      body = P("Сколько калорий ещё можно съесть сегодня, чтобы уложиться в норму.") + P("Если съедено больше нормы, здесь появится «Сверх нормы» и на сколько калорий.");
+    } else if (S.settings.carry) {
+      title = "Перенос недели";
+      body = P("Включено «Учитывать баланс недели». На это число изменена норма на сегодня: недобор прошлых дней недели добавляется, перебор вычитается.") + P("Перенос не больше четверти дневной нормы, поэтому даже после нескольких дней недобора норма не вырастет до огромных цифр.") + P("Каждый понедельник неделя начинается заново.");
+    } else {
+      title = "Запас недели";
+      body = P("Разница между нормой и съеденным за прошлые дни этой недели, с понедельника по вчера. Считаются только дни с записями.") + P("Запас значит, что калорий было меньше нормы: в другой день можно съесть чуть больше. Перебор значит, что больше: стоит немного придержаться.") + P("Прочерк значит, что на этой неделе ещё нет прошлых дней с записями. Каждый понедельник неделя начинается заново.");
+    }
+    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
+    $("#qa-ok").onclick = closeSheet;
+  }
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
@@ -738,20 +755,6 @@
     if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; }
     else { sh.classList.remove("pin"); sh.style.top = ""; }
   }
-  // кнопка внизу окна: после смены высоты экрана не прыгает, а плавно доезжает до нового места
-  let footY = null;
-  const footTop = () => { const f = $("#sh-foot"); return f && f.offsetHeight ? f.getBoundingClientRect().top : null; };
-  document.addEventListener("focusin", () => { if (sheetOpen) footY = footTop(); });
-  document.addEventListener("focusout", () => { if (sheetOpen) footY = footTop(); });
-  window.addEventListener("resize", () => {
-    const f = $("#sh-foot"), was = footY; footY = null;
-    if (!sheetOpen || !f || was == null || !$("#sheet").classList.contains("pin")) return;
-    const now = footTop(); if (now == null) return;
-    const d = now - was; if (Math.abs(d) < 30) return;
-    f.style.transition = "none"; f.style.transform = `translateY(${-d}px)`; void f.offsetHeight;
-    f.style.transition = "transform .28s cubic-bezier(.32,.72,0,1)"; f.style.transform = "";
-    clearTimeout(f._t); f._t = setTimeout(() => { f.style.transition = ""; }, 320);
-  });
   let pinT = 0;
   window.addEventListener("resize", () => {
     clearTimeout(pinT);
@@ -1019,7 +1022,7 @@
         <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>Калории</span><span class="chip" id="cal-chip"></span></div>
         <div class="big"><span class="num" id="v-k">0</span><span class="of" id="v-kn"></span></div>
         ${dotRow(24, "anim")}
-        <div class="stats3 two"><div><span>Осталось</span><b class="num" id="v-left">0</b></div><div><span>Запас недели</span><b class="num" id="v-week">0</b></div></div>
+        <div class="stats3 two"><div><span><span class="lbl">Осталось</span><button class="qm" data-q="left" aria-label="?">?</button></span><b class="num" id="v-left">0</b></div><div><span><span class="lbl">Запас недели</span><button class="qm" data-q="week" aria-label="?">?</button></span><b class="num" id="v-week">0</b></div></div>
       </div>
       <div class="gap"></div>
       <div id="t-goal"></div>
@@ -1043,6 +1046,7 @@
     $("#wk-month").onclick = () => { haptic("light"); const d = weekAnchor || fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calSel = selDay; show("calendar"); };
     $("#wk-today").onclick = () => { haptic("light"); const tk = todayKey(); if (selDay === tk) { weekAnchor = fromKey(tk); renderWeek(); updateToday(); } else selectDay(tk); };
     $("#c-cal").onclick = () => openCalDetail();
+    $$("#c-cal .qm").forEach((q) => (q.onclick = (e) => { e.stopPropagation(); haptic("light"); qmSheet(q.dataset.q); }));
     $("#c-p").onclick = () => openMacroDetail("p");
     $("#c-c").onclick = () => openMacroDetail("c");
     $("#c-f").onclick = () => openMacroDetail("f");
@@ -1069,9 +1073,9 @@
     $("#cal-chip").textContent = t.k ? pct + "% нормы" : "Норма " + fmt(kN);
     $("#v-kn").textContent = "из " + fmt(kN) + " ккал";
     countUp($("#v-k"), r0(t.k), { key: "k" });
-    const lb = $("#v-left"); countUp(lb, left >= 0 ? r0(left) : r0(-left), { key: "left" }); lb.previousElementSibling.textContent = left > -0.5 ? "Осталось" : "Сверх нормы";
+    const lb = $("#v-left"); countUp(lb, left >= 0 ? r0(left) : r0(-left), { key: "left" }); lb.previousElementSibling.querySelector(".lbl").textContent = left > -0.5 ? "Осталось" : "Сверх нормы";
     const wb = weekBalance(selDay);
-    const wl = $("#v-week").previousElementSibling;
+    const wl = $("#v-week").previousElementSibling.querySelector(".lbl");
     if (S.settings.carry && wb.days) { wl.textContent = "Перенос недели"; countUp($("#v-week"), kN - nm.k, { key: "wk", sign: true }); }
     else if (wb.days) { wl.textContent = wb.bal >= 0 ? "Запас недели" : "Перебор недели"; countUp($("#v-week"), r0(Math.abs(wb.bal)), { key: "wk" }); }
     else { wl.textContent = "Запас недели"; $("#v-week").textContent = "—"; lastVals.delete("wk"); }

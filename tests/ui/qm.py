@@ -1,6 +1,8 @@
 import asyncio, json
 from playwright.async_api import async_playwright
 TG=open("/home/claude/ptest/t5.py").read().split('TG_STUB="""')[1].split('"""')[0]
+import sys
+LANG=sys.argv[1] if len(sys.argv)>1 else 'ru'
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await (await b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,has_touch=True)).new_page(); errs=[]; mode={"r":"ok"}; seen=[]
@@ -19,22 +21,22 @@ async def main():
             if u.endswith("/me") or u.endswith("/sync") or u.endswith("/log"): await r.fulfill(status=200,content_type="application/json",body='{}'); return
             await r.continue_()
         await pg.route("**/*",h)
-        await pg.goto("http://localhost:8765/?demo=1&lang=ru"); await pg.wait_for_timeout(1500)
+        await pg.goto("http://localhost:8765/?demo=1&lang="+LANG); await pg.wait_for_timeout(1500)
         ev=pg.evaluate
-        await ev("if(!Telegram.WebApp.initData) Telegram.WebApp.initData='x=1'")
-        await ev("__porsiya.openAdd()"); await pg.wait_for_timeout(700)
-        await pg.screenshot(path="tx0.png")
-        await pg.click("#h-man"); await pg.wait_for_timeout(900)
-        sample="new Promise(r=>{const o=[];const st=performance.now();requestAnimationFrame(function f(){o.push(Math.round(document.querySelector('#sh-foot').getBoundingClientRect().top));if(performance.now()-st<450)requestAnimationFrame(f);else r(o)})})"
-        f0=await ev("document.querySelector('#sh-foot').getBoundingClientRect().top|0")
-        await pg.focus("#m-k"); await pg.set_viewport_size({"width":390,"height":514}); up=await ev(sample)
-        await ev("document.activeElement.blur()"); await pg.set_viewport_size({"width":390,"height":844}); dn=await ev(sample)
-        await pg.wait_for_timeout(300); f1=await ev("[document.querySelector('#sh-foot').getBoundingClientRect().top|0, document.querySelector('#sh-foot').style.transform]")
-        steps=[abs(a-b) for a,b in zip(up,up[1:])]+[abs(a-b) for a,b in zip(dn,dn[1:])]
-        print("кнопка до",f0,"вверх",up[::3],"вниз",dn[::3],"итог",f1,"макс шаг",max(steps))
-        ok = f1[0]==f0 and f1[1]=="" and up[-1]<514 and max(steps)<120 and up[0]>up[-1]+100
-        print("FAILS",[] if ok else ["foot"],"ERRS",errs)
-        await pg.screenshot(path="foot_norm.png")
+        ev=pg.evaluate
+        await ev("window.scrollTo(0,0)"); await pg.wait_for_timeout(400)
+        el=await pg.query_selector("#c-cal"); await el.screenshot(path=f"qm_card_{LANG}.png")
+        # тап по «?» открывает пояснение, а не подробности калорий
+        await pg.click("#c-cal .qm[data-q=week]"); await pg.wait_for_timeout(900)
+        t=await ev("document.querySelector('#sheet h3')?.textContent"); await pg.screenshot(path=f"qm_sheet_{LANG}.png")
+        await pg.click("#qa-ok"); await pg.wait_for_timeout(1200)
+        await pg.click("#c-cal .qm[data-q=left]"); await pg.wait_for_timeout(900)
+        t2=await ev("document.querySelector('#sheet h3')?.textContent")
+        await ev("document.querySelector('#scrim').click()"); await pg.wait_for_timeout(800)
+        await pg.click("#c-cal .big"); await pg.wait_for_timeout(900)
+        t3=await ev("document.querySelector('#sheet h3')?.textContent")
+        ov=await ev("[...document.querySelectorAll('#c-cal .stats3 > div > span')].map(s=>s.scrollWidth<=s.clientWidth+1)")
+        print(LANG, "заголовки:", t, "|", t2, "| тап по карточке:", t3, "| влезает:", ov, "ERRS", errs)
         await b.close()
 asyncio.run(main())
 
