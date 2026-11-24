@@ -102,8 +102,38 @@
     }
     out.settings = Object.assign(defaults().settings, d.settings || {});
     ["my", "combos", "recent"].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
+    clean(out);
     out.v = 2;
     return out;
+  }
+  // защита от испорченных данных (старые версии, синхронизация, ручные правки): числа становятся числами в разумных пределах,
+  // неизвестные значения заменяются стандартными. Иначе на экранах NaN/Infinity, а при неизвестном типе тренировки приложение падает
+  function clean(o) {
+    const D = defaults().profile, n = (v, d, a, b) => { const x = +v; return isFinite(x) && v !== null && v !== "" ? Math.min(b, Math.max(a, x)) : d; };
+    const p = o.profile;
+    p.sex = p.sex === "f" ? "f" : "m";
+    p.age = Math.round(n(p.age, D.age, 14, 90)); p.height = Math.round(n(p.height, D.height, 130, 220)); p.weight = n(p.weight, D.weight, 30, 250);
+    if (!["gain", "lose", "keep"].includes(p.goal)) p.goal = "keep";
+    if (!p.train || typeof p.train !== "object") p.train = Object.assign({}, D.train);
+    p.train.n = Math.round(n(p.train.n, 0, 0, 14)); p.train.min = Math.round(n(p.train.min, 60, 15, 180));
+    if (!["strength", "cardio", "mixed"].includes(p.train.type)) p.train.type = "strength";
+    if (p.train.days != null && !Array.isArray(p.train.days)) delete p.train.days;
+    p.steps = Math.round(n(p.steps, 0, 0, 30000));
+    ["k", "p", "f", "c"].forEach((k) => (p.manual[k] = Math.round(n(p.manual[k], 0, 0, 20000))));
+    if (!o.days || typeof o.days !== "object") o.days = {};
+    for (const k of Object.keys(o.days)) {
+      if (!Array.isArray(o.days[k])) { delete o.days[k]; continue; }
+      o.days[k] = o.days[k].filter((e) => e && typeof e === "object");
+      o.days[k].forEach((e) => { ["k", "p", "f", "c"].forEach((m) => (e[m] = n(e[m], 0, 0, 1e5))); if (typeof e.n !== "string") e.n = e.n == null ? "" : String(e.n); });
+      if (!o.days[k].length) delete o.days[k];
+    }
+    if (!o.weights || typeof o.weights !== "object") o.weights = {};
+    for (const k of Object.keys(o.weights)) { const w = +o.weights[k]; if (o.weights[k] === null || !isFinite(w) || w < 20 || w > 400) delete o.weights[k]; else o.weights[k] = w; }
+    const pl = o.plan;
+    if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !isFinite(+pl.start) || !isFinite(+pl.target) || !/^\d{4}-\d\d-\d\d$/.test(pl.startDate || ""))) delete o.plan;
+    else if (pl) { pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2)); if (pl.brk && (typeof pl.brk !== "object" || !pl.brk.from || !pl.brk.to)) delete pl.brk; }
+    if (o.game && o.game.frozen != null && !Array.isArray(o.game.frozen)) o.game.frozen = [];
+    return o;
   }
   function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
   let saveT = 0;
@@ -301,7 +331,7 @@
     const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
     const base = bmr * 1.2;
     const t = p.train || { n: 0, min: 0, type: "strength" };
-    const train = (t.n * t.min * TTYPES[t.type || "strength"].met * 3.5 * p.weight) / 200 / 7;
+    const train = (t.n * t.min * (TTYPES[t.type] || TTYPES.strength).met * 3.5 * p.weight) / 200 / 7;
     const steps = p.steps > 0 ? Math.max(0, p.steps - 4000) * 0.0005 * p.weight : 0;
     // расход, уточнённый по реальным данным человека (см. adaptInfo)
     const ar = p === S.profile && p.adapt && p.adapt.r ? clamp(p.adapt.r, 0.8, 1.2) : 1;
@@ -433,7 +463,8 @@
     if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (cur - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; }
     return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms, reached: done >= 1, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
-  function norm() { const m = S.profile.manual; return m.on ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(); }
+  // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
+  function norm() { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(); }
   // тренировочные дни: норма выше в день тренировки и ниже в день отдыха, недельная сумма та же. Разница идёт в углеводы
   const wdIdx = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = понедельник
   function trainSet() { const t = S.profile.train || {}; return !S.profile.manual.on && t.n > 0 && Array.isArray(t.days) && t.days.length > 0; }
@@ -980,7 +1011,7 @@
     }));
     bindSeg(s, "sex", (v) => (d.sex = v));
     bindTrain(s, d);
-    bindSteppers(s, d, { age: [14, 90], height: [130, 220], weight: [35, 200] });
+    bindSteppers(s, d, { age: [14, 90], height: [130, 220], weight: [30, 250] });
     const nm = $("#ob-name", s); if (nm) nm.oninput = () => (d.name = nm.value.trim());
     if ($("#ob-back", s)) $("#ob-back", s).onclick = () => { ob.step--; haptic("light"); renderOb(); };
     updateBack();
@@ -3143,7 +3174,7 @@
     if (which === "pt" || which === "ps") body = trainFields(st) + `<p class="note">Тренировки и шаги добавляют к норме средний расход за день. Например, 3 силовые по часу дают около ${fmt((3 * 60 * 5 * 3.5 * p.weight) / 200 / 7)} ккал в день.</p>`;
     openSheet({ pa: "Пол и возраст", ph: "Рост", pw: "Вес", pt: "Активность", ps: "Активность" }[which], body, `<button class="btn" id="ep-save">Сохранить</button>`);
     const root = $("#sh-body");
-    bindSteppers(root, st, { age: [14, 90], height: [130, 220], weight: [35, 200] });
+    bindSteppers(root, st, { age: [14, 90], height: [130, 220], weight: [30, 250] });
     bindSeg(root, "sx", (v) => (st.sex = v));
     bindTrain(root, st);
     $("#ep-save").onclick = () => {
