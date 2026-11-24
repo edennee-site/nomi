@@ -1784,3 +1784,51 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wr-s.in .wr-rings .rg { animation: wrRing 1.8s var(--wr-ease) forwards; animation-delay: var(--d); }
 .wr-s.in .wr-wch .ln { animation: wrLine 2.2s var(--wr-ease) .4s forwards; }
 @media (prefers-reduced-motion: reduce) { .wa, .wr-top5 > div, .wr-why > div { filter: none !important; opacity: 1 !important; transform: none !important; animation: none !important; } }
+/* итоги v10: без размытия, ровная скорость линий, мелкие цифры свободнее, подгонка по высоте */
+.wa, .wr-top5 > div, .wr-why > div { filter: none !important; }
+@keyframes wrIn2 { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.wr-wch .ln, .wr-clock path, .wr-gauge .gz { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.wr-s.in .wr-wch .ln { animation: wrLine 2.6s var(--wr-ease) .4s forwards; }
+.wr-s.in .wr-clock path { animation: wrLine 1.1s var(--wr-ease) forwards; animation-delay: calc(.35s + var(--d) * 1.4); }
+.wr-s.in .wr-gauge .gz { animation: wrLine 1.4s var(--wr-ease) .4s forwards; }
+.wr-s.in .wr-wch circle { animation-duration: .7s; animation-timing-function: var(--wr-ease); }
+.wr-s.in .wr-wch .ar { animation: wrFade 1.2s var(--wr-ease) 1.8s forwards; }
+.wr-s.in .wr-heat i { animation-duration: .9s; }
+.wr-s.in .wr-split3 i { animation-duration: 1.2s; }
+.wr-s.in .wr-dots i, .wr-s.in .wr-clock circle { animation-timing-function: var(--wr-ease); animation-duration: .7s; }
+.wr-st b, .wr-rleg b, .wr-split3 b, .wc-grid b, .wr-why b, .wr-top5 em, .wr-top5 span, .wr-clock .ct, .wr-badge, .wr-goal em { letter-spacing: -.005em !important; }
+.wr-num > span { letter-spacing: -.01em; }
+/* t1..t3: экран невысокий, ужимаем по шагам */
+.wr-s.t1 .wr-num { font-size: 96px; } .wr-s.t1 .wr-num.sm { font-size: 76px; }
+.wr-s.t1 .wr-dish { font-size: 40px; } .wr-s.t1 .wr-type { font-size: 44px; } .wr-s.t1 .wr-cover { font-size: 64px; }
+.wr-s.t1 .wr-t { font-size: 18px; margin-top: 18px; }
+.wr-s.t1 .wr-st { margin-top: 18px; padding-top: 12px; }
+.wr-s.t1 .wr-head { margin-top: 18px; }
+.wr-s.t1 .wr-top5 > div { padding: 9px 14px; }
+.wr-s.t1 .wr-top5 { gap: 6px; }
+.wr-s.t1 .wr-heat { max-width: 290px; gap: 5px; }
+.wr-s.t1 .wr-clock { width: min(60vw, 240px); }
+.wr-s.t1 .wr-rings svg { width: min(52vw, 200px); }
+.wr-s.t1 .wr-gauge { width: min(74vw, 290px); }
+.wr-s.t1 .wr-why > div { padding: 10px 0; } .wr-s.t1 .wr-why b { font-size: 24px; }
+.wr-s.t1 .wr-in { padding-bottom: calc(var(--safe-b) + 28px); }
+.wr-s.t2 .wr-num { font-size: 80px; } .wr-s.t2 .wr-num.sm { font-size: 64px; }
+.wr-s.t2 .wr-dish { font-size: 34px; } .wr-s.t2 .wr-type { font-size: 38px; }
+.wr-s.t2 .wr-top5 > div:nth-child(n+5) { display: none; }
+.wr-s.t2 .wr-note { display: none; }
+.wr-s.t2 .wr-heat { max-width: 250px; } .wr-s.t2 .wr-clock { width: min(52vw, 200px); } .wr-s.t2 .wr-rings svg { width: min(44vw, 170px); } .wr-s.t2 .wr-gauge { width: min(64vw, 250px); }
+.wr-s.t2 .wr-vis { padding: 6px 0; }
+.wr-s.t2 .wr-p { font-size: 15px; }
+.wr-s.t3 .wr-top5 > div:nth-child(n+4) { display: none; }
+.wr-s.t3 .wr-head .wr-st { display: none; }
+.wr-s.t3 .wr-heat { max-width: 210px; } .wr-s.t3 .wr-clock { width: min(44vw, 170px); } .wr-s.t3 .wr-rings svg { width: min(38vw, 140px); } .wr-s.t3 .wr-gauge { width: min(54vw, 210px); }
+.wr-s.t3 .wr-why > div:nth-child(n+4) { display: none; }
+.wr-s.t3 .wr-goal { display: none; }
+.wr-vis { flex: 1 0 auto; min-height: auto; }
+.wr-s.t1 .wr-card .wc-type { margin-top: 36px; font-size: 28px; }
+.wr-s.t2 .wc-dish, .wr-s.t2 .wc-bot { display: none; }
+.wr-s.t2 .wr-card .wc-type { margin-top: 22px; }
+.wr-s.t3 .wc-grid > div:nth-child(n+3) { display: none; }
+.wr-s.t3 .wr-wch { max-width: 240px; }
+.wr-s.t2 .wr-wch { max-width: 290px; }
+.wr-s.g7 .wr-in { gap: 14px; }

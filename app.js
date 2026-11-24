@@ -1703,7 +1703,7 @@
     // 3. ритм дня: циферблат, где точки — часы, когда ты ешь
     const hmax = Math.max(1, ...d.hours);
     const arc = (a0, a1, r) => { const p = (a) => [Math.cos(a) * r, Math.sin(a) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-    const clock = `<svg class="wr-clock wa" viewBox="-120 -120 240 240"><circle r="88" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="16"/>${d.hours.map((v, h) => { if (!v) return ""; const a0 = (h / 24) * Math.PI * 2 - Math.PI / 2 + 0.035, a1 = ((h + 1) / 24) * Math.PI * 2 - Math.PI / 2 - 0.035; return `<path d="${arc(a0, a1, 88)}" fill="none" stroke="#fff" stroke-opacity="${(0.45 + 0.55 * (v / hmax)).toFixed(2)}" stroke-width="16" style="--d:${(h * 0.035).toFixed(2)}s"/>`; }).join("")}${[0, 6, 12, 18].map((h) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(Math.cos(a) * 60).toFixed(1)}" y="${(Math.sin(a) * 60 + 4).toFixed(1)}" text-anchor="middle">${h}</text>`; }).join("")}<text class="ct" y="6" text-anchor="middle">${perDayN(d)}</text><text y="22" text-anchor="middle">раз в день</text></svg>`;
+    const clock = `<svg class="wr-clock wa" viewBox="-120 -120 240 240"><circle r="88" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="16"/>${d.hours.map((v, h) => { if (!v) return ""; const a0 = (h / 24) * Math.PI * 2 - Math.PI / 2 + 0.035, a1 = ((h + 1) / 24) * Math.PI * 2 - Math.PI / 2 - 0.035; return `<path pathLength="1" d="${arc(a0, a1, 88)}" fill="none" stroke="#fff" stroke-opacity="${(0.45 + 0.55 * (v / hmax)).toFixed(2)}" stroke-width="16" style="--d:${(h * 0.035).toFixed(2)}s"/>`; }).join("")}${[0, 6, 12, 18].map((h) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(Math.cos(a) * 60).toFixed(1)}" y="${(Math.sin(a) * 60 + 4).toFixed(1)}" text-anchor="middle">${h}</text>`; }).join("")}<text class="ct" y="6" text-anchor="middle">${perDayN(d)}</text><text y="22" text-anchor="middle">раз в день</text></svg>`;
     const perDay = perDayN(d);
     const S3 = `<div class="wr-s g8"><div class="wr-in">${top("Ритм дня")}<div class="wr-vis">${clock}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${hm(d.bf != null ? d.bf : d.dn || 0)}</b></div>
       <p class="wr-t wa">${d.bf != null ? `Обычно в это время ты завтракаешь${d.dn != null ? `, а ужинаешь около ${hm(d.dn)}` : ""}.` : "Обычно в это время ты ужинаешь."}</p>
@@ -1734,7 +1734,7 @@
       const chart = `<svg class="wr-wch wa" viewBox="-6 -24 312 200"><defs><linearGradient id="wrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
         <line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
         <text x="0" y="22">${dec(mx0)} кг</text><text x="0" y="172">${dec(mn0)} кг</text>
-        <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
+        <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
       const verb = dw > 0 ? "Ты набрал" : "Ты сбросил";
       S6 = `<div class="wr-s g4"><div class="wr-in">${top("Вес")}<div class="wr-vis">${chart}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dw > 0 ? "+" : dw < 0 ? "−" : ""}${dec(Math.abs(dw))}</b><span>кг</span></div>
         <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за ${mn}.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
@@ -1747,7 +1747,7 @@
     const G0 = 0.6, G1 = 1.4, ga = (v) => Math.PI + ((clamp(v, G0, G1) - G0) / (G1 - G0)) * Math.PI, gp = (v, r) => [Math.cos(ga(v)) * r, Math.sin(ga(v)) * r];
     const garc = (v0, v1, r) => { const [x0, y0] = gp(v0, r), [x1, y1] = gp(v1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
     const needle = ((clamp(d.pct, G0, G1) - G0) / (G1 - G0)) * 180 - 90;
-    const dbars = `<svg class="wr-gauge wa" viewBox="-152 -150 304 168"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
+    const dbars = `<svg class="wr-gauge wa" viewBox="-152 -150 304 168"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" pathLength="1" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
       ${[0.6, 0.8, 1, 1.2, 1.4].map((v) => { const [x, y] = gp(v, 132); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${r0(v * 100)}%</text>`; }).join("")}
       <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg>
       <div class="wr-split3 wa">${[[under, "ниже нормы", 0.35], [d.inNorm, "в норме", 1], [over, "выше нормы", 0.6]].map(([n, l, o], i) => `<div style="--f:${Math.max(n, 0.4)};--o:${o};--d:${(0.6 + i * 0.12).toFixed(2)}s"><i></i><b class="num">${n}</b><span>${l}</span></div>`).join("")}</div>`;
@@ -1793,7 +1793,9 @@
     let praf = 0, PW = 0, PH = 0;
     const psize = () => { PW = innerWidth; PH = innerHeight; pat.width = PW * dpr; pat.height = PH * dpr; };
     const pdraw = (t) => { const c = pat.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); const f = FOC[Math.max(0, i) % FOC.length]; dotField(c, PW, PH, reduced ? 1 : t / 1000, f[0], f[1], PH * 0.68); if (!reduced) praf = requestAnimationFrame(pdraw); };
-    psize(); window.addEventListener("resize", psize);
+    const fit = () => ss.forEach((sl) => { const inn = $(".wr-in", sl); sl.classList.remove("t1", "t2", "t3"); for (const c of ["t1", "t2", "t3"]) { if (inn.scrollHeight <= inn.clientHeight + 1) break; sl.classList.add(c); } });
+    const onRs = () => { psize(); fit(); };
+    psize(); window.addEventListener("resize", onRs);
     const wc = $(".wc-pat", el); if (wc) { const r = wc.getBoundingClientRect(), w = r.width || 270, h = 150; wc.width = w * dpr; wc.height = h * dpr; const c = wc.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); dotField(c, w, h, 2.2, 0.9, 0.05, h, 14); }
     let i = -1, timer = null, t0 = 0, left = DUR, paused = false;
     const run = () => { clearTimeout(timer); if (i >= N - 1) return; t0 = Date.now(); timer = setTimeout(() => go(i + 1), left); };
@@ -1808,7 +1810,7 @@
     };
     const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
     const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
-    const close = () => { if (!stageClose) return; stageClose = null; clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", psize); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
+    const close = () => { if (!stageClose) return; stageClose = null; clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
     stageClose = close;
     let downT = 0, hold = null, sx = 0, sy = 0;
     const stage = $(".wr-stage", el);
@@ -1822,7 +1824,7 @@
     stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; resume(); });
     $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
     $("#wr-share", el).onclick = () => shareWrap(d);
-    updateBack(); raf2(() => { el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
+    fit(); updateBack(); raf2(() => { el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
   }
   function shareWrap(d) { haptic("light"); toast("Скоро"); }
   function renderWrapBanner() {
