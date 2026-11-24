@@ -1991,6 +1991,8 @@
   }
   $("#f-cam").addEventListener("change", (e) => { onFile(e.target.files[0]); e.target.value = ""; });
   $("#f-gal").addEventListener("change", (e) => { onFile(e.target.files[0]); e.target.value = ""; });
+  // iOS 17+ умеет открывать HEIC: если сказать галерее, что HEIC подходит, она не перегоняет фото в JPEG и отдаёт его сразу
+  { const m = /(?:iPhone|iPad|CPU) OS (\d+)_/.exec(navigator.userAgent); if (m && +m[1] >= 17) $("#f-gal").accept = "image/heic,image/heif,image/jpeg,image/png,image/webp"; }
   function compress(file, max, tmax, square) {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file), img = new Image();
