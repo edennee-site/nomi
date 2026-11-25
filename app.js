@@ -3526,7 +3526,7 @@
       let done = false;
       const manual = () => { if (done) return; done = true; homeHow(); };
       // iPhone: Telegram открывает Safari со страницей добавления (на проверку статуса не отвечает).
-      // Если за 1,5 с приложение не ушло в фон, значит Telegram ничего не открыл: показываем инструкцию и пишем в журнал адрес
+      // Если за 1,5 с приложение не ушло в фон, значит Telegram ничего не открыл: показываем инструкцию
       if (/ios|macos/.test(String(tg.platform || ""))) {
         let gone = false; const off = () => (gone = true);
         document.addEventListener("visibilitychange", off, { once: true }); window.addEventListener("blur", off, { once: true });
@@ -3539,7 +3539,6 @@
         if (tg.checkHomeScreenStatus) {
           tg.checkHomeScreenStatus((st) => {
             if (done) return; done = true;
-            reportErr("home status: " + st + " · " + location.hostname + " · " + (tg.platform || "") + " " + (tg.version || ""), "home");
             if (st === "added") toast("Nomi уже есть на рабочем столе");
             else if (st === "unsupported") { done = false; manual(); }
             else tg.addToHomeScreen();
