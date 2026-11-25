@@ -666,7 +666,10 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     }
   }
   // понедельник 9:00: взвешивание
-  if (L.dow === 1 && L.h === 9 && s.plan && (!s.lastWeigh || (Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5 >= 6)) return R.weigh[l];
+  if (L.dow === 1 && L.h === 9 && s.plan) { // 7+ дней без веса: с числом дней и кнопкой «Записать вес»
+    const wd = s.lastWeigh ? Math.round((Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5) : null;
+    if (wd == null || !(wd < 7)) { s._kind = "weigh"; return R.weigh[l](wd != null && wd > 0 && wd < 400 ? wd : 0); }
+  }
   // 19:00: давно без записей — на 3-й и 7-й день, потом оставляем в покое
   if (L.h === 19 && daysSince === 3) return R.back[l];
   if (L.h === 19 && daysSince === 7) return R.back7[l];
@@ -703,7 +706,8 @@ async function remind(env) {
     const [dcDay, dcN] = String(dc || "").split(":"), nToday = dcDay === L.day ? Number(dcN) || 0 : 0;
     if (s._kind !== "week" && nToday >= 2) continue;
     const l = LANGS.includes(s.lang) ? s.lang : "ru";
-    const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: env.APP_URL + (String(env.APP_URL).includes("?") ? "&" : "?") + "wrap=1" } }]] } : openBtn(env, T.open[l]);
+    const aq = (q) => env.APP_URL + (String(env.APP_URL).includes("?") ? "&" : "?") + q;
+    const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: aq("wrap=1") } }]] } : s._kind === "weigh" ? { inline_keyboard: [[{ text: T.weighOpen[l], web_app: { url: aq("weigh=1") } }]] } : openBtn(env, T.open[l]);
     if (sentN >= cap) { over++; continue; }
     sentN++;
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));

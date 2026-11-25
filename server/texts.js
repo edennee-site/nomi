@@ -63,6 +63,7 @@ export const T = {
     kk: "Күнделік Nomi Fit қосымшасында жүргізіледі. Қолдау қызметімен байланысу: Профиль → Қолдау.",
     uz: "Kundalik Nomi Fit ilovasida yuritiladi. Yordam xizmati bilan bog‘lanish: Profil → Yordam.",
   },
+  weighOpen: { ru: "⚖️ Записать вес", en: "⚖️ Log weight", kk: "⚖️ Салмақты жазу", uz: "⚖️ Vaznni yozish" },
   wrapOpen: { ru: "Открыть итоги", en: "Open recap", kk: "Қорытындыны ашу", uz: "Yakunlarni ochish" },
   open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },
   welcome: {
@@ -223,10 +224,10 @@ export const R = {
     uz: (k) => `Me’yorgacha yana ${fmt(k)} kkal.\nVazn to‘plash uchun kaloriyani har kuni to‘ldiring.`,
   },
   weigh: {
-    ru: "Пора взвеситься.\nУтром натощак, так прогресс будет точным.",
-    en: "Time to weigh yourself.\nIn the morning on an empty stomach, for accurate progress.",
-    kk: "Салмақ өлшейтін уақыт.\nТаңертең аш қарынға, сонда прогресс дәл болады.",
-    uz: "Vazn o‘lchash vaqti.\nErtalab och qoringa, shunda natija aniq bo‘ladi.",
+    ru: (n) => (n ? `Пора взвеситься, последний вес записан ${n} ${n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней"} назад.` : "Пора взвеситься.") + "\nЖелательно утром натощак, так норма будет точнее.",
+    en: (n) => (n ? `Time to weigh in, your last weight was logged ${n} days ago.` : "Time to weigh in.") + "\nIdeally in the morning on an empty stomach, so your norm is more accurate.",
+    kk: (n) => (n ? `Салмақ өлшейтін уақыт, соңғы салмақ ${n} күн бұрын жазылған.` : "Салмақ өлшейтін уақыт.") + "\nТаңертең аш қарынға өлшеген жөн, сонда норма дәлірек болады.",
+    uz: (n) => (n ? `Vazn o‘lchash vaqti, oxirgi vazn ${n} kun oldin yozilgan.` : "Vazn o‘lchash vaqti.") + "\nErtalab och qoringa o‘lchagan ma’qul, shunda me’yor aniqroq bo‘ladi.",
   },
   back: {
     ru: "Три дня без записей.\nПора возвращаться в режим, хватит одного приёма пищи.",

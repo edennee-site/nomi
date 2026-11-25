@@ -131,6 +131,7 @@
     }
     if (!o.weights || typeof o.weights !== "object") o.weights = {};
     for (const k of Object.keys(o.weights)) { const w = +o.weights[k]; if (o.weights[k] === null || !isFinite(w) || w < 20 || w > 400) delete o.weights[k]; else o.weights[k] = w; }
+    { const po = o.planOff; if (po && (typeof po !== "object" || !["lose", "gain"].includes(po.type) || !isFinite(+po.start) || !isFinite(+po.target) || !/^\d{4}-\d\d-\d\d$/.test(po.startDate || ""))) delete o.planOff; if (o.plan) delete o.planOff; }
     const pl = o.plan;
     if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !isFinite(+pl.start) || !isFinite(+pl.target) || !/^\d{4}-\d\d-\d\d$/.test(pl.startDate || ""))) delete o.plan;
     else if (pl) { pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2)); if (pl.brk && (typeof pl.brk !== "object" || !pl.brk.from || !pl.brk.to)) delete pl.brk; }
@@ -1360,7 +1361,7 @@
     // давно не взвешивался
     if (S.plan) {
       const lw = Object.keys(S.weights).sort().pop(), dd = lw ? Math.round((fromKey(tk) - fromKey(lw)) / 864e5) : 99;
-      if (dd >= 8) add({ key: "weigh", cd: 36500, ic: "scale", col: "fat", t: "Пора взвеситься", x: `${lw ? `Последнее взвешивание ${dd} ${plural(dd, "день", "дня", "дней")} назад. ` : ""}Взвесься утром натощак: так бот точнее видит темп и вовремя подстроит норму.`, act: "Записать вес", fn: () => weightSheet() });
+      if (dd >= 7) add({ key: "weigh", cd: 7, ic: "scale", col: "fat", t: "Пора взвеситься", x: `${lw ? `Последний вес записан ${dd} ${plural(dd, "день", "дня", "дней")} назад. ` : ""}Желательно утром натощак, так норма будет точнее.`, act: "Записать вес", fn: () => weightSheet() }); // каждые 7 дней без веса (решение владельца 26.11)
     }
     // темп относительно плана
     const card = !!($("#t-smart") && $("#t-smart").textContent.trim()); // карточка на главной уже объясняет темп
@@ -1392,7 +1393,7 @@
     if (!S.plan && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью бот разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
   }
-  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
+  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; if (cd.weigh && cd.weigh > dkey(addDays(new Date(), 8))) delete cd.weigh; /* раньше «Пора взвеситься» показывался один раз навсегда */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
   let coachClose = null;
   function coachPop(force) {
     if (!S.onboarded || cur !== "today" || sheetOpen || stageBusy || coachClose || selDay !== todayKey()) return;
@@ -1961,6 +1962,7 @@
     $("#pe-save").onclick = () => {
       S.plan = { type: st.type, start: cw, startDate: ex && ex.start === cw ? ex.startDate : todayKey(), target: st.target, pace: st.pace };
       if (ex && ex.type === st.type) { S.plan.start = ex.start; S.plan.startDate = ex.startDate; }
+      delete S.planOff;
       S.profile.goal = st.type; S.profile.manual.on = false; save(); haptic("ok"); toast("Цель поставлена");
       const a = checkAch(); if (a) celebrate(a);
       if (S.plan) planDetail(back);
@@ -3577,7 +3579,15 @@
       </div>
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
     updNormCard();
-    bindSeg(s, "goal", (v) => { if (S.plan && S.plan.type !== v) { S.plan = null; toast("Цель по весу сброшена"); } p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard(); });
+    // смена режима не стирает цель по весу: она откладывается (S.planOff) и возвращается при возврате к прежнему режиму или по «Отменить» (решение владельца 26.11, раньше цель сбрасывалась от случайного нажатия)
+    bindSeg(s, "goal", (v) => {
+      const prev = { goal: p.goal, manual: p.manual.on };
+      if (S.plan && S.plan.type !== v) {
+        S.planOff = S.plan; S.plan = null;
+        toast("Цель по весу отключена", () => { if (S.planOff && !S.plan) { S.plan = S.planOff; delete S.planOff; } p.goal = prev.goal; p.manual.on = prev.manual; save(); show("profile", { force: true }); });
+      } else if (!S.plan && S.planOff && S.planOff.type === v) { S.plan = S.planOff; delete S.planOff; toast("Цель по весу восстановлена"); }
+      p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard();
+    });
     bindSeg(s, "theme", (v) => { S.settings.theme = v; save(); clearTimeout(themeT); themeT = setTimeout(() => applyTheme(true), 280); }); // сначала доезжает пилюля, потом мягко меняется тема
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
     $("#pr-ava").onclick = () => $("#f-ava").click();
@@ -3860,6 +3870,10 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
+      // ВРЕМЕННО: цель владельца сбросилась от случайного переключения режима (26.11, 2.1.169), возвращаем один раз. Убрать через несколько дней (поиск rstGoal)
+      try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && uid === "7522707503" && !S.settings.rstGoal) { S.settings.rstGoal = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; delete S.planOff; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
+      // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
+      if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
       if (!DEMO && S.onboarded && (/[?&]wrap=1/.test(location.search) || START === "wrap")) setTimeout(() => { const w = lastWrap(); if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями за прошлый месяц"); }, 1100);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
