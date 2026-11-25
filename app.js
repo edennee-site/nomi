@@ -3108,8 +3108,8 @@
         ${S.settings.dev ? `<button class="prow" id="pr-key"><span class="pi">${icon("key")}</span><span class="pl"><b>Ключ для разработки</b><span>${S.settings.key ? "Добавлен" : "Не задан"}</span></span><span class="pv">${icon("right")}</span></button>` : ""}
         <button class="prow" id="pr-lang"><span class="pi">${icon("globe")}</span><span class="pl"><b>Язык</b></span><span class="pv"><span data-notr>${LANG_NAMES[I18N.LANG]}</span>${icon("right")}</span></button>
         <button class="prow" id="d-redo"><span class="pi">${icon("refresh")}</span><span class="pl"><b>Пройти анкету заново</b><span>Пересчитать норму с нуля</span></span><span class="pv">${icon("right")}</span></button>
-        <button class="prow" id="pr-sup"><span class="pi">${icon("chat")}</span><span class="pl"><b>Поддержка</b><span>Вопрос или проблема</span></span><span class="pv">${icon("right")}</span></button>
-        <button class="prow" id="pr-priv"><span class="pi">${icon("shield")}</span><span class="pl"><b>Конфиденциальность</b><span>Какие данные хранятся и где</span></span><span class="pv">${icon("right")}</span></button>
+        <button class="prow" id="pr-sup"><span class="pi">${icon("chat")}</span><span class="pl"><b>Поддержка</b><span>Связаться с командой Nomi</span></span><span class="pv">${icon("right")}</span></button>
+        <button class="prow" id="pr-priv"><span class="pi">${icon("shield")}</span><span class="pl"><b>Конфиденциальность</b><span>Обработка и хранение данных</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
@@ -3168,7 +3168,7 @@
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
     haptic("light");
-    openSheet("Поддержка", `<div class="sup"><div class="sup-ic">${icon("chat")}</div><p>Если что-то не работает или есть вопрос, напиши нам в чат с ботом. Можно несколькими сообщениями и со скриншотами.</p><p>Ответ придёт в тот же чат.</p></div>`,
+    openSheet("Поддержка", `<div class="sup"><div class="sup-ic">${icon("chat")}</div><p>Ответим на вопросы и поможем решить проблему.</p><p>Обращение откроется в чате с ботом Nomi Fit, ответ придёт туда же.</p></div>`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="sp-no">Отмена</button><button class="btn" id="sp-go">Написать</button></div>`);
     $("#sp-no").onclick = closeSheet;
     $("#sp-go").onclick = async () => {

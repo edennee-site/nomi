@@ -46,7 +46,6 @@ Gemini сейчас перегружен. Попробуй ещё раз чер�
 В прошлые дни этой недели ты съела на {n} ккал больше нормы. Можно немного уменьшить порции в оставшиеся дни.	Earlier this week you ate {n} kcal over your norm. You can make portions a bit smaller in the remaining days.	Осы аптаның өткен күндерінде сіз нормадан {n} ккал артық жедіңіз. Қалған күндері порцияларды сәл азайтуға болады.	Shu haftaning o‘tgan kunlarida siz me’yordan {n} kkal ko‘p yedingiz. Qolgan kunlarda porsiyalarni biroz kamaytirish mumkin.
 Память приложения на телефоне заполнена. Записи сохраняются на сервере.	The app storage on your phone is full. Entries are saved on the server.	Телефондағы қолданба жады толды. Жазбалар серверде сақталады.	Telefondagi ilova xotirasi to‘ldi. Yozuvlar serverda saqlanadi.
 Конфиденциальность	Privacy	Құпиялылық	Maxfiylik
-Какие данные хранятся и где	What data is stored and where	Қандай деректер қай жерде сақталады	Qanday ma’lumotlar qayerda saqlanadi
 Где хранятся данные	Where data is stored	Деректер қайда сақталады	Ma’lumotlar qayerda saqlanadi
 Фото и описание еды	Food photos and descriptions	Тамақ фотосы және сипаттамасы	Ovqat rasmi va tavsifi
 Напоминания	Reminders	Еске салғыштар	Eslatmalar
@@ -61,8 +60,9 @@ Gemini сейчас перегружен. Попробуй ещё раз чер�
 При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются.	In the event of app failures, the server saves the error text, app version and device type. The user's name and diary entries are not saved.	Қолданба жұмысында ақау болған жағдайда сервер қате мәтінін, қолданба нұсқасын және құрылғы түрін сақтайды. Бұл ретте пайдаланушының аты мен күнделік жазбалары сақталмайды.	Ilova ishida nosozlik yuz berganda server xato matni, ilova versiyasi va qurilma turini saqlaydi. Bunda foydalanuvchi ismi va kundalik yozuvlari saqlanmaydi.
 Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram.	The “Delete all data” function in the profile deletes the diary from the device, the server and Telegram cloud storage.	Профильдегі «Барлық деректерді жою» функциясы күнделікті құрылғыдан, серверден және Telegram бұлтты қоймасынан жояды.	Profildagi «Barcha ma’lumotlarni o‘chirish» funksiyasi kundalikni qurilmadan, serverdan va Telegram bulutli xotirasidan o‘chiradi.
 Поддержка	Support	Қолдау	Yordam
-Вопрос или проблема	Question or problem	Сұрақ немесе мәселе	Savol yoki muammo
-Если что-то не работает или есть вопрос, напиши нам в чат с ботом. Можно несколькими сообщениями и со скриншотами.	If something doesn't work or you have a question, write to us in the bot chat. You can send several messages and screenshots.	Бірдеңе жұмыс істемесе немесе сұрағыңыз болса, бот чатына жазыңыз. Бірнеше хабарлама мен скриншот жіберуге болады.	Biror narsa ishlamasa yoki savolingiz bo‘lsa, bot chatiga yozing. Bir nechta xabar va skrinshot yuborish mumkin.
-Ответ придёт в тот же чат.	The reply will come to the same chat.	Жауап сол чатқа келеді.	Javob shu chatga keladi.
 Написать	Write	Жазу	Yozish
 В демо поддержка недоступна	Support is not available in the demo	Демода қолдау қолжетімсіз	Demoda yordam mavjud emas
+Связаться с командой Nomi	Contact the Nomi team	Nomi командасымен байланысу	Nomi jamoasi bilan bog‘lanish
+Обработка и хранение данных	Data processing and storage	Деректерді өңдеу және сақтау	Ma’lumotlarni qayta ishlash va saqlash
+Ответим на вопросы и поможем решить проблему.	We will answer your questions and help solve any issue.	Сұрақтарға жауап беріп, мәселені шешуге көмектесеміз.	Savollarga javob beramiz va muammoni hal qilishga yordam beramiz.
+Обращение откроется в чате с ботом Nomi Fit, ответ придёт туда же.	The request opens in the Nomi Fit bot chat, and the reply will come there.	Өтініш Nomi Fit ботының чатында ашылады, жауап сонда келеді.	Murojaat Nomi Fit boti chatida ochiladi, javob o‘sha yerga keladi.
