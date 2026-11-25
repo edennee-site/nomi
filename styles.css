@@ -1972,5 +1972,5 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nl-sp.c { top: 18px; left: -28px; width: 8px; height: 8px; animation-delay: 3.9s; color: #d27bff; }
 @keyframes nlTw { 0% { opacity: 0; transform: scale(.4) rotate(0); } 30% { opacity: .9; transform: scale(1) rotate(30deg); } 60% { opacity: 0; transform: scale(.5) rotate(60deg); } 100% { opacity: 0; transform: scale(.4) rotate(60deg); } }
 .pw-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 26px; font-size: 12.5px; line-height: 16px; color: var(--g50, var(--g60)); }
-.pw-by img { width: 12px; height: 12px; display: block; flex: none; position: relative; top: -2px; }
+.pw-by img { width: 12px; height: 12px; display: block; flex: none; position: relative; top: 0; } /* выровнено по iPhone (SF): центр значка = середина заглавных букв */
 @media (prefers-reduced-motion: reduce) { .nl:after, .nl-hero .nl, .nl-sp { animation: none; } .nl-sp { opacity: 0; } }
