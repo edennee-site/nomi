@@ -1901,3 +1901,9 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pm-until { margin-top: 8px; background: var(--card); border-radius: var(--r-lg); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
 .pm-until span { color: var(--g60); }
 .pm-until b { color: var(--ink); font-weight: 500; }
+
+.priv { padding-bottom: 6px; }
+.pv-b { background: var(--card); border-radius: var(--r-lg); padding: 14px 16px 15px; margin-top: 8px; }
+.pv-b:first-child { margin-top: 0; }
+.pv-b b { display: block; font-size: 15px; font-weight: 500; color: var(--ink); margin-bottom: 4px; }
+.pv-b p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--g60); }
