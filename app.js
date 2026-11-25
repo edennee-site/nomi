@@ -3775,7 +3775,9 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       const sd0 = dkey(addDays(new Date(), -DLEN));
       Object.assign(d.profile, { goal: "gain", weight: 72, train: { n: 3, min: 60, type: "strength", days: [0, 2, 4], since: sd0 } });
       d.plan = { type: "gain", start: 70.6, startDate: sd0, target: 76, pace: 1 };
-      d.my = [{ n: "Домашний суп мамы", g: 350, k: 52, p: 3.1, f: 2.2, c: 5, t: [] }, { n: "Сырники", g: 150, k: 220, p: 14, f: 9, c: 20, t: [] }];
+      d.my = [{ n: "Домашний суп мамы", g: 350, k: 52, p: 3.1, f: 2.2, c: 5, t: [] }, { n: "Сырники", g: 150, k: 220, p: 14, f: 9, c: 20, t: [] }, { n: "Протеиновый батончик", g: 0, k: 200, p: 20, f: 7, c: 18, t: [] }];
+      // в демо видны все виды окна порции: блюдо в граммах, блюдо порцией и набор
+      d.combos = [{ id: "demo-c1", n: "Завтрак", items: [{ n: "Овсянка на молоке", cat: "grain", g: 300, k: 300, p: 10, f: 8, c: 45 }, { n: "Банан", cat: "fruit", g: 120, k: 107, p: 1.3, f: 0.4, c: 27 }, { n: "Протеиновый батончик", cat: "sweet", g: 0, q: 1, k: 200, p: 20, f: 7, c: 18 }] }];
       const now = new Date(), pick = (n) => window.FOODS.find((f) => f.n === n);
       const mk = (n, g, h, m, off) => { const f = pick(n); if (!f) return null; const v = scaleFood(f, g), t = addDays(now, -off); t.setHours(h, 10, 0, 0); return { id: uid(), n: f.n, cat: catOf(f.n, f.cat), g, k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c), meal: m, t: +t, src: (off + h) % 3 ? "photo" : "manual" }; };
       for (let o = 0; o < DLEN; o++) {
