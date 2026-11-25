@@ -15,7 +15,7 @@ const caption = () => { const x = out.find((o) => o.m === "sendPhoto" || o.m ===
 for (const [l, re] of [["ru", /Тест/], ["en", /[A-Za-z]/], ["kk", /[әіңғүұқөһ]/], ["uz", /[A-Za-z‘]/]]) { out = []; await upd(msg(10 + l.length + l.charCodeAt(0), "/start", l)); ok(`/start ${l}`, re.test(caption()) && out[0].b.reply_markup, caption().slice(0, 40)); }
 out = []; let r = await w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "bad" }, body: "{}" }), env); ok("чужой секрет → 403", r.status === 403);
 out = []; await upd(msg(50, "привет", "ru", "group")); ok("в группе молчит", out.length === 0);
-out = []; await upd(msg(51, "что поесть?")); ok("обычный текст → в поддержку и «спасибо» с кнопкой", out.some((x) => x.m === "forwardMessage" && x.b.chat_id == 1) && out.some((x) => x.m === "sendMessage" && x.b.chat_id === 51 && /Спасибо/.test(x.b.text) && x.b.reply_markup.inline_keyboard[0][0].web_app));
+out = []; await upd(msg(51, "что поесть?")); ok("обычный текст → подсказка с кнопкой, владельцу ничего", out.length === 1 && /приложении/.test(out[0].b.text) && /Поддержка/.test(out[0].b.text) && out[0].b.reply_markup.inline_keyboard[0][0].web_app);
 out = []; await upd(msg(52, "/start")); await upd(msg(52, "/stop")); ok("/stop → muted", sq.prepare("SELECT muted FROM users WHERE uid=52").get().muted === 1);
 await upd(msg(52, "/start")); ok("/start снова → muted 0", sq.prepare("SELECT muted FROM users WHERE uid=52").get().muted === 0);
 out = []; await upd(msg(53, "/stats")); ok("/stats не админу → тишина", out.length === 0);

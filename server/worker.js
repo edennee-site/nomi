@@ -344,7 +344,10 @@ async function botUpdate(env, u) {
   const txt = m.text || "";
   if (!txt.startsWith("/")) {
     if (supportTo(env).includes(String(id))) { await tg(env, "sendMessage", { chat_id: id, text: "Чтобы ответить человеку, ответь на его сообщение (смахни его влево)." }); return; }
-    if (m.text || m.caption || m.photo || m.document || m.video || m.voice || m.video_note || m.audio || m.sticker || m.animation) await supportIn(env, m, await userLang(env, id, m.from.language_code));
+    const lu = await userLang(env, id, m.from.language_code);
+    // в поддержку уходят только сообщения после «Написать» в приложении (или /paysupport); остальное: подсказка про приложение
+    if (await supOpenNow(env, id)) { if (m.text || m.caption || m.photo || m.document || m.video || m.voice || m.video_note || m.audio || m.sticker || m.animation) await supportIn(env, m, lu); }
+    else if (m.text) await tg(env, "sendMessage", { chat_id: id, text: T.useApp[lu], reply_markup: openBtn(env, T.open[lu]) });
     return;
   }
   const l = await userLang(env, id, m.from.language_code);
@@ -359,6 +362,7 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stats") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await stats(env) });
   } else if (m.text.startsWith("/paysupport")) {
+    await supOpen(env, id, SUP_OPEN);
     await tg(env, "sendMessage", { chat_id: id, text: T.paysupport[l] });
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
@@ -376,11 +380,16 @@ async function supTables(env) {
   if (supReady) return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_map (admin INTEGER, mid INTEGER, uid INTEGER, at INTEGER, PRIMARY KEY (admin, mid))").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_u (uid INTEGER PRIMARY KEY, last INTEGER DEFAULT 0, hr INTEGER DEFAULT 0, n INTEGER DEFAULT 0)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_open (uid INTEGER PRIMARY KEY, until INTEGER)").run();
   supReady = true;
 }
-const SUP_BURST = 30 * 60000, SUP_HOUR_MAX = 20;
+// обращение открыто: час после «Написать» (каждое сообщение продлевает), сутки после ответа поддержки
+const SUP_BURST = 30 * 60000, SUP_HOUR_MAX = 20, SUP_OPEN = 60 * 60000, SUP_AFTER_REPLY = 24 * 36e5;
+async function supOpen(env, uid, ms) { await supTables(env); const u = Date.now() + ms; await env.DB.prepare("INSERT INTO sup_open (uid, until) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET until = MAX(until, excluded.until)").bind(uid, u).run(); }
+async function supOpenNow(env, uid) { await supTables(env); const r = await env.DB.prepare("SELECT until FROM sup_open WHERE uid = ?").bind(uid).first(); return !!(r && r.until > Date.now()); }
 async function supportOpen(req, env, user) {
   const b = await req.json().catch(() => ({})), l = langOf(user.language_code, b.lang);
+  await supOpen(env, user.id, SUP_OPEN);
   await tg(env, "sendMessage", { chat_id: user.id, text: T.supHello[l] }).catch(() => {});
   return json(env, { ok: true });
 }
@@ -390,6 +399,7 @@ async function supportIn(env, m, l) {
   const row = await env.DB.prepare("SELECT last, hr, n FROM sup_u WHERE uid = ?").bind(uid).first();
   const n = row && row.hr === hr ? row.n + 1 : 1, fresh = !row || now - row.last > SUP_BURST;
   await env.DB.prepare("INSERT INTO sup_u (uid, last, hr, n) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET last = excluded.last, hr = excluded.hr, n = excluded.n").bind(uid, now, hr, n).run();
+  await supOpen(env, uid, SUP_OPEN); // пишет дальше: обращение остаётся открытым
   if (n > SUP_HOUR_MAX) { if (n === SUP_HOUR_MAX + 1) await tg(env, "sendMessage", { chat_id: uid, text: T.supMany[l] }); return; }
   const maps = [];
   for (const a of supportTo(env)) {
@@ -414,6 +424,7 @@ async function supportReply(env, m) {
   const a = m.chat.id, r = await env.DB.prepare("SELECT uid FROM sup_map WHERE admin = ? AND mid = ?").bind(a, m.reply_to_message.message_id).first();
   if (!r) { await tg(env, "sendMessage", { chat_id: a, text: "Не понял, кому ответить. Ответь на сообщение из обращения.", reply_to_message_id: m.message_id }); return; }
   const c = await tg(env, "copyMessage", { chat_id: r.uid, from_chat_id: a, message_id: m.message_id }).then((x) => x.json()).catch(() => ({}));
+  if (c.ok) await supOpen(env, r.uid, SUP_AFTER_REPLY); // человек может ответить на ответ сутки
   if (c.ok) await tg(env, "setMessageReaction", { chat_id: a, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
   else await tg(env, "sendMessage", { chat_id: a, text: /block|deactivated|not found/i.test(c.description || "") ? "Не доставлено: человек остановил бота." : "Не доставлено: " + String(c.description || "ошибка Telegram").slice(0, 120), reply_to_message_id: m.message_id });
 }

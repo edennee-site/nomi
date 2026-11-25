@@ -43,7 +43,7 @@ export const T = {
     kk: "Хабарламалар тым көп. Барлығын алдық, осында жауап береміз.",
     uz: "Xabarlar juda ko‘p. Hammasini oldik, shu yerda javob beramiz.",
   },
-  useApp: { ru: "Дневник ведётся в приложении: нажми кнопку ниже.", en: "Your diary lives in the app: tap the button below.", kk: "Күнделік қосымшада жүргізіледі: төмендегі батырманы басыңыз.", uz: "Kundalik ilovada yuritiladi: pastdagi tugmani bosing." },
+  useApp: { ru: "Дневник ведётся в приложении: нажми кнопку ниже. Если есть вопрос, открой Профиль → Поддержка.", en: "Your diary lives in the app: tap the button below. If you have a question, open Profile → Support.", kk: "Күнделік қосымшада жүргізіледі: төмендегі батырманы басыңыз. Сұрақ болса, Профиль → Қолдау бөлімін ашыңыз.", uz: "Kundalik ilovada yuritiladi: pastdagi tugmani bosing. Savolingiz bo‘lsa, Profil → Yordam bo‘limini oching." },
   wrapOpen: { ru: "Открыть итоги", en: "Open recap", kk: "Қорытындыны ашу", uz: "Yakunlarni ochish" },
   open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },
   welcome: {
