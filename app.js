@@ -322,6 +322,9 @@
   function svBoot(go) {
     const start = () => { go(); svBooted = true; };
     if (!svCan()) return cloudPull(go);
+    // данные на телефоне пропали или повреждены, а отметка синхронизации осталась: забираем дневник с сервера как новый телефон,
+    // иначе показали бы анкету и потом отправили пустой дневник поверх серверного
+    if (SM.rev > 0 && !S.onboarded && !SM.dirty) { SM.rev = 0; smSave(); }
     if (SM.rev > 0) { start(); svPull(); return; }
     let done = false;
     const viaCloud = () => cloudPull(() => { start(); svPull(); });
