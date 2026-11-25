@@ -1679,11 +1679,13 @@
   function comboSheet(id) {
     const c = S.combos.find((x) => x.id === id); if (!c) return;
     const t = c.items.reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
-    setSheet(c.n, `<div class="portion"><div class="kbig" style="margin-top:0"><span class="num">${fmt(t.k)}</span><span class="u">ккал</span></div><div class="macros">${macroTags(t, true)}</div></div>
+    // как у одного блюда: заголовок окна общий («Набор»), название набора в карточке, его можно исправить
+    setSheet("Набор", `<div class="portion"><div class="pn"><div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="cb-n" value="${esc(c.n)}" maxlength="40" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label><span>${c.items.length} ${plural(c.items.length, "блюдо", "блюда", "блюд")}</span></div></div><div class="kbig"><span class="num">${fmt(t.k)}</span><span class="u">ккал</span></div><div class="macros">${macroTags(t, true)}</div></div>
       <div class="meal-group" style="margin-top:12px">${c.items.map((e) => `<div class="item" style="pointer-events:none">${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${e.g ? r0(e.g) + " г" : qTxt(e.q || 1)}</span></span><span class="kc">${fmt(e.k)}</span></div>`).join("")}</div>
       ${mealLine("cb-meal", add.meal)}`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="cb-del" aria-label="Удалить набор">${icon("trash")}</button><button class="btn" id="cb-add">Добавить · ${fmt(t.k)} ккал</button></div>`, () => renderAdd(-1));
     bindMealLine("cb-meal", (v) => (add.meal = v));
+    { const cn = $("#cb-n"); cn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); cn.blur(); } }; cn.onblur = () => { const v = cn.value.replace(/\s+/g, " ").trim(); if (!v) { cn.value = c.n; return; } if (v !== c.n) { c.n = v; save(); } }; }
     $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal); afterAdd(t.k); };
     $("#cb-del").onclick = () => { S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); toast("Набор удалён"); renderAdd(-1); };
   }
