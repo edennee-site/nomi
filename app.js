@@ -844,9 +844,6 @@
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
   }
-  const isTextIn = (el) => !!el && el.closest && !!el.closest("#sheet") && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(range|checkbox|radio|button|file)$/.test(el.type)));
-  let kbBlurAt = -1e9; // когда поле в окне потеряло фокус (на iPhone это происходит в момент касания кнопки, раньше нажатия)
-  document.addEventListener("focusout", (e) => { if (isTextIn(e.target)) kbBlurAt = performance.now(); }, true);
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
@@ -857,8 +854,7 @@
     if (!sheetOpen) {
       sheetOpen = true;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
-      if (shEl.classList.contains("fade")) { shEl.style.transition = "none"; shEl.classList.remove("fade"); void shEl.offsetWidth; shEl.style.transition = ""; }
-      scEl.classList.remove("fast");
+      shEl.classList.remove("now"); scEl.classList.remove("now");
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       lockPage();
@@ -916,28 +912,21 @@
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
   }
-  let tabKbT = 0, tabKbH = 0;
-  function tabAfterKb() {
-    clearTimeout(tabKbT); tabKbH = innerHeight;
-    const show = () => { clearTimeout(tabKbT); tabKbT = 0; window.removeEventListener("resize", onR); if (!sheetOpen && cur !== "onboard") $("#tabbar").classList.remove("hide"); };
-    const onR = () => { if (innerHeight - tabKbH > 100) setTimeout(show, 60); };
-    window.addEventListener("resize", onR);
-    tabKbT = setTimeout(show, 900); // клавиатуры не было или Telegram не прислал новую высоту
-  }
+  let footTapAt = -1e9; // когда нажали кнопку внизу окна
+  $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
   function closeSheet() {
     if (!sheetOpen) return;
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
-    // клавиатура открыта (или только что убралась нажатием): окно сразу скрываем, а нижнюю панель показываем,
-    // только когда Telegram вернёт экрану полную высоту (иначе она на миг встаёт над клавиатурой и потом прыгает вниз)
-    const shEl = $("#sheet"), scEl = $("#scrim");
-    const kb = !shEl.style.transform && (isTextIn(document.activeElement) || performance.now() - kbBlurAt < 600);
-    shEl.classList.toggle("fade", kb); scEl.classList.toggle("fast", kb);
-    scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
-    if (kb && document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    if (cur !== "onboard") { if (kb) tabAfterKb(); else $("#tabbar").classList.remove("hide"); }
+    { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
+      const shEl = $("#sheet"), scEl = $("#scrim");
+      const now = shEl.classList.contains("pin") && !shEl.style.transform && performance.now() - footTapAt < 1000;
+      shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
+      scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
+    }
+    if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется

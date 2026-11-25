@@ -346,8 +346,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
   transform: translateY(104%); visibility: hidden; transition: transform .42s cubic-bezier(.32,.72,0,1), visibility 0s .42s; will-change: transform;
 }
 .sheet.open { transform: none; visibility: visible; transition: transform .55s cubic-bezier(.32,.72,0,1), visibility 0s; }
-.sheet.fade { transform: none; opacity: 0; transition: none; } /* закрытие при открытой клавиатуре: сразу, без движения */
-.scrim.fast { transition: opacity .2s var(--ease), background-color 0s .2s, visibility 0s .2s; }
+.sheet.now, .scrim.now { transition: none !important; } /* «Сохранить» в окне с полями: закрывается сразу */
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--g40); opacity: .5; margin: 10px auto 2px; flex: none; }
 .sheet .sh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px 12px; flex: none; }
 .sheet .sh-head h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
