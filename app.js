@@ -2316,9 +2316,9 @@
     const combos = S.combos.slice(0, 5);
     return `${mealLine("mp-btn", add.meal)}
       <div id="hs-box">${shotHTML()}</div>
+      <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
-      <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
       ${combos.length || mine.length ? `<div class="subh">Мои блюда</div><div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : ""}`;
   }
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание

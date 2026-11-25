@@ -45,7 +45,7 @@ async def open_bar(pg):
 async def s_found(pg, net, mode):
   await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(800)
   order=await pg.evaluate("[...document.querySelectorAll('#sh-body .mrow')].map(e=>e.id)")
-  ok("строка штрихкода последняя среди способов", order[-1]=="h-bar", order)
+  ok("строка штрихкода первая среди способов, сразу под Nomi AI", order[0]=="h-bar", order)
   await pg.screenshot(path="/tmp/b_home.png")
   await pg.evaluate("document.querySelector('#h-bar').click()"); await pg.wait_for_timeout(500)
   await pg.screenshot(path="/tmp/b_scan.png")
