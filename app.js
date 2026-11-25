@@ -3558,8 +3558,9 @@
   // ---------- переезд на свой адрес ----------
   // У каждого адреса своё хранилище на телефоне, поэтому со старого адреса уходим только после того, как сервер подтвердил,
   // что дневник сохранён. Тема и язык едут в адресе. Пока MOVE_TO пустой, ничего не происходит.
-  const MOVE = window.NOMI_MOVE || { from: "edennee-site.github.io", to: "" };
-  const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.hostname === MOVE.from;
+  const MOVE = window.NOMI_MOVE || { from: "edennee-site.github.io", to: "https://nomi-fit.edennee.uz" };
+  // веб-версия Telegram (в браузере) общается с приложением через iframe и может не принять чужой адрес: её не переводим
+const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.hostname === MOVE.from && !/^web/.test(String(tg.platform || ""));
   async function moveSite() {
     try {
       if (S.onboarded) {
