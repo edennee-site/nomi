@@ -6,6 +6,7 @@ TG=open("/home/claude/ptest/t5.py").read().split('TG_STUB="""')[1].split('"""')[
 FOUND="4600699501381"; NF="5900000000015"
 OFF={FOUND:{"code":FOUND,"status":1,"product":{"product_name":"Oat flakes","product_name_ru":"Хлопья овсяные","nutriments":{"energy-kcal_100g":352,"proteins_100g":12.3,"fat_100g":6.1,"carbohydrates_100g":61.8},"product_quantity":"400","serving_quantity":40}},
   "4607000000003":{"code":"4607000000003","status":1,"product":{"product_name":"Сок яблочный","nutriments":{}}},
+  "4600000002706":{"code":"4600000002706","status":1,"product":{"product_name":"Тунец консервированный","nutriments":{"energy-kcal_100g":96,"proteins_100g":22,"fat_100g":1,"carbohydrates_100g":0},"product_quantity":270}},
   "4006381333931":{"code":"4006381333931","status":1,"product":{"product_name":"Kekse","nutriments":{"energy-kj_100g":2000,"proteins_100g":"6,5","fat_100g":20,"carbohydrates_100g":60}}}}
 LABEL=json.dumps({"items":[{"name":"Протеиновый батончик","category":"sweet","grams":100,"kcal":380,"protein":30,"fat":12,"carbohydrates":40,"carbs":40,"pack":60,"serving":0}]})
 I=[]; ok=lambda n,c,i="": (print("ok",n) if c else I.append(f"{n} {i}"))
@@ -124,7 +125,10 @@ async def s_noperm(pg, net, mode):
   await pg.click("#bc-again"); await pg.wait_for_timeout(900)
   await pg.fill("#bc-in","4006381333931"); await pg.keyboard.press("Enter"); await pg.wait_for_selector(".portion", timeout=5000)
   t=await pg.inner_text("#sh-body"); ok("кДж → ккал (2000 кДж = 478), запятая в белке", "478 ккал на 100 г" in t, t[:150])
-  await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(600)
+  await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
+  await pg.fill("#bc-in","4600000002706"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
+  g=await pg.inner_text('[data-step="g"] [data-v]'); ok("банка 270 г: по умолчанию вся банка", g.strip()=="270", g)
+  await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
   mode["off"]="down"; await pg.wait_for_timeout(900)
   await pg.fill("#bc-in","4600000000017"); await pg.click("#bc-go"); await pg.wait_for_selector(".bc-nf", timeout=5000)
   t=await pg.inner_text("#sh-body"); ok("нет интернета: «Не удалось открыть базу» и повтор", "Не удалось открыть базу" in t and await pg.query_selector("#bc-retry") is not None, t)

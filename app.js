@@ -2991,7 +2991,7 @@
     nf && haptic("err");
   }
   const bcFmt = (c) => (c.length === 13 ? c[0] + " " + c.slice(1, 7) + " " + c.slice(7) : c.length === 8 ? c.slice(0, 4) + " " + c.slice(4) : c);
-  const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), g: o.g || o.sv || (o.pk && o.pk <= 250 ? o.pk : 100), k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
+  const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), g: (o.gu && o.g) || (o.pk && o.pk <= 350 ? o.pk : 0) || o.sv || 100, k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
   function bcShow(code, o) {
     const back = () => { add.tab = "barcode"; add.bc = { st: "scan", skip: code, until: Date.now() + 2500 }; renderAdd(-1); };
     portion(bcFood(code, o), back);
@@ -3077,7 +3077,7 @@
     $("#po-r").oninput = (e) => { st.g = +e.target.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     $$("[data-pm]").forEach((b) => (b.onclick = () => { st.g = Math.round(f.g * +b.dataset.pm); $('[data-step="g"] [data-v]').textContent = st.g; haptic("sel"); upd(); }));
     bindMealLine("po-meal", (v) => (add.meal = v));
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g }); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1 }); afterAdd(v.k); };
     upd();
   }
 
