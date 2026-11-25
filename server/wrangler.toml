@@ -9,7 +9,7 @@ workers_dev = true
 region = "gcp:europe-west4"
 
 [vars]
-APP_URL = "https://edennee-site.github.io/nomi/"
+APP_URL = "https://nomi-fit.edennee.uz/"
 ALLOW_ORIGIN = "https://edennee-site.github.io,https://nomi-fit.edennee.uz"
 DAILY_LIMIT = "50"
 FREE_LIMIT = "5"

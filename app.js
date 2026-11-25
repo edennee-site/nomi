@@ -3489,7 +3489,7 @@
         let gone = false; const off = () => (gone = true);
         document.addEventListener("visibilitychange", off, { once: true }); window.addEventListener("blur", off, { once: true });
         try { tg.addToHomeScreen(); } catch (e) {}
-        setTimeout(() => { document.removeEventListener("visibilitychange", off); window.removeEventListener("blur", off); if (!gone && document.visibilityState === "visible") { reportErr("home ios: nothing opened · " + location.hostname + " · " + (tg.version || ""), "home"); homeHow(); } }, 1500);
+        setTimeout(() => { document.removeEventListener("visibilitychange", off); window.removeEventListener("blur", off); if (!gone && document.visibilityState === "visible") homeHow(); }, 1500);
         return;
       }
       if (!addHome.ev) { addHome.ev = 1; try { tg.onEvent("homeScreenAdded", () => toast("Nomi добавлен на рабочий стол")); } catch (e) {} }
@@ -3666,6 +3666,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
         }
       }
       const q = new URLSearchParams(location.search);
+      q.delete("mvback"); q.set("mvdone", "1"); // новый адрес больше не отправит сюда же (иначе новичок без дневника ходил бы по кругу)
       q.set("mvt", S.settings.theme || "auto");
       let lp = "auto"; try { lp = localStorage.getItem("nomi-lang") || "auto"; } catch (e) {}
       q.set("mvl", lp);
@@ -3673,8 +3674,27 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       return true;
     } catch (e) { return false; }
   }
+  // Обратный мост (после смены ссылки в BotFather на новый адрес): человек, который ещё ни разу не проходил через старый адрес,
+  // открывает новый с пустым телефоном. Если и на сервере у него пусто, один раз заглядываем на старый адрес: там его дневник
+  // уходит на сервер, и он возвращается сюда (moveSite). Если на старом адресе тоже пусто, сразу назад. Каждый телефон делает это не больше раза.
+  const OLD_URL = window.NOMI_OLD || "https://edennee-site.github.io/nomi/";
+  const MVCHK = KEY + ".mvchk";
+  const onNew = () => { try { return !!MOVE.to && !DEMO && inTg && !!tg.initData && location.hostname === new URL(MOVE.to).hostname && !/^web/.test(String(tg.platform || "")); } catch (e) { return false; } };
+  async function moveBack() {
+    if (!onNew() || S.onboarded || SM.rev > 0) return false;
+    let done = false; try { done = !!localStorage.getItem(MVCHK); } catch (e) {}
+    const mark = () => { try { localStorage.setItem(MVCHK, "1"); } catch (e) {} };
+    if (done || MVDONE) { mark(); return false; }
+    const { st, j } = await Promise.race([svCall({ op: "get" }, 4000), new Promise((ok) => setTimeout(() => ok({ st: 0, j: {} }), 4500))]);
+    if (st !== 200) return false; // сервер не ответил: обычный запуск, проверим в следующий раз
+    if (j.rev && j.data) { mark(); return false; } // дневник уже на сервере (или «Удалить всё»): обычный запуск, svBoot его заберёт
+    // отметку ставим только по возвращении (?mvdone=1): если старый адрес не смог отправить дневник, он откроется сам, а в следующий раз попробуем снова
+    location.replace(OLD_URL + "?mvback=1" + location.hash);
+    return true;
+  }
   // на новом адресе: тема и язык со старого
-  const MV = (() => { try { const q = new URLSearchParams(location.search); if (!q.has("mvt") && !q.has("mvl")) return null; const o = { t: q.get("mvt"), l: q.get("mvl") }; q.delete("mvt"); q.delete("mvl"); const qs = q.toString(); history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); return o; } catch (e) { return null; } })();
+  let MVDONE = false;
+  const MV = (() => { try { const q = new URLSearchParams(location.search); MVDONE = q.get("mvdone") === "1"; if (MVDONE) { q.delete("mvdone"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q.toString() : "") + location.hash); } if (!q.has("mvt") && !q.has("mvl")) return null; const o = { t: q.get("mvt"), l: q.get("mvl") }; q.delete("mvt"); q.delete("mvl"); const qs = q.toString(); history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); return o; } catch (e) { return null; } })();
   if (MV && MV.l && /^(auto|ru|en|kk|uz)$/.test(MV.l)) { try { localStorage.setItem("nomi-lang", MV.l); I18N.setLang(MV.l); I18N.relang(MV.l === "auto" ? I18N.auto() : MV.l); } catch (e) {} }
   function init() {
     load(); trackDay();
@@ -3710,7 +3730,9 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
         }, wait);
       });
     });
-    if (willMove()) moveSite().then((moved) => { if (!moved) boot(); }); else boot();
+    if (willMove()) moveSite().then((moved) => { if (!moved) boot(); });
+    else if (onNew()) moveBack().then((gone) => { if (!gone) boot(); }).catch(() => boot());
+    else boot();
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
