@@ -257,7 +257,7 @@
     const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
     const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
     const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
-    S = migrate(d); if (!srvAva) S.profile.avatar = ava; if (theme) S.settings.theme = theme;
+    S = migrate(d); if (!srvAva) S.profile.avatar = ava; if (theme && was) S.settings.theme = theme; // новый телефон или новый адрес: тема с сервера
     Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
     putLocal();
     return was;
@@ -3552,6 +3552,30 @@
   });
 
   // ---------- init ----------
+  // ---------- переезд на свой адрес ----------
+  // У каждого адреса своё хранилище на телефоне, поэтому со старого адреса уходим только после того, как сервер подтвердил,
+  // что дневник сохранён. Тема и язык едут в адресе. Пока MOVE_TO пустой, ничего не происходит.
+  const MOVE = window.NOMI_MOVE || { from: "edennee-site.github.io", to: "" };
+  const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.hostname === MOVE.from;
+  async function moveSite() {
+    try {
+      if (S.onboarded) {
+        if (!svCan()) return false;
+        SM.dirty = true; smSave();
+        await Promise.race([svPush(true), new Promise((ok) => setTimeout(ok, 6000))]); // одна попытка; при конфликте svPush сам объединяет и досылает
+        if (SM.dirty || !(SM.rev > 0)) return false; // сервер не подтвердил: остаёмся на старом адресе, попробуем при следующем открытии
+      }
+      const q = new URLSearchParams(location.search);
+      q.set("mvt", S.settings.theme || "auto");
+      let lp = "auto"; try { lp = localStorage.getItem("nomi-lang") || "auto"; } catch (e) {}
+      q.set("mvl", lp);
+      location.replace(MOVE.to.replace(/\/$/, "") + "/?" + q.toString() + location.hash);
+      return true;
+    } catch (e) { return false; }
+  }
+  // на новом адресе: тема и язык со старого
+  const MV = (() => { try { const q = new URLSearchParams(location.search); if (!q.has("mvt") && !q.has("mvl")) return null; const o = { t: q.get("mvt"), l: q.get("mvl") }; q.delete("mvt"); q.delete("mvl"); const qs = q.toString(); history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); return o; } catch (e) { return null; } })();
+  if (MV && MV.l && /^(auto|ru|en|kk|uz)$/.test(MV.l)) { try { localStorage.setItem("nomi-lang", MV.l); I18N.setLang(MV.l); I18N.relang(MV.l === "auto" ? I18N.auto() : MV.l); } catch (e) {} }
   function init() {
     load(); trackDay();
     if (inTg) {
@@ -3566,8 +3590,12 @@
       } catch (e) {}
     }
     applyTheme();
-    svBoot(() => {
-      load(); trackDay(); applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
+    const boot = () => svBoot(() => {
+      load(); trackDay();
+      if (MV && /^(auto|light|dark)$/.test(MV.t || "") && S.settings.theme !== MV.t) { S.settings.theme = MV.t; if (S.onboarded) save(); }
+      // язык, выбранный в профиле, хранится и в дневнике: на новом телефоне или адресе берём его, если здесь язык ещё не выбирали
+      { let lp = null; try { lp = localStorage.getItem("nomi-lang"); } catch (e) {} const sl = S.settings.lang; if (!lp && sl && sl !== "auto" && I18N.LANGS.includes(sl)) { I18N.setLang(sl); I18N.relang(sl); } }
+      applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
       let fzUsed = 0;
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
@@ -3582,6 +3610,7 @@
         }, wait);
       });
     });
+    if (willMove()) moveSite().then((moved) => { if (!moved) boot(); }); else boot();
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
