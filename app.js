@@ -3483,8 +3483,15 @@
       // сначала спрашиваем Telegram, можно ли добавить: если иконка уже есть или Telegram не умеет, говорим об этом, а не молчим
       let done = false;
       const manual = () => { if (done) return; done = true; homeHow(); };
-      // Telegram на iPhone эту функцию не поддерживает и не отвечает на проверку: там сразу показываем, как добавить через меню
-      if (/ios|macos/.test(String(tg.platform || ""))) { homeHow(); return; }
+      // iPhone: Telegram открывает Safari со страницей добавления (на проверку статуса не отвечает).
+      // Если за 1,5 с приложение не ушло в фон, значит Telegram ничего не открыл: показываем инструкцию и пишем в журнал адрес
+      if (/ios|macos/.test(String(tg.platform || ""))) {
+        let gone = false; const off = () => (gone = true);
+        document.addEventListener("visibilitychange", off, { once: true }); window.addEventListener("blur", off, { once: true });
+        try { tg.addToHomeScreen(); } catch (e) {}
+        setTimeout(() => { document.removeEventListener("visibilitychange", off); window.removeEventListener("blur", off); if (!gone && document.visibilityState === "visible") { reportErr("home ios: nothing opened · " + location.hostname + " · " + (tg.version || ""), "home"); homeHow(); } }, 1500);
+        return;
+      }
       if (!addHome.ev) { addHome.ev = 1; try { tg.onEvent("homeScreenAdded", () => toast("Nomi добавлен на рабочий стол")); } catch (e) {} }
       try {
         if (tg.checkHomeScreenStatus) {

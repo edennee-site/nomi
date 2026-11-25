@@ -6,8 +6,8 @@ I=[]; ok=lambda n,c,i="": (print("ok",n) if c else I.append(f"{n} {i}"))
 async def case(b, st, plat='android', wait=2200):
   pg=await (await b.new_context(viewport={"width":390,"height":844})).new_page(); errs=[]
   pg.on("pageerror",lambda e: errs.append(str(e)))
-  extra="" if st=="none" else ("Telegram.WebApp.checkHomeScreenStatus=function(cb){window.__chk=1;%s};"%("" if st=="silent" else "setTimeout(()=>cb('%s'),100)"%st))
-  inject="Telegram.WebApp.platform='%s';Telegram.WebApp.version='8.0';Telegram.WebApp.isVersionAtLeast=()=>true;Telegram.WebApp.initData='x=1';Telegram.WebApp.addToHomeScreen=function(){window.__add=(window.__add||0)+1};"%plat+extra
+  extra=("window.__blur=1;" if st=="blur" else "")+("" if st=="none" else ("Telegram.WebApp.checkHomeScreenStatus=function(cb){window.__chk=1;%s};"%("" if st=="silent" else "setTimeout(()=>cb('%s'),100)"%st)))
+  inject="Telegram.WebApp.platform='%s';Telegram.WebApp.version='8.0';Telegram.WebApp.isVersionAtLeast=()=>true;Telegram.WebApp.initData='x=1';Telegram.WebApp.addToHomeScreen=function(){window.__add=(window.__add||0)+1;if(window.__blur)setTimeout(()=>window.dispatchEvent(new Event(\'blur\')),200)};"%plat+extra
   async def h(r):
     if "telegram.org" in r.request.url: await r.fulfill(status=200,content_type="application/javascript",body=TG+";"+inject); return
     if "workers.dev" in r.request.url or "googleapis" in r.request.url: await r.fulfill(status=200,content_type="application/json",body="{}"); return
@@ -27,7 +27,9 @@ async def m():
     r=await case(b,"unsupported"); ok("не умеет: инструкция", r[0]==0 and r[1]=="На рабочий стол", r)
     r=await case(b,"silent"); ok("молчит: через 1,5 с инструкция", r[0]==0 and r[1]=="На рабочий стол", r)
     r=await case(b,"none"); ok("нет проверки: системное добавление", r[0]==1, r)
-    r=await case(b,"silent","ios",350); ok("iPhone: инструкция сразу, без ожидания и без «обнови Telegram»", r[0]==0 and r[1]=="На рабочий стол", r)
+    r=await case(b,"silent","ios",400); ok("iPhone: вызывается добавление Telegram, инструкции пока нет", r[0]==1 and not r[1], r)
+    r=await case(b,"silent","ios",2200); ok("iPhone: Telegram ничего не открыл → через 1,5 с инструкция", r[0]==1 and r[1]=="На рабочий стол", r)
+    r=await case(b,"blur","ios",2200); ok("iPhone: Telegram открыл Safari (приложение ушло в фон) → инструкции нет", r[0]==1 and not r[1], r)
     await b.close()
   print("ISSUES", I or "none")
 asyncio.run(m())
