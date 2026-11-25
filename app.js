@@ -2557,7 +2557,7 @@
     if (!md || !md.getUserMedia) { $("#f-cam").click(); return; }
     haptic("light");
     const el = document.createElement("div"); el.className = "cam";
-    el.innerHTML = `<video playsinline autoplay muted></video><div class="cam-top"><button class="cam-x" aria-label="Закрыть">${icon("x")}</button></div>
+    el.innerHTML = `<video playsinline autoplay muted></video><div class="vcover"></div><div class="cam-top"><button class="cam-x" aria-label="Закрыть">${icon("x")}</button></div>
       <div class="cam-bot"><button class="cam-g" aria-label="Из галереи">${icon("img")}</button><button class="cam-s" aria-label="Снять"><i></i></button><span class="cam-sp"></span></div><div class="cam-msg"></div>`;
     document.body.appendChild(el);
     let stream = null;
@@ -2963,13 +2963,20 @@
   }
   // --- камера во вкладке «Штрихкод» ---
   // iPhone в первые доли секунды отдаёт кадры другого размера (чёрные полосы сверху и снизу), потом перестраивается.
-  // Показываем видео, когда его размер не менялся 0,3 с (не дольше 1,5 с от старта), иначе картинка «прыгает».
+  // Видео играет всегда, поверх лежит чёрная шторка (.vcover). Убираем её, когда размер кадра не менялся 0,3 с
+  // и на экран уже пришли 3 настоящих кадра (requestVideoFrameCallback), не дольше 1,8 с от старта.
   function revealVideo(v, on) {
     let t = 0, done = false;
-    const go = () => { if (done) return; done = true; on(); };
+    const show = () => { if (done) return; done = true; on(); };
+    const go = () => {
+      if (done) return;
+      if (!v.requestVideoFrameCallback) return show();
+      let n = 0; const f = () => { if (++n >= 3) show(); else v.requestVideoFrameCallback(f); };
+      v.requestVideoFrameCallback(f);
+    };
     const kick = () => { clearTimeout(t); t = setTimeout(go, 300); };
     ["playing", "loadeddata", "resize"].forEach((e) => v.addEventListener(e, kick));
-    setTimeout(go, 1500);
+    setTimeout(show, 1800);
   }
   let bcCam = null;
   function bcStop() { if (!bcCam) return; bcCam.stop = true; if (bcCam.stream) bcCam.stream.getTracks().forEach((t) => t.stop()); bcCam = null; }
@@ -3012,7 +3019,7 @@
   function renderBarcode() {
     const b = $("#a-body"), st = add.bc || (add.bc = { st: "scan" });
     if (st.st === "scan") {
-      b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
+      b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><div class="vcover"></div><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
         <div class="bc-man collapse" id="bc-man"><div><label class="field"><span>Цифры под штрихкодом</span><input id="bc-in" inputmode="numeric" maxlength="14" placeholder="4600000000000" autocomplete="off"></label></div></div>
         <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как сканировать</b>Наведи камеру на штрихкод на упаковке, он считается сам. Калории и БЖУ подставятся автоматически, фото из лимита не тратятся.</div></div>`;
       sheetFoot(`<button class="btn ghost" id="bc-mb">Ввести код вручную</button>`);
