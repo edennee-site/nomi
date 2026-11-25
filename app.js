@@ -915,16 +915,19 @@
   // Закрытие окна при открытой клавиатуре: сначала прячем клавиатуру и ждём, пока экран вернётся к полному размеру
   // (окно закреплено сверху и просто становится выше), и только потом окно уезжает вниз. Иначе два движения
   // накладывались: экран рос посреди анимации закрытия, окно «зависало» посередине.
-  let kbWait = 0, sheetGen = 0;
-  function closeSheet() {
+  // На iPhone поле теряет фокус уже в момент касания кнопки, поэтому клавиатуру узнаём и по высоте экрана:
+  // полная высота запоминается, и если сейчас экран заметно ниже, значит клавиатура открыта или ещё уезжает.
+  let kbWait = 0, sheetGen = 0, fullH = innerHeight, fullW = innerWidth;
+  window.addEventListener("resize", () => { if (innerWidth !== fullW) { fullW = innerWidth; fullH = innerHeight; } else fullH = Math.max(fullH, innerHeight); });
+  function closeSheet(force) {
     if (!sheetOpen || kbWait) return;
-    const a = document.activeElement;
-    if (a && a.matches && a.matches(TXT_IN) && $("#sheet").contains(a)) {
-      const gen = sheetGen; kbWait = 1; a.blur();
+    const a = document.activeElement, foc = a && a.matches && a.matches(TXT_IN) && $("#sheet").contains(a);
+    if (force !== true && (foc || fullH - innerHeight > 120)) {
+      const gen = sheetGen; kbWait = 1; if (foc) a.blur();
       let t = 0, done = false;
-      const go = () => { if (done) return; done = true; window.removeEventListener("resize", onR); clearTimeout(t); kbWait = 0; if (gen === sheetGen) closeSheet(); };
-      const onR = () => { clearTimeout(t); t = setTimeout(go, 120); }; // ждём, пока высота экрана перестанет меняться
-      window.addEventListener("resize", onR); t = setTimeout(go, 350); setTimeout(go, 700); // экран не изменился за 0,35 с (клавиатуры не было) → закрываем сразу
+      const go = () => { if (done) return; done = true; window.removeEventListener("resize", onR); clearTimeout(t); kbWait = 0; if (gen === sheetGen) closeSheet(true); };
+      const onR = () => { clearTimeout(t); t = setTimeout(go, fullH - innerHeight > 120 ? 400 : 80); }; // экран вернулся к полной высоте → закрываем
+      window.addEventListener("resize", onR); t = setTimeout(go, fullH - innerHeight > 120 ? 700 : 350); setTimeout(go, 900);
       return;
     }
     bcStop();
