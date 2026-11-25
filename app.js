@@ -70,7 +70,7 @@
     ["bread", /хлеб|лепёшк|лепешк|лаваш|нон\b/i], ["grain", /рис|гречк|овсян|хлопь|булгур|макарон|картоф|пюре|картошк|каша/i],
     ["fruit", /банан|яблок|апельсин|виноград|хурм|гранат|финик|изюм|груш|арбуз|дын|курага|авокадо|фрукт|мандарин/i],
     ["veg", /огур|помидор|салат|брокколи|ачичук|оливье|цезарь|овощ/i], ["nut", /орех|миндал|фисташ|семечк|арахис|масло/i],
-    ["sweet", /печень|шоколад|морожен|торт|мёд|мед\b|сгущ|конфет|десерт|батончик/i], ["drink", /чай|кофе|кола|сок|напит|латте|капучино/i],
+    ["sweet", /печенье|печенья|шоколад|морожен|торт|мёд|мед\b|медовик|сгущ|конфет|десерт|(?<!протеиновый )батончик|пирожн|вафл|зефир|мармелад|халв|пахлав|чак-чак|нишолд|наввот|кәмпит|балмұздақ|тәтті|chocolate|candy|candies|(?<!rice )\bcake|cheesecake|cupcake|cookie|biscuit|ice cream|dessert|donut|doughnut|brownie|waffle|caramel|marshmallow|sweets|halva|shokolad|konfet|\btort\b|muzqaymoq|pechenye|shirinlik|holva|\basal\b|\bhoney\b/i], ["drink", /чай|кофе|кола|сок|напит|латте|капучино/i],
   ];
   const CATS = ["dish", "soup", "dough", "meat", "fish", "egg", "milk", "bread", "grain", "fruit", "veg", "nut", "sweet", "drink", "fast", "shaker"];
   const catOf = (n, c) => (c && CATS.includes(c) ? c : (CAT_RULES.find(([, re]) => re.test(n)) || ["dish"])[0]);
@@ -1487,7 +1487,7 @@
   // и одной порцией не выходят за остаток. Сначала то, что человек сам часто ест, потом проверенные продукты из базы.
   const SUG = ["Банан", "Яблоко", "Груша", "Апельсин", "Хурма", "Виноград", "Финики", "Курага", "Рис варёный", "Гречка варёная", "Овсянка на воде", "Булгур варёный", "Картофель варёный", "Макароны варёные", "Хлеб чёрный", "Лаваш", "Творог 0%", "Творог 5%", "Греческий йогурт", "Йогурт протеиновый", "Кефир 1%", "Куриная грудка варёная", "Индейка", "Тунец консервированный", "Яичные белки", "Яйцо варёное", "Грецкие орехи", "Авокадо", "Сыр твёрдый"];
   const MEALY = ['Рис варёный', 'Гречка варёная', 'Овсянка на воде', 'Булгур варёный', 'Картофель варёный', 'Макароны варёные', 'Лаваш', 'Хлеб чёрный'];
-  function suggestFoods(kL, pL, fL, cL, late, snack) {
+  function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
     pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
     const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
     const want = [pL * 4 / tot, fL * 9 / tot, cL * 4 / tot];
@@ -1496,24 +1496,28 @@
     // свои частые продукты за 30 дней (с граммами)
     const agg = {}, end = new Date();
     for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim(); (agg[n] = agg[n] || []).push(e); });
-    Object.entries(agg).forEach(([n, L]) => { if (L.length < 2) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length; cand.push({ n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") }); seen.add(n.toLowerCase()); });
-    SUG.forEach((n) => { if (snack && MEALY.includes(n)) return; const f = (window.FOODS || []).find((x) => x.n === n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
+    Object.entries(agg).forEach(([n, L]) => { const ct = catOf(n, L[0].cat); if (L.length < 2 || (ex && ct === "sweet") || (snack && ["grain", "bread", "dish", "soup", "dough"].includes(ct))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length; cand.push({ n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") }); seen.add(n.toLowerCase()); });
+    SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = (window.FOODS || []).find((x) => x.n === n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
     const out = [];
     cand.forEach((x) => {
       if (!(x.k > 0)) return;
       let g = x.g; const cap = (kL * 0.9 * 100) / x.k; if (g > cap) g = cap;
       g = g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5; if (g < Math.min(x.g * 0.5, 40) || g < 15) return;
-      const P = (x.p * g) / 100, F = (x.f * g) / 100, C = (x.c * g) / 100, K = (x.k * g) / 100; if (K < 40) return;
+      const P = (x.p * g) / 100, F = (x.f * g) / 100, C = (x.c * g) / 100, K = (x.k * g) / 100; if (K < minK) return;
       const e = P * 4 + F * 9 + C * 4 || 1, has = [P * 4 / e, F * 9 / e, C * 4 / e];
       const over = Math.max(0, P - pL - 5) * 4 + Math.max(0, F - fL - 3) * 9 + Math.max(0, C - cL - 8) * 4;
       const dist = Math.abs(has[0] - want[0]) + Math.abs(has[1] - want[1]) + Math.abs(has[2] - want[2]);
       // своё в приоритете, если подходит по составу; слишком маленькая порция относительно остатка чуть хуже
       let sc = dist + (over / K) * 2 - (x.own && dist < 0.6 ? 0.3 : 0) + 0.25 * Math.max(0, 1 - K / Math.min(kL, 450));
       if (late && K > 350) sc += 0.3;
-      out.push({ n: x.n, g, k: Math.round(K), sc });
+      out.push({ n: x.n, g, k: Math.round(K), sc, own: x.own });
     });
     out.sort((a, b) => a.sc - b.sc);
-    return out.filter((x) => x.sc < 0.9).slice(0, 3);
+    // примеры только из своего: нужно хотя бы 2 своих подходящих продукта; третьим может быть продукт из базы
+    const ok = out.filter((x) => x.sc < 0.9), mine = ok.filter((x) => x.own);
+    if (mine.length < 2) return [];
+    const w1 = (n) => n.toLowerCase().split(/\s+/)[0], top = mine.slice(0, 2), rest = ok.find((x) => !top.includes(x) && !top.some((y) => w1(y.n) === w1(x.n)));
+    return (rest ? top.concat(rest) : top).sort((a, b) => a.sc - b.sc);
   }
   const sugHTML = (L) => L.length ? `<div class="sug">${L.map((x) => `<div class="sug-r"><span class="sug-n">${esc(x.n)}</span><span class="sug-v">${fmt(x.g)} г · ${fmt(x.k)} ккал</span></div>`).join("")}</div>` : "";
   function insightHTML(t, nm, isToday) {
@@ -1525,20 +1529,49 @@
       // наблюдение показываем только в тот день, когда оно появилось впервые
       const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.ic + p.col;
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
-    if (!dayEntries(selDay).length) { if (!pat()) return ""; }
+    const goal = S.profile.goal, tk = todayKey();
+    const list = dayEntries(selDay), sweetK = list.filter((e) => catOf(e.n, e.cat) === "sweet").reduce((a, e) => a + e.k, 0);
+    const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма"];
+    const sg = (k, p, f, c, late, snack, ex, minK) => (sug = isToday && h >= 18 && k >= 150 ? suggestFoods(k, p, f, c, late, snack, ex, minK) : []).length;
+    if (!list.length) {
+      if (pat()) {}
+      else if (isToday && h >= 13) { ic = "cal"; col = "cal"; title = "Сегодня пока нет записей"; text = "Добавь то, что уже съел: так подсказки и итоги будут точнее."; }
+      else return "";
+    }
     else if (t.k > nm.k * 1.1) {
       col = "pro"; ic = "flame"; title = "Сверх нормы на " + fmt(t.k - nm.k) + " ккал";
       text = wb.days && wb.bal > 0 ? `С учётом недели всё в порядке: за прошлые дни недели недобор ${fmt(wb.bal)} ккал.` : "На результат влияет средний показатель за неделю. Завтра просто держись нормы.";
-    } else if (isToday && pLeft > 20) {
+    } else if (isToday && sweetK >= t.k * 0.25 && sweetK >= 250 && t.k >= nm.k * 0.4 && kLeft > 150) {
+      col = "pro"; ic = "sweet"; title = "Сладкое: " + Math.round((sweetK / t.k) * 100) + "% калорий за день";
+      text = "Ничего страшного, если в остальном день в порядке. Остаток лучше добрать без сахара.";
+      if (h >= 12 && sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), h >= 21, false, SWEETY)) text += " Например:";
+    } else if (isToday && h >= 22 && kLeft > nm.k * 0.25 && goal !== "gain") {
+      col = "carb"; ic = "moon"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
+      text = "Ложиться голодным не нужно, но и доедать всё необязательно. Лучше что-то лёгкое и белковое.";
+      if (sg(250, Math.max(20, pLeft), 0, Math.min(Math.max(0, cLeft), 20), true, true, SWEETY)) text += " Например:";
+    } else if (isToday && fLeft < -5 && kLeft > 150) {
+      // жиры уже перебраны, калории ещё есть: остаток без жира
+      col = "fat"; ic = "fat"; title = "Жиры выше нормы на " + r0(-fLeft) + " г";
+      text = pLeft <= 10 ? "Калории ещё остались, их лучше добрать углеводами почти без жира." : "Калории ещё остались, их лучше добрать белком и углеводами почти без жира.";
+      if (h >= 12 && sg(kLeft, Math.max(0, pLeft), 0, Math.max(0, cLeft), h >= 21)) text += " Например:";
+    } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
+      col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
+      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. До тренировки лучше углеводы, после неё белок.`;
+      if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Например:";
+    } else if (isToday && pLeft > 20 && h >= 12) {
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
-      const mine = myProteinFoods().filter((x) => x.k <= Math.max(kLeft, 250));
-      if (mine.length) { const o = mine[0]; text = `Из того, что ты обычно ешь, лучше всего подойдёт ${o.n.toLowerCase()}: ${o.g ? r0(o.g) + " г" : "порция"} даёт ${r0(o.p)} г белка и ${fmt(o.k)} ккал.`; }
-      else text = kLeft > 0 ? `На оставшиеся ${fmt(kLeft)} ккал выбери что-то белковое: мясо, рыбу, яйца, творог или йогурт.` : "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое: творог, йогурт или яйца.";
+      const cDone = cLeft <= 10;
+      if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true); }
+      else { text = cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40); }
+      text += sug.length ? " Например:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
+    } else if (isToday && pLeft <= 10 && cLeft <= 15 && fLeft > 8 && kLeft > 100) {
+      col = "fat"; ic = "fat"; title = "Не хватает " + r0(fLeft) + " г жиров";
+      text = "Белок и углеводы уже закрыты. Остаток закроет немного орехов, сыра или авокадо.";
+      sg(kLeft, 0, fLeft, 0, h >= 21);
     } else if (isToday && kLeft > nm.k * 0.35 && h >= 19) {
       col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
-      text = S.profile.goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
-      sug = S.profile.goal === "gain" ? suggestFoods(kLeft, pLeft, fLeft, cLeft, h >= 21) : suggestFoods(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true); // без набора массы только лёгкий перекус
-      if (sug.length) text += " " + (S.profile.goal === "gain" ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");;
+      text = goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
+      if (goal === "gain" ? sg(kLeft, pLeft, fLeft, cLeft, h >= 21) : sg(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true)) text += " " + (goal === "gain" ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
       col = "carb"; ic = "check"; title = "Отличный день"; text = "Калории в норме, белок закрыт.";
     } else if (isToday && kLeft > 0) {
@@ -1546,8 +1579,12 @@
         ic = "bulb"; title = "Осталось " + fmt(kLeft) + " ккал";
         const next = h < 11 ? "обед и ужин" : h < 16 ? "ужин и перекус" : h < 21 ? "ужин" : "вечер";
         const pDone = pLeft <= 10, fDone = fLeft <= 5;
-        text = `Примерно столько можно съесть на ${next}.` + (pDone && fDone ? " Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира." : pDone ? " Белок уже закрыт." : ` Белка осталось ${r0(pLeft)} г.`);
-        if (h >= 15) { sug = suggestFoods(kLeft, pLeft, fLeft, cLeft, h >= 21); if (sug.length) text += " Например:"; }
+        text = `Примерно столько можно съесть на ${next}.`;
+        if (h < 12 && pLeft > 20) text += " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
+        else {
+          text += pDone && fDone ? " Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира." : pDone ? " Белок уже закрыт." : ` Белка осталось ${r0(pLeft)} г.`;
+          if (h >= 12 && sg(kLeft, pLeft, fLeft, cLeft, h >= 21)) text += " Например:";
+        }
       }
     } else return "";
     return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug)}</div>`;
