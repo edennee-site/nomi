@@ -25,6 +25,24 @@ const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const T = {
+  supHello: {
+    ru: "Напиши, что случилось или какой у тебя вопрос. Можно несколькими сообщениями и со скриншотами, ответим здесь.",
+    en: "Describe what happened or ask your question. You can send several messages and screenshots, we will reply here.",
+    kk: "Не болғанын немесе сұрағыңызды жазыңыз. Бірнеше хабарлама мен скриншот жіберуге болады, осында жауап береміз.",
+    uz: "Nima bo‘lganini yoki savolingizni yozing. Bir nechta xabar va skrinshot yuborish mumkin, shu yerda javob beramiz.",
+  },
+  supThanks: {
+    ru: "Спасибо, сообщение получено. Ответим в этом чате.",
+    en: "Thank you, your message has been received. We will reply in this chat.",
+    kk: "Рақмет, хабарламаңыз алынды. Осы чатта жауап береміз.",
+    uz: "Rahmat, xabaringiz qabul qilindi. Shu chatda javob beramiz.",
+  },
+  supMany: {
+    ru: "Сообщений слишком много подряд. Мы всё получили и ответим здесь.",
+    en: "Too many messages in a row. We have received everything and will reply here.",
+    kk: "Хабарламалар тым көп. Барлығын алдық, осында жауап береміз.",
+    uz: "Xabarlar juda ko‘p. Hammasini oldik, shu yerda javob beramiz.",
+  },
   useApp: { ru: "Дневник ведётся в приложении: нажми кнопку ниже.", en: "Your diary lives in the app: tap the button below.", kk: "Күнделік қосымшада жүргізіледі: төмендегі батырманы басыңыз.", uz: "Kundalik ilovada yuritiladi: pastdagi tugmani bosing." },
   wrapOpen: { ru: "Открыть итоги", en: "Open recap", kk: "Қорытындыны ашу", uz: "Yakunlarni ochish" },
   open: { ru: "Открыть Nomi", en: "Open Nomi", kk: "Nomi ашу", uz: "Nomi’ni ochish" },

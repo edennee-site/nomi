@@ -337,8 +337,18 @@ async function botUpdate(env, u) {
   const m = u.message;
   if (m && m.successful_payment) { await paid(env, m); return; }
   if (m && m.refunded_payment) { await refunded(env, m); return; }
-  if (!m || !m.text || (m.chat && m.chat.type !== "private")) return; // в группах бот молчит
-  const id = m.from.id, l = await userLang(env, id, m.from.language_code);
+  if (!m || !m.from || (m.chat && m.chat.type !== "private")) return; // в группах бот молчит
+  const id = m.from.id;
+  // поддержка: ответ владельца на пересланное обращение уходит человеку; любое сообщение человека (не команда) пересылается в поддержку
+  if (supportTo(env).includes(String(id)) && m.reply_to_message) { await supportReply(env, m); return; }
+  const txt = m.text || "";
+  if (!txt.startsWith("/")) {
+    if (supportTo(env).includes(String(id))) { await tg(env, "sendMessage", { chat_id: id, text: "Чтобы ответить человеку, ответь на его сообщение (смахни его влево)." }); return; }
+    if (m.text || m.caption || m.photo || m.document || m.video || m.voice || m.video_note || m.audio || m.sticker || m.animation) await supportIn(env, m, await userLang(env, id, m.from.language_code));
+    return;
+  }
+  const l = await userLang(env, id, m.from.language_code);
+  m.text = txt;
   if (m.text.startsWith("/start")) {
     await ensureCreated(env);
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, ?, ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", JSON.stringify({ lang: l }), Date.now(), Date.now()).run();
@@ -353,11 +363,59 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
-  } else if (!m.text.startsWith("/")) {
-    // обычный текст в чат: подсказываем, где вести дневник, с кнопкой
-    await tg(env, "sendMessage", { chat_id: id, text: T.useApp[l], reply_markup: openBtn(env, T.open[l]) });
   }
   return;
+}
+// ---------- поддержка ----------
+// Человек пишет боту (одним или несколькими сообщениями, с фото) → бот пересылает владельцу. Первое сообщение обращения
+// получает «Спасибо, получили», следующие в течение 30 минут только реакцию 👌, владельцу перед ними приходит шапка «кто пишет».
+// Владелец отвечает на пересланное сообщение или шапку → бот копирует ответ человеку. Не больше 20 сообщений в час от человека.
+const supportTo = (env) => String(env.SUPPORT_IDS || env.ALERT_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+let supReady = false;
+async function supTables(env) {
+  if (supReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_map (admin INTEGER, mid INTEGER, uid INTEGER, at INTEGER, PRIMARY KEY (admin, mid))").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_u (uid INTEGER PRIMARY KEY, last INTEGER DEFAULT 0, hr INTEGER DEFAULT 0, n INTEGER DEFAULT 0)").run();
+  supReady = true;
+}
+const SUP_BURST = 30 * 60000, SUP_HOUR_MAX = 20;
+async function supportOpen(req, env, user) {
+  const b = await req.json().catch(() => ({})), l = langOf(user.language_code, b.lang);
+  await tg(env, "sendMessage", { chat_id: user.id, text: T.supHello[l] }).catch(() => {});
+  return json(env, { ok: true });
+}
+async function supportIn(env, m, l) {
+  await supTables(env);
+  const uid = m.from.id, now = Date.now(), hr = Math.floor(now / 36e5);
+  const row = await env.DB.prepare("SELECT last, hr, n FROM sup_u WHERE uid = ?").bind(uid).first();
+  const n = row && row.hr === hr ? row.n + 1 : 1, fresh = !row || now - row.last > SUP_BURST;
+  await env.DB.prepare("INSERT INTO sup_u (uid, last, hr, n) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET last = excluded.last, hr = excluded.hr, n = excluded.n").bind(uid, now, hr, n).run();
+  if (n > SUP_HOUR_MAX) { if (n === SUP_HOUR_MAX + 1) await tg(env, "sendMessage", { chat_id: uid, text: T.supMany[l] }); return; }
+  const maps = [];
+  for (const a of supportTo(env)) {
+    if (fresh) {
+      const P = await premiumOf(env, uid).catch(() => ({ on: false }));
+      const who = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 60) || "Без имени";
+      const head = `💬 Обращение: ${who}${m.from.username ? " (@" + m.from.username + ")" : ""}\n${P.on ? "Nomi Plus" : "Free"} · ${l} · id ${uid}\nЧтобы ответить, ответь на это или следующее сообщение.`;
+      const h = await tg(env, "sendMessage", { chat_id: a, text: head }).then((r) => r.json()).catch(() => ({}));
+      if (h.ok && h.result) maps.push([a, h.result.message_id]);
+    }
+    let f = await tg(env, "forwardMessage", { chat_id: a, from_chat_id: uid, message_id: m.message_id }).then((r) => r.json()).catch(() => ({}));
+    if (!f.ok) f = await tg(env, "copyMessage", { chat_id: a, from_chat_id: uid, message_id: m.message_id }).then((r) => r.json()).catch(() => ({}));
+    if (f.ok && f.result) maps.push([a, f.result.message_id]);
+  }
+  if (maps.length) await env.DB.batch(maps.map(([a, mid]) => env.DB.prepare("INSERT OR REPLACE INTO sup_map (admin, mid, uid, at) VALUES (?, ?, ?, ?)").bind(+a, mid, uid, now)));
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM sup_map WHERE at < ?").bind(now - 60 * 864e5).run().catch(() => {}); // старые связи старше 60 дней
+  if (fresh) await tg(env, "sendMessage", { chat_id: uid, text: T.supThanks[l], reply_markup: openBtn(env, T.open[l]) });
+  else await tg(env, "setMessageReaction", { chat_id: uid, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👌" }] }).catch(() => {});
+}
+async function supportReply(env, m) {
+  await supTables(env);
+  const a = m.chat.id, r = await env.DB.prepare("SELECT uid FROM sup_map WHERE admin = ? AND mid = ?").bind(a, m.reply_to_message.message_id).first();
+  if (!r) { await tg(env, "sendMessage", { chat_id: a, text: "Не понял, кому ответить. Ответь на сообщение из обращения.", reply_to_message_id: m.message_id }); return; }
+  const c = await tg(env, "copyMessage", { chat_id: r.uid, from_chat_id: a, message_id: m.message_id }).then((x) => x.json()).catch(() => ({}));
+  if (c.ok) await tg(env, "setMessageReaction", { chat_id: a, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
+  else await tg(env, "sendMessage", { chat_id: a, text: /block|deactivated|not found/i.test(c.description || "") ? "Не доставлено: человек остановил бота." : "Не доставлено: " + String(c.description || "ошибка Telegram").slice(0, 120), reply_to_message_id: m.message_id });
 }
 
 // ---------- уведомления владельцу об ошибках у пользователей ----------
@@ -615,6 +673,7 @@ export default {
     if (url.pathname === "/sync") return sync(req, env, user);
     if (url.pathname === "/story") return story(req, env, user, url);
     if (url.pathname === "/diary") return diary(req, env, user);
+    if (url.pathname === "/support") return supportOpen(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env).catch((e) => logErr(env, String(e && e.message || e), "cron"))); },

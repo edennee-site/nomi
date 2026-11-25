@@ -3108,6 +3108,7 @@
         ${S.settings.dev ? `<button class="prow" id="pr-key"><span class="pi">${icon("key")}</span><span class="pl"><b>Ключ для разработки</b><span>${S.settings.key ? "Добавлен" : "Не задан"}</span></span><span class="pv">${icon("right")}</span></button>` : ""}
         <button class="prow" id="pr-lang"><span class="pi">${icon("globe")}</span><span class="pl"><b>Язык</b></span><span class="pv"><span data-notr>${LANG_NAMES[I18N.LANG]}</span>${icon("right")}</span></button>
         <button class="prow" id="d-redo"><span class="pi">${icon("refresh")}</span><span class="pl"><b>Пройти анкету заново</b><span>Пересчитать норму с нуля</span></span><span class="pv">${icon("right")}</span></button>
+        <button class="prow" id="pr-sup"><span class="pi">${icon("chat")}</span><span class="pl"><b>Поддержка</b><span>Вопрос или проблема</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow" id="pr-priv"><span class="pi">${icon("shield")}</span><span class="pl"><b>Конфиденциальность</b><span>Какие данные хранятся и где</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
@@ -3135,6 +3136,7 @@
     $("#d-redo").onclick = () => startOnboarding();
     $("#d-reset").onclick = confirmReset;
     $("#pr-priv").onclick = privSheet;
+    $("#pr-sup").onclick = supSheet;
   }
   function updNormCard() {
     const p = S.profile, nm = norm(), auto = calcNorm(), adj = GOALS[p.goal].adj;
@@ -3163,6 +3165,23 @@
   const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
   // конфиденциальность прямо в приложении (privacy.html остаётся для BotFather)
   const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
+  // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
+  function supSheet() {
+    haptic("light");
+    openSheet("Поддержка", `<div class="sup"><div class="sup-ic">${icon("chat")}</div><p>Если что-то не работает или есть вопрос, напиши нам в чат с ботом. Можно несколькими сообщениями и со скриншотами.</p><p>Ответ придёт в тот же чат.</p></div>`,
+      `<div class="btn-row" style="margin:0"><button class="btn ghost" id="sp-no">Отмена</button><button class="btn" id="sp-go">Написать</button></div>`);
+    $("#sp-no").onclick = closeSheet;
+    $("#sp-go").onclick = async () => {
+      if (DEMO) { toast("В демо поддержка недоступна"); return; }
+      const b = $("#sp-go"); b.disabled = true; haptic("medium");
+      // бот сначала присылает «Напиши, что случилось…», потом открываем чат: человек сразу видит, что можно писать
+      if (API && inTg && tg.initData) await Promise.race([fetch(API.replace(/\/$/, "") + "/support", { method: "POST", keepalive: true, headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: I18N.LANG }) }).catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]);
+      const link = "https://t.me/nomifit_bot";
+      closeSheet();
+      if (inTg && tg.openTelegramLink) { tg.openTelegramLink(link); setTimeout(() => { try { tg.close(); } catch (e) {} }, 400); }
+      else window.open(link, "_blank", "noopener");
+    };
+  }
   function privSheet() {
     haptic("light");
     openSheet("Конфиденциальность", `<div class="priv">${PRIV.map(([t, x]) => `<div class="pv-b"><b>${t}</b><p>${x}</p></div>`).join("")}</div>`, "");

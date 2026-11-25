@@ -1908,3 +1908,9 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pv-b:first-child { margin-top: 0; }
 .pv-b b { display: block; font-size: 15px; font-weight: 500; color: var(--ink); margin-bottom: 4px; }
 .pv-b p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--g60); }
+
+.sup { text-align: center; padding: 6px 4px 4px; }
+.sup-ic { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; background: var(--card); display: grid; place-items: center; color: var(--ink); }
+.sup-ic svg { width: 28px; height: 28px; }
+.sup p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: var(--g60); }
+.sup p:first-of-type { color: var(--ink); }
