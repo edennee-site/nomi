@@ -442,7 +442,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .presets.p3 { grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .presets .fchip { height: 42px; font-size: 15px; }
 .presets .fchip { gap: 3px; }
-.presets .fchip .mx { width: 11px; height: 11px; stroke-width: 2.4; }
+.presets .fchip .mx { width: 11px; height: 11px; stroke-width: 2.4; position: relative; top: 1.5px; } /* по скриншоту с iPhone: крестик и ½ визуально выше текста */
+.presets .fchip .hf { position: relative; top: 1px; margin-right: 1px; }
 
 /* ---------- Onboarding ---------- */
 .ob { min-height: 100vh; padding: calc(20px + var(--safe-t) + var(--tg-top)) 16px 0; display: flex; flex-direction: column; }

@@ -3114,7 +3114,7 @@
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
       <input type="range" id="po-r" min="5" max="${Math.min(3000, Math.max(600, f.g * 3, f.pk || 0))}" step="5" value="${st.g}">
-      <div class="presets${f.bc ? " bc-pre" : " p3"}">${(f.bc ? bcPresets(f) : [["½ порции", 0.5], ["Порция", 1], [`${icon("x", "mx")}1,5`, 1.5]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
+      <div class="presets${f.bc ? " bc-pre" : " p3"}">${(f.bc ? bcPresets(f) : [[`<span class="hf">½</span>порции`, 0.5], ["Порция", 1], [`${icon("x", "mx")}1,5`, 1.5]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
