@@ -14,7 +14,7 @@ async def s(pg, net, mode):
   await pg.evaluate("document.querySelector('.cam-s').click()"); await pg.wait_for_timeout(1500)
   ok("снимок ушёл в распознавание", await pg.locator("#p-go").count()==1)
   ok("камера закрыта", await pg.locator(".cam").count()==0)
-asyncio.run(run("/tmp/bct/cam_blank.y4m", s))
+asyncio.run(run("/tmp/bct/cam_gray.y4m", s))
 print("ISSUES", I or "none")
 # страховка: холст не получает кадров → через 2,5 с видео напрямую
 I.clear()

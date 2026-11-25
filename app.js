@@ -2981,16 +2981,6 @@
     return null;
   }
   // --- камера во вкладке «Штрихкод» ---
-  // iPhone в первые доли секунды отдаёт кадры другого размера (чёрные полосы сверху и снизу), потом перестраивается.
-  // Показываем видео, когда его размер не менялся 0,3 с (не дольше 1,5 с от старта). Это вариант 2.1.127: владелец сказал,
-  // что так «намного меньше заметно»; шторка поверх видео (2.1.130) на iPhone стала хуже, откатили.
-  function revealVideo(v, on) {
-    let t = 0, done = false;
-    const go = () => { if (done) return; done = true; on(); };
-    const kick = () => { clearTimeout(t); t = setTimeout(go, 300); };
-    ["playing", "loadeddata", "resize"].forEach((e) => v.addEventListener(e, kick));
-    setTimeout(go, 1500);
-  }
   let bcCam = null;
   function bcStop() { if (!bcCam) return; bcCam.stop = true; if (bcCam.stream) bcCam.stream.getTracks().forEach((t) => t.stop()); bcCam = null; }
   async function bcStart() {
@@ -3003,9 +2993,25 @@
     catch (e) { return fail(); }
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
-    // показываем видео, как только пошли кадры (раньше слушатель вешался после play(), событие уже прошло, и ждали лишние 1,2 с)
-    revealVideo(v, () => box.classList.add("live"));
     v.srcObject = me.stream; await v.play().catch(() => {});
+    // как в основной камере: видео iPhone не показываем, кадры рисуем на холст во весь квадрат (без полос и прыжков);
+    // пока первого кадра нет, крутится индикатор; нет кадров 2,5 с → видео напрямую
+    { const cv = $(".bc-cv", box), vx = cv.getContext("2d");
+      const fit = () => { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(box.clientWidth * d); cv.height = Math.round(box.clientHeight * d); };
+      fit(); const ro = window.ResizeObserver ? new ResizeObserver(fit) : null; if (ro) ro.observe(box);
+      const frame = () => {
+        if (me.stop || bcCam !== me || box.classList.contains("raw")) { if (ro) ro.disconnect(); return; }
+        const vw = v.videoWidth, vh = v.videoHeight;
+        if (vw && vh && cv.width && cv.height) {
+          const k = Math.max(cv.width / vw, cv.height / vh), sw = cv.width / k, sh = cv.height / k;
+          vx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+          if (!box.classList.contains("live")) box.classList.add("live");
+        }
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame); else requestAnimationFrame(frame);
+      };
+      frame();
+      setTimeout(() => { if (!me.stop && bcCam === me && !box.classList.contains("live")) box.classList.add("raw", "live"); }, 2500);
+    }
     // Android умеет читать штрихкоды сам (BarcodeDetector), iPhone нет: там работает наш разбор кадра
     let det = null; try { if ("BarcodeDetector" in window) det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch (e) {}
     const c = document.createElement("canvas"), cx = c.getContext("2d", { willReadFrequently: true });
@@ -3032,7 +3038,7 @@
   function renderBarcode() {
     const b = $("#a-body"), st = add.bc || (add.bc = { st: "scan" });
     if (st.st === "scan") {
-      b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
+      b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><canvas class="bc-cv"></canvas><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
         <div class="bc-man collapse" id="bc-man"><div><label class="field"><span>Цифры под штрихкодом</span><input id="bc-in" inputmode="numeric" maxlength="14" placeholder="4600000000000" autocomplete="off"></label></div></div>
         <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как сканировать</b>Наведи камеру на штрихкод на упаковке, он считается сам. Калории и БЖУ подставятся автоматически, фото из лимита не тратятся.</div></div>`;
       sheetFoot(`<button class="btn ghost" id="bc-mb">Ввести код вручную</button>`);
