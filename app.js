@@ -930,34 +930,6 @@
   }
   let footTapAt = -1e9; // когда нажали кнопку внизу окна
   $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
-  // ВРЕМЕННО (диагностика клавиатуры, только аккаунты владельца): после «Сохранить» в окне с полями 1,6 с пишем,
-  // как меняются высоты экрана и где нижняя панель, и шлём в журнал ошибок. Убрать после разбора (поиск KBDIAG).
-  const KBDIAG = (() => { try { const id = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); return id === "7522707503" || id === "130085913"; } catch (e) { return false; } })();
-  let kbDiagN = 0, kbBlur = -1e9;
-  document.addEventListener("focusout", (e) => { if (e.target && e.target.closest && e.target.closest("#sheet")) kbBlur = performance.now(); }, true);
-  function kbDiag() {
-    if (!KBDIAG || kbDiagN >= 2 || !window.NOMI_API) return;
-    const ae = document.activeElement, typing = !!(ae && ae.closest && ae.closest("#sheet") && /INPUT|TEXTAREA/.test(ae.tagName));
-    if (!typing && performance.now() - kbBlur > 800) return;
-    kbDiagN++;
-    const t0 = performance.now(), vv = window.visualViewport, tb = $("#tabbar"), rows = []; let last = "", ev = "";
-    const snap = () => {
-      const r = tb.getBoundingClientRect();
-      const v = [innerHeight, vv ? Math.round(vv.height) : -1, vv ? Math.round(vv.offsetTop) : -1, Math.round(tg.viewportHeight || 0), Math.round(tg.viewportStableHeight || 0), Math.round(scrollY), Math.round(r.bottom), document.documentElement.clientHeight].join(",");
-      if (v !== last || ev) { rows.push(Math.round(performance.now() - t0) + ev + ":" + v); last = v; ev = ""; }
-    };
-    const onR = () => { ev += "R"; }, onV = (e) => { ev += (e && e.isStateStable) ? "S" : "V"; }, onVV = () => { ev += "W"; };
-    window.addEventListener("resize", onR); if (vv) vv.addEventListener("resize", onVV); try { tg.onEvent("viewportChanged", onV); } catch (e) {}
-    snap();
-    const loop = () => { snap(); if (performance.now() - t0 < 1600) requestAnimationFrame(loop); else done(); };
-    requestAnimationFrame(loop);
-    function done() {
-      window.removeEventListener("resize", onR); if (vv) vv.removeEventListener("resize", onVV); try { tg.offEvent("viewportChanged", onV); } catch (e) {}
-      const all = "ih,vh,vo,tgh,tgs,sy,tbb,ch|" + rows.join(" "), parts = [];
-      for (let i = 0; i < all.length; i += 280) parts.push(all.slice(i, i + 280));
-      parts.slice(0, 6).forEach((m, i) => { try { fetch(window.NOMI_API.replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData || "" }, body: JSON.stringify({ w: "kbdiag " + kbDiagN + "." + (i + 1) + "/" + Math.min(6, parts.length), m, v: window.NOMI_V, p: tg.platform || "", ua: navigator.userAgent.slice(0, 160) }) }).catch(() => {}); } catch (e) {} });
-    }
-  }
   function closeSheet() {
     if (!sheetOpen) return;
     bcStop();
@@ -967,7 +939,6 @@
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
       const now = shEl.classList.contains("pin") && !shEl.style.transform && performance.now() - footTapAt < 1000;
-      if (now) kbDiag();
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
     }
