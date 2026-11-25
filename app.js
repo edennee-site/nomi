@@ -844,6 +844,9 @@
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
   }
+  const isTextIn = (el) => !!el && el.closest && !!el.closest("#sheet") && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(range|checkbox|radio|button|file)$/.test(el.type)));
+  let kbBlurAt = -1e9; // когда поле в окне потеряло фокус (на iPhone это происходит в момент касания кнопки, раньше нажатия)
+  document.addEventListener("focusout", (e) => { if (isTextIn(e.target)) kbBlurAt = performance.now(); }, true);
   function openSheet(title, body, foot = "", opts = {}) {
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
@@ -854,6 +857,8 @@
     if (!sheetOpen) {
       sheetOpen = true;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
+      if (shEl.classList.contains("fade")) { shEl.style.transition = "none"; shEl.classList.remove("fade"); void shEl.offsetWidth; shEl.style.transition = ""; }
+      scEl.classList.remove("fast");
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       lockPage();
@@ -917,7 +922,12 @@
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
-    $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
+    { // клавиатура открыта (или только что убралась нажатием): окно не уезжает вниз, а быстро растворяется на месте, чтобы не было рывка от смены высоты экрана
+      const shEl = $("#sheet"), scEl = $("#scrim");
+      const kb = !shEl.style.transform && (isTextIn(document.activeElement) || performance.now() - kbBlurAt < 600);
+      shEl.classList.toggle("fade", kb); scEl.classList.toggle("fast", kb);
+      scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
+    }
     if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
