@@ -1,11 +1,11 @@
 import asyncio, sys, json, datetime as D
 from playwright.async_api import async_playwright
 TG=open("/home/claude/ptest/t5.py").read().split('TG_STUB="""')[1].split('"""')[0]
-W=int(sys.argv[1]) if len(sys.argv)>1 else 390; TH=sys.argv[2] if len(sys.argv)>2 else "light"
+W=int(sys.argv[1]) if len(sys.argv)>1 else 390; TH=sys.argv[2] if len(sys.argv)>2 else "light"; LANG=sys.argv[3] if len(sys.argv)>3 else "ru"; HH=int(sys.argv[4]) if len(sys.argv)>4 else 800
 TG=TG.replace("colorScheme:'light'",f"colorScheme:'{TH}'")
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(); ctx=await b.new_context(viewport={"width":W,"height":800},has_touch=True); pg=await ctx.new_page(); errs=[]; issues=[]
+        b=await p.chromium.launch(); ctx=await b.new_context(viewport={"width":W,"height":HH},has_touch=True); pg=await ctx.new_page(); errs=[]; issues=[]
         pg.on("pageerror",lambda e: errs.append(str(e)))
         async def h(r):
             u=r.request.url
@@ -14,7 +14,7 @@ async def main():
             await r.continue_()
         await pg.route("**/*",h)
         await pg.clock.set_system_time(D.datetime.now().replace(hour=15))
-        await pg.goto("http://localhost:8765/?demo"); await pg.wait_for_timeout(1500)
+        await pg.goto(f"http://localhost:8765/?demo&lang={LANG}"); await pg.wait_for_timeout(1500)
         await pg.evaluate("document.querySelectorAll('.celeb,.ach-ban').forEach(e=>e.remove()); const S=__porsiya.state; S.profile.train.days=[0,2,4]; S.profile.train.n=3")
         back=lambda: pg.evaluate("Telegram.WebApp.BackButton._f && Telegram.WebApp.BackButton._f()")
         isOpen=lambda: pg.evaluate("document.querySelector('#sheet').classList.contains('open')")

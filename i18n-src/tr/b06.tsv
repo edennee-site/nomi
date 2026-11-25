@@ -37,3 +37,7 @@ Gemini сейчас перегружен. Попробуй ещё раз чер�
 Здесь будет видно, сколько ты съела меньше или больше нормы за прошлые дни недели.	This will show how much under or over your norm you ate on earlier days this week.	Мұнда аптаның өткен күндерінде нормадан қанша кем не артық жегеніңіз көрінеді.	Bu yerda haftaning oldingi kunlarida me’yordan qancha kam yoki ortiq yeganingiz ko‘rinadi.
 Пока прошлых дней с записями нет.	No earlier days with entries yet.	Әзірге жазбасы бар өткен күндер жоқ.	Hozircha yozuvi bor oldingi kunlar yo‘q.
 Оплачено до	Paid until	Төленген мерзім	To‘langan muddat
+Например: гречка {n} г, {n} яйца, {f}	For example: buckwheat {n} g, {n} eggs, {f}	Мысалы: қарақұмық {n} г, {n} жұмыртқа, {f}	Masalan: grechka {n} g, {n} ta tuxum, {f}
+Например: гречка {n} г, куриная грудка {n} г, {n} яйца, {f}	For example: buckwheat {n} g, chicken breast {n} g, {n} eggs, {f}	Мысалы: қарақұмық {n} г, тауық төсі {n} г, {n} жұмыртқа, {f}	Masalan: grechka {n} g, tovuq ko‘kragi {n} g, {n} ta tuxum, {f}
+{n} записей	{n} {entry|entries}	{n} жазба	{n} ta yozuv
+записей нет	no entries	жазба жоқ	yozuv yo‘q
