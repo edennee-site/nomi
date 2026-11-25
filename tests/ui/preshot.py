@@ -15,7 +15,7 @@ async def m():
     await pg.wait_for_timeout(900)
     await pg.evaluate("[...document.querySelectorAll('.fitem')].find(e=>e.innerText.includes('Сырники')).click()"); await pg.wait_for_timeout(900)
     await pg.screenshot(path="/tmp/pre1.png")
-    for lab,want in [("½ порции","75"),("Порция","150")]:
+    for lab,want in [("½порции","75"),("Порция","150")]:
       await pg.evaluate("[...document.querySelectorAll('[data-pm]')].find(b=>b.textContent.trim()=='%s').click()"%lab); await pg.wait_for_timeout(200)
       print(lab, await pg.inner_text('[data-step="g"] [data-v]'))
     await pg.evaluate("document.querySelectorAll('[data-pm]')[2].click()"); await pg.wait_for_timeout(200); print("x1,5", await pg.inner_text('[data-step="g"] [data-v]'), await pg.evaluate("document.querySelectorAll('[data-pm]')[2].classList.contains('on')"))
