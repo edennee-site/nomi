@@ -18,7 +18,7 @@ out = []; await upd(msg(50, "привет", "ru", "group")); ok("в группе
 out = []; await upd(msg(51, "что поесть?")); ok("обычный текст → подсказка с кнопкой, владельцу ничего", out.length === 1 && /приложении/.test(out[0].b.text) && /Поддержка/.test(out[0].b.text) && out[0].b.reply_markup.inline_keyboard[0][0].web_app);
 out = []; await upd(msg(52, "/start")); await upd(msg(52, "/stop")); ok("/stop → muted", sq.prepare("SELECT muted FROM users WHERE uid=52").get().muted === 1);
 await upd(msg(52, "/start")); ok("/start снова → muted 0", sq.prepare("SELECT muted FROM users WHERE uid=52").get().muted === 0);
-out = []; await upd(msg(53, "/stats")); ok("/stats не админу → тишина", out.length === 0);
+out = []; await upd(msg(53, "/stats")); ok("/stats не админу → без статистики, только подсказка", out.length === 1 && !/Всего/.test(JSON.stringify(out)) && !!JSON.stringify(out).includes("reply_markup"));
 out = []; await upd(msg(1, "/stats")); ok("/stats админу", out.length === 1 && /Всего/.test(out[0].b.text));
 broken = true; r = await upd(msg(54, "/start")); broken = false;
 ok("база упала → Telegram получает 200 (не повторит)", r.status === 200, r.status);

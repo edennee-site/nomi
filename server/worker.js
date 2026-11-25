@@ -39,7 +39,7 @@ async function verify(initData, token) {
   const dcs = [...p.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join("\n");
   const secret = await hmac("WebAppData", token);
   if (hex(await hmac(secret, dcs)) !== hash) return null;
-  if (Date.now() / 1000 - +p.get("auth_date") > 86400 * 7) return null; // initData старше недели не принимаем
+  const ad = +p.get("auth_date"); if (!ad || Date.now() / 1000 - ad > 86400 * 7) return null; // initData без даты или старше недели не принимаем
   try { return JSON.parse(p.get("user")); } catch (e) { return null; }
 }
 
@@ -164,7 +164,7 @@ async function fallbackSlot(env, day) {
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
   if (typeof body.text === "string" && !body.image) return recognizeText(env, user, body);
-  if (!body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
+  if (typeof body.image !== "string" || !body.image || body.image.length > 2_000_000) return json(env, { error: "bad_image" }, 400);
   const day = new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = limits(env, prem);
   // место в лимите занимаем сразу одним запросом: параллельные фото одного человека не проскочат лимит
   const row = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(user.id, day).first();
@@ -265,7 +265,36 @@ async function sync(req, env, user) {
 // POST /diary {op:"get"} → {rev, data} ; {op:"put", base, data} → {rev} или 409 {rev, data}, если на сервере уже новее
 // Включено для DIARY_IDS ("*" — для всех). Фото и аватар в копию не входят (их убирает приложение).
 let diaryReady = false;
-async function diaryTable(env) { if (diaryReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL)").run(); diaryReady = true; }
+async function diaryTable(env) { if (diaryReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL)").run(); await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary_bak (uid INTEGER NOT NULL, day TEXT NOT NULL, rev INTEGER, data TEXT NOT NULL, PRIMARY KEY (uid, day))").run(); diaryReady = true; }
+// Запасные копии дневника (с 26.11): перед первой записью за день сохраняем то, что было на сервере, храним 14 дней.
+// Нужны, чтобы вернуть данные после случайного сброса или ошибки (раньше на сервере была только последняя версия). Вернуть: команда /restore для админов.
+async function diaryBackup(env, uid, cur) {
+  if (!cur) return;
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare("INSERT OR IGNORE INTO diary_bak (uid, day, rev, data) VALUES (?, ?, ?, ?)").bind(uid, day, cur.rev, cur.data).run();
+    if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM diary_bak WHERE day < ?").bind(new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10)).run();
+  } catch (e) { console.log("backup", String(e).slice(0, 120)); }
+}
+// /restore — список копий своего дневника; /restore <uid> — копии человека; /restore <uid> <YYYY-MM-DD> — вернуть копию этого дня
+// (записывается как новая версия: телефон человека заберёт её при следующем открытии; текущая версия сама попадёт в копии дня)
+async function restoreCmd(env, text) {
+  await diaryTable(env);
+  const [, a, b] = String(text).trim().split(/\s+/);
+  const uid = /^\d+$/.test(a || "") ? +a : null;
+  if (!uid) return "Использование: /restore <id> — список копий, /restore <id> <дата> — вернуть копию.";
+  if (!b) {
+    const r = await env.DB.prepare("SELECT day, rev, length(data) AS n FROM diary_bak WHERE uid = ? ORDER BY day DESC").bind(uid).all();
+    const L = (r.results || []).map((x) => `${x.day} · версия ${x.rev} · ${Math.round(x.n / 1024)} КБ`);
+    return L.length ? `Копии дневника ${uid}:\n` + L.join("\n") : `Копий дневника ${uid} нет.`;
+  }
+  const bk = await env.DB.prepare("SELECT data FROM diary_bak WHERE uid = ? AND day = ?").bind(uid, b).first();
+  if (!bk) return "Копии за эту дату нет.";
+  const cur = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(uid).first();
+  await diaryBackup(env, uid, cur);
+  const r = await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO UPDATE SET rev = rev + 1, at = excluded.at, data = excluded.data RETURNING rev").bind(uid, Date.now(), bk.data).first();
+  return `Дневник ${uid} возвращён к копии ${b} (новая версия ${r.rev}). Телефон заберёт её при следующем открытии.`;
+}
 const diaryOn = (env, uid) => { const v = String(env.DIARY_IDS || "").trim(); return v === "*" || v.split(",").map((x) => x.trim()).includes(String(uid)); };
 async function gz(str) { const b = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); let o = ""; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); }
 async function gunz(b64) { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
@@ -283,6 +312,7 @@ async function diary(req, env, user) {
   if (b.op === "get") return cur ? out(cur) : json(env, { rev: 0, data: null });
   // «Удалить всё»: оставляем отметку, чтобы второй телефон тоже очистился, а не загрузил старый дневник обратно
   if (b.op === "del") {
+    await diaryBackup(env, user.id, cur);
     const z = await gz('{"wiped":1}');
     const r = await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO UPDATE SET rev = rev + 1, at = excluded.at, data = excluded.data RETURNING rev").bind(user.id, Date.now(), z).first();
     return json(env, { ok: true, rev: r.rev });
@@ -301,6 +331,7 @@ async function diary(req, env, user) {
   }
   const base = Number.isInteger(b.base) ? b.base : -1;
   if ((cur ? cur.rev : 0) !== base) return cur ? out(cur, 409) : json(env, { rev: 0, data: null }, 409);
+  await diaryBackup(env, user.id, cur);
   // запись только если версия не поменялась, иначе второе устройство успело раньше
   const r = cur
     ? await env.DB.prepare("UPDATE diary SET rev = rev + 1, at = ?, data = ? WHERE uid = ? AND rev = ? RETURNING rev").bind(Date.now(), z, user.id, base).first()
@@ -381,6 +412,11 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
+  } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
+    await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
+  } else {
+    // неизвестная команда: подсказка про приложение, а не тишина
+    await tg(env, "sendMessage", { chat_id: id, text: T.useApp[l], reply_markup: openBtn(env, T.open[l]) });
   }
   return;
 }
@@ -772,11 +808,13 @@ const H = {
     }
     // текущее описание бота (публичная информация, видна в профиле бота)
     if (url.pathname === "/botinfo") {
-      const out = {};
+      const out = await cached(env, "botinfo", 5 * 60000, async () => { const out = {};
       for (const l of ["", ...LANGS]) { const d = await tg(env, "getMyDescription", l ? { language_code: l } : {}).then((r) => r.json()).catch(() => ({})); const sd = await tg(env, "getMyShortDescription", l ? { language_code: l } : {}).then((r) => r.json()).catch(() => ({})); out[l || "default"] = { description: (d.result || {}).description, short: (sd.result || {}).short_description }; }
+      return out; });
       return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     if (url.pathname === "/setup") {
+      const res = await cached(env, "setup", 60000, async () => {
       const set = await tg(env, "setWebhook", { url: url.origin + "/bot", secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "pre_checkout_query", "callback_query"] }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
       // команды и описание бота на каждом языке; для остальных языков Telegram покажет английский вариант
       for (const l of [...LANGS, ""]) {
@@ -786,7 +824,9 @@ const H = {
       }
       const info = await tg(env, "getWebhookInfo", {}).then((r) => r.json()).catch(() => ({}));
       const R = info.result || {};
-      return new Response(JSON.stringify({ webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" }, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      return { webhook: set.ok ? "ok" : set.description, url: R.url || "", pending: R.pending_update_count || 0, last_error: R.last_error_message || "" };
+      });
+      return new Response(JSON.stringify(res, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
     }
     // отчёты об ошибках из приложения: только в лог Cloudflare, без хранения
     if (url.pathname === "/log" && req.method === "POST") {

@@ -15,3 +15,6 @@ CREATE TABLE IF NOT EXISTS usage (
 );
 
 CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL);
+
+-- запасные копии дневника (одна на день, 14 дней), см. diaryBackup в worker.js
+CREATE TABLE IF NOT EXISTS diary_bak (uid INTEGER NOT NULL, day TEXT NOT NULL, rev INTEGER, data TEXT NOT NULL, PRIMARY KEY (uid, day));
