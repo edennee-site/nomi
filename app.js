@@ -1173,6 +1173,15 @@
     $("#ob-back").onclick = () => { ob.step = OB_STEPS - 1; renderOb(); };
     updateBack();
     $("#ob-done").onclick = () => {
+      if (S.onboarded && S.plan && S.plan.type !== ob.d.goal) { // анкета заново с другим режимом: цель по весу сбросится, сначала спрашиваем
+        openSheet("Сменить цель?", goalWarnHTML(S.plan), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="gs-no">Отмена</button><button class="btn danger" id="gs-yes">Сменить</button></div>`);
+        $("#gs-no").onclick = closeSheet;
+        $("#gs-yes").onclick = () => { closeSheet(); obFinish(); };
+        return;
+      }
+      obFinish();
+    };
+    function obFinish() {
       const first = !S.onboarded;
       S.profile = Object.assign(S.profile, ob.d);
       if (S.plan && S.plan.type !== S.profile.goal) S.plan = null;
@@ -1180,7 +1189,7 @@
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
       // разрешение боту писать напоминания (нужно, если приложение открыли не из чата с ботом)
       if (first && window.NOMI_API && inTg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) setTimeout(() => { try { tg.requestWriteAccess(); } catch (e) {} }, 1200);
-    };
+    }
   }
 
   // =====================================================================
@@ -1338,20 +1347,20 @@
     // возвращение после перерыва
     const lastK = Object.keys(S.days).filter((k) => k < tk && isLogged(k)).sort().pop();
     const gap = lastK ? Math.round((fromKey(tk) - fromKey(lastK)) / 864e5) - 1 : 0;
-    if (gap >= 3) add({ key: "back", cd: 36500, ic: "refresh", col: "cal", t: "С возвращением", x: `Перерыв в ${gap} ${plural(gap, "день", "дня", "дней")} на результат почти не влияет. Начни с одного приёма пищи сегодня, дальше ритм быстро вернётся.` });
+    if (gap >= 3) add({ key: "back", cd: 30, ic: "refresh", col: "cal", t: "С возвращением", x: `Перерыв в ${gap} ${plural(gap, "день", "дня", "дней")} на результат почти не влияет. Начни с одного приёма пищи сегодня, дальше ритм быстро вернётся.` });
     // у самой цели
     if (pi && !pi.reached && Math.abs(S.plan.target - pi.tw) <= 1) add({ key: "near" + pid, cd: 36500, ic: "flag", col: "carb", t: "До цели меньше килограмма", x: `Осталось ${dec(r1(Math.abs(S.plan.target - pi.tw)))} кг. Темп оставь прежним. Когда цель будет достигнута, бот предложит перейти на поддержание, чтобы закрепить результат.` });
     // три дня подряд выше нормы
     const l3 = [1, 2, 3].map((i) => dkey(addDays(now, -i)));
     if (!brk && goal !== "gain" && gap < 3 && l3.every((k) => isLogged(k) && totals(k).k > dayNorm(k) * 1.1)) {
       const ov = l3.reduce((a, k) => a + totals(k).k - dayNorm(k), 0) / 3;
-      add({ key: "over", cd: 36500, ic: "flame", col: "pro", t: "Три дня выше нормы", x: `В среднем на ${fmt(Math.round(ov / 10) * 10)} ккал в день. Урезать еду сегодня не нужно, просто вернись к своей норме. На результат влияет средняя неделя, а не отдельные дни.` });
+      add({ key: "over", cd: 14, ic: "flame", col: "pro", t: "Три дня выше нормы", x: `В среднем на ${fmt(Math.round(ov / 10) * 10)} ккал в день. Урезать еду сегодня не нужно, просто вернись к своей норме. На результат влияет средняя неделя, а не отдельные дни.` });
     }
     // слишком жёсткий дефицит или недобор на наборе
     if (!brk && r7.length >= 5) {
       const a = avg(r7, (d) => d.t.k), n = avg(r7, (d) => d.nm.k);
-      if (goal === "lose" && a < n * 0.8) add({ key: "low", cd: 36500, ic: "cal", col: "cal", t: "Ешь заметно меньше нормы", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Слишком большой дефицит быстрее приводит к срывам и потере мышц. Держись ближе к норме: вес пойдёт так же, а держать режим будет легче.` });
-      if (goal === "gain" && a < n * 0.9) add({ key: "lowg", cd: 36500, ic: "cal", col: "cal", t: "Калорий не хватает для набора", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Без запаса калорий мышцы растут медленно. Проще всего добрать перекусом: творог, орехи, банан или стакан молока.` });
+      if (goal === "lose" && a < n * 0.8) add({ key: "low", cd: 14, ic: "cal", col: "cal", t: "Ешь заметно меньше нормы", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Слишком большой дефицит быстрее приводит к срывам и потере мышц. Держись ближе к норме: вес пойдёт так же, а держать режим будет легче.` });
+      if (goal === "gain" && a < n * 0.9) add({ key: "lowg", cd: 14, ic: "cal", col: "cal", t: "Калорий не хватает для набора", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Без запаса калорий мышцы растут медленно. Проще всего добрать перекусом: творог, орехи, банан или стакан молока.` });
     }
     // день тренировки: объясняем один раз для выбранных дней, дальше норма видна в карточке калорий
     if (trainSet() && isTrainDay(tk) && h < 18) {
@@ -1384,7 +1393,7 @@
       const p = avg(r7, (d) => d.t.p), np = avg(r7, (d) => d.nm.p);
       if (p < np * 0.8) {
         const f = myProteinFoods()[0];
-        add({ key: "prot", cd: 36500, ic: "protein", col: "pro", t: "Белка не хватает", x: `За неделю в среднем ${r0(p)} г в день при норме ${r0(np)} г. ${goal === "lose" ? "На дефиците белок сохраняет мышцы и дольше держит сытость." : "Без белка набор идёт в основном в жир."} ${f ? `Из того, что ты ешь, больше всего белка даёт ${f.n.toLowerCase()}: добавь его ещё раз в течение дня.` : "Проще всего добавить его в завтрак: творог, яйца или йогурт."}` });
+        add({ key: "prot", cd: 14, ic: "protein", col: "pro", t: "Белка не хватает", x: `За неделю в среднем ${r0(p)} г в день при норме ${r0(np)} г. ${goal === "lose" ? "На дефиците белок сохраняет мышцы и дольше держит сытость." : "Без белка набор идёт в основном в жир."} ${f ? `Из того, что ты ешь, больше всего белка даёт ${f.n.toLowerCase()}: добавь его ещё раз в течение дня.` : "Проще всего добавить его в завтрак: творог, яйца или йогурт."}` });
       }
     }
     // хорошая неделя
@@ -1393,7 +1402,7 @@
     if (!S.plan && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью бот разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
   }
-  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; if (cd.weigh && cd.weigh > dkey(addDays(new Date(), 8))) delete cd.weigh; /* раньше «Пора взвеситься» показывался один раз навсегда */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
+  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
   let coachClose = null;
   function coachPop(force) {
     if (!S.onboarded || cur !== "today" || sheetOpen || stageBusy || coachClose || selDay !== todayKey()) return;
@@ -1789,7 +1798,8 @@
     bindMealLine("cb-meal", (v) => (add.meal = v));
     { const cn = $("#cb-n"); cn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); cn.blur(); } }; cn.onblur = () => { const v = cn.value.replace(/\s+/g, " ").trim(); if (!v) { cn.value = c.n; return; } if (v !== c.n) { c.n = v; save(); } }; }
     $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal); afterAdd(t.k); };
-    $("#cb-del").onclick = () => { S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); toast("Набор удалён"); renderAdd(-1); };
+    $("#cb-del").onclick = () => { const i = S.combos.indexOf(c); S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); renderAdd(-1);
+      toast("Набор удалён", () => { if (!S.combos.some((x) => x.id === id)) S.combos.splice(Math.max(0, i), 0, c); save(); refreshAll(); if (sheetOpen && add.tab === "home") renderAdd(0); }); };
   }
 
   // ---------- выбор приёма пищи ----------
@@ -1920,8 +1930,13 @@
     countUp($("#pd-p"), Math.round(pi.done * 100), { from: 0, dur: 900, force: true });
     setDots($(".d-hero .drow"), pi.done, 1);
     $("#pd-edit").onclick = () => planEdit(() => planDetail(back));
-    $("#pd-re").onclick = () => { S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); save(); haptic("ok"); toast("План пересчитан"); planDetail(back); };
-    $("#pd-del").onclick = () => { S.plan = null; save(); haptic("medium"); toast("Цель удалена"); back(); };
+    $("#pd-re").onclick = () => { const was = { start: S.plan.start, startDate: S.plan.startDate }; S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); save(); haptic("ok"); planDetail(back);
+      toast("План пересчитан", () => { if (!S.plan) return; Object.assign(S.plan, was); save(); refreshAll(); if (sheetOpen && $("#pd-del")) planDetail(back); }); };
+    $("#pd-del").onclick = () => { // сначала подтверждение (решение владельца 26.11: цель не должна пропадать от одного нажатия)
+      setSheet("Удалить цель?", goalWarnHTML(S.plan), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pd-no">Отмена</button><button class="btn danger" id="pd-yes">Удалить</button></div>`, () => planDetail(back), 1);
+      $("#pd-no").onclick = () => planDetail(back);
+      $("#pd-yes").onclick = () => { S.plan = null; save(); haptic("medium"); toast("Цель удалена"); back(); };
+    };
   }
   function planEdit(back) {
     const cw = curWeight(), ex = S.plan;
@@ -3584,8 +3599,7 @@
       const apply = () => { p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard(); };
       if (!(S.plan && S.plan.type !== v)) { apply(); return; }
       let done = false;
-      const pl = S.plan, what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`;
-      openSheet("Сменить цель?", `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`,
+      openSheet("Сменить цель?", goalWarnHTML(S.plan),
         `<div class="btn-row" style="margin:0"><button class="btn ghost" id="gs-no">Отмена</button><button class="btn danger" id="gs-yes">Сменить</button></div>`,
         { onClose: () => { if (done) return; $$("button", seg).forEach((x) => x.classList.toggle("on", x.dataset.v === prev)); placeKnob(seg); } });
       $("#gs-no").onclick = closeSheet;
@@ -3766,6 +3780,8 @@
     } catch (e) { haptic("err"); toast("Нет соединения"); }
     b.textContent = "Проверить";
   }
+  // предупреждение перед сбросом цели по весу (смена режима в профиле, анкета заново, «Удалить цель»)
+  function goalWarnHTML(pl) { const what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`; return `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`; }
   function confirmReset() {
     openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, наборы, свои продукты и настройки будут удалены.</div></div>`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rs-no">Отмена</button><button class="btn danger" id="rs-yes">Удалить</button></div>`);
@@ -3958,5 +3974,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
