@@ -1201,9 +1201,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 @media (max-width: 360px) { .p-id span { font-size: 12px; white-space: normal; } }
 .pe-name { display: block; width: 100%; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; padding: 2px 0; border-radius: 8px; }
 .pe-name:focus { outline: none; box-shadow: none; }
-/* правка названия: вместо черты мягкая подложка; поле заранее сдвинуто на свои отступы, поэтому текст не прыгает */
-.pe-wrap .pe-name { padding: 4px 10px; margin: -4px -10px; border-radius: 12px; transition: background .2s; }
-.pe-wrap .pe-name:focus { background: var(--card-2); }
+/* правка названия: ни черты, ни подложки, только мигающий курсор (просьба владельца) */
+.pe-wrap .pe-name:focus { background: none; }
 .pe-wrap { display: flex; align-items: center; gap: 6px; cursor: text; }
 .pe-wrap .pe-name { flex: 1; min-width: 0; text-overflow: ellipsis; }
 .pe-wrap .pe-ed { width: 15px; height: 15px; flex: none; color: var(--g60); opacity: .7; }
