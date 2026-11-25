@@ -1961,6 +1961,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .portion .pn .bc-src { gap: 4px; }
 .presets[hidden] { display: none; }
 .portion .pn .bc-src svg { position: relative; top: -2.5px; }
+.portion .pn .bc-src .bc-t { position: relative; top: -1px; } /* текст на 1px выше, иконку не трогаем (по скриншоту владельца) */
 .bc-cam:not(.live):not(.off)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.8); animation: rot .8s linear infinite; }
 .presets.bc-pre { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 .bc-nf { background: var(--card); border-radius: var(--r-lg); padding: 22px 18px; text-align: center; }

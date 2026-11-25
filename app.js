@@ -3147,7 +3147,7 @@
     if (!f.g) return portionQ(f, backFn);
     const st = { g: g0 || f.g };
     const body = `<div class="portion">
-      <div class="pn">${ficHTML(f)}<div style="min-width:0;flex:1">${f.bc || S.my.includes(f) ? `<label class="pe-wrap"><input class="pe-name" id="po-n" value="${esc(f.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>` : `<b>${esc(f.n)}</b>`}${f.bc ? `<span class="bc-src">${icon("barcode")}${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
+      <div class="pn">${ficHTML(f)}<div style="min-width:0;flex:1">${f.bc || S.my.includes(f) ? `<label class="pe-wrap"><input class="pe-name" id="po-n" value="${esc(f.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>` : `<b>${esc(f.n)}</b>`}${f.bc ? `<span class="bc-src">${icon("barcode")}<span class="bc-t">${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span></span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
       <div class="kbig"><span class="num" id="po-k">0</span><span class="u">ккал</span></div>
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
