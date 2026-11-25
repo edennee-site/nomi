@@ -1948,6 +1948,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .portion .pn .bc-src { display: flex; align-items: center; gap: 6px; margin: 2px 0 1px; }
 .bc-src svg { width: 15px; height: 15px; opacity: .75; flex: none; }
 .portion .pn .bc-src + span { display: block; }
+.portion .pn .pe-wrap + .bc-src { display: flex; } /* правило для поля названия делало строку блоком: иконка липла к тексту */
+.portion .pn .bc-src { gap: 7px; }
+.presets[hidden] { display: none; }
+.portion .pn .bc-src svg { position: relative; top: -0.5px; }
+.bc-cam:not(.live):not(.off)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.8); animation: rot .8s linear infinite; }
 .presets.bc-pre { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 .bc-nf { background: var(--card); border-radius: var(--r-lg); padding: 22px 18px; text-align: center; }
 .bc-nf .at-ic { margin: 0 auto 12px; width: 52px; height: 52px; }

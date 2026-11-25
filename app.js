@@ -2974,8 +2974,11 @@
     catch (e) { return fail(); }
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
+    // показываем видео, как только пошли кадры (раньше слушатель вешался после play(), событие уже прошло, и ждали лишние 1,2 с)
+    const live = () => box.classList.add("live");
+    v.addEventListener("playing", live, { once: true }); v.addEventListener("loadeddata", live, { once: true });
     v.srcObject = me.stream; await v.play().catch(() => {});
-    v.addEventListener("playing", () => box.classList.add("live"), { once: true }); setTimeout(() => box.classList.add("live"), 1200);
+    if (v.readyState >= 2 && !v.paused) live(); setTimeout(live, 1200);
     // Android умеет читать штрихкоды сам (BarcodeDetector), iPhone нет: там работает наш разбор кадра
     let det = null; try { if ("BarcodeDetector" in window) det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch (e) {}
     const c = document.createElement("canvas"), cx = c.getContext("2d", { willReadFrequently: true });
@@ -3116,7 +3119,7 @@
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
       <input type="range" id="po-r" min="5" max="${Math.min(3000, Math.max(600, f.g * 3, f.pk || 0))}" step="5" value="${st.g}">
-      <div class="presets${f.bc ? " bc-pre" : " p3"}">${(f.bc ? bcPresets(f) : [[`<span class="hf">½</span>порции`, 0.5], ["Порция", 1], [`${icon("x", "mx")}1,5`, 1.5]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
+      <div class="presets${f.bc ? " bc-pre" : " p3"}"${f.bc && bcPresets(f).length < 2 ? " hidden" : ""}>${(f.bc ? bcPresets(f) : [[`<span class="hf">½</span>порции`, 0.5], ["Порция", 1], [`${icon("x", "mx")}1,5`, 1.5]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
