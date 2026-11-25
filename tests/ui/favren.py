@@ -17,7 +17,7 @@ async def m():
       if q: await pg.evaluate("__porsiya.state.my.unshift({n:'Батончик',cat:'sweet',g:0,k:200,p:10,f:8,c:20,t:[]});__porsiya.save()")
       await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(900)
       name=await pg.evaluate("__porsiya.state.my[0].n")
-      await pg.evaluate("document.querySelector('.fitem').click()"); await pg.wait_for_timeout(900)
+      await pg.evaluate("[...document.querySelectorAll('.fitem')].find(e=>!Object.keys(e.dataset).some(k=>/co/.test(k))).click()"); await pg.wait_for_timeout(900)
       if q: ok("порция штуками: поле названия есть", await pg.locator("#po-n").count()==1)
       else: ok("порция граммами: поле названия есть", await pg.locator("#po-n").count()==1); await pg.screenshot(path="/tmp/favren.png")
       await pg.fill("#po-n","Новое имя %d"%q); await pg.locator("#po-n").blur(); await pg.wait_for_timeout(300)
