@@ -3118,7 +3118,7 @@
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
-    if (sheetOpen) setSheet(f.n, body, poFoot(f), back, 1); else openSheet(f.n, body, poFoot(f), { back });
+    if (sheetOpen) setSheet("Порция", body, poFoot(f), back, 1); else openSheet("Порция", body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
     bindPoDel(f);
     let first = true;
     const upd = () => {
@@ -3141,7 +3141,7 @@
 
   function bindPoName(f) {
     const pn = $("#po-n"); if (!pn) return;
-    pn.oninput = () => { const t = pn.value.replace(/\s+/g, " ").trim(); if (t) { f.n = t; $("#sh-title").textContent = t; } };
+    pn.oninput = () => { const t = pn.value.replace(/\s+/g, " ").trim(); if (t) f.n = t; };
     pn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); pn.blur(); } };
     pn.onblur = () => { if (!pn.value.trim()) pn.value = f.n; if (S.my.includes(f)) save(); };
   }
@@ -3161,7 +3161,7 @@
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
-    if (sheetOpen) setSheet(f.n, body, poFoot(f), back, 1); else openSheet(f.n, body, poFoot(f), { back });
+    if (sheetOpen) setSheet("Порция", body, poFoot(f), back, 1); else openSheet("Порция", body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
     bindPoDel(f);
     const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
@@ -3483,6 +3483,8 @@
       // сначала спрашиваем Telegram, можно ли добавить: если иконка уже есть или Telegram не умеет, говорим об этом, а не молчим
       let done = false;
       const manual = () => { if (done) return; done = true; homeHow(); };
+      // Telegram на iPhone эту функцию не поддерживает и не отвечает на проверку: там сразу показываем, как добавить через меню
+      if (/ios|macos/.test(String(tg.platform || ""))) { homeHow(); return; }
       if (!addHome.ev) { addHome.ev = 1; try { tg.onEvent("homeScreenAdded", () => toast("Nomi добавлен на рабочий стол")); } catch (e) {} }
       try {
         if (tg.checkHomeScreenStatus) {
@@ -3493,7 +3495,7 @@
             else if (st === "unsupported") { done = false; manual(); }
             else tg.addToHomeScreen();
           });
-          setTimeout(manual, 1500); // Telegram не ответил
+          setTimeout(manual, 900); // Telegram не ответил
         } else { done = true; tg.addToHomeScreen(); }
         return;
       } catch (e) { manual(); return; }
@@ -3503,7 +3505,7 @@
   function homeHow() {
     const ios = /iPhone|iPad/.test(navigator.userAgent);
     openSheet("На рабочий стол", `<div class="hs-big"><img src="logo.png?v=3" alt=""><b>Nomi</b></div>
-      <div class="card"><div class="card-t">Как добавить</div><div class="card-s" style="margin-top:8px;line-height:1.6">${inTg ? "Обнови Telegram до последней версии: тогда кнопка добавит иконку сама.<br><br>Или открой меню бота (три точки сверху) и выбери «Добавить на экран Домой»." : ios ? "1. Нажми «Поделиться» внизу Safari.<br>2. Выбери «На экран Домой».<br>3. Нажми «Добавить»." : "1. Открой меню браузера (три точки).<br>2. Выбери «Добавить на главный экран».<br>3. Подтверди."}</div></div>`, `<button class="btn" id="hs-ok">Понятно</button>`);
+      <div class="card"><div class="card-t">Как добавить</div><div class="card-s" style="margin-top:8px;line-height:1.6">${inTg && /ios|macos/.test(String(tg.platform || "")) ? "Открой меню (три точки справа сверху) и выбери «Добавить на экран Домой»." : inTg ? "Обнови Telegram до последней версии: тогда кнопка добавит иконку сама.<br><br>Или открой меню бота (три точки сверху) и выбери «Добавить на экран Домой»." : ios ? "1. Нажми «Поделиться» внизу Safari.<br>2. Выбери «На экран Домой».<br>3. Нажми «Добавить»." : "1. Открой меню браузера (три точки).<br>2. Выбери «Добавить на главный экран».<br>3. Подтверди."}</div></div>`, `<button class="btn" id="hs-ok">Понятно</button>`);
     $("#hs-ok").onclick = closeSheet;
   }
   // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
