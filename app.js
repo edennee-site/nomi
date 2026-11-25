@@ -2570,7 +2570,7 @@
       stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!camClose) { stream.getTracks().forEach((t) => t.stop()); return; }
       const v = $("video", el); v.srcObject = stream;
-      const live = () => el.classList.add("live"); v.addEventListener("playing", live, { once: true }); setTimeout(live, 1500);
+      revealVideo(v, () => el.classList.add("live"));
       await v.play().catch(() => {});
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
@@ -2962,6 +2962,15 @@
     return null;
   }
   // --- камера во вкладке «Штрихкод» ---
+  // iPhone в первые доли секунды отдаёт кадры другого размера (чёрные полосы сверху и снизу), потом перестраивается.
+  // Показываем видео, когда его размер не менялся 0,3 с (не дольше 1,5 с от старта), иначе картинка «прыгает».
+  function revealVideo(v, on) {
+    let t = 0, done = false;
+    const go = () => { if (done) return; done = true; on(); };
+    const kick = () => { clearTimeout(t); t = setTimeout(go, 300); };
+    ["playing", "loadeddata", "resize"].forEach((e) => v.addEventListener(e, kick));
+    setTimeout(go, 1500);
+  }
   let bcCam = null;
   function bcStop() { if (!bcCam) return; bcCam.stop = true; if (bcCam.stream) bcCam.stream.getTracks().forEach((t) => t.stop()); bcCam = null; }
   async function bcStart() {
@@ -2975,10 +2984,8 @@
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
     // показываем видео, как только пошли кадры (раньше слушатель вешался после play(), событие уже прошло, и ждали лишние 1,2 с)
-    const live = () => box.classList.add("live");
-    v.addEventListener("playing", live, { once: true }); v.addEventListener("loadeddata", live, { once: true });
+    revealVideo(v, () => box.classList.add("live"));
     v.srcObject = me.stream; await v.play().catch(() => {});
-    if (v.readyState >= 2 && !v.paused) live(); setTimeout(live, 1200);
     // Android умеет читать штрихкоды сам (BarcodeDetector), iPhone нет: там работает наш разбор кадра
     let det = null; try { if ("BarcodeDetector" in window) det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch (e) {}
     const c = document.createElement("canvas"), cx = c.getContext("2d", { willReadFrequently: true });
