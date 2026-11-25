@@ -3440,7 +3440,6 @@
       <div class="grad g-cal">
         <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>Норма</span><span class="chip" id="pr-chip"></span></div>
         <div class="big"><span class="num" id="pr-k">0</span><span class="of" id="pr-kof">ккал</span></div>
-        <div class="p-avg" id="pr-avg" hidden></div>
         <div class="stats3"><div><span>Белки</span><b class="num"><span id="pr-p">0</span> г</b></div><div><span>Жиры</span><b class="num"><span id="pr-f">0</span> г</b></div><div><span>Углеводы</span><b class="num"><span id="pr-c">0</span> г</b></div></div>
         <div class="p-tdee" id="pr-tdee"></div>
       </div>
@@ -3508,8 +3507,6 @@
     if (!$("#pr-k")) return;
     $("#pr-chip").textContent = p.manual.on ? "Задана вручную" : GOALS[p.goal].n;
     countUp($("#pr-k"), nm.k, { key: "prk" }); countUp($("#pr-p"), nm.p, { key: "prp" }); countUp($("#pr-f"), nm.f, { key: "prf" }); countUp($("#pr-c"), nm.c, { key: "prc" });
-    const pa = $("#pr-avg");
-    if (trainSet()) { const avg = calcNorm().train, sess = (avg * 7) / p.train.n, r10 = (x) => Math.round(x / 10) * 10; pa.innerHTML = `<span><i></i><em>Тренировка</em><b class="num">${fmt(nm.k + r10(sess - avg))}</b></span><span><i class="o"></i><em>Отдых</em><b class="num">${fmt(nm.k + r10(-avg))}</b></span>`; pa.hidden = false; } else { pa.textContent = ""; pa.hidden = true; }
     $("#pr-kof").textContent = trainSet() ? "ккал в среднем" : "ккал";
     $("#pr-tdee").innerHTML = p.manual.on ? "Расчётная норма " + fmt(auto.k) + " ккал" : "Расход около " + fmt(Math.round(auto.tdee / 10) * 10) + "\u00a0ккал" + (p.adapt && p.adapt.r ? ", уточнён по твоим данным" : "") + (adj ? (adj > 0 ? ". Профицит " : ". Дефицит ") + fmt(Math.abs(auto.k - auto.tdee)) + "\u00a0ккал" : "") + (p.adapt && p.adapt.r && !p.manual.on ? ` <button class="lnk" id="pr-unadapt">Сбросить уточнение</button>` : "");
     const ua = $("#pr-unadapt"); if (ua) ua.onclick = (e) => { e.stopPropagation(); haptic("light"); delete p.adapt; save(); renderProfile(); toast(`Норма по формуле: ${fmt(norm().k)} ккал`); };
