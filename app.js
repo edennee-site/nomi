@@ -612,17 +612,17 @@
     const all = []; if (keys.length) for (let d = fromKey(keys[0]); dkey(d) <= todayKey(); d = addDays(d, 1)) all.push(dkey(d));
     const has = (k) => !!T[k];
     const proRun = runs(all, (k) => has(k) && T[k].p >= nm.p * 0.95);
-    const carbRun = runs(all, (k) => has(k) && T[k].c >= nm.c * 0.9);
+    const carbRun = runs(all, (k) => has(k) && T[k].c >= normFor(k).c * 0.9);
     const fatRun = runs(all, (k) => has(k) && T[k].f <= nm.f * 1.1);
-    const noOver = runs(all, (k) => has(k) && T[k].k <= nm.k * 1.1);
-    const surplus = runs(all, (k) => has(k) && T[k].k >= nm.k * 0.95);
+    const noOver = runs(all, (k) => has(k) && T[k].k <= dayNorm(k) * 1.1);
+    const surplus = runs(all, (k) => has(k) && T[k].k >= dayNorm(k) * 0.95);
     const wk = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
     const w0 = S.plan ? S.plan.start : wk.length ? wk[0][1] : S.profile.weight, wc = curWeight();
     const pi = S.plan ? planInfo() : null;
-    const wks = {}; keys.forEach((k) => { const w = dkey(monday(fromKey(k))); if (Math.abs(T[k].k - nm.k) <= nm.k * 0.1) wks[w] = (wks[w] || 0) + 1; });
+    const wks = {}; keys.forEach((k) => { const w = dkey(monday(fromKey(k))); if (Math.abs(T[k].k - dayNorm(k)) <= dayNorm(k) * 0.1) wks[w] = (wks[w] || 0) + 1; });
     const goodWeeks = Object.values(wks).filter((v) => v >= 5).length;
-    const precise = keys.filter((k) => Math.abs(T[k].k - nm.k) <= nm.k * 0.05).length;
-    const balanced = keys.filter((k) => T[k].p >= nm.p * 0.9 && Math.abs(T[k].c - nm.c) <= nm.c * 0.15 && Math.abs(T[k].f - nm.f) <= nm.f * 0.15).length;
+    const precise = keys.filter((k) => Math.abs(T[k].k - dayNorm(k)) <= dayNorm(k) * 0.05).length;
+    const balanced = keys.filter((k) => T[k].p >= nm.p * 0.9 && Math.abs(T[k].c - normFor(k).c) <= normFor(k).c * 0.15 && Math.abs(T[k].f - nm.f) <= nm.f * 0.15).length;
     const proKg = keys.filter((k) => T[k].p >= S.profile.weight * 1.8).length;
     const wkSet = new Set(wk.map(([k]) => dkey(monday(fromKey(k)))));
     let weighWeeks = 0; { let m = monday(new Date()); if (!wkSet.has(dkey(m))) m = addDays(m, -7); while (wkSet.has(dkey(m))) { weighWeeks++; m = addDays(m, -7); } }
@@ -648,6 +648,8 @@
     const prev = st ? tierAt(base, st - 1) : 0, next = tierAt(base, st);
     return { id, ic, col, t, val, st, prev, next, pct: clamp((val - prev) / (next - prev), 0, 1), d: desc(next), unit, done: st > 0 };
   }
+  // разовое достижение-сюрприз: один этап, в списке не видно, пока не получено (подсказка не должна звать пропускать дни)
+  const once = (t) => Object.assign(t, { max: true, hide: !t.done }, t.done ? { st: 1, next: 1, pct: 1 } : {});
   function achList() {
     const g = gameStats(), best = streakInfo().best, mode = S.plan ? S.plan.type : S.profile.goal;
     const n = (v) => (Number.isInteger(v) ? v : dec(v));
@@ -667,7 +669,7 @@
       track("early", "breakfast", "fat", "Ранний старт", g.early, [3, 7, 21, 50, 100], (x) => `${D(x)} с завтраком до 10:00`, "дн."),
       track("weekend", "sparkles", "cal", "Выходные под контролем", g.weekends, [1, 2, 4, 8, 16], (x) => x === 1 ? "Суббота и воскресенье в норме калорий" : `Выходные в норме ${x} ${plural(x, "раз", "раза", "раз")}: суббота и воскресенье`, "раз"),
       track("variety", "sprout", "carb", "Разнообразие", g.variety, [10, 20, 35, 50, 75], (x) => `${x} разных блюд за 30 дней`, "блюд"),
-      track("comeback", "refresh", "pro", "Возвращение", g.comeback, [1, 3, 5, 10, 20], (x) => x === 1 ? "После пропуска вернись и отметь 3 дня подряд" : `${x} ${plural(x, "возвращение", "возвращения", "возвращений")} после пропуска`, "раз"),
+      once(track("comeback", "refresh", "pro", "Возвращение", Math.min(g.comeback, 1), [1], () => gx("Вернулся после пропуска и отметил 3\u00a0дня подряд", "Вернулась после пропуска и отметила 3\u00a0дня подряд"), "раз")),
     ];
     const pctT = (x, verb) => `${verb} ${n(x)}% веса, это ${dec((g.w0 * x) / 100)} кг`;
     const G = mode === "lose" ? [
@@ -709,7 +711,7 @@
     const up = ups[0];
     S.game.fresh = Array.from(new Set((S.game.fresh || []).concat(ups.map((t) => t.id))));
     S.game.unread = (S.game.unread || 0) + ups.length - 1; save();
-    return { id: up.id, n: ups.length, ic: up.ic, col: up.col, st: up.st, t: `${up.t} · этап ${up.st}`, d: `Следующий этап: ${up.d.charAt(0).toLowerCase() + up.d.slice(1)}` };
+    return { id: up.id, n: ups.length, ic: up.ic, col: up.col, st: up.st, t: up.max ? up.t : `${up.t} · этап ${up.st}`, d: up.max ? up.d : `Следующий этап: ${up.d.charAt(0).toLowerCase() + up.d.slice(1)}` };
   }
   const status = (k) => { const n = dayEntries(k).length; if (!n) return ""; const v = totals(k).k, nm = dayNorm(k); if (v > nm * 1.1) return "ov"; if (v >= nm * 0.9) return "in"; return "un"; };
 
@@ -2219,10 +2221,10 @@
     const fr = (S.game && S.game.fresh) || [];
     const card = (t, i) => `<div class="tr ${t.st ? "got" : ""} ${fr.includes(t.id) ? "fresh" : ""} c-${t.col}" style="animation-delay:${0.08 + i * 0.03}s">
         ${achArt(t.id, t.ic, t.col, t.st, "tr-aa")}
-        <div class="tr-b"><div class="tr-h"><b>${t.t}</b>${fr.includes(t.id) ? `<span class="tr-new">Новое</span>` : ""}<span class="tr-st">${t.st ? "Этап " + t.st : "Не начато"}</span></div>
+        <div class="tr-b"><div class="tr-h"><b>${t.t}</b>${fr.includes(t.id) ? `<span class="tr-new">Новое</span>` : ""}<span class="tr-st">${t.max ? "Получено" : t.st ? "Этап " + t.st : "Не начато"}</span></div>
           <div class="tr-d">${esc(t.d)}</div>
           <div class="tr-bar"><i style="--w:${(t.pct * 100).toFixed(1)}%"></i></div>
-          <div class="tr-n"><span>${t.unit === "%" ? dec(t.val) + "%" : fmt(t.val)} из ${t.unit === "%" ? dec(t.next) + "%" : fmt(t.next)}</span><span>этап ${t.st + 1}</span></div></div></div>`;
+          ${t.max ? "" : `<div class="tr-n"><span>${t.unit === "%" ? dec(t.val) + "%" : fmt(t.val)} из ${t.unit === "%" ? dec(t.next) + "%" : fmt(t.next)}</span><span>этап ${t.st + 1}</span></div>`}</div></div>`;
     const modeT = A.mode === "lose" ? "Для похудения" : A.mode === "gain" ? "Для набора массы" : "Для формы";
     const body = `
       <div class="d-hero g-pro st-hero">
@@ -2238,7 +2240,7 @@
         <div class="lv-b"><em>Твой уровень</em><b>${LV.lv} уровень</b><span>Ещё ${LV.need - LV.inLv} ${plural(LV.need - LV.inLv, "достижение", "достижения", "достижений")} до ${LV.lv + 1} уровня</span></div>
       </div>
       <div class="subh">Достижения</div>
-      <div class="trs">${A.common.map(card).join("")}</div>
+      <div class="trs">${A.common.filter((t) => !t.hide).map(card).join("")}</div>
       <div class="subh">${modeT}</div>
       <div class="trs">${A.goal.map((t, i) => card(t, i + A.common.length)).join("")}</div>
       <p class="note">Каждое достижение открывает следующую ступень, чуть сложнее. Каждые 3 достижения поднимают уровень. Неделя без пропусков даёт заморозку: она сохранит серию, если однажды забудешь отметиться.</p>`;
