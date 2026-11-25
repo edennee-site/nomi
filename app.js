@@ -2557,11 +2557,12 @@
     if (!md || !md.getUserMedia) { $("#f-cam").click(); return; }
     haptic("light");
     const el = document.createElement("div"); el.className = "cam";
-    el.innerHTML = `<video playsinline autoplay muted></video><div class="cam-top"><button class="cam-x" aria-label="Закрыть">${icon("x")}</button></div>
+    el.innerHTML = `<video playsinline autoplay muted></video><canvas class="cam-cv"></canvas><span class="cam-load"></span><div class="cam-top"><button class="cam-x" aria-label="Закрыть">${icon("x")}</button></div>
       <div class="cam-bot"><button class="cam-g" aria-label="Из галереи">${icon("img")}</button><button class="cam-s" aria-label="Снять"><i></i></button><span class="cam-sp"></span></div><div class="cam-msg"></div>`;
     document.body.appendChild(el);
     let stream = null;
-    const close = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); el.classList.remove("on"); setTimeout(() => el.remove(), 300); camClose = null; updateBack(); };
+    let drawing = false;
+    const close = () => { drawing = false; if (stream) stream.getTracks().forEach((t) => t.stop()); el.classList.remove("on"); setTimeout(() => el.remove(), 300); camClose = null; updateBack(); };
     camClose = close; updateBack();
     raf2(() => el.classList.add("on"));
     $(".cam-x", el).onclick = () => { haptic("light"); close(); };
@@ -2570,8 +2571,26 @@
       stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!camClose) { stream.getTracks().forEach((t) => t.stop()); return; }
       const v = $("video", el); v.srcObject = stream;
-      revealVideo(v, () => el.classList.add("live"));
       await v.play().catch(() => {});
+      // Видео iPhone на экран не выводим: сами рисуем каждый кадр на холст и всегда растягиваем на весь экран.
+      // Так первые кадры другого размера (полосы, «прыжок») не видны. Пока первого кадра нет, крутится индикатор.
+      const cv = $(".cam-cv", el), cx = cv.getContext("2d");
+      const fit = () => { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); };
+      fit(); window.addEventListener("resize", fit);
+      drawing = true;
+      const frame = () => {
+        if (!drawing) { window.removeEventListener("resize", fit); return; }
+        const vw = v.videoWidth, vh = v.videoHeight;
+        if (vw && vh && cv.width) {
+          const s2 = Math.max(cv.width / vw, cv.height / vh), sw = cv.width / s2, sh = cv.height / s2;
+          cx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+          if (!el.classList.contains("live")) el.classList.add("live");
+        }
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame); else requestAnimationFrame(frame);
+      };
+      frame();
+      // страховка: если холст за 2,5 с не получил ни одного кадра, показываем видео как раньше
+      setTimeout(() => { if (drawing && !el.classList.contains("live")) { drawing = false; el.classList.add("raw", "live"); } }, 2500);
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
       close(); setTimeout(() => $("#f-cam").click(), 50); return;

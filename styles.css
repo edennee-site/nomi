@@ -1391,8 +1391,13 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 /* своя камера */
 .cam { position: fixed; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .25s var(--ease); display: flex; align-items: center; justify-content: center; }
 .cam.on { opacity: 1; }
-.cam video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease); }
-.cam.live video { opacity: 1; }
+/* основная камера: видео iPhone не показываем (оно источник), кадры рисуются на холст .cam-cv на весь экран */
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; }
+.cam-cv { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s var(--ease); }
+.cam.live .cam-cv { opacity: 1; }
+.cam-load { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.85); animation: rot .8s linear infinite; transition: opacity .2s; }
+.cam.live .cam-load { opacity: 0; animation: none; }
+.cam.raw video { opacity: 1; } .cam.raw .cam-cv { display: none; }
 .cam-top { position: absolute; top: calc(12px + var(--safe-t) + var(--tg-top)); left: 16px; right: 16px; display: flex; justify-content: flex-end; }
 .cam-x, .cam-g { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; display: grid; place-items: center; }
 .cam-x svg, .cam-g svg { width: 20px; height: 20px; }
