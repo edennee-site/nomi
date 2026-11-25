@@ -2960,7 +2960,7 @@
     if (st.st === "scan") {
       b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
         <div class="bc-man collapse" id="bc-man"><div><label class="field"><span>Цифры под штрихкодом</span><input id="bc-in" inputmode="numeric" maxlength="14" placeholder="4600000000000" autocomplete="off"></label></div></div>
-        <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как это работает</b>Штрихкод считывается автоматически. Калории и БЖУ берутся из открытой базы упакованных продуктов Open Food Facts, поэтому лимит фото не расходуется.</div></div>`;
+        <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как сканировать</b>Наведи камеру на штрихкод на упаковке, он считается сам. Калории и БЖУ подставятся автоматически, фото из лимита не тратятся.</div></div>`;
       sheetFoot(`<button class="btn ghost" id="bc-mb">Ввести код вручную</button>`);
       const inp = $("#bc-in");
       const go = () => { const v = inp.value.replace(/\D/g, ""); if (!/^\d{8}$|^\d{12,14}$/.test(v)) { toast("Проверь цифры: обычно их 13 или 8"); return; } bcStop(); bcLookup(v.length === 12 ? "0" + v : v.length === 14 && v[0] === "0" ? v.slice(1) : v); };
@@ -3565,9 +3565,12 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     try {
       if (S.onboarded) {
         if (!svCan()) return false;
+        // дневник уже на сервере и с тех пор не менялся: переходим сразу, без лишнего запроса
+        if (SM.rev > 0 && !SM.dirty) { /* ничего отправлять не нужно */ } else {
         SM.dirty = true; smSave();
         await Promise.race([svPush(true), new Promise((ok) => setTimeout(ok, 6000))]); // одна попытка; при конфликте svPush сам объединяет и досылает
         if (SM.dirty || !(SM.rev > 0)) return false; // сервер не подтвердил: остаёмся на старом адресе, попробуем при следующем открытии
+        }
       }
       const q = new URLSearchParams(location.search);
       q.set("mvt", S.settings.theme || "auto");

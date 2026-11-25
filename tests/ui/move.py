@@ -36,11 +36,12 @@ async def scen(b, name, seed, srv_mode="ok", srv_init=None, move=True, srv_after
     await r.continue_()
   await pg.route("**/*",h)
   await pg.goto(OLD+"/?lang=ru#tgWebAppData=abc&tgWebAppVersion=8.0"); await pg.wait_for_timeout(2500)
+  if srv_after: store.update(srv_after)
   if seed: await pg.evaluate(seed)
   if move: await pg.evaluate("sessionStorage.setItem('mv','1')")
-  if srv_after: await pg.wait_for_timeout(3500); store.update(srv_after)
+  await pg.wait_for_timeout(3000); n_before=len(calls)
   await pg.evaluate("location.reload()"); await pg.wait_for_timeout(7000)
-  res={"url":pg.url,"calls":calls,"errs":errs,"store_rev":store["rev"]}
+  res={"url":pg.url,"calls":calls,"after":calls[n_before:],"errs":errs,"store_rev":store["rev"]}
   try:
     res["cur"]=await pg.evaluate("document.querySelector('section.active, .screen.active, [id^=s-].active')?.id||''")
     res["n"]=await pg.evaluate("Object.values(__porsiya.state.days).reduce((a,d)=>a+d.length,0)")
@@ -68,8 +69,12 @@ async def main():
     import datetime
     k=datetime.date.today().isoformat()
     srvF={"rev":9,"gz":None,"data":{"onboarded":True,"profile":{"name":"Эдем","sex":"m","age":26,"height":180,"weight":75,"goal":"lose"},"days":{k:[{"id":"b1","n":"Яйцо","g":60,"k":90,"p":7,"f":6,"c":0,"meal":"breakfast","t":1}]},"weights":{},"settings":{"theme":"dark"},"my":[],"combos":[],"recent":[]}}
-    r=await scen(b,"F",SEED.replace("localStorage.removeItem('porsiya.v1.srv');","localStorage.setItem('porsiya.v1.srv',JSON.stringify({rev:2,dirty:false}));"),srv_after=srvF)
+    r=await scen(b,"F",SEED.replace("localStorage.removeItem('porsiya.v1.srv');","localStorage.setItem('porsiya.v1.srv',JSON.stringify({rev:2,dirty:true}));"),srv_after=srvF)
     ok("F: на сервере новее (другой телефон): объединили, потом переехали, 3 записи", r["url"].startswith(NEW) and r.get("n")==3, r)
+    # G: дневник уже на сервере и без изменений: со старого адреса переход сразу, без отправки
+    SEED_G=SEED.replace("localStorage.removeItem('porsiya.v1.srv');","")
+    r=await scen(b,"G",SEED_G)
+    ok("G: уже синхронизирован → переход без отправки", r["url"].startswith(NEW) and not any(c[0]=="put" and c[1]==OLD for c in r["after"]), r["after"])
     r=await scen(b,"D",SEED,move=False)
     ok("D: переезд не включён → остаёмся", r["url"].startswith(OLD) and r.get("n")==2, r["url"])
     # E: сразу на новый адрес (ссылка из BotFather), дневник на сервере с языком kk и светлой темой

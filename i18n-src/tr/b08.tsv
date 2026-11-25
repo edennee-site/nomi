@@ -4,7 +4,7 @@
 Наведи камеру на штрихкод	Point the camera at the barcode	Камераны штрихкодқа бағыттаңыз	Kamerani shtrix-kodga qarating
 Цифры под штрихкодом	Digits under the barcode	Штрихкод астындағы сандар	Shtrix-kod ostidagi raqamlar
 Как это работает	How it works	Бұл қалай жұмыс істейді	Bu qanday ishlaydi
-Штрихкод считывается автоматически. Калории и БЖУ берутся из открытой базы упакованных продуктов Open Food Facts, поэтому лимит фото не расходуется.	The barcode is read automatically. Calories and macros come from Open Food Facts, an open database of packaged foods, so your photo limit is not used.	Штрихкод автоматты түрде оқылады. Калория мен АМК қапталған өнімдердің ашық базасы Open Food Facts-тан алынады, сондықтан фото лимиті жұмсалмайды.	Shtrix-kod avtomatik o‘qiladi. Kaloriya va OYU qadoqlangan mahsulotlarning ochiq bazasi Open Food Facts’dan olinadi, shuning uchun surat limiti sarflanmaydi.
+Наведи камеру на штрихкод на упаковке, он считается сам. Калории и БЖУ подставятся автоматически, фото из лимита не тратятся.	Point the camera at the barcode on the package and it will be read automatically. Calories and macros are filled in for you, no photos from your limit are used.	Камераны қаптамадағы штрихкодқа бағыттаңыз, ол өзі оқылады. Калория мен АМК автоматты түрде қойылады, лимиттегі фото жұмсалмайды.	Kamerani qadoqdagi shtrix-kodga qarating, u o‘zi o‘qiladi. Kaloriya va OYU avtomatik qo‘yiladi, limitdagi suratlar sarflanmaydi.
 Ввести код вручную	Enter code manually	Кодты қолмен енгізу	Kodni qo‘lda kiritish
 Найти	Find	Табу	Topish
 Проверь цифры: обычно их 13 или 8	Check the digits: there are usually {n} or {n}	Сандарды тексеріңіз: әдетте олар {n} немесе {n}	Raqamlarni tekshiring: odatda ular {n} yoki {n} ta
@@ -34,3 +34,5 @@
 Сними таблицу «Пищевая ценность» ближе и ровнее, чтобы цифры были чёткими.	Take the Nutrition Facts table closer and straighter so the numbers are sharp.	Сандар анық болуы үшін «Тағамдық құндылық» кестесін жақынырақ әрі түзу түсіріңіз.	Raqamlar aniq bo‘lishi uchun «Ozuqaviy qiymat» jadvalini yaqinroq va to‘g‘ri suratga oling.
 Снять ещё раз	Retake	Қайта түсіру	Qayta suratga olish
 Продукт	Product	Өнім	Mahsulot
+
+Как сканировать	How to scan	Қалай сканерлеу керек	Qanday skanerlash kerak
