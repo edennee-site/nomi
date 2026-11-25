@@ -131,7 +131,7 @@
     }
     if (!o.weights || typeof o.weights !== "object") o.weights = {};
     for (const k of Object.keys(o.weights)) { const w = +o.weights[k]; if (o.weights[k] === null || !isFinite(w) || w < 20 || w > 400) delete o.weights[k]; else o.weights[k] = w; }
-    { const po = o.planOff; if (po && (typeof po !== "object" || !["lose", "gain"].includes(po.type) || !isFinite(+po.start) || !isFinite(+po.target) || !/^\d{4}-\d\d-\d\d$/.test(po.startDate || ""))) delete o.planOff; if (o.plan) delete o.planOff; }
+    delete o.planOff; // отложенная цель (2.1.170) больше не используется
     const pl = o.plan;
     if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !isFinite(+pl.start) || !isFinite(+pl.target) || !/^\d{4}-\d\d-\d\d$/.test(pl.startDate || ""))) delete o.plan;
     else if (pl) { pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2)); if (pl.brk && (typeof pl.brk !== "object" || !pl.brk.from || !pl.brk.to)) delete pl.brk; }
@@ -1962,7 +1962,6 @@
     $("#pe-save").onclick = () => {
       S.plan = { type: st.type, start: cw, startDate: ex && ex.start === cw ? ex.startDate : todayKey(), target: st.target, pace: st.pace };
       if (ex && ex.type === st.type) { S.plan.start = ex.start; S.plan.startDate = ex.startDate; }
-      delete S.planOff;
       S.profile.goal = st.type; S.profile.manual.on = false; save(); haptic("ok"); toast("Цель поставлена");
       const a = checkAch(); if (a) celebrate(a);
       if (S.plan) planDetail(back);
@@ -3579,14 +3578,18 @@
       </div>
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
     updNormCard();
-    // смена режима не стирает цель по весу: она откладывается (S.planOff) и возвращается при возврате к прежнему режиму или по «Отменить» (решение владельца 26.11, раньше цель сбрасывалась от случайного нажатия)
+    // смена режима при цели по весу другого типа: сначала предупреждение, цель сбрасывается только после подтверждения (решение владельца 26.11)
     bindSeg(s, "goal", (v) => {
-      const prev = { goal: p.goal, manual: p.manual.on };
-      if (S.plan && S.plan.type !== v) {
-        S.planOff = S.plan; S.plan = null;
-        toast("Цель по весу отключена", () => { if (S.planOff && !S.plan) { S.plan = S.planOff; delete S.planOff; } p.goal = prev.goal; p.manual.on = prev.manual; save(); show("profile", { force: true }); });
-      } else if (!S.plan && S.planOff && S.planOff.type === v) { S.plan = S.planOff; delete S.planOff; toast("Цель по весу восстановлена"); }
-      p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard();
+      const seg = $('[data-seg="goal"]', s), prev = p.goal;
+      const apply = () => { p.goal = v; if (p.manual.on) { p.manual.on = false; $("#pm-t .toggle").classList.remove("on"); $("#pm-f").classList.remove("open"); } save(); updNormCard(); };
+      if (!(S.plan && S.plan.type !== v)) { apply(); return; }
+      let done = false;
+      const pl = S.plan, what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`;
+      openSheet("Сменить цель?", `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`,
+        `<div class="btn-row" style="margin:0"><button class="btn ghost" id="gs-no">Отмена</button><button class="btn danger" id="gs-yes">Сменить</button></div>`,
+        { onClose: () => { if (done) return; $$("button", seg).forEach((x) => x.classList.toggle("on", x.dataset.v === prev)); placeKnob(seg); } });
+      $("#gs-no").onclick = closeSheet;
+      $("#gs-yes").onclick = () => { done = true; S.plan = null; delete S.planOff; apply(); haptic("medium"); closeSheet(); toast("Цель по весу сброшена"); };
     });
     bindSeg(s, "theme", (v) => { S.settings.theme = v; save(); clearTimeout(themeT); themeT = setTimeout(() => applyTheme(true), 280); }); // сначала доезжает пилюля, потом мягко меняется тема
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
@@ -3870,8 +3873,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
-      // ВРЕМЕННО: цель владельца сбросилась от случайного переключения режима (26.11, 2.1.169), возвращаем один раз. Убрать через несколько дней (поиск rstGoal)
-      try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && uid === "7522707503" && !S.settings.rstGoal) { S.settings.rstGoal = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; delete S.planOff; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
+      // ВРЕМЕННО: цель владельца сбросилась от случайного переключения режима (26.11), возвращаем один раз, если цели нет. Убрать через несколько дней (поиск rstGoal)
+      try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
       if (!DEMO && S.onboarded && (/[?&]wrap=1/.test(location.search) || START === "wrap")) setTimeout(() => { const w = lastWrap(); if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями за прошлый месяц"); }, 1100);
