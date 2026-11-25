@@ -1,0 +1,30 @@
+// /pulse: анонимная картина по пользователям (без имён и id), кривые сводки не ломают подсчёт
+import w from "./wk.mjs";
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
+const mk = (sql) => { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); return {}; }, async all() { return { results: st.all(...a) }; } }; return o; };
+const DB = { prepare: mk, async batch(l) { for (const s of l) await s.run(); return []; } };
+globalThis.fetch = async () => new Response('{"ok":true}');
+const env = { BOT_TOKEN: "t", DB };
+try { sq.exec("ALTER TABLE users ADD COLUMN created INTEGER"); } catch (e) {}
+const now = Date.now(), D = 864e5, day = (o, tz = 300) => new Date(now + tz * 60000 - o * D).toISOString().slice(0, 10);
+const add = (uid, s, upd, cr, tz = 300, muted = 0) => sq.prepare("INSERT INTO users (uid, name, tz, summary, updated, created, muted) VALUES (?,?,?,?,?,?,?)").run(uid, "Секрет" + uid, tz, typeof s === "string" ? s : JSON.stringify(s), upd, cr, muted);
+add(1, { nk: 2500, goal: "gain", plan: { type: "gain", start: 70, target: 76 }, day: day(0), logged: true, last: day(0), streak: 3, best: 3, sex: "m", lang: "ru" }, now - 3600e3, now - 2 * D);
+add(2, { nk: 1800, goal: "lose", day: day(1), logged: true, last: day(1), streak: 2, best: 8, sex: "f", lang: "uz" }, now - 30 * 3600e3, now - 10 * D);
+add(3, { lang: "ru" }, now - 5 * 3600e3, now - 3600e3);
+add(4, "{битый", now - 20 * D, now - 30 * D, 300, 1);
+add(5, { nk: 2000, goal: "keep", day: day(0, -600), logged: false, last: day(3, -600), streak: 0, best: 1 }, now - 600e3, now - 3 * D, -600);
+sq.prepare("INSERT INTO usage (uid, day, n) VALUES (1, ?, 4), (1, ?, 2), (2, ?, 1), (1, ?, 9)").run(day(0), "t:" + day(0), day(2), day(30));
+const r = await w.fetch(new Request("https://x/pulse"), env); const j = await r.json(); const T = j.totals;
+const I = []; const ok = (n, c, i = "") => { if (!c) I.push(n + " " + JSON.stringify(i)); else console.log("ok", n); };
+ok("всего 5", T.users === 5, T);
+ok("настроили 3, только старт 2", T.set_up === 3 && T.started_only === 2, T);
+ok("цели", T.goal.gain === 1 && T.goal.lose === 1 && T.goal.keep === 1 && T.weight_goal === 1, T.goal);
+ok("сегодня записали 1, вчера или сегодня 2", T.logged_today === 1 && T.logged_yesterday_or_today === 2, T);
+ok("серия 2+ сейчас 2", T.streak_2plus === 2, T);
+ok("фото за 7 дней 5 (старое не считается), текст 2", T.photos_7d === 5 && T.text_7d === 2 && T.used_photo_7d === 2, T);
+ok("напоминания выключены 1", T.reminders_off === 1);
+ok("в списке 3 человека, без имён и id", j.people.length === 3 && !JSON.stringify(j).includes("Секрет") && !j.people.some((p) => "uid" in p), j.people);
+ok("свежие сверху", j.people[0].seen_h === 0, j.people.map((p) => p.seen_h));
+console.log("ISSUES", I.length ? I : "none");

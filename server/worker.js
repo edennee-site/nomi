@@ -536,6 +536,44 @@ async function stats(env) {
     `Постоянных: ${v(u.reg)}`,
   ].join("\n");
 }
+// ---------- /pulse: как пользуются (анонимно) ----------
+async function pulse(env) {
+  await ensureCreated(env);
+  const now = Date.now(), H = 36e5, D = 864e5;
+  const q = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results || []; } catch (e) { return []; } };
+  const rows = await q("SELECT uid, tz, summary, updated, created, muted FROM users");
+  const prem = new Set((await q("SELECT uid FROM premium WHERE until > ?", now)).map((r) => r.uid));
+  const d7 = new Date(now - 7 * D).toISOString().slice(0, 10);
+  const use = {}; for (const r of await q("SELECT uid, day, n FROM usage WHERE day >= ? OR day >= ?", d7, "t:" + d7)) {
+    const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
+  const sup = (await q("SELECT SUM(open = 1) AS open_, COUNT(*) AS all_ FROM sup_t"))[0] || null;
+  const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, reminders_off: 0,
+    seen: { today: 0, last_2_days: 0, last_7_days: 0 }, logged_today: 0, logged_yesterday_or_today: 0, streak_2plus: 0, best_streak_7plus: 0,
+    photos_7d: 0, text_7d: 0, used_photo_7d: 0, new: { today: 0, last_7_days: 0 }, support: { open: (sup && sup.open_) || 0, total: (sup && sup.all_) || 0 } };
+  const list = [];
+  for (const r of rows) {
+    let x = {}; try { x = JSON.parse(r.summary || "{}") || {}; } catch (e) {}
+    const local = new Date(now + (r.tz || 300) * 60000).toISOString().slice(0, 10), yest = new Date(now + (r.tz || 300) * 60000 - D).toISOString().slice(0, 10);
+    const setUp = x.nk != null, ago = r.updated ? now - r.updated : Infinity, u = use[r.uid] || { ph: 0, tx: 0 };
+    if (!setUp) T.started_only++; else T.set_up++;
+    if (setUp && T.goal[x.goal] != null) T.goal[x.goal]++;
+    if (x.plan) T.weight_goal++;
+    if (r.muted) T.reminders_off++;
+    if (r.updated && x.day === local) T.seen.today++;
+    if (ago < 2 * D) T.seen.last_2_days++;
+    if (ago < 7 * D) T.seen.last_7_days++;
+    const lt = !!(x.logged && x.day === local); if (lt) T.logged_today++;
+    if (lt || x.last === yest || x.last === local) T.logged_yesterday_or_today++;
+    if ((x.streak || 0) >= 2 && (x.last === local || x.last === yest)) T.streak_2plus++;
+    if ((x.best || 0) >= 7) T.best_streak_7plus++;
+    T.photos_7d += u.ph; T.text_7d += u.tx; if (u.ph) T.used_photo_7d++;
+    if (r.created && now - r.created < D) T.new.today++; if (r.created && now - r.created < 7 * D) T.new.last_7_days++;
+    if (setUp) list.push({ seen_h: isFinite(ago) ? Math.round(ago / H) : null, joined_d: r.created ? Math.floor((now - r.created) / D) : null, goal: x.goal || null, weight_goal: x.plan ? `${x.plan.type} ${x.plan.start}→${x.plan.target}` : null,
+      sex: x.sex || null, lang: x.lang || null, logged_today: lt, last_logged: x.last || null, streak: x.streak || 0, best: x.best || 0, photos_7d: u.ph, text_7d: u.tx, plus: prem.has(r.uid) || undefined });
+  }
+  list.sort((a, b) => (a.seen_h == null) - (b.seen_h == null) || a.seen_h - b.seen_h);
+  return { at: new Date(now).toISOString(), totals: T, people: list.slice(0, 150).map((p, i) => Object.assign({ n: i + 1 }, p)) };
+}
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
@@ -659,6 +697,11 @@ export default {
       return await Promise.all(list.map(async (m) => { const t0 = Date.now(); const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY || "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "ok?" }] }] }), signal: AbortSignal.timeout(20000) }).catch((e) => ({ status: 0, text: async () => String(e) })); const t = await r.text(); let e = ""; try { const j = JSON.parse(t); e = j.error ? j.error.status + " " + String(j.error.message).slice(0, 90) : "ok"; } catch (x) { e = t.slice(0, 90); } return { m, status: r.status, ms: Date.now() - t0, e }; }));
       });
       return new Response(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
+    // общая картина по пользователям для владельца (Claude читает по запросу): только числа, без имён и id
+    if (url.pathname === "/pulse") {
+      const out = await cached(env, "pulse", 2 * 60000, () => pulse(env));
+      return new Response(JSON.stringify(out, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     }
     if (url.pathname === "/health") {
       const h = await cached(env, "health", 5 * 60000, async () => {
