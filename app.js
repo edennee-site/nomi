@@ -869,6 +869,7 @@
   }
   function closeSheet() {
     if (!sheetOpen) return;
+    bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
@@ -2294,13 +2295,15 @@
   const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? mealByTime() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
   function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); }
-  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами" };
+  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод" };
   function renderAdd(dir = 0) {
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
-    const back = home ? null : () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
-    if (dir) setSheet(ADD_T[add.tab], body, "", back, dir);
-    else { $("#sh-title").textContent = ADD_T[add.tab]; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
+    if (home) bcStop();
+    const back = home ? null : () => { bcStop(); if (add.label) { const code = add.label; add.label = null; add.photo = null; add.items = []; add.done = false; anReq++; add.tab = "barcode"; add.bc = { code, st: "nf" }; renderAdd(-1); return; } add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
+    const ttl = add.label && add.tab === "photo" ? "Этикетка" : ADD_T[add.tab];
+    if (dir) setSheet(ttl, body, "", back, dir);
+    else { $("#sh-title").textContent = ttl; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     if (home) bindAddHome(); else renderAddBody(false);
   }
   function recentFoods() {
@@ -2315,6 +2318,7 @@
       <div id="hs-box">${shotHTML()}</div>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
+      <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
       ${combos.length || mine.length ? `<div class="subh">Мои блюда</div><div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : ""}`;
   }
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание
@@ -2351,11 +2355,14 @@
     if (premOut() && Date.now() - premT > 60000) loadMe(); // вдруг уже новый день и лимит обновился
     $("#h-man").onclick = () => go("manual");
     $("#h-txt").onclick = () => go("text");
+    $("#h-bar").onclick = () => go("barcode");
     $$(".stagger > *", $("#sh-body")).forEach((el, i) => (el.style.animationDelay = i * 0.03 + "s"));
     $$("#sh-body .fitem").forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(S.my[+el.dataset.mi]))));
     footBtn("");
   }
   function renderAddBody() {
+    if (add.tab !== "barcode") bcStop();
+    if (add.tab === "barcode") { renderBarcode(); pinSheet(true); return; }
     if (add.tab === "photo") renderPhoto(); else if (add.tab === "text") renderText(); else if (add.tab === "search") renderSearch(); else renderManual();
     pinSheet(true); // во вкладках окна «Добавить еду» поля появляются позже (результаты фото), поэтому закрепляем сразу
   }
@@ -2474,9 +2481,9 @@
     const has = add.items.length > 0;
     b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
       <div class="hint-box">
-        <label for="p-hint">${has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
-        <textarea id="p-hint" rows="2" placeholder="${has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
-        <span class="hb-note">${has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
+        <label for="p-hint">${add.label ? "Подсказка" : has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
+        <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
+        <span class="hb-note">${add.label ? "Название продукта, если на фото его не видно" : has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
       </div>
       ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Free Plan · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Сменить</span></button>` : ""}
       <div id="p-res"></div>`;
@@ -2489,7 +2496,7 @@
     $("#p-retake").onclick = () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; add.hint = ""; anReq++; haptic("light"); renderAdd(-1); };
     if (has || add.done) renderResults();
     else if (!canRecognize()) noService();
-    else sheetFoot(`<button class="btn" id="p-go">${icon("bolt")}Распознать</button>`), ($("#p-go").onclick = analyze);
+    else { sheetFoot(`<button class="btn" id="p-go">${icon("bolt")}Распознать</button>`); $("#p-go").onclick = analyze; if (add.label && add.auto !== add.photo) { add.auto = add.photo; analyze(); } }
   }
   function noService() {
     $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-cal">${icon("cam")}</span><div><b>Распознавание фото скоро заработает</b>Пока можно добавить блюдо вручную: название и калории.<div class="btn-row"><button class="btn sm" id="nk-s">Ввести вручную</button></div></div></div>`;
@@ -2569,14 +2576,15 @@
     pv.classList.add("scanning"); haptic("light");
     { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur();  }
     // фразы идут по порядку и не повторяются: на последней ждём ответа
-    const phrases = ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
+    const phrases = add.label ? ["Читаю этикетку", "Переношу цифры", "Почти готово"] : ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
     $("#pv-tx").textContent = phrases[0];
     const pt = setInterval(() => { if (pi >= phrases.length - 1) return; pi++; const tx = $("#pv-tx"); if (tx) tx.textContent = phrases[pi]; }, 3500);
     { const pn = $("#p-plan"); if (pn) pn.remove(); }
     $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Распознаю</button>`);
     try {
-      const items = await recognize(add.photo, add.hint);
+      const items = await recognize(add.photo, add.hint, add.label);
       if (!alive()) return;
+      if (add.label) { labelDone(items); return; }
       add.items = items; add.done = true; add.cleared = false; closeGuard(true); add.lastHint = add.hint; haptic(items.length ? "ok" : "err");
       renderPhoto();
     } catch (err) {
@@ -2597,7 +2605,7 @@
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану
   const busyErr = () => { const e = new Error("busy"); e.busy = 1; return e; };
-  async function recognize(dataUrl, hint) {
+  async function recognize(dataUrl, hint, label) {
     // демо-сценарий ошибки распознавания: ?demo=err или startapp=demo_err
     if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw busyErr(); }
     const b64 = dataUrl.split(",")[1];
@@ -2605,7 +2613,7 @@
     let r, j;
     try {
       if (API) {
-        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: I18N.LANG }), signal: ctrl.signal });
+        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: I18N.LANG, label: label ? 1 : undefined }), signal: ctrl.signal });
       } else {
         const body = {
           contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
@@ -2630,6 +2638,7 @@
   function mapItems(data) {
     return (data.items || []).filter((x) => x && x.name).map((x) => {
       const it = { n: String(x.name).slice(0, 60), cat: catOf(String(x.name), x.category), g: clamp(Math.round(+x.grams || 100), 1, 3000), k: Math.max(0, +x.kcal || 0), p: Math.max(0, +x.protein || 0), f: Math.max(0, +x.fat || 0), c: Math.max(0, +x.carbs || 0) };
+      if (+x.pack > 0) it.pack = +x.pack; if (+x.serving > 0) it.serving = +x.serving;
       it.per = { k: (it.k / it.g) * 100, p: (it.p / it.g) * 100, f: (it.f / it.g) * 100, c: (it.c / it.g) * 100 };
       return it;
     });
@@ -2820,17 +2829,233 @@
       renderAdd(-1);
     };
   }
+  // ---------- штрихкод: камера сама читает EAN-13 / EAN-8 / UPC-A, данные из открытой базы Open Food Facts ----------
+  // Нейросеть не нужна, лимит фото не тратится. Найденные продукты запоминаются на телефоне (второй раз без интернета).
+  // Если продукта нет в базе, можно снять этикетку: её цифры переписывает нейросеть (это 1 фото из лимита), результат тоже запоминается.
+  const BCK = KEY + ".bc";
+  const bcAll = () => { try { return JSON.parse(localStorage.getItem(BCK) || "{}") || {}; } catch (e) { return {}; } };
+  function bcSave(code, o) {
+    const all = bcAll(); all[code] = Object.assign(all[code] || {}, o, { t: Date.now() });
+    const keys = Object.keys(all); if (keys.length > 300) keys.sort((a, b) => (all[a].t || 0) - (all[b].t || 0)).slice(0, keys.length - 300).forEach((k) => delete all[k]);
+    try { localStorage.setItem(BCK, JSON.stringify(all)); } catch (e) {}
+  }
+  const bcRemember = (code, o) => { if (bcAll()[code]) bcSave(code, o); };
+  // --- чтение штрихкода из строки яркости ---
+  const BC_L = ["3211", "2221", "2122", "1411", "1132", "1231", "1114", "1312", "1213", "3112"].map((x) => x.split("").map(Number));
+  const BC_G = BC_L.map((w) => w.slice().reverse());
+  const BC_PAR = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+  function bcDigit(r, i, tabs) {
+    const sum = r[i] + r[i + 1] + r[i + 2] + r[i + 3]; let best = null, b1 = 9, b2 = 9;
+    for (const [tn, tab] of tabs) for (let d = 0; d < 10; d++) {
+      let e = 0; for (let k = 0; k < 4; k++) e += Math.abs((r[i + k] * 7) / sum - tab[d][k]);
+      if (e < b1) { b2 = b1; b1 = e; best = [d, tn]; } else if (e < b2) b2 = e;
+    }
+    return b1 < 1.6 && b2 - b1 > 0.25 ? best : null;
+  }
+  const bcCheck = (ds) => { const n = ds.length; let s = 0; for (let i = 0; i < n - 1; i++) s += ds[n - 2 - i] * (i % 2 ? 1 : 3); return (10 - (s % 10)) % 10 === ds[n - 1]; };
+  // r: ширины чередующихся полос начиная с тёмной; i: индекс тёмной полосы, с которой может начаться код
+  function bcAt(r, i) {
+    const guard = (j, n) => { const m = (r[j] + r[j + 1] + r[j + 2]) / 3; for (let k = 0; k < n; k++) if (Math.abs(r[j + k] - m) > m * 0.7 + 1) return 0; return m; };
+    // по краям штрихкода должно быть пустое поле: иначе это кусок другого, более длинного кода
+    const quiet = (m, e) => i > 0 && r[i - 1] >= m * 4 && e < r.length && r[e] >= m * 4;
+    if (i + 59 <= r.length) { // EAN-13 / UPC-A
+      const m = guard(i, 3), m2 = guard(i + 27, 5), m3 = guard(i + 56, 3);
+      if (m && m2 && m3 && Math.abs(m - m3) < Math.max(m, m3) * 0.8 && quiet((m + m3) / 2, i + 59)) {
+        const ds = [], par = []; let ok = true;
+        for (let d = 0; d < 6 && ok; d++) { const x = bcDigit(r, i + 3 + d * 4, [["L", BC_L], ["G", BC_G]]); if (!x) ok = false; else { ds.push(x[0]); par.push(x[1]); } }
+        for (let d = 0; d < 6 && ok; d++) { const x = bcDigit(r, i + 32 + d * 4, [["L", BC_L]]); if (!x) ok = false; else ds.push(x[0]); }
+        if (ok) { const first = BC_PAR.indexOf(par.join("")); if (first >= 0) { const all = [first].concat(ds); if (bcCheck(all)) return all.join(""); } }
+      }
+    }
+    if (i + 43 <= r.length) { // EAN-8
+      const m = guard(i, 3), m2 = guard(i + 19, 5), m3 = guard(i + 40, 3);
+      if (m && m2 && m3 && quiet((m + m3) / 2, i + 43)) {
+        const ds = []; let ok = true;
+        for (let d = 0; d < 4 && ok; d++) { const x = bcDigit(r, i + 3 + d * 4, [["L", BC_L]]); if (!x) ok = false; else ds.push(x[0]); }
+        for (let d = 0; d < 4 && ok; d++) { const x = bcDigit(r, i + 24 + d * 4, [["L", BC_L]]); if (!x) ok = false; else ds.push(x[0]); }
+        if (ok && bcCheck(ds)) return ds.join("");
+      }
+    }
+    return null;
+  }
+  // размытый кадр (телефон близко или не успел сфокусироваться): повышаем резкость и пробуем ещё раз
+  function bcRow(g) {
+    const c = bcRow1(g); if (c) return c;
+    const n = g.length, s = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const a = g[Math.max(0, i - 2)], b = g[Math.max(0, i - 1)], d = g[Math.min(n - 1, i + 1)], e = g[Math.min(n - 1, i + 2)]; s[i] = g[i] * 2.6 - (a + b + d + e) * 0.4; }
+    return bcRow1(s);
+  }
+  function bcRow1(g) {
+    // порог по скользящему среднему: штрихкод читается и при неровном свете
+    const n = g.length, w = Math.max(8, n >> 4), pre = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + g[i];
+    let mn = 1e9, mx = -1e9; for (let i = 0; i < n; i++) { if (g[i] < mn) mn = g[i]; if (g[i] > mx) mx = g[i]; }
+    if (mx - mn < 40) return null;
+    const runs = []; let cur = -1, len = 0;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - w), b = Math.min(n, i + w + 1), t = Math.min((pre[b] - pre[a]) / (b - a), (mn + mx) / 2 + (mx - mn) * 0.25);
+      const dark = g[i] < t - 2 ? 1 : 0;
+      if (dark === cur) len++; else { if (cur >= 0) runs.push([cur, len]); cur = dark; len = 1; }
+    }
+    runs.push([cur, len]);
+    const tryRuns = (rr) => { const r = rr.map((x) => x[1]); for (let j = 1; j + 43 <= r.length; j++) if (rr[j][0] === 1) { const c = bcAt(r, j); if (c) return c; } return null; };
+    return tryRuns(runs) || tryRuns(runs.slice().reverse());
+  }
+  // строки через середину кадра (и наклонённые), код засчитывается после двух одинаковых прочтений
+  function bcScan(img) {
+    const { width: W, height: H, data } = img, rows = 15, seen = {};
+    for (let k = 0; k < rows; k++) {
+      const y0 = Math.round(H * (0.2 + (0.6 * k) / (rows - 1)));
+      for (const tilt of [0, -0.08, 0.08]) {
+        const g = new Float32Array(W);
+        for (let x = 0; x < W; x++) { const y = Math.min(H - 1, Math.max(0, Math.round(y0 + (x - W / 2) * tilt))), o = (y * W + x) * 4; g[x] = data[o] * 0.3 + data[o + 1] * 0.59 + data[o + 2] * 0.11; }
+        const c = bcRow(g); if (c) { seen[c] = (seen[c] || 0) + 1; if (seen[c] >= 2) return c; }
+      }
+    }
+    return null;
+  }
+  // --- камера во вкладке «Штрихкод» ---
+  let bcCam = null;
+  function bcStop() { if (!bcCam) return; bcCam.stop = true; if (bcCam.stream) bcCam.stream.getTracks().forEach((t) => t.stop()); bcCam = null; }
+  async function bcStart() {
+    bcStop();
+    const box = $("#bc-cam"); if (!box) return;
+    const md = navigator.mediaDevices, me = (bcCam = { stop: false, stream: null, hits: {} });
+    const fail = () => { if (me.stop) return; box.classList.add("off"); box.innerHTML = `<div class="bc-off">${icon("cam")}<b>Камера недоступна</b><span>Введи цифры под штрихкодом вручную</span></div>`; if ($("#bc-mb")) $("#bc-mb").click(); };
+    if (!md || !md.getUserMedia) return fail();
+    try { me.stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+    catch (e) { return fail(); }
+    if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
+    const v = $("video", box); if (!v) { bcStop(); return; }
+    v.srcObject = me.stream; await v.play().catch(() => {});
+    v.addEventListener("playing", () => box.classList.add("live"), { once: true }); setTimeout(() => box.classList.add("live"), 1200);
+    // Android умеет читать штрихкоды сам (BarcodeDetector), iPhone нет: там работает наш разбор кадра
+    let det = null; try { if ("BarcodeDetector" in window) det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch (e) {}
+    const c = document.createElement("canvas"), cx = c.getContext("2d", { willReadFrequently: true });
+    const tick = async () => {
+      if (me.stop || bcCam !== me) return;
+      if (v.videoWidth) {
+        let code = null;
+        try {
+          if (det) { const r = await det.detect(v); const x = r.find((b) => /^\d{8}$|^\d{12,13}$/.test(b.rawValue)); if (x) code = x.rawValue.length === 12 ? "0" + x.rawValue : x.rawValue; }
+          else {
+            // середина кадра (там рамка), уменьшенная до 720 точек по ширине
+            const sw = v.videoWidth * 0.84, sh = v.videoHeight * 0.5, W = Math.min(720, Math.round(sw)), H = Math.round((W * sh) / sw);
+            c.width = W; c.height = H; cx.drawImage(v, v.videoWidth * 0.08, v.videoHeight * 0.25, sw, sh, 0, 0, W, H);
+            code = bcScan(cx.getImageData(0, 0, W, H));
+          }
+        } catch (e) {}
+        const sk = add.bc; if (code && sk && sk.skip === code && Date.now() < sk.until) code = null;
+        if (code && !me.stop) { me.stop = true; haptic("ok"); bcStop(); bcLookup(code); return; }
+      }
+      setTimeout(tick, det ? 180 : 120);
+    };
+    tick();
+  }
+  function renderBarcode() {
+    const b = $("#a-body"), st = add.bc || (add.bc = { st: "scan" });
+    if (st.st === "scan") {
+      b.innerHTML = `<div class="bc-cam" id="bc-cam"><video playsinline autoplay muted></video><div class="bc-frame"></div><div class="bc-line"></div><div class="bc-tip"><span>Наведи камеру на штрихкод</span></div></div>
+        <div class="bc-man collapse" id="bc-man"><div><label class="field"><span>Цифры под штрихкодом</span><input id="bc-in" inputmode="numeric" maxlength="14" placeholder="4600000000000" autocomplete="off"></label></div></div>
+        <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как это работает</b>Штрихкод считывается автоматически. Калории и БЖУ берутся из открытой базы упакованных продуктов Open Food Facts, поэтому лимит фото не расходуется.</div></div>`;
+      sheetFoot(`<button class="btn ghost" id="bc-mb">Ввести код вручную</button>`);
+      const inp = $("#bc-in");
+      const go = () => { const v = inp.value.replace(/\D/g, ""); if (!/^\d{8}$|^\d{12,14}$/.test(v)) { toast("Проверь цифры: обычно их 13 или 8"); return; } bcStop(); bcLookup(v.length === 12 ? "0" + v : v.length === 14 && v[0] === "0" ? v.slice(1) : v); };
+      $("#bc-mb").onclick = () => {
+        if (!$("#bc-man").classList.contains("open")) { $("#bc-man").classList.add("open"); $("#bc-cam").classList.add("mini"); sheetFoot(`<button class="btn" id="bc-go">Найти</button>`); $("#bc-go").onclick = go; setTimeout(() => inp.focus(), 250); }
+      };
+      inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ""); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+      bcStart();
+      return;
+    }
+    if (st.st === "load") {
+      b.innerHTML = `<div class="bc-nf"><span class="at-ic"><span class="spin"></span></span><b>Ищу продукт</b><span class="bc-code">${esc(bcFmt(st.code))}</span></div>`;
+      sheetFoot(""); return;
+    }
+    const nf = st.st === "nf" || st.st === "nonut", err = st.st === "err";
+    const title = err ? "Не удалось открыть базу" : st.st === "nonut" ? "В базе нет пищевой ценности" : "Продукта нет в базе";
+    const txt = err ? "Проверь интернет и попробуй ещё раз или сними этикетку." : "Сфотографируй таблицу «Пищевая ценность» на упаковке, и нейросеть перенесёт калории и БЖУ.";
+    b.innerHTML = `<div class="bc-nf"><span class="at-ic">${icon(err ? "refresh" : "search")}</span><b>${title}</b>${st.name ? `<span class="bc-name">${esc(st.name)}</span>` : ""}<p>${txt}</p><span class="bc-code">${esc(bcFmt(st.code))}</span></div>
+      ${err ? `<button class="mrow" id="bc-retry"><span class="at-ic">${icon("refresh")}</span><span class="mr-t"><b>Попробовать ещё раз</b></span></button>` : ""}
+      <button class="mrow" id="bc-again"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать другой</b></span>${icon("right", "chev")}</button>
+      <p class="bc-note">Фото этикетки расходует 1 фото из лимита</p>`;
+    sheetFoot(`<div class="btn-row" style="margin:0"><button class="btn ghost" id="bc-hand">Вручную</button><button class="btn" id="bc-lab">${icon("cam")}Снять этикетку</button></div>`);
+    $("#bc-hand").onclick = () => { add.tab = "manual"; if (st.name) add.man = Object.assign({ n: "", k: "", g: "", p: "", f: "", c: "", save: true }, add.man || {}, { n: st.name }); renderAdd(1); };
+    $("#bc-lab").onclick = () => { add.label = st.code; add.labelName = st.name || ""; openCamera(); };
+    $("#bc-again").onclick = () => { add.bc = { st: "scan" }; renderBarcode(); };
+    if ($("#bc-retry")) $("#bc-retry").onclick = () => bcLookup(st.code);
+    nf && haptic("err");
+  }
+  const bcFmt = (c) => (c.length === 13 ? c[0] + " " + c.slice(1, 7) + " " + c.slice(7) : c.length === 8 ? c.slice(0, 4) + " " + c.slice(4) : c);
+  const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), g: o.g || o.sv || (o.pk && o.pk <= 250 ? o.pk : 100), k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
+  function bcShow(code, o) {
+    const back = () => { add.tab = "barcode"; add.bc = { st: "scan", skip: code, until: Date.now() + 2500 }; renderAdd(-1); };
+    portion(bcFood(code, o), back);
+  }
+  const num0 = (x) => { const v = typeof x === "string" ? parseFloat(x.replace(",", ".")) : +x; return isFinite(v) && v >= 0 ? v : null; };
+  async function bcLookup(code) {
+    const cached = bcAll()[code];
+    if (cached && cached.k != null) { if (sheetOpen && add.tab === "barcode") bcShow(code, cached); return; }
+    add.bc = { st: "load", code }; if (add.tab !== "barcode") return; renderBarcode();
+    const my = ++anReq, alive = () => my === anReq && sheetOpen && add.tab === "barcode";
+    const L = I18N.LANG || "ru";
+    let st = "err", name = "";
+    try {
+      const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 9000);
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_${L},product_name_en,product_name_ru,generic_name,brands,nutriments,product_quantity,serving_quantity`, { signal: ctrl.signal });
+      clearTimeout(to);
+      if (r.ok || r.status === 404) {
+        const j = await r.json().catch(() => null);
+        const p = j && j.status === 1 && j.product;
+        if (!p) st = "nf";
+        else {
+          name = String(p["product_name_" + L] || p.product_name || p.product_name_en || p.product_name_ru || p.generic_name || "").trim().slice(0, 60);
+          const n = p.nutriments || {};
+          let k = num0(n["energy-kcal_100g"]); if (k == null && num0(n["energy-kj_100g"]) != null) k = num0(n["energy-kj_100g"]) / 4.184; if (k == null && num0(n.energy_100g) != null) k = num0(n.energy_100g) / 4.184;
+          const pr = num0(n.proteins_100g), f = num0(n.fat_100g), c = num0(n.carbohydrates_100g);
+          if (k == null || k > 950 || (pr == null && f == null && c == null)) st = "nonut";
+          else {
+            const pk = num0(p.product_quantity), sv = num0(p.serving_quantity);
+            const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off" };
+            bcSave(code, o);
+            if (alive()) bcShow(code, o);
+            return;
+          }
+        }
+      }
+    } catch (e) { st = "err"; }
+    if (!alive()) return;
+    add.bc = { st, code, name }; renderBarcode();
+  }
+  // этикетка распознана: цифры на 100 г запоминаем под этим штрихкодом и открываем порцию
+  function labelDone(items) {
+    const code = add.label, x = items && items[0];
+    if (!x || !(x.k > 0)) {
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>Не получилось прочитать этикетку</b>Сними таблицу «Пищевая ценность» ближе и ровнее, чтобы цифры были чёткими.<div class="btn-row al"><button class="btn sm" id="lb-re">${icon("cam")}Снять ещё раз</button><button class="btn sm ghost" id="lb-man">Вручную</button></div></div></div>`;
+      $("#lb-re").onclick = () => openCamera();
+      $("#lb-man").onclick = () => { add.label = null; add.photo = null; add.tab = "manual"; renderAdd(1); };
+      sheetFoot(""); return;
+    }
+    const k100 = x.g > 0 && Math.abs(x.g - 100) > 1 ? 100 / x.g : 1; // на случай, если модель вернула не на 100 г
+    const o = { n: (add.labelName || x.n || "Продукт").slice(0, 60), cat: x.cat, k: Math.round(x.k * k100), p: Math.round(x.p * k100 * 10) / 10, f: Math.round(x.f * k100 * 10) / 10, c: Math.round(x.c * k100 * 10) / 10,
+      pk: x.pack >= 5 && x.pack <= 5000 ? Math.round(x.pack) : 0, sv: x.serving >= 5 && x.serving <= 2000 ? Math.round(x.serving) : 0, src: "label" };
+    bcSave(code, o);
+    add.label = null; add.photo = null; add.items = []; add.done = false; add.tab = "barcode";
+    bcShow(code, o);
+  }
+
   function portion(f, backFn, g0) {
     if (!f) return; haptic("light");
     if (!f.g) return portionQ(f, backFn);
     const st = { g: g0 || f.g };
     const body = `<div class="portion">
-      <div class="pn">${ficHTML(f)}<div style="min-width:0"><b>${esc(f.n)}</b><span>${fmt(f.k)} ккал на 100 г</span></div></div>
+      <div class="pn">${ficHTML(f)}<div style="min-width:0"><b>${esc(f.n)}</b>${f.bc ? `<span class="bc-src">${icon("barcode")}${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
       <div class="kbig"><span class="num" id="po-k">0</span><span class="u">ккал</span></div>
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
       <input type="range" id="po-r" min="5" max="${Math.max(600, f.g * 3)}" step="5" value="${st.g}">
-      <div class="presets">${[["½ порции", 0.5], ["Порция", 1], ["×1,5", 1.5], ["×2", 2]].map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
+      <div class="presets${f.bc ? " bc-pre" : ""}">${(f.bc ? bcPresets(f) : [["½ порции", 0.5], ["Порция", 1], ["×1,5", 1.5], ["×2", 2]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
@@ -2849,10 +3074,16 @@
     $("#po-r").oninput = (e) => { st.g = +e.target.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     $$("[data-pm]").forEach((b) => (b.onclick = () => { st.g = Math.round(f.g * +b.dataset.pm); $('[data-step="g"] [data-v]').textContent = st.g; haptic("sel"); upd(); }));
     bindMealLine("po-meal", (v) => (add.meal = v));
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v }], add.meal); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g }); afterAdd(v.k); };
     upd();
   }
 
+  function bcPresets(f) {
+    const L = [["100 г", 100 / f.g]];
+    if (f.sv && f.sv !== 100) L.push(["Порция", f.sv / f.g]);
+    if (f.pk && f.pk !== 100 && f.pk !== f.sv) L.push(["Упаковка", f.pk / f.g]);
+    return L;
+  }
   function portionQ(f, backFn) {
     const st = { q: 1 }, per = { k: f.k, p: f.p, f: f.f, c: f.c };
     const body = `<div class="portion">
@@ -3191,7 +3422,7 @@
   // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
   const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
   // конфиденциальность прямо в приложении (privacy.html остаётся для BotFather)
-  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
+  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
     stAdd("v_sup");
@@ -3416,5 +3647,5 @@
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();

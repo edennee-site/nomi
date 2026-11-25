@@ -13,9 +13,11 @@ import { T, R, LANGS, langOf, date as dateL, cap } from "./texts.js";
 
 const CATS = ["dish", "soup", "dough", "meat", "fish", "egg", "milk", "bread", "grain", "fruit", "veg", "nut", "sweet", "drink", "fast", "shaker"];
 const PROMPT = (hint, lang = "ru") => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши ${T.prompt[lang] || T.prompt.ru}, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
+// фото этикетки (штрихкода нет в базе): переписать пищевую ценность на 100 г, ничего не оценивая на глаз
+const PROMPT_LABEL = (hint, lang = "ru") => `На фото упаковка продукта с таблицей пищевой ценности. Найди значения на 100 г (или 100 мл) и перепиши их точно: калории (ккал; если указаны только кДж, раздели на 4,184), белки, жиры, углеводы. Если указаны только значения на порцию и вес порции, пересчитай на 100 г. Верни ровно один элемент: name — короткое название продукта ${T.prompt[lang] || T.prompt.ru}, как в меню, без бренда и веса; grams = 100; kcal, protein, fat, carbs — на 100 г; pack — вес всей упаковки в граммах, если он напечатан (масса нетто), иначе 0; serving — вес одной порции в граммах, если он напечатан, иначе 0. Категория из списка: ${CATS.join(", ")}. Если таблицы пищевой ценности на фото нет или цифры не читаются, верни пустой список.${hint ? "\nПодсказка от пользователя: " + hint : ""}`;
 // еда, описанная текстом: граммы и штуки из текста важнее любых оценок
 const PROMPT_TEXT = (text, lang = "ru") => `Ты нутрициолог. Пользователь описал словами, что съел. Раздели описание на отдельные блюда и продукты. Если вес или количество указаны (граммы, штуки, ложки, стаканы, порции), используй именно их и переведи в граммы. Если не указаны, возьми обычную порцию для этого блюда. Посчитай калорийность и БЖУ именно этой порции, учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши ${T.prompt[lang] || T.prompt.ru}, коротко, как в меню, без веса в названии. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если в описании нет еды или напитков, верни пустой список.\nОписание: ${text}`;
-const SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATS }, grams: { type: "NUMBER" }, kcal: { type: "NUMBER" }, protein: { type: "NUMBER" }, fat: { type: "NUMBER" }, carbs: { type: "NUMBER" } }, required: ["name", "grams", "kcal", "protein", "fat", "carbs"] } } }, required: ["items"] };
+const SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATS }, grams: { type: "NUMBER" }, kcal: { type: "NUMBER" }, pack: { type: "NUMBER" }, serving: { type: "NUMBER" }, protein: { type: "NUMBER" }, fat: { type: "NUMBER" }, carbs: { type: "NUMBER" } }, required: ["name", "grams", "kcal", "protein", "fat", "carbs"] } } }, required: ["items"] };
 
 const json = (env, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
 const cors = (env) => ({ "Access-Control-Allow-Origin": env.ALLOW_ORIGIN || "*", "Access-Control-Allow-Headers": "Content-Type, X-Init-Data", "Access-Control-Allow-Methods": "POST, OPTIONS" });
@@ -168,22 +170,23 @@ async function recognize(req, env, user) {
   const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run(); // при ошибке фото не списывается
   if (used >= limit) { await refund(); return json(env, { error: prem.on ? "daily_limit" : "free_limit", limit, premium: prem.on }, 429); }
   const hint = String(body.hint || "").slice(0, 300), lang = langOf(user.language_code, body.lang);
+  const prompt = body.label ? PROMPT_LABEL(hint, lang) : PROMPT(hint, lang);
   // весь ответ должен уложиться в бюджет (приложение ждёт 70 с): иначе человек видит ошибку, а запасной канал уже потрачен
   const t0 = Date.now(), BUDGET = +(env.RECOG_BUDGET || 58000), left = () => BUDGET - (Date.now() - t0);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
-  const or = prem.on ? await openrouter(env, hint, body.image, lang, undefined, Math.min(25000, left() - 15000)) : { ok: false }; // платный путь только для Premium
+  const or = prem.on ? await openrouter(env, hint, body.image, lang, prompt, Math.min(25000, left() - 15000)) : { ok: false }; // платный путь только для Premium
   if (or.ok) {
     console.log("recognized", or.model, (or.data.items || []).length, "items");
     return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
   }
-  const payload = { contents: [{ parts: [{ text: PROMPT(hint, lang) }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
+  const payload = { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: body.image } }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(20000, BUDGET * 0.35) : 0; // время, оставленное на запасной канал
   let r = await gemini(env, payload, Math.max(3000, Math.min(30000, left() - orRes - 2000)));
   // короткий всплеск перегрузки: ещё один круг, если есть время
   if (!r.ok && r.status !== 429 && left() - orRes > 9000) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, Math.min(25000, left() - orRes - 1000)); }
   // бесплатный Gemini не ответил (кончилась общая квота или перегрузка): запасной платный канал с дневным потолком
   if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day))) {
-    const fb = await openrouter(env, hint, body.image, lang, undefined, left() - 1000);
+    const fb = await openrouter(env, hint, body.image, lang, prompt, left() - 1000);
     if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
   }

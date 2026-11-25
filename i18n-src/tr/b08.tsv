@@ -1,0 +1,36 @@
+Штрихкод	Barcode	Штрихкод	Shtrix-kod
+Сканировать штрихкод	Scan barcode	Штрихкодты сканерлеу	Shtrix-kodni skanerlash
+Калории и БЖУ упакованных продуктов из базы, без расхода фото	Calories and macros of packaged foods from a database, no photo used	Қапталған өнімдердің калориясы мен АМК базадан, фото жұмсалмайды	Qadoqlangan mahsulotlar kaloriyasi va OYU bazadan, surat sarflanmaydi
+Наведи камеру на штрихкод	Point the camera at the barcode	Камераны штрихкодқа бағыттаңыз	Kamerani shtrix-kodga qarating
+Цифры под штрихкодом	Digits under the barcode	Штрихкод астындағы сандар	Shtrix-kod ostidagi raqamlar
+Как это работает	How it works	Бұл қалай жұмыс істейді	Bu qanday ishlaydi
+Штрихкод считывается автоматически. Калории и БЖУ берутся из открытой базы упакованных продуктов Open Food Facts, поэтому лимит фото не расходуется.	The barcode is read automatically. Calories and macros come from Open Food Facts, an open database of packaged foods, so your photo limit is not used.	Штрихкод автоматты түрде оқылады. Калория мен АМК қапталған өнімдердің ашық базасы Open Food Facts-тан алынады, сондықтан фото лимиті жұмсалмайды.	Shtrix-kod avtomatik o‘qiladi. Kaloriya va OYU qadoqlangan mahsulotlarning ochiq bazasi Open Food Facts’dan olinadi, shuning uchun surat limiti sarflanmaydi.
+Ввести код вручную	Enter code manually	Кодты қолмен енгізу	Kodni qo‘lda kiritish
+Найти	Find	Табу	Topish
+Проверь цифры: обычно их 13 или 8	Check the digits: there are usually {n} or {n}	Сандарды тексеріңіз: әдетте олар {n} немесе {n}	Raqamlarni tekshiring: odatda ular {n} yoki {n} ta
+Камера недоступна	Camera unavailable	Камера қолжетімсіз	Kamera mavjud emas
+Введи цифры под штрихкодом вручную	Enter the digits under the barcode manually	Штрихкод астындағы сандарды қолмен енгізіңіз	Shtrix-kod ostidagi raqamlarni qo‘lda kiriting
+Ищу продукт	Looking up the product	Өнім ізделуде	Mahsulot qidirilmoqda
+Не удалось открыть базу	Couldn't reach the database	Базаны ашу мүмкін болмады	Bazani ochib bo‘lmadi
+В базе нет пищевой ценности	No nutrition facts in the database	Базада тағамдық құндылық жоқ	Bazada ozuqaviy qiymat yo‘q
+Продукта нет в базе	Product not in the database	Өнім базада жоқ	Mahsulot bazada yo‘q
+Проверь интернет и попробуй ещё раз или сними этикетку.	Check your connection and try again, or take a photo of the label.	Интернетті тексеріп, қайталап көріңіз немесе затбелгіні суретке түсіріңіз.	Internetni tekshirib, qayta urinib ko‘ring yoki yorliqni suratga oling.
+Сфотографируй таблицу «Пищевая ценность» на упаковке, и нейросеть перенесёт калории и БЖУ.	Take a photo of the Nutrition Facts table on the package, and the AI will copy the calories and macros.	Қаптамадағы «Тағамдық құндылық» кестесін суретке түсіріңіз, нейрожелі калория мен АМК-ны көшіреді.	Qadoqdagi «Ozuqaviy qiymat» jadvalini suratga oling, neyrotarmoq kaloriya va OYUni ko‘chiradi.
+Попробовать ещё раз	Try again	Қайталап көру	Qayta urinish
+Сканировать другой	Scan another	Басқасын сканерлеу	Boshqasini skanerlash
+Фото этикетки расходует 1 фото из лимита	A label photo uses {n} photo from your limit	Затбелгі суреті лимиттен {n} фото жұмсайды	Yorliq surati limitdan {n} ta surat sarflaydi
+Вручную	Manually	Қолмен	Qo‘lda
+Снять этикетку	Photo of label	Затбелгіні түсіру	Yorliqni suratga olish
+Найдено по штрихкоду	Found by barcode	Штрихкод бойынша табылды	Shtrix-kod bo‘yicha topildi
+Перенесено с этикетки	Copied from the label	Затбелгіден көшірілді	Yorliqdan ko‘chirildi
+Упаковка	Package	Қаптама	Qadoq
+Этикетка	Label	Затбелгі	Yorliq
+Подсказка	Hint	Кеңес	Izoh
+Название с упаковки	Name from the package	Қаптамадағы атауы	Qadoqdagi nomi
+Название продукта, если на фото его не видно	Product name, if it isn't visible in the photo	Фотода көрінбесе, өнімнің атауы	Suratda ko‘rinmasa, mahsulot nomi
+Читаю этикетку	Reading the label	Затбелгі оқылуда	Yorliq o‘qilmoqda
+Переношу цифры	Copying the numbers	Сандар көшірілуде	Raqamlar ko‘chirilmoqda
+Не получилось прочитать этикетку	Couldn't read the label	Затбелгіні оқу мүмкін болмады	Yorliqni o‘qib bo‘lmadi
+Сними таблицу «Пищевая ценность» ближе и ровнее, чтобы цифры были чёткими.	Take the Nutrition Facts table closer and straighter so the numbers are sharp.	Сандар анық болуы үшін «Тағамдық құндылық» кестесін жақынырақ әрі түзу түсіріңіз.	Raqamlar aniq bo‘lishi uchun «Ozuqaviy qiymat» jadvalini yaqinroq va to‘g‘ri suratga oling.
+Снять ещё раз	Retake	Қайта түсіру	Qayta suratga olish
+Продукт	Product	Өнім	Mahsulot
