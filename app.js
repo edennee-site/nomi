@@ -138,9 +138,18 @@
   function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
   let saveT = 0;
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { pruneThumbs(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} }
+    putLocal();
     clearTimeout(saveT); saveT = setTimeout(() => { cloudPush(); serverSync(); }, 1200);
     svSoon();
+  }
+  // запись на телефон с запасными ступенями, если память переполнена: стираем демо-данные, потом старые миниатюры,
+  // потом все миниатюры. Если и это не помогло, один раз предупреждаем (копия на сервере всё равно уходит)
+  let fullWarned = false;
+  function putLocal() {
+    const steps = [() => {}, () => { if (!DEMO) localStorage.removeItem("porsiya.demo"); }, pruneThumbs, () => Object.values(S.days).forEach((a) => a.forEach((e) => delete e.img))];
+    for (const st of steps) { try { st(); localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) {} }
+    if (!fullWarned) { fullWarned = true; setTimeout(() => toast("Память приложения на телефоне заполнена. Записи сохраняются на сервере."), 300); }
+    return false;
   }
   function pruneThumbs() { const keys = Object.keys(S.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 7))) S.days[k].forEach((e) => delete e.img); }
 
@@ -179,7 +188,7 @@
                 const ava = S.profile.avatar;
                 S = migrate(d); S.profile.avatar = S.profile.avatar || ava;
                 Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
-                localStorage.setItem(KEY, JSON.stringify(S));
+                putLocal();
               }
             }
           } catch (e) {}
@@ -243,7 +252,7 @@
     const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
     S = migrate(d); if (!srvAva) S.profile.avatar = ava; if (theme) S.settings.theme = theme;
     Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { pruneThumbs(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} }
+    putLocal();
     return was;
   }
   // перерисовать экран после замены данных (окна не трогаем: подождём, пока закроются)
@@ -269,7 +278,7 @@
       if (sheetOpen) { svPend = "pull"; return "later"; }
       if (wiped) {
         const theme = S.settings.theme; S = defaults(); S.settings.theme = theme;
-        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        putLocal();
         SM = { rev: j.rev, dirty: false }; smSave();
         if (svBooted) { lastVals.clear(); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding(); }
         return "wiped";
