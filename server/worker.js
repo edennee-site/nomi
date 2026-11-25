@@ -242,6 +242,14 @@ async function sync(req, env, user) {
   if (!s || typeof s !== "object" || typeof s.tz !== "number" || !isFinite(s.tz) || Math.abs(s.tz) > 16 * 60) return json(env, { error: "bad" }, 400);
   s.lang = langOf(user.language_code, s.lang);
   await ensureCreated(env);
+  // отметка шага анкеты (приложение шлёт её, пока анкета не пройдена): только {tz, ob, lang}, настоящую сводку она не затирает
+  if (s.nk == null) {
+    const ob = Number.isInteger(s.ob) && s.ob >= 0 && s.ob <= 9 ? s.ob : null;
+    const old = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(user.id).first().catch(() => null);
+    let o = null; try { o = old && JSON.parse(old.summary); } catch (e) {}
+    if (o && o.nk != null) return json(env, { ok: true, kept: 1 });
+    s = { tz: s.tz, lang: s.lang, ob };
+  }
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
@@ -550,6 +558,10 @@ async function pulse(env) {
   const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, reminders_off: 0,
     seen: { today: 0, last_2_days: 0, last_7_days: 0 }, logged_today: 0, logged_yesterday_or_today: 0, streak_2plus: 0, best_streak_7plus: 0,
     photos_7d: 0, text_7d: 0, used_photo_7d: 0, new: { today: 0, last_7_days: 0 }, support: { open: (sup && sup.open_) || 0, total: (sup && sup.all_) || 0 } };
+  // данные новых версий приложения (2.1.104+): где бросают анкету, первая запись, способы добавления, качество распознавания,
+  // возвращаются ли, какими разделами пользуются, путь к оплате. У старых версий этих полей нет, поэтому есть счётчик «с_данными»
+  const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
+    return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, plus: { opened: 0, tapped_buy: 0, paid: prem.size } };
   const list = [];
   for (const r of rows) {
     let x = {}; try { x = JSON.parse(r.summary || "{}") || {}; } catch (e) {}
@@ -568,11 +580,30 @@ async function pulse(env) {
     if ((x.best || 0) >= 7) T.best_streak_7plus++;
     T.photos_7d += u.ph; T.text_7d += u.tx; if (u.ph) T.used_photo_7d++;
     if (r.created && now - r.created < D) T.new.today++; if (r.created && now - r.created < 7 * D) T.new.last_7_days++;
+    if (!setUp && x.ob != null) A.onboarding_left_at_step[x.ob] = (A.onboarding_left_at_step[x.ob] || 0) + 1;
+    const st = x.st && typeof x.st === "object" ? x.st : null;
+    if (setUp) { if (x.first) { A.first_food.yes++; if (r.created && x.first === new Date(r.created + (r.tz || 300) * 60000).toISOString().slice(0, 10)) A.first_food.same_day++; } else A.first_food.no++; }
+    if (x.src7 && typeof x.src7 === "object") for (const [k, v] of Object.entries(x.src7)) A.entries_by_method_7d[k] = (A.entries_by_method_7d[k] || 0) + (+v || 0);
+    if (st) {
+      A.with_data++;
+      const R = A.recognition; R.shown_photo += +st.rec_p || 0; R.shown_text += +st.rec_x || 0; R.added_as_is += +st.rec_ok || 0; R.edited += +st.rec_edit || 0; R.recalculated += +st.rec_re || 0; R.closed_without_adding += +st.rec_drop || 0;
+      for (const k of Object.keys(st)) if (k.startsWith("v_") && st[k] > 0) A.screens_users[k.slice(2)] = (A.screens_users[k.slice(2)] || 0) + 1;
+      if (st.v_plus > 0) A.plus.opened++; if (st.buy > 0) A.plus.tapped_buy++;
+      const act = Array.isArray(st.act) ? st.act.filter((d) => typeof d === "string").sort() : [];
+      if (act.length) {
+        const f = Date.parse(act[0]), dd = (d) => Math.round((Date.parse(d) - f) / D), todayL = Date.parse(local);
+        // «вернулся на следующий день / через неделю» считаем только по новичкам: у них первый день в списке = день прихода
+        const fresh = r.created && Math.abs(f - Date.parse(new Date(r.created + (r.tz || 300) * 60000).toISOString().slice(0, 10))) <= D;
+        if (fresh && (todayL - f) / D >= 1) { A.return_.next_day_base++; if (act.some((d) => dd(d) === 1)) A.return_.next_day++; }
+        if (fresh && (todayL - f) / D >= 7) { A.return_.week_later_base++; if (act.some((d) => dd(d) >= 7)) A.return_.week_later++; }
+        const n7 = act.filter((d) => (todayL - Date.parse(d)) / D < 7).length; A.return_.active_days_last_7[n7] = (A.return_.active_days_last_7[n7] || 0) + 1;
+      }
+    }
     if (setUp) list.push({ seen_h: isFinite(ago) ? Math.round(ago / H) : null, joined_d: r.created ? Math.floor((now - r.created) / D) : null, goal: x.goal || null, weight_goal: x.plan ? `${x.plan.type} ${x.plan.start}→${x.plan.target}` : null,
       sex: x.sex || null, lang: x.lang || null, logged_today: lt, last_logged: x.last || null, streak: x.streak || 0, best: x.best || 0, photos_7d: u.ph, text_7d: u.tx, plus: prem.has(r.uid) || undefined });
   }
   list.sort((a, b) => (a.seen_h == null) - (b.seen_h == null) || a.seen_h - b.seen_h);
-  return { at: new Date(now).toISOString(), totals: T, people: list.slice(0, 150).map((p, i) => Object.assign({ n: i + 1 }, p)) };
+  return { at: new Date(now).toISOString(), totals: T, analytics: A, people: list.slice(0, 150).map((p, i) => Object.assign({ n: i + 1 }, p)) };
 }
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }

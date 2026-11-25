@@ -135,6 +135,13 @@
     if (o.game && o.game.frozen != null && !Array.isArray(o.game.frozen)) o.game.frozen = [];
     return o;
   }
+  // ---------- аналитика для владельца: анонимные счётчики, хранятся отдельно от дневника, уезжают в сводке /sync ----------
+  const STK = KEY + ".st";
+  let ST = {}; try { ST = JSON.parse(localStorage.getItem(STK) || "{}") || {}; } catch (e) { ST = {}; }
+  const stSave = () => { try { localStorage.setItem(STK, JSON.stringify(ST)); } catch (e) {} };
+  function stAdd(k, n = 1) { if (DEMO) return; ST[k] = (ST[k] || 0) + n; stSave(); }
+  // дни, когда приложение открывали (последние 40): по ним считается, возвращаются ли люди
+  function trackDay() { if (DEMO) return; const k = todayKey(), cut = dkey(addDays(new Date(), -40)); ST.act = (ST.act || []).filter((d) => d >= cut); if (!ST.act.includes(k)) { ST.act.push(k); stSave(); } }
   function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
   let saveT = 0;
   function save() {
@@ -722,6 +729,7 @@
   const TABS = ["today", "history", "calendar", "profile"];
   function show(id, opts = {}) {
     if (cur === id && !opts.force) return;
+    if (id === "history" || id === "calendar" || id === "profile") stAdd("v_" + id);
     const prev = cur ? $("#s-" + cur) : null;
     cur = id;
     if (prev) prev.classList.remove("active");
@@ -861,6 +869,7 @@
   }
   function closeSheet() {
     if (!sheetOpen) return;
+    if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
     $("#scrim").classList.remove("open"); $("#sheet").classList.remove("open"); $("#sheet").style.transform = "";
@@ -998,8 +1007,14 @@
     show("onboard", { force: true }); renderOb();
   }
   const optHTML = (attr, v, on, ic, t, s) => `<button class="opt ${on ? "on" : ""}" data-${attr}="${v}"><span class="oi">${icon(ic)}</span><span><b>${t}</b><span class="os">${s}</span></span><span class="rad">${icon("check")}</span></button>`;
+  function obPing(step) {
+    if (DEMO || S.onboarded || !API || !inTg || !tg.initData || step <= (ST.ob == null ? -1 : ST.ob)) return;
+    ST.ob = step; stSave();
+    fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ tz: -new Date().getTimezoneOffset(), ob: step, lang: I18N.LANG }), keepalive: true }).catch(() => {});
+  }
   function renderOb() {
     const s = $("#s-onboard"), d = ob.d, st = ob.step;
+    obPing(st);
     const Q = [
       { h: "Какая у тебя цель?", p: "От неё зависит норма калорий. Поменять можно в любой момент." },
       { h: "Немного о тебе", p: "Пол и возраст нужны для расчёта обмена веществ." },
@@ -1066,6 +1081,7 @@
   // наверх сразу и ещё раз после закрытия клавиатуры (iOS возвращает прокрутку)
   function obTop() { const go = () => window.scrollTo(0, 0); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); go(); setTimeout(go, 120); setTimeout(go, 450); }
   function showObResult() {
+    obPing(OB_STEPS);
     obTop();
     const n = calcNorm(ob.d), s = $("#s-onboard"), g = GOALS[ob.d.goal || "keep"];
     const parts = [["Белки", n.p, n.p * 4, "pro"], ["Углеводы", n.c, n.c * 4, "carb"], ["Жиры", n.f, n.f * 9, "fat"]];
@@ -2041,6 +2057,7 @@
     c.globalAlpha = 1;
   }
   function openWrap(d) {
+    stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
@@ -2375,6 +2392,8 @@
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
+      st: ST, src7: (() => { const o = {}, cut = dkey(addDays(new Date(), -6)); for (const k in S.days) if (k >= cut) S.days[k].forEach((e) => { const s = e.src || "other"; o[s] = (o[s] || 0) + 1; }); return o; })(),
+      first: Object.keys(S.days).filter(isLogged).sort()[0] || null, nEnt: Object.values(S.days).reduce((a, d) => a + d.length, 0),
       mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() ? 1 : 0,
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
       stage: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
@@ -2407,6 +2426,7 @@
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
   function premiumSheet() {
+    stAdd("v_plus");
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
     let sel = on ? "pro" : "free";
@@ -2430,6 +2450,7 @@
     pick(sel);
   }
   async function buyPremium() {
+    stAdd("buy");
     if (DEMO) { toast("В демо оплата недоступна"); return; }
     const b = $("#pm-buy"); if (!b || b.disabled) return;
     b.disabled = true; b.innerHTML = `<span class="spin"></span>Открываю оплату`;
@@ -2676,11 +2697,14 @@
     if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
     if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
-    $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = run;
+    $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = () => { if (add.recT) { stAdd("rec_re"); add.recT = 0; } run(); };
   }
   function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
+  // подпись результата нейросети: при «Добавить» сравниваем, правил ли человек граммы, КБЖУ или названия
+  const recSig = (items) => JSON.stringify(items.map((x) => [x.n, Math.round(x.g || 0), Math.round(x.k || 0)]));
   function renderResults() {
     const box = $("#p-res"); 
+    if (add.items.length && !add.recT) { add.recT = add.tab === "text" ? "x" : "p"; add.recO = recSig(add.items); stAdd("rec_" + add.recT); }
     if (!add.items.length) {
       box.innerHTML = add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
       $("#r-more").onclick = addBlank; renderFoot(); return;
@@ -2725,7 +2749,7 @@
     }));
     upd();
   }
-  function commitPhoto() { const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
   function afterAdd(k) {
     closeSheet(); haptic("ok"); if (cur !== "today") show("today"); else { renderWeek(); updateToday(); }
     const bump = streakBump; streakBump = 0;
@@ -3170,6 +3194,7 @@
   const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
+    stAdd("v_sup");
     haptic("light");
     openSheet("Поддержка", `<div class="sup"><div class="sup-ic">${icon("chat")}</div><p>Ответим на вопросы и поможем решить проблему.</p><p>Обращение откроется в чате с ботом Nomi Fit, ответ придёт туда же.</p></div>`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="sp-no">Отмена</button><button class="btn" id="sp-go">Написать</button></div>`);
@@ -3186,6 +3211,7 @@
     };
   }
   function privSheet() {
+    stAdd("v_priv");
     haptic("light");
     openSheet("Конфиденциальность", `<div class="priv">${PRIV.map(([t, x]) => `<div class="pv-b"><b>${t}</b><p>${x}</p></div>`).join("")}</div>`, "");
   }
@@ -3288,7 +3314,7 @@
     if (document.visibilityState === "hidden") { hiddenAt = Date.now(); if (SM.dirty) { clearTimeout(svT); svPush(true); } }
     else {
       if (svBooted && Date.now() - hiddenAt > 5000) svPull();
-      const tk = todayKey(); coachLater(1500);
+      const tk = todayKey(); coachLater(1500); trackDay();
       if (lastToday !== tk) { if (selDay === lastToday) { selDay = tk; weekAnchor = null; } lastToday = tk; if (cur === "today" && !sheetOpen) { buildToday(); return; } }
       if (cur === "today" && !sheetOpen && Date.now() - hiddenAt > 10 * 60 * 1000) buildToday();
     }
@@ -3296,7 +3322,7 @@
 
   // ---------- init ----------
   function init() {
-    load();
+    load(); trackDay();
     if (inTg) {
       try {
         tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
@@ -3310,7 +3336,7 @@
     }
     applyTheme();
     svBoot(() => {
-      load(); applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
+      load(); trackDay(); applyTheme(); loadMe(true); // open=1: сервер считает открытие приложения
       let fzUsed = 0;
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
