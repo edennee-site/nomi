@@ -663,7 +663,9 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
   // воскресенье 20:00: итоги недели
-  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage); }
+  // сводка должна быть свежей (приложение открывали не раньше чем вчера): иначе человеку, который ушёл, каждое воскресенье приходили бы одни и те же старые итоги
+  const fresh = (n) => s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= n;
+  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3 && fresh(1)) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage); }
   // 1-е число, 11:00: итоги прошлого месяца, если в нём было хотя бы 3 дня с записями (сводку приложение шлёт про этот и прошлый месяц)
   if (L.day.slice(8) === "01" && L.h === 11) {
     const [yy, mm] = L.day.split("-").map(Number), pk = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;
@@ -702,7 +704,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     }
   }
   // понедельник 9:00: взвешивание
-  if (L.dow === 1 && L.h === 9 && s.plan) { // 7+ дней без веса: с числом дней и кнопкой «Записать вес»
+  if (L.dow === 1 && L.h === 9 && s.plan && fresh(14)) { // 7+ дней без веса: с числом дней и кнопкой «Записать вес»; кто не открывал приложение 2 недели, тому не пишем
     const wd = s.lastWeigh ? Math.round((Date.parse(L.day) - Date.parse(s.lastWeigh)) / 864e5) : null;
     if (wd == null || !(wd < 7)) { s._kind = "weigh"; return R.weigh[l](wd != null && wd > 0 && wd < 400 ? wd : 0); }
   }
