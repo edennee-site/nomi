@@ -3853,6 +3853,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     if (inTg) {
       try {
         tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+        // только вертикально (решение владельца 26.11): Telegram 8.0+ закрепляет текущее положение, поэтому закрепляем, когда экран вертикальный
+        try { if (tg.lockOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) { const lockV = () => { if (innerHeight >= innerWidth) { try { tg.lockOrientation(); } catch (e) {} window.removeEventListener("resize", lockV); } }; lockV(); window.addEventListener("resize", lockV); } } catch (e) {}
         tg.BackButton.onClick(goBack);
         tg.onEvent("themeChanged", () => { if (S.settings.theme === "auto") applyTheme(true); });
         const setTop = () => { const ci = tg.contentSafeAreaInset || {}; document.documentElement.style.setProperty("--tg-top", (ci.top || 0) + "px"); };
