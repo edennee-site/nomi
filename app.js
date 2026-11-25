@@ -430,7 +430,8 @@
     return { w: Math.floor(d / 7), kg: kg > 0.5 ? kg : 0 };
   }
   const weightAt = (k) => { const e = Object.entries(S.weights).filter(([d]) => d <= k).sort((a, b) => a[0].localeCompare(b[0])); return e.length ? e[e.length - 1][1] : null; };
-  const addMonths = (d, m) => { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; };
+  // +m месяцев без перескока: 31 января + 1 = 28 (29) февраля, а не 3 марта
+  const addMonths = (d, m) => { const x = new Date(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + m); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
   // реальный темп: если калорийность упёрлась в безопасный минимум, темп ниже выбранного
   function planKgWeekEff(pl, p = S.profile) {
     const n = calcNorm(Object.assign({}, p, { manual: { on: false } }), Object.assign({}, pl, { brk: null })), ach = (Math.abs(n.k - n.tdee) * 7) / 7700 / (pl.type === "lose" ? 1 : 1.2);
