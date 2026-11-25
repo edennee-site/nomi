@@ -2372,7 +2372,7 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.free} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
@@ -2384,7 +2384,7 @@
     const P = PREM; if (!P) return "";
     const on = P.premium;
     const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free · ${P.left} из ${P.limit} фото`;
-    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}<span class="usd" data-notr>$${(P.stars * 0.0199).toFixed(2)}</span></span>` : icon("right", "ai-chev");
+    const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">Получить Plus</span>` : icon("right", "ai-chev");
     return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo nlw">${NL}</span><span class="ai-name"><b>Nomi AI</b><span>${sub}</span></span>${right}</div>`;
   }
   function bindAi(id) {
@@ -2488,7 +2488,7 @@
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое распознавание стоит денег. Бесплатно Nomi AI работает в общей очереди, в часы нагрузки медленнее. С Nomi Plus фото обрабатываются без очереди.</div></div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus до\u00a0${P.max} фото в\u00a0день без\u00a0очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
