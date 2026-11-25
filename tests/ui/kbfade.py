@@ -26,9 +26,11 @@ async def main():
         await pg.set_viewport_size({"width":390,"height":514}); await pg.wait_for_timeout(500)
         # как на iPhone: поле теряет фокус в момент касания, потом нажатие
         await ev("document.activeElement.blur()"); await ev("document.querySelector('#sh-close').click()")
-        a=await ev(st); await pg.wait_for_timeout(60); m=await ev(st)
-        await pg.set_viewport_size({"width":390,"height":844}); await pg.wait_for_timeout(400); z=await ev(st)
-        R.append(("kb: fade, не уезжает", a["fade"] and m["tr"] in ("none","matrix(1, 0, 0, 1, 0, 0)") and 0<m["op"]<1 and z["vis"]=="hidden" and z["op"]==0, a,m,z))
+        TB="document.querySelector('#tabbar').classList.contains('hide')"
+        a=await ev(st); await pg.wait_for_timeout(300); m=await ev(st); tb1=await ev(TB)
+        await pg.set_viewport_size({"width":390,"height":844}); await pg.wait_for_timeout(250); z=await ev(st); tb2=await ev(TB)
+        R.append(("kb: сразу скрыто, без движения", a["fade"] and a["op"]==0 and a["vis"]=="hidden" and m["tr"] in ("none","matrix(1, 0, 0, 1, 0, 0)"), a,m,z))
+        R.append(("kb: панель ждёт полную высоту", tb1 and not tb2, tb1, tb2))
         await pg.wait_for_timeout(1000)
         # 2: следующее открытие обычное (выезд, видимо, без fade)
         await openMan(); o=await ev(st)
@@ -41,7 +43,9 @@ async def main():
         # 4: фокус в поле и закрытие (Android: фокус остаётся)
         await openMan(); await pg.focus("#sh-body input:not([type=range]):not([type=checkbox]):not([type=file])")
         await ev("document.querySelector('#sh-close').click()"); k=await ev(st)
-        R.append(("focused: fade", k["fade"], k))
+        await pg.wait_for_timeout(300); tb3=await ev("document.querySelector('#tabbar').classList.contains('hide')")
+        await pg.wait_for_timeout(800); tb4=await ev("document.querySelector('#tabbar').classList.contains('hide')")
+        R.append(("focused: fade, панель по запасному таймеру", k["fade"] and tb3 and not tb4, k, tb3, tb4))
         await pg.wait_for_timeout(800)
         # 5: открыть другое окно без полей после fade
         await ev("__porsiya.openAdd()"); await pg.wait_for_timeout(700); q=await ev(st)

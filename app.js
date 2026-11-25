@@ -916,19 +916,28 @@
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
   }
+  let tabKbT = 0, tabKbH = 0;
+  function tabAfterKb() {
+    clearTimeout(tabKbT); tabKbH = innerHeight;
+    const show = () => { clearTimeout(tabKbT); tabKbT = 0; window.removeEventListener("resize", onR); if (!sheetOpen && cur !== "onboard") $("#tabbar").classList.remove("hide"); };
+    const onR = () => { if (innerHeight - tabKbH > 100) setTimeout(show, 60); };
+    window.addEventListener("resize", onR);
+    tabKbT = setTimeout(show, 900); // клавиатуры не было или Telegram не прислал новую высоту
+  }
   function closeSheet() {
     if (!sheetOpen) return;
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
-    { // клавиатура открыта (или только что убралась нажатием): окно не уезжает вниз, а быстро растворяется на месте, чтобы не было рывка от смены высоты экрана
-      const shEl = $("#sheet"), scEl = $("#scrim");
-      const kb = !shEl.style.transform && (isTextIn(document.activeElement) || performance.now() - kbBlurAt < 600);
-      shEl.classList.toggle("fade", kb); scEl.classList.toggle("fast", kb);
-      scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
-    }
-    if (cur !== "onboard") $("#tabbar").classList.remove("hide");
+    // клавиатура открыта (или только что убралась нажатием): окно сразу скрываем, а нижнюю панель показываем,
+    // только когда Telegram вернёт экрану полную высоту (иначе она на миг встаёт над клавиатурой и потом прыгает вниз)
+    const shEl = $("#sheet"), scEl = $("#scrim");
+    const kb = !shEl.style.transform && (isTextIn(document.activeElement) || performance.now() - kbBlurAt < 600);
+    shEl.classList.toggle("fade", kb); scEl.classList.toggle("fast", kb);
+    scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
+    if (kb && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (cur !== "onboard") { if (kb) tabAfterKb(); else $("#tabbar").classList.remove("hide"); }
     unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
