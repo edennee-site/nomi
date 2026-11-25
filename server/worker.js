@@ -20,7 +20,9 @@ const PROMPT_TEXT = (text, lang = "ru") => `Ты нутрициолог. Пол�
 const SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATS }, grams: { type: "NUMBER" }, kcal: { type: "NUMBER" }, pack: { type: "NUMBER" }, serving: { type: "NUMBER" }, protein: { type: "NUMBER" }, fat: { type: "NUMBER" }, carbs: { type: "NUMBER" } }, required: ["name", "grams", "kcal", "protein", "fat", "carbs"] } } }, required: ["items"] };
 
 const json = (env, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
-const cors = (env) => ({ "Access-Control-Allow-Origin": env.ALLOW_ORIGIN || "*", "Access-Control-Allow-Headers": "Content-Type, X-Init-Data", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+// ALLOW_ORIGIN может содержать несколько адресов через запятую (переезд на свой домен): в ответ подставляется тот, с которого пришёл запрос
+const origins = (env) => String(env.ALLOW_ORIGIN || "*").split(",").map((x) => x.trim()).filter(Boolean);
+const cors = (env) => ({ "Access-Control-Allow-Origin": origins(env)[0] || "*", "Access-Control-Allow-Headers": "Content-Type, X-Init-Data", "Access-Control-Allow-Methods": "POST, OPTIONS" });
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 // ---------- проверка подписи Telegram initData ----------
@@ -713,6 +715,20 @@ async function remind(env) {
 }
 
 export default {
+  async fetch(req, env, ctx) {
+    const r = await handle(req, env, ctx);
+    const o = req.headers.get("Origin"), list = origins(env);
+    if (o && list.length > 1 && list.includes(o)) {
+      try { r.headers.set("Access-Control-Allow-Origin", o); r.headers.append("Vary", "Origin"); return r; }
+      catch (e) { const c = new Response(r.body, r); c.headers.set("Access-Control-Allow-Origin", o); c.headers.append("Vary", "Origin"); return c; }
+    }
+    return r;
+  },
+  async scheduled(ev, env, ctx) { return SCHED(ev, env, ctx); },
+};
+const SCHED = (ev, env, ctx) => H.scheduled(ev, env, ctx);
+const handle = (req, env, ctx) => H.fetch(req, env, ctx);
+const H = {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
