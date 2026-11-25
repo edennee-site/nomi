@@ -25,7 +25,7 @@ for fn in files:
         if not line.strip() or line.startswith("#"): continue
         p = line.split("\t")
         if len(p) != 4: warn.append(("cols", fn, ln, line[:60])); continue
-        key = canon.canon_text(p[0]) if "{" not in p[0] else p[0]
+        key = canon.canon_text(p[0]) if "{" not in p[0] else __import__("re").sub(r"\s+", " ", p[0])
         for l, t in zip(L, p[1:]):
             D[l][key] = conv(key, t)
 js = "/* Переводы интерфейса Nomi: ключ — русский текст, {0}… — числа и даты. Генерируется из i18n/tr */\nwindow.NOMI_DICT = " + json.dumps(D, ensure_ascii=False, separators=(",", ":")) + ";\n"
