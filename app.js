@@ -852,7 +852,7 @@
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
     if (!sheetOpen) {
-      sheetOpen = true;
+      sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now"); scEl.classList.remove("now");
       scEl.classList.add("open"); shEl.classList.add("open");
@@ -912,6 +912,22 @@
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
   }
+  // Нижняя панель после закрытия окна. Замер на iPhone владельца (2.1.165): после ухода клавиатуры Telegram сразу отдаёт
+  // полную высоту (innerHeight), но ещё ~0,4 с видимая часть экрана (visualViewport) остаётся старой и сдвинутой вниз,
+  // и панель, приклеенная к низу, на это время встаёт посреди экрана. Поэтому показываем панель, только когда
+  // экран полный и видимая часть совпадает с ним. Запасной таймер 1,5 с.
+  let tabKbT = 0, tabKbH = 0, tabKbR = null; // tabKbH: высота экрана при открытии окна (без клавиатуры)
+  function tabWhenSettled() {
+    clearTimeout(tabKbT); const vv = window.visualViewport;
+    const off = () => { if (tabKbR) { window.removeEventListener("resize", tabKbR); if (vv) { vv.removeEventListener("resize", tabKbR); vv.removeEventListener("scroll", tabKbR); } tabKbR = null; } };
+    off();
+    const ok = () => innerHeight >= tabKbH - 40 && (!vv || (Math.abs(vv.height - innerHeight) < 4 && vv.offsetTop < 4));
+    const show = () => { clearTimeout(tabKbT); tabKbT = 0; off(); if (!sheetOpen && cur !== "onboard") $("#tabbar").classList.remove("hide"); };
+    if (ok()) { show(); return; }
+    tabKbR = () => { if (ok()) requestAnimationFrame(show); };
+    window.addEventListener("resize", tabKbR); if (vv) { vv.addEventListener("resize", tabKbR); vv.addEventListener("scroll", tabKbR); }
+    tabKbT = setTimeout(show, 1500);
+  }
   let footTapAt = -1e9; // когда нажали кнопку внизу окна
   $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
   // ВРЕМЕННО (диагностика клавиатуры, только аккаунты владельца): после «Сохранить» в окне с полями 1,6 с пишем,
@@ -955,7 +971,7 @@
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
     }
-    if (cur !== "onboard") $("#tabbar").classList.remove("hide");
+    if (cur !== "onboard") tabWhenSettled();
     unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
