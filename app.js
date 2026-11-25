@@ -351,7 +351,7 @@
     const g = GOALS[p.goal];
     let k = tdee * (1 + g.adj);
     if (p.goal === "lose") k = Math.max(k, tdee - 600);
-    if (plan) { const adj = planAdj(plan); k = clamp(tdee + adj, tdee * 0.75, tdee * 1.2); }
+    if (plan) { const adj = planAdj(plan, p); k = clamp(tdee + adj, tdee * 0.75, tdee * 1.2); }
     if (plan && brkOn(plan)) k = tdee;
     k = Math.max(k, bmr * 0.9, p.sex === "f" ? 1200 : 1500); // не ниже безопасного минимума
     k = Math.round(k / 10) * 10;
@@ -362,13 +362,16 @@
     return { k, p: pr, f: fa, c: ca, tdee: Math.round(tdee), bmr: Math.round(bmr), train: Math.round(train), steps: Math.round(steps), ar };
   }
   // ---------- цель по весу ----------
-  const PACE = { lose: [0.35, 0.5, 0.75], gain: [0.15, 0.25, 0.4] };
+  // темп в % от веса в неделю. Набор у женщин примерно на треть медленнее: мышцы растут медленнее, при том же проценте
+  // заметная часть набора шла бы в жир (55 кг: ~0,25 / 0,4 / 0,65 кг в месяц). Похудение для всех одинаково
+  const PACE = { lose: [0.35, 0.5, 0.75], gain: [0.15, 0.25, 0.4], gainF: [0.105, 0.167, 0.272] };
   const PACE_N = ["Спокойно", "Умеренно", "Быстрее"];
-  const planKgWeek = (pl) => (pl.start * PACE[pl.type][pl.pace]) / 100;
+  const paceOf = (type, pace, p = S.profile) => (type === "gain" && p && p.sex === "f" ? PACE.gainF : PACE[type])[pace];
+  const planKgWeek = (pl, p = S.profile) => (pl.start * paceOf(pl.type, pl.pace, p)) / 100;
   // неделя на поддержании посреди похудения: норма без дефицита, график плана сдвигается на эти дни
   const brkOn = (pl = S.plan, k = todayKey()) => !!(pl && pl.brk && k >= pl.brk.from && k < pl.brk.to);
   const brkMs = (pl, until) => { if (!pl || !pl.brk) return 0; const a = Math.max(+fromKey(pl.brk.from), +fromKey(pl.startDate)), b = Math.min(+fromKey(pl.brk.to), until); return Math.max(0, b - a); };
-  const planAdj = (pl) => (pl.type === "lose" ? -1 : 1.2) * (planKgWeek(pl) * 7700) / 7;
+  const planAdj = (pl, p = S.profile) => (pl.type === "lose" ? -1 : 1.2) * (planKgWeek(pl, p) * 7700) / 7;
   const curWeight = () => { const e = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0])); return e.length ? e[e.length - 1][1] : S.profile.weight; };
   // ---------- тренд веса: сглаживание дневных скачков (вода, соль) ----------
   // ежедневный ряд с интерполяцией между взвешиваниями и экспоненциальное сглаживание (α = 0,2)
@@ -447,7 +450,7 @@
   // реальный темп: если калорийность упёрлась в безопасный минимум, темп ниже выбранного
   function planKgWeekEff(pl, p = S.profile) {
     const n = calcNorm(Object.assign({}, p, { manual: { on: false } }), Object.assign({}, pl, { brk: null })), ach = (Math.abs(n.k - n.tdee) * 7) / 7700 / (pl.type === "lose" ? 1 : 1.2);
-    return Math.max(0.05, Math.min(planKgWeek(pl), ach));
+    return Math.max(0.05, Math.min(planKgWeek(pl, p), ach));
   }
   function planNote(pi) {
     if (pi.reached) return "Цель достигнута. Можно закрепить результат на поддержании или поставить новую цель.";
@@ -1316,7 +1319,7 @@
     Object.keys(cdm).forEach((k) => { if (cdm[k] <= tk) delete cdm[k]; });
     cdm[m.key] = dkey(addDays(new Date(), m.cd)); S.settings.coachDay = tk; save();
     const el = document.createElement("div"); el.className = `coach tip c-${m.col}`; el.setAttribute("role", "status");
-    el.innerHTML = `<div class="tip-h"><span class="tip-ic">${icon(m.ic)}</span><b>${esc(m.t)}</b><button class="coach-x" aria-label="Закрыть">${icon("x")}</button></div><p>${esc(m.x)}</p>${m.act ? `<div class="tip-acts"><button class="btn sm" id="co-act">${esc(m.act)}</button></div>` : ""}`;
+    el.innerHTML = `<div class="tip-h"><span class="tip-ic">${icon(m.ic, m.ic === "protein" ? "nudge" : "")}</span><b>${esc(m.t)}</b><button class="coach-x" aria-label="Закрыть">${icon("x")}</button></div><p>${esc(m.x)}</p>${m.act ? `<div class="tip-acts"><button class="btn sm" id="co-act">${esc(m.act)}</button></div>` : ""}`;
     document.body.appendChild(el); raf2(() => el.classList.add("on")); haptic("light");
     const close = () => { if (coachClose !== closeF) return; coachClose = null; el.classList.remove("on"); el.classList.add("off"); setTimeout(() => el.remove(), 450); };
     const closeF = close; coachClose = close;
@@ -1448,7 +1451,7 @@
         text = `Примерно столько можно съесть на ${next}. Белка осталось ${Math.max(0, r0(pLeft))} г.`;
       }
     } else return "";
-    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic)}</span><b>${title}</b></div><p>${esc(text)}</p></div>`;
+    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p></div>`;
   }
 
   // ---------- meals ----------
