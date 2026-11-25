@@ -1,0 +1,2 @@
+import crypto from "node:crypto"; import fs from "node:fs";
+for (const id of [5,6,7,8]) { const user = JSON.stringify({ id, first_name: "U"+id, language_code: "ru" }); const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now()/1000)), user }); const dcs = [...p.entries()].sort().map(([k,v])=>`${k}=${v}`).join("\n"); const sec = crypto.createHmac("sha256","WebAppData").update("t").digest(); p.set("hash", crypto.createHmac("sha256",sec).update(dcs).digest("hex")); fs.writeFileSync(`init${id}.txt`, p.toString()); }
