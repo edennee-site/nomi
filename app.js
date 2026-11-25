@@ -697,7 +697,7 @@
     t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${icon(ic || "check")}</span><span class="tx">${esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
     t.classList.add("show"); clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.remove("show"), undo ? 4500 : 2300);
-    if (undo) $("#t-undo").onclick = () => { undo(); t.classList.remove("show"); haptic("light"); };
+    if (undo) { let used = false; $("#t-undo").onclick = () => { if (used) return; used = true; undo(); t.classList.remove("show"); haptic("light"); }; } // повторное нажатие не возвращает запись второй раз
   }
 
   // ---------- routing ----------
@@ -2499,6 +2499,7 @@
       const { full, thumb } = await compress(file, 1024, 120);
       const wasOpen = sheetOpen;
       if (!sheetOpen) { add = newAdd("photo"); openSheet("Фото еды", ""); }
+      anReq++; // новое фото: ответ по прежнему фото, если он ещё идёт, уже не показываем
       add.photo = full; add.thumb = thumb; add.items = []; add.done = false; add.hint = ""; add.tab = "photo"; renderAdd(wasOpen ? 1 : 0);
     } catch (e) { toast("Не удалось открыть фото"); }
   }
@@ -2843,7 +2844,7 @@
       </div>
       <div class="list" style="margin-top:12px"><button class="prow" id="m-save"><span class="pl"><b>Сохранить в «Мои блюда»</b><span>Чтобы потом добавлять в одно касание</span></span><span class="toggle ${m.save ? "on" : ""}"></span></button></div>
       <p class="note">Если знаешь только белки, жиры и углеводы, калории посчитаются сами. Данные можно взять с упаковки.</p>`;
-    const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
+    const num = (v) => Math.min(99999, Math.max(0, parseFloat(String(v).replace(",", ".")) || 0)); // без минусов и нелепых чисел
     const upd = () => {
       ["n", "k", "g", "p", "f", "c"].forEach((k) => (m[k] = $("#m-" + k).value));
       let k = num(m.k); if (!k && (num(m.p) || num(m.f) || num(m.c))) k = num(m.p) * 4 + num(m.f) * 9 + num(m.c) * 4;
