@@ -3,6 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+# сервер работает в Европе (рядом с регионом Google europe-west4, Нидерланды), а не в ближайшем к человеку дата-центре:
+# из некоторых стран Google отвечает «User location is not supported» (25.11 у владельца не распознавался текст)
+[placement]
+region = "gcp:europe-west4"
+
 [vars]
 APP_URL = "https://edennee-site.github.io/nomi/"
 ALLOW_ORIGIN = "https://edennee-site.github.io"

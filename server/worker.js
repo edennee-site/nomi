@@ -188,7 +188,7 @@ async function recognize(req, env, user) {
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
   }
   if (!r.ok) { console.log("recognize failed", r.err); await refund();
-    await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${r.status === 429 ? "бесплатный Gemini перегружен или кончилась квота" : "Gemini не ответил"}${!prem.on && env.OPENROUTER_KEY ? ", запасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
+    await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}${!prem.on && env.OPENROUTER_KEY ? "\nЗапасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); await refund(); return json(env, { error: "parse" }, 502); }
@@ -222,7 +222,7 @@ async function recognizeText(env, user, body) {
   }
   if (!r.ok) {
     await refund();
-    await alertAdmin(env, "x:" + (r.status === 429 ? "busy" : "upstream"), `⚠️ Текст не распознался\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${r.status === 429 ? "бесплатный Gemini перегружен или кончилась квота" : "Gemini не ответил"}\n\n${String(r.err || "").slice(0, 300)}`);
+    await alertAdmin(env, "x:" + (r.status === 429 ? "busy" : "upstream"), `⚠️ Текст не распознался\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}\n\n${String(r.err || "").slice(0, 300)}`);
     return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502);
   }
   let data;
@@ -515,6 +515,8 @@ async function alertAdmin(env, key, text) {
     for (const id of to) await tg(env, "sendMessage", { chat_id: id, text: (text + more).slice(0, 3900) });
   } catch (e) { console.log("alert fail", String(e).slice(0, 200)); }
 }
+// причина сбоя для уведомления владельцу: отдельно отказ Google по региону сервера и ошибка платного канала
+const failWhy = (r, or) => (/location is not supported/i.test(r.err || "") ? "Google не принимает запросы из страны, где сейчас работает сервер" : r.status === 429 ? "бесплатный Gemini перегружен или кончилась квота" : "Gemini не ответил") + (or && or.err ? `\nOpenRouter: ${String(or.err).slice(0, 160)}` : "");
 const who = (u) => (u ? `${u.first_name || ""}${u.username ? " @" + u.username : ""} (id ${u.id})`.trim() : "неизвестно");
 
 // ---------- статистика для владельца: команда /stats (только ADMIN_IDS) ----------

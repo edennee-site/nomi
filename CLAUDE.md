@@ -35,6 +35,7 @@
 `APP_URL`, `ALLOW_ORIGIN`, `DAILY_LIMIT=50` (Nomi Plus), `FREE_LIMIT=5` (бесплатно в день), `FALLBACK_DAILY=500` (запасной платный канал на всех в день), `PREMIUM_STARS=100`, `OWNER_IDS="7522707503"` (аккаунт «А», безлимит), `DIARY_IDS` (кому дневник хранится на сервере, `*` = всем), `ADMIN_IDS="7522707503,130085913"` (кому доступна /stats; 130085913 — аккаунт «Эдем», он не владелец, чтобы видеть бесплатный режим), `ALERT_IDS="7522707503"` (кому приходят ошибки), `MODEL`.
 
 ## Распознавание фото
+- 25.11: у владельца (Ташкент) Gemini отвечал 400 «User location is not supported for the API use»: Cloudflare выполнял сервер в ближайшем дата‑центре страны, где Gemini API недоступен. Решение: `[placement] region = "gcp:europe-west4"` в wrangler.toml (сервер работает в Европе). Не убирать. В уведомлении о сбое причина `failWhy` (отдельно «Google не принимает запросы из страны…», плюс ошибка OpenRouter для Plus).
 - Лимит резервируется атомарно (`INSERT … ON CONFLICT DO UPDATE SET n=n+1 RETURNING n`), при ошибке возвращается.
 - Nomi Plus → сначала OpenRouter (`google/gemini-3.1-flash-lite`), при сбое бесплатный Gemini.
 - Бесплатные → бесплатный Gemini. Если он упал и есть `OPENROUTER_KEY`, работает запасной платный канал (`fallbackSlot`), не больше 500 фото в день на весь бот (примерно $0.50).
