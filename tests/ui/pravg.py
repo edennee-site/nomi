@@ -23,7 +23,7 @@ with sync_playwright() as p:
                     mains.add(num(pg.inner_text("#v-kn")))
             pg.evaluate("document.querySelector('[data-tab=profile]').click()"); pg.wait_for_timeout(900)
             vis = pg.evaluate("!document.querySelector('#pr-avg').hidden")
-            txt = pg.inner_text("#pr-avg") if vis else ""
+            txt = pg.evaluate("document.querySelector('#pr-avg').textContent") if vis else ""
             k = num(pg.inner_text("#pr-k"))
             nums = [int(x) for x in re.findall(r"\d+", re.sub(r"(?<=\d)[^\w,.]+(?=\d)", "", txt))]
             box = pg.evaluate("(()=>{const c=document.querySelector('#pr-avg').closest('.grad').getBoundingClientRect(),e=document.querySelector('#pr-avg').getBoundingClientRect();return [e.left>=c.left+8,e.right<=c.right-8,e.height]})()")
