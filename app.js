@@ -594,7 +594,7 @@
     keys.forEach((k) => {
       const t = T[k], arr = S.days[k];
       entries += arr.length; photos += arr.filter((e) => e.src === "photo").length;
-      const nk = trainSet() ? normFor(k).k : nm.k; if (Math.abs(t.k - nk) <= nk * 0.1) inNorm++; if (t.p >= nm.p * 0.95) proDays++;
+      const nk = dayNorm(k); if (Math.abs(t.k - nk) <= nk * 0.1) inNorm++; if (t.p >= nm.p * 0.95) proDays++;
       if (arr.some((e) => e.meal === "breakfast")) bfDays++;
       if (["breakfast", "lunch", "dinner"].every((m) => arr.some((e) => e.meal === m))) fullDays++;
       if (arr.some((e) => e.meal === "breakfast" && new Date(e.t).getHours() < 10)) early++;
@@ -604,7 +604,7 @@
       if (["breakfast", "lunch", "dinner"].every((m) => mp(m) >= 20)) proMeals++;
     });
     // выходные в норме: суббота и воскресенье одной недели
-    let weekends = 0; keys.forEach((k) => { const d = fromKey(k); if (d.getDay() !== 6) return; const sun = dkey(addDays(d, 1)); const ok = (x) => T[x] && Math.abs(T[x].k - normFor(x).k) <= normFor(x).k * 0.1; if (ok(k) && ok(sun)) weekends++; });
+    let weekends = 0; keys.forEach((k) => { const d = fromKey(k); if (d.getDay() !== 6) return; const sun = dkey(addDays(d, 1)); const ok = (x) => T[x] && Math.abs(T[x].k - dayNorm(x)) <= dayNorm(x) * 0.1; if (ok(k) && ok(sun)) weekends++; });
     // разнообразие: разных блюд за 30 дней
     const names = new Set(); for (let i = 0; i < 30; i++) dayEntries(dkey(addDays(new Date(), -i))).forEach((e) => names.add(e.n.trim().toLowerCase()));
     // возвращения: после пропуска снова 3 дня подряд
@@ -711,7 +711,7 @@
     S.game.unread = (S.game.unread || 0) + ups.length - 1; save();
     return { id: up.id, n: ups.length, ic: up.ic, col: up.col, st: up.st, t: `${up.t} · этап ${up.st}`, d: `Следующий этап: ${up.d.charAt(0).toLowerCase() + up.d.slice(1)}` };
   }
-  const status = (k) => { const n = dayEntries(k).length; if (!n) return ""; const v = totals(k).k, nm = normFor(k).k; if (v > nm * 1.1) return "ov"; if (v >= nm * 0.9) return "in"; return "un"; };
+  const status = (k) => { const n = dayEntries(k).length; if (!n) return ""; const v = totals(k).k, nm = dayNorm(k); if (v > nm * 1.1) return "ov"; if (v >= nm * 0.9) return "in"; return "un"; };
 
   // ---------- numbers ----------
   const lastVals = new Map();
@@ -1316,8 +1316,8 @@
     if (pi && !pi.reached && Math.abs(S.plan.target - pi.tw) <= 1) add({ key: "near" + pid, cd: 36500, ic: "flag", col: "carb", t: "До цели меньше килограмма", x: `Осталось ${dec(r1(Math.abs(S.plan.target - pi.tw)))} кг. Темп оставь прежним. Когда цель будет достигнута, бот предложит перейти на поддержание, чтобы закрепить результат.` });
     // три дня подряд выше нормы
     const l3 = [1, 2, 3].map((i) => dkey(addDays(now, -i)));
-    if (!brk && goal !== "gain" && gap < 3 && l3.every((k) => isLogged(k) && totals(k).k > normFor(k).k * 1.1)) {
-      const ov = l3.reduce((a, k) => a + totals(k).k - normFor(k).k, 0) / 3;
+    if (!brk && goal !== "gain" && gap < 3 && l3.every((k) => isLogged(k) && totals(k).k > dayNorm(k) * 1.1)) {
+      const ov = l3.reduce((a, k) => a + totals(k).k - dayNorm(k), 0) / 3;
       add({ key: "over", cd: 36500, ic: "flame", col: "pro", t: "Три дня выше нормы", x: `В среднем на ${fmt(Math.round(ov / 10) * 10)} ккал в день. Урезать еду сегодня не нужно, просто вернись к своей норме. На результат влияет средняя неделя, а не отдельные дни.` });
     }
     // слишком жёсткий дефицит или недобор на наборе
@@ -1956,7 +1956,7 @@
     let best = 0, run = 0; keys.forEach((k) => { if (isLogged(k)) { run++; best = Math.max(best, run); } else if (!isFrozen(k)) run = 0; });
     let entries = 0, photos = 0, kSum = 0, pctSum = 0, pSum = 0, inNorm = 0; const dish = {};
     logged.forEach((k) => {
-      const arr = S.days[k], t = totals(k), nk = normFor(k);
+      const arr = S.days[k], t = totals(k), nk = Object.assign({}, normFor(k), { k: dayNorm(k) });
       entries += arr.length; photos += arr.filter((e) => e.src === "photo").length; kSum += t.k; pctSum += t.k / (nk.k || 1); pSum += t.p / (nk.p || 1);
       if (Math.abs(t.k - nk.k) <= nk.k * 0.1) inNorm++;
       const seen = new Set(); arr.forEach((e) => { const id = e.n.trim().toLowerCase(); if (seen.has(id)) return; seen.add(id); (dish[id] = dish[id] || { n: e.n.trim(), c: 0, k: 0 }).c++; }); arr.forEach((e) => { const x = dish[e.n.trim().toLowerCase()]; if (x) x.k += e.k; });
@@ -1992,7 +1992,7 @@
       : h2 >= h1 + 4 ? ["comeback", "Разгон", "Вторая половина месяца заметно сильнее первой.", "fat"]
       : n / base >= 0.8 ? ["diary", "Стабильность", "Дневник почти без пропусков. Привычка уже сложилась.", "carb"]
       : ["streak", "Начало пути", "Каждый записанный день делает картину точнее.", "cal"];
-    d.daily = keys.map((k) => (isLogged(k) ? { k: totals(k).k, nk: normFor(k).k } : null));
+    d.daily = keys.map((k) => (isLogged(k) ? { k: totals(k).k, nk: dayNorm(k) } : null));
     return d;
   }
   // последний завершённый месяц с итогами
@@ -2257,9 +2257,9 @@
     list.forEach((e) => { const h = new Date(e.t).getHours(); hours[clamp(h - 6, 0, 17)] += e.k; });
     const unit = Math.max(100, Math.round(nm.k / 10 / 50) * 50);
     const mon = monday(fromKey(selDay)), tk = todayKey();
-    const wk = Array.from({ length: 7 }, (_, i) => { const d = addDays(mon, i), k = dkey(d); return { d, k, v: totals(k).k, has: dayEntries(k).length > 0 }; });
+    const wk = Array.from({ length: 7 }, (_, i) => { const d = addDays(mon, i), k = dkey(d); return { d, k, v: totals(k).k, nk: normFor(k).k, has: dayEntries(k).length > 0 }; });
     const logged = wk.filter((x) => x.has && x.k <= tk);
-        const nb = norm().k, rows = 10, wUnit = (nb * 1.3) / rows;
+        const nb = Math.max(...wk.map((x) => x.nk)), rows = 10, wUnit = (nb * 1.3) / rows;
     const wb = weekBalance(selDay);
     const body = `
       <div class="d-hero g-cal">
@@ -2279,7 +2279,7 @@
       <div class="gap"></div>
       <div class="card"><div class="card-t">Баланс недели</div>
         <div class="card-s">${wb.days ? (wb.bal >= 0 ? `В прошлые дни этой недели недобор ${fmt(wb.bal)} ккал. Их можно добавить к сегодняшней норме, недельная сумма не изменится.` : `В прошлые дни этой недели ты ${gx("съел", "съела")} на ${fmt(-wb.bal)} ккал больше нормы. Можно немного уменьшить порции в оставшиеся дни.`) : logged.length ? "Это первый день недели с записями, баланс появится со следующего дня." : "На этой неделе пока нет записей."}</div>
-        <div class="wbal" id="d-wbal">${wk.map((x, i) => { const on = Math.round(Math.min(x.v, nb * 1.3) / wUnit); const ovFrom = Math.round(nb / wUnit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= ovFrom ? "ov" : "on") : r < ovFrom ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.025).toFixed(3)}s"></i>`; return `<div class="wb ${x.k === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
+        <div class="wbal" id="d-wbal">${wk.map((x, i) => { const on = Math.round(Math.min(x.v, nb * 1.3) / wUnit); const ovFrom = Math.round(x.nk / wUnit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= ovFrom ? "ov" : "on") : r < ovFrom ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.025).toFixed(3)}s"></i>`; return `<div class="wb ${x.k === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
         <div class="legend"><span><i style="background:var(--cal-b)"></i>съедено</span><span><i style="background:var(--g20)"></i>до нормы</span><span><i style="background:var(--pro-b)"></i>сверх нормы</span></div>
       </div>
       `;
@@ -2422,7 +2422,7 @@
   // итоги последних 7 дней (без сегодня) для недельной сводки бота
   function weekSum() {
     const nm = norm(); let days = 0, k = 0, p = 0, inN = 0;
-    for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nm.k) <= nm.k * 0.1) inN++; }
+    for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; }
     return { days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN };
   }
   // час вечернего напоминания: через час после того, как человек обычно делает последнюю запись (19…22)
@@ -2440,7 +2440,7 @@
   function serverSync() {
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
-    const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: nm.k, np: nm.p, streak: st.n, best: st.best,
+    const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
       goal: S.profile.goal, plan: S.plan ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
@@ -3258,11 +3258,11 @@
   }
   const histDays = () => { const n = hist.range === "week" ? 7 : 30, end = new Date(); return Array.from({ length: n }, (_, i) => dkey(addDays(end, i - n + 1))); };
   function drawHist(swap) {
-    const days = histDays(), nm = norm(), vals = days.map((k) => totals(k));
+    const days = histDays(), nm = norm(), vals = days.map((k) => totals(k)), dns = days.map((k) => dayNorm(k));
     const month = hist.range === "month";
-    const maxV = Math.max(nm.k * 1.25, ...vals.map((v) => v.k)), rows = month ? 16 : 14, unit = maxV / rows;
+    const maxV = Math.max(Math.max(...dns) * 1.25, ...vals.map((v) => v.k)), rows = month ? 16 : 14, unit = maxV / rows;
     const sel = hist.sel || days[days.length - 1], sv = totals(sel);
-    const nrmRow = Math.round(nm.k / unit), step = month ? 7 : 10, gapPx = month ? 3 : 4;
+    const step = month ? 7 : 10, gapPx = month ? 3 : 4;
     const card = $("#h-card");
     if (swap) { card.classList.remove("fade-sw"); void card.offsetWidth; card.classList.add("fade-sw"); }
     card.innerHTML = `<div class="c-head"><span class="card-t" id="h-day">${dayLabel(sel)}</span></div>
@@ -3270,16 +3270,16 @@
       <div class="macros" id="h-mac">${macroTags(sv, true)}</div>
       <div class="hbars-wrap">
       <div class="hbars ${month ? "month" : ""}" id="hbars">${days.map((k, i) => {
-        const v = vals[i].k, on = Math.round(v / unit); let dots = "";
+        const v = vals[i].k, on = Math.round(v / unit), nrmRow = Math.round(dns[i] / unit); let dots = "";
         for (let r = 0; r < rows; r++) dots += `<i class="${r < on ? (r >= nrmRow ? "ov" : "on") : r < nrmRow ? "" : "x"}"></i>`;
         return `<button class="hb ${k === sel ? "sel" : ""}" data-k="${k}" aria-label="${dayLabel(k)}" style="transition-delay:${(i * (month ? 0.014 : 0.04)).toFixed(3)}s">${dots}</button>`;
       }).join("")}</div></div>
       <div class="hlabels ${month ? "month" : ""}">${days.map((k, i) => { const d = fromKey(k); const lab = month ? (i % 5 === 4 || i === 0 ? d.getDate() : "") : WD[d.getDay()]; return `<span class="${k === sel ? "sel" : ""}">${lab}</span>`; }).join("")}</div>
-      <div class="legend"><span><i style="background:var(--cal-b)"></i>съедено</span><span><i style="background:var(--g20)"></i>до нормы ${fmt(nm.k)}</span><span><i style="background:var(--pro-b)"></i>сверх нормы</span></div>`;
+      <div class="legend"><span><i style="background:var(--cal-b)"></i>съедено</span><span><i style="background:var(--g20)"></i><span id="h-nk">до нормы ${fmt(dayNorm(sel))}</span></span><span><i style="background:var(--pro-b)"></i>сверх нормы</span></div>`;
     raf2(() => $("#hbars").classList.add("go"));
     lastVals.set("hv", r0(sv.k));
     $$("#hbars .hb").forEach((b, i) => (b.onclick = () => {
-      hist.sel = b.dataset.k; haptic("sel");
+      hist.sel = b.dataset.k; haptic("sel"); if ($("#h-nk")) $("#h-nk").textContent = "до нормы " + fmt(dayNorm(hist.sel));
       $$("#hbars .hb").forEach((x) => x.classList.toggle("sel", x === b));
       $$(".hlabels span").forEach((x, j) => x.classList.toggle("sel", j === i));
       const v = totals(hist.sel);
@@ -3403,12 +3403,12 @@
   function drawCalDay() {
     const box = $("#cal-day");
     if (!calSel) { box.innerHTML = ""; return; }
-    const k = calSel, t = totals(k), nm = normFor(k), n = dayEntries(k).length, d = fromKey(k);
+    const k = calSel, t = totals(k), dn = dayNorm(k), n = dayEntries(k).length, d = fromKey(k);
     box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw");
-    box.innerHTML = `<div class="card"><div class="c-head cd-head"><div><div class="cd-date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="card-s" style="margin-top:3px">${cap(WDF[d.getDay()])} · ${n ? n + " " + plural(n, "запись", "записи", "записей") : "записей нет"}</div></div>${n ? `<span class="mtag k">${Math.round((t.k / nm.k) * 100)}% нормы</span>` : ""}</div>
+    box.innerHTML = `<div class="card"><div class="c-head cd-head"><div><div class="cd-date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="card-s" style="margin-top:3px">${cap(WDF[d.getDay()])} · ${n ? n + " " + plural(n, "запись", "записи", "записей") : "записей нет"}</div></div>${n ? `<span class="mtag k">${dn ? Math.round((t.k / dn) * 100) : 0}% нормы</span>` : ""}</div>
       ${n ? `<div class="mid"><span class="num">${fmt(t.k)}</span><span class="u muted">ккал</span></div><div class="macros">${macroTags(t, true)}</div>${dotRow(24, "ink")}` : ""}
       <div class="btn-row" style="margin-top:20px"><button class="btn ${n ? "" : "ghost"}" id="cal-open">${n ? "Открыть день" : "Добавить еду в этот день"}</button></div></div>`;
-    if (n) setDots($(".drow", box), t.k, nm.k);
+    if (n) setDots($(".drow", box), t.k, dn);
     $("#cal-open").onclick = () => { selDay = k; weekAnchor = fromKey(k); show("today"); if (!n) setTimeout(() => openAdd(), 350); };
   }
 
