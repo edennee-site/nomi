@@ -3439,7 +3439,8 @@
       <div class="gap"></div>
       <div class="grad g-cal">
         <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>Норма</span><span class="chip" id="pr-chip"></span></div>
-        <div class="big"><span class="num" id="pr-k">0</span><span class="of" id="pr-kof">ккал</span></div>
+        <div class="big"><span class="num" id="pr-k">0</span><span class="of">ккал</span></div>
+        <div class="p-tr" id="pr-tr" hidden>${icon("dumbbell")}<span>С учётом тренировки</span></div>
         <div class="stats3"><div><span>Белки</span><b class="num"><span id="pr-p">0</span> г</b></div><div><span>Жиры</span><b class="num"><span id="pr-f">0</span> г</b></div><div><span>Углеводы</span><b class="num"><span id="pr-c">0</span> г</b></div></div>
         <div class="p-tdee" id="pr-tdee"></div>
       </div>
@@ -3506,9 +3507,11 @@
     const p = S.profile, nm = norm(), auto = calcNorm(), adj = GOALS[p.goal].adj;
     if (!$("#pr-k")) return;
     $("#pr-chip").textContent = p.manual.on ? "Задана вручную" : GOALS[p.goal].n;
-    countUp($("#pr-k"), nm.k, { key: "prk" }); countUp($("#pr-p"), nm.p, { key: "prp" }); countUp($("#pr-f"), nm.f, { key: "prf" }); countUp($("#pr-c"), nm.c, { key: "prc" });
-    $("#pr-kof").textContent = trainSet() ? "ккал в среднем" : "ккал";
-    $("#pr-tdee").innerHTML = p.manual.on ? "Расчётная норма " + fmt(auto.k) + " ккал" : "Расход около " + fmt(Math.round(auto.tdee / 10) * 10) + "\u00a0ккал" + (p.adapt && p.adapt.r ? ", уточнён по твоим данным" : "") + (adj ? (adj > 0 ? ". Профицит " : ". Дефицит ") + fmt(Math.abs(auto.k - auto.tdee)) + "\u00a0ккал" : "") + (p.adapt && p.adapt.r && !p.manual.on ? ` <button class="lnk" id="pr-unadapt">Сбросить уточнение</button>` : "");
+    // норма на сегодня, ровно как на главном экране (в день тренировки больше, в день отдыха меньше)
+    const tk = todayKey(), nd = normFor(tk), trd = trainSet() && isTrainDay(tk);
+    countUp($("#pr-k"), dayNorm(tk), { key: "prk" }); countUp($("#pr-p"), nd.p, { key: "prp" }); countUp($("#pr-f"), nd.f, { key: "prf" }); countUp($("#pr-c"), nd.c, { key: "prc" });
+    $("#pr-tr").hidden = !trd;
+    $("#pr-tdee").innerHTML = p.manual.on ? "Расчётная норма " + fmt(auto.k) + " ккал" : "Расход около " + fmt(Math.round((auto.tdee + trainDelta(tk)) / 10) * 10) + "\u00a0ккал" + (p.adapt && p.adapt.r ? ", уточнён по твоим данным" : "") + (adj ? (adj > 0 ? ". Профицит " : ". Дефицит ") + fmt(Math.abs(auto.k - auto.tdee)) + "\u00a0ккал" : "") + (p.adapt && p.adapt.r && !p.manual.on ? ` <button class="lnk" id="pr-unadapt">Сбросить уточнение</button>` : "");
     const ua = $("#pr-unadapt"); if (ua) ua.onclick = (e) => { e.stopPropagation(); haptic("light"); delete p.adapt; save(); renderProfile(); toast(`Норма по формуле: ${fmt(norm().k)} ккал`); };
   }
   const prow = (ed, ic, l, v) => `<button class="prow" data-ed="${ed}"><span class="pi">${icon(ic)}</span><span class="pl"><b>${l}</b></span><span class="pv">${esc(v)}${icon("right")}</span></button>`;
