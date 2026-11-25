@@ -912,6 +912,18 @@
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
   }
+  const isTextIn = (el) => !!el && el.closest && !!el.closest("#sheet") && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(range|checkbox|radio|button|file)$/.test(el.type)));
+  let kbBlurAt = -1e9; // когда поле в окне потеряло фокус (на iPhone это происходит в момент касания кнопки, раньше нажатия)
+  document.addEventListener("focusout", (e) => { if (isTextIn(e.target)) kbBlurAt = performance.now(); }, true);
+  let tabKbT = 0, tabKbH = 0, tabKbR = null;
+  function tabAfterKb() {
+    clearTimeout(tabKbT); if (tabKbR) window.removeEventListener("resize", tabKbR);
+    tabKbH = innerHeight;
+    const show = () => { clearTimeout(tabKbT); tabKbT = 0; window.removeEventListener("resize", tabKbR); tabKbR = null; if (!sheetOpen && cur !== "onboard") $("#tabbar").classList.remove("hide"); };
+    tabKbR = () => { if (innerHeight - tabKbH > 100) setTimeout(show, 60); };
+    window.addEventListener("resize", tabKbR);
+    tabKbT = setTimeout(show, 900); // Telegram не прислал новую высоту
+  }
   let footTapAt = -1e9; // когда нажали кнопку внизу окна
   $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
   function closeSheet() {
@@ -925,8 +937,11 @@
       const now = shEl.classList.contains("pin") && !shEl.style.transform && performance.now() - footTapAt < 1000;
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
+      // клавиатура была открыта: нижняя панель ждёт, пока экран снова станет полным, иначе она на миг встаёт над клавиатурой и прыгает вниз
+      const kb = isTextIn(document.activeElement) || performance.now() - kbBlurAt < 600;
+      if (kb && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (cur !== "onboard") { if (kb) tabAfterKb(); else $("#tabbar").classList.remove("hide"); }
     }
-    if (cur !== "onboard") $("#tabbar").classList.remove("hide");
     unlockPage(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
