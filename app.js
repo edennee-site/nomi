@@ -852,7 +852,7 @@
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
     if (!sheetOpen) {
-      sheetOpen = true;
+      sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now"); scEl.classList.remove("now");
       scEl.classList.add("open"); shEl.classList.add("open");
@@ -915,14 +915,16 @@
   const isTextIn = (el) => !!el && el.closest && !!el.closest("#sheet") && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(range|checkbox|radio|button|file)$/.test(el.type)));
   let kbBlurAt = -1e9; // когда поле в окне потеряло фокус (на iPhone это происходит в момент касания кнопки, раньше нажатия)
   document.addEventListener("focusout", (e) => { if (isTextIn(e.target)) kbBlurAt = performance.now(); }, true);
-  let tabKbT = 0, tabKbH = 0, tabKbR = null;
+  let tabKbT = 0, tabKbH = 0, tabKbR = null; // tabKbH: высота экрана в момент открытия окна (без клавиатуры)
   function tabAfterKb() {
     clearTimeout(tabKbT); if (tabKbR) window.removeEventListener("resize", tabKbR);
-    tabKbH = innerHeight;
+    // ждём, пока высота экрана вернётся к той, что была до открытия окна (Telegram растит экран не сразу и иногда в несколько шагов)
+    const full = () => innerHeight >= tabKbH - 40;
     const show = () => { clearTimeout(tabKbT); tabKbT = 0; window.removeEventListener("resize", tabKbR); tabKbR = null; if (!sheetOpen && cur !== "onboard") $("#tabbar").classList.remove("hide"); };
-    tabKbR = () => { if (innerHeight - tabKbH > 100) setTimeout(show, 60); };
+    if (full()) { show(); return; }
+    tabKbR = () => { if (full()) requestAnimationFrame(show); };
     window.addEventListener("resize", tabKbR);
-    tabKbT = setTimeout(show, 900); // Telegram не прислал новую высоту
+    tabKbT = setTimeout(show, 1500); // Telegram не прислал полную высоту
   }
   let footTapAt = -1e9; // когда нажали кнопку внизу окна
   $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
