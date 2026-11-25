@@ -91,7 +91,7 @@
     v: 2, onboarded: false,
     profile: { name: "", avatar: "", sex: "m", age: 26, height: 175, weight: 72, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 0, manual: { on: false, k: 0, p: 0, f: 0, c: 0 } },
     days: {}, weights: {}, my: [], combos: [], recent: [],
-    settings: { theme: "auto", key: "", model: "gemini-flash-latest", carry: false },
+    settings: { theme: "auto", key: "", model: "gemini-flash-latest", carry: true }, // баланс недели у новых включён (решение владельца 26.11)
   });
   let S = defaults();
   function migrate(d) {
@@ -102,7 +102,7 @@
       const a = d.profile && typeof d.profile.activity === "number" ? d.profile.activity : 2;
       out.profile.train = { n: [0, 2, 3, 5][a] || 3, min: 60, type: "strength" };
     }
-    out.settings = Object.assign(defaults().settings, d.settings || {});
+    out.settings = Object.assign(defaults().settings, (d.settings || d.onboarded) ? { carry: false } : {}, d.settings || {}); // у старых, кто не трогал тумблер, он остаётся выключенным
     ["my", "combos", "recent"].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
     clean(out);
     out.v = 2;
