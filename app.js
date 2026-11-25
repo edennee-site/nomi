@@ -2372,7 +2372,7 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.free} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.free} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Получить Plus</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
@@ -2484,11 +2484,11 @@
     stAdd("v_plus");
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
-    let sel = on ? "pro" : "free";
+    let sel = "pro"; // окно открывают, чтобы посмотреть или взять Plus: сразу выбран Nomi Plus и кнопка оплаты
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus до\u00a0${P.max} фото в\u00a0день без\u00a0очереди.</div></div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus вы получаете до\u00a0${P.max} фото в\u00a0день без\u00a0ожидания очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
@@ -2534,7 +2534,7 @@
         <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
         <span class="hb-note">${add.label ? "Название продукта, если на фото его не видно" : has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
       </div>
-      ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Free · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Сменить</span></button>` : ""}
+      ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Free · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Получить Plus</span></button>` : ""}
       <div id="p-res"></div>`;
     if ($("#p-plan")) $("#p-plan").onclick = () => premiumSheet();
     const img = $("#pv img"); const loaded = () => $("#pv").classList.add("loaded"); if (img.complete) raf2(loaded); else img.onload = loaded;
@@ -2664,7 +2664,7 @@
       const free = !(PREM && PREM.premium);
       const msg = err.busy ? (free ? "Распознавание сейчас перегружено. Попробуй ещё раз позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
       const offer = err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день, без очереди</span></span><span class="pn-a">Подключить</span></button>` : ""}`;
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день, без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
@@ -2761,7 +2761,7 @@
       haptic("err");
       const plusOffer = err.lim && premUse() && PREM && !PREM.premium && PREM.ready;
       const msg = err.busy ? "Распознавание сейчас перегружено. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Получить Plus</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };
       sheetFoot("");
