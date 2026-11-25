@@ -26,7 +26,7 @@ async def main():
         R.append(("entries after manual", await cnt(), await st("JSON.stringify(__porsiya.state.my.map(m=>[m.n,m.g,Math.round(m.k)]))")))
         # 2 manual without grams (portion)
         await pg.click("#fab"); await pg.wait_for_timeout(600); await pg.click("#h-man"); await pg.wait_for_timeout(600)
-        await pg.fill("#m-n","Протеиновый батончик"); await pg.fill("#m-k","210"); await pg.dispatch_event("#m-k","input"); await pg.click("#m-add"); await pg.wait_for_timeout(900)
+        await pg.fill("#m-n","Протеиновый батончик"); await pg.fill("#m-k","210"); await pg.dispatch_event("#m-k","input"); await pg.click("#m-save"); await pg.click("#m-add"); await pg.wait_for_timeout(900)
         await pg.evaluate("document.querySelectorAll('.celeb,.ach-ban').forEach(e=>e.remove())")
         # 3 my dish one tap -> portion sheet with stepper x2
         await pg.click("#fab"); await pg.wait_for_timeout(600)

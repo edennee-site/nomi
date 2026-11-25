@@ -2861,7 +2861,7 @@
     fl.innerHTML = `<div class="stagger">${html}</div>`;
     $$(".stagger > *", fl).forEach((el, i) => (el.style.animationDelay = Math.min(i, 12) * 0.022 + "s"));
     $$(".fitem", fl).forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(allFoods().find((f) => f.n === el.dataset.n)))));
-    if ($("#to-man")) $("#to-man").onclick = () => { add.tab = "manual"; add.man = { n: add.q, k: "", g: "", p: "", f: "", c: "", save: true }; renderAdd(0); };
+    if ($("#to-man")) $("#to-man").onclick = () => { add.tab = "manual"; add.man = { n: add.q, k: "", g: "", p: "", f: "", c: "", save: false }; renderAdd(0); };
   }
   // свои блюда можно удалить прямо из окна порции (с возможностью отменить)
   const poFoot = (f) => (S.my.includes(f) ? `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="po-del" aria-label="Удалить из «Мои блюда»">${icon("trash")}</button><button class="btn" id="po-add">Добавить</button></div>` : `<button class="btn" id="po-add">Добавить</button>`);
@@ -3026,7 +3026,7 @@
       <button class="mrow" id="bc-again"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать другой</b></span>${icon("right", "chev")}</button>
       <p class="bc-note">Фото этикетки расходует 1 фото из лимита</p>`;
     sheetFoot(`<div class="btn-row" style="margin:0"><button class="btn ghost" id="bc-hand">Вручную</button><button class="btn" id="bc-lab">${icon("cam")}Снять этикетку</button></div>`);
-    $("#bc-hand").onclick = () => { add.tab = "manual"; if (st.name) add.man = Object.assign({ n: "", k: "", g: "", p: "", f: "", c: "", save: true }, add.man || {}, { n: st.name }); renderAdd(1); };
+    $("#bc-hand").onclick = () => { add.tab = "manual"; if (st.name) add.man = Object.assign({ n: "", k: "", g: "", p: "", f: "", c: "", save: false }, add.man || {}, { n: st.name }); renderAdd(1); };
     $("#bc-lab").onclick = () => { add.label = st.code; add.labelName = st.name || ""; openCamera(); };
     $("#bc-again").onclick = () => { add.bc = { st: "scan" }; renderBarcode(); };
     if ($("#bc-retry")) $("#bc-retry").onclick = () => bcLookup(st.code);
@@ -3173,7 +3173,7 @@
   // ----- manual -----
   function renderManual() {
     const b = $("#a-body");
-    const m = add.man || (add.man = { n: "", k: "", g: "", p: "", f: "", c: "", save: true });
+    const m = add.man || (add.man = { n: "", k: "", g: "", p: "", f: "", c: "", save: false });
     b.innerHTML = `<label class="field"><span>Название</span><input id="m-n" placeholder="Например, домашний суп" value="${esc(m.n)}" maxlength="60"></label>
       <div class="row2" style="margin-top:10px"><label class="field"><span>Калории</span><input id="m-k" inputmode="decimal" placeholder="0" value="${esc(m.k)}"></label><label class="field"><span>Вес порции, г</span><input id="m-g" inputmode="decimal" placeholder="не обязательно" value="${esc(m.g)}"></label></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px">
