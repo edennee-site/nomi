@@ -2442,7 +2442,7 @@
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое распознавание стоит денег. Бесплатно Nomi AI работает в общей очереди, в часы нагрузки медленнее. С Nomi Plus фото обрабатываются без очереди.</div></div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое распознавание стоит денег. Бесплатно Nomi AI работает в общей очереди, в часы нагрузки медленнее. С Nomi Plus фото обрабатываются без очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
