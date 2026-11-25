@@ -2997,16 +2997,26 @@
     portion(bcFood(code, o), back);
   }
   const num0 = (x) => { const v = typeof x === "string" ? parseFloat(x.replace(",", ".")) : +x; return isFinite(v) && v >= 0 ? v : null; };
+  // вес из текста на упаковке: «270 g», «270г», «0,33 л», «2 x 135 g», «1 kg» → граммы (мл считаем как граммы)
+  function qtyOf(t) {
+    t = String(t || "").toLowerCase().replace(/,/g, ".");
+    const U = { g: 1, gr: 1, "г": 1, "гр": 1, kg: 1000, "кг": 1000, ml: 1, "мл": 1, cl: 10, l: 1000, "л": 1000 };
+    const u = "(kg|кг|gr|гр|g|г|ml|мл|cl|l|л)(?![a-zа-я])";
+    let m = t.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*[x×х*]\\s*(\\d+(?:\\.\\d+)?)\\s*" + u));
+    if (m) return +m[1] * +m[2] * U[m[3]];
+    m = t.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + u));
+    return m ? +m[1] * U[m[2]] : null;
+  }
   async function bcLookup(code) {
     const cached = bcAll()[code];
-    if (cached && cached.k != null) { if (sheetOpen && add.tab === "barcode") bcShow(code, cached); return; }
+    if (cached && cached.k != null && (cached.src !== "off" || cached.v >= 2)) { if (sheetOpen && add.tab === "barcode") bcShow(code, cached); return; }
     add.bc = { st: "load", code }; if (add.tab !== "barcode") return; renderBarcode();
     const my = ++anReq, alive = () => my === anReq && sheetOpen && add.tab === "barcode";
     const L = I18N.LANG || "ru";
     let st = "err", name = "";
     try {
       const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 9000);
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_${L},product_name_en,product_name_ru,generic_name,brands,nutriments,product_quantity,serving_quantity`, { signal: ctrl.signal });
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_${L},product_name_en,product_name_ru,generic_name,brands,nutriments,product_quantity,quantity,serving_quantity,serving_size`, { signal: ctrl.signal });
       clearTimeout(to);
       if (r.ok || r.status === 404) {
         const j = await r.json().catch(() => null);
@@ -3019,8 +3029,8 @@
           const pr = num0(n.proteins_100g), f = num0(n.fat_100g), c = num0(n.carbohydrates_100g);
           if (k == null || k > 950 || (pr == null && f == null && c == null)) st = "nonut";
           else {
-            const pk = num0(p.product_quantity), sv = num0(p.serving_quantity);
-            const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off" };
+            const pk = num0(p.product_quantity) || qtyOf(p.quantity), sv = num0(p.serving_quantity) || qtyOf(p.serving_size);
+            const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off", v: 2 };
             bcSave(code, o);
             if (alive()) bcShow(code, o);
             return;
@@ -3029,6 +3039,7 @@
       }
     } catch (e) { st = "err"; }
     if (!alive()) return;
+    if (st === "err" && cached && cached.k != null) { bcShow(code, cached); return; } // нет сети, но продукт уже есть в памяти
     add.bc = { st, code, name }; renderBarcode();
   }
   // этикетка распознана: цифры на 100 г запоминаем под этим штрихкодом и открываем порцию
