@@ -1113,6 +1113,10 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .tip-ic svg { width: 15px; height: 15px; }
 .c-cal .tip-ic { color: var(--cal-t); } .c-pro .tip-ic { color: var(--pro-t); } .c-carb .tip-ic { color: var(--carb-t); }
 .tip-h b { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; }
+.sug { margin-top: 12px; display: grid; gap: 2px; }
+.sug-r { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line, rgba(0,0,0,.06)); font-size: 14px; }
+.sug-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sug-v { flex: none; color: var(--g60); font-size: 13px; }
 .tip p { margin: 8px 0 0; font-size: 13.5px; color: var(--g70); line-height: 1.5; }
 
 .big .num, .big .of, .mid .num, .kbig .num, .gk-p, .mc-v .num, .dr-c .num, .lv-n, .gc-pct { font-feature-settings: "tnum" 0, "pnum" 1; font-variant-numeric: proportional-nums; }

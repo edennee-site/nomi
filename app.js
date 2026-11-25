@@ -1483,8 +1483,42 @@
     if (inN / days.length >= 0.6) return { ic: "check", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
     return null;
   }
+  // что съесть на оставшиеся калории: продукты, которые по белкам/жирам/углеводам ближе всего к тому, чего не хватает,
+  // и одной порцией не выходят за остаток. Сначала то, что человек сам часто ест, потом проверенные продукты из базы.
+  const SUG = ["Банан", "Яблоко", "Груша", "Апельсин", "Хурма", "Виноград", "Финики", "Курага", "Рис варёный", "Гречка варёная", "Овсянка на воде", "Булгур варёный", "Картофель варёный", "Макароны варёные", "Хлеб чёрный", "Лаваш", "Творог 0%", "Творог 5%", "Греческий йогурт", "Йогурт протеиновый", "Кефир 1%", "Куриная грудка варёная", "Индейка", "Тунец консервированный", "Яичные белки", "Яйцо варёное", "Грецкие орехи", "Авокадо", "Сыр твёрдый"];
+  const MEALY = ['Рис варёный', 'Гречка варёная', 'Овсянка на воде', 'Булгур варёный', 'Картофель варёный', 'Макароны варёные', 'Лаваш', 'Хлеб чёрный'];
+  function suggestFoods(kL, pL, fL, cL, late, snack) {
+    pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
+    const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
+    const want = [pL * 4 / tot, fL * 9 / tot, cL * 4 / tot];
+    const cand = [];
+    const seen = new Set();
+    // свои частые продукты за 30 дней (с граммами)
+    const agg = {}, end = new Date();
+    for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim(); (agg[n] = agg[n] || []).push(e); });
+    Object.entries(agg).forEach(([n, L]) => { if (L.length < 2) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length; cand.push({ n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") }); seen.add(n.toLowerCase()); });
+    SUG.forEach((n) => { if (snack && MEALY.includes(n)) return; const f = (window.FOODS || []).find((x) => x.n === n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
+    const out = [];
+    cand.forEach((x) => {
+      if (!(x.k > 0)) return;
+      let g = x.g; const cap = (kL * 0.9 * 100) / x.k; if (g > cap) g = cap;
+      g = g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5; if (g < Math.min(x.g * 0.5, 40) || g < 15) return;
+      const P = (x.p * g) / 100, F = (x.f * g) / 100, C = (x.c * g) / 100, K = (x.k * g) / 100; if (K < 40) return;
+      const e = P * 4 + F * 9 + C * 4 || 1, has = [P * 4 / e, F * 9 / e, C * 4 / e];
+      const over = Math.max(0, P - pL - 5) * 4 + Math.max(0, F - fL - 3) * 9 + Math.max(0, C - cL - 8) * 4;
+      const dist = Math.abs(has[0] - want[0]) + Math.abs(has[1] - want[1]) + Math.abs(has[2] - want[2]);
+      // своё в приоритете, если подходит по составу; слишком маленькая порция относительно остатка чуть хуже
+      let sc = dist + (over / K) * 2 - (x.own && dist < 0.6 ? 0.3 : 0) + 0.25 * Math.max(0, 1 - K / Math.min(kL, 450));
+      if (late && K > 350) sc += 0.3;
+      out.push({ n: x.n, g, k: Math.round(K), sc });
+    });
+    out.sort((a, b) => a.sc - b.sc);
+    return out.filter((x) => x.sc < 0.9).slice(0, 3);
+  }
+  const sugHTML = (L) => L.length ? `<div class="sug">${L.map((x) => `<div class="sug-r"><span class="sug-n">${esc(x.n)}</span><span class="sug-v">${fmt(x.g)} г · ${fmt(x.k)} ккал</span></div>`).join("")}</div>` : "";
   function insightHTML(t, nm, isToday) {
-    const h = new Date().getHours(), kLeft = nm.k - t.k, pLeft = nm.p - t.p;
+    const h = new Date().getHours(), kLeft = nm.k - t.k, pLeft = nm.p - t.p, fLeft = nm.f - t.f, cLeft = nm.c - t.c;
+    let sug = [];
     const wb = weekBalance(selDay);
     let ic = "bulb", col = "cal", title = "", text = "";
     const pat = () => { const p = isToday ? patternInsight(nm) : null; if (!p) return false;
@@ -1503,16 +1537,20 @@
     } else if (isToday && kLeft > nm.k * 0.35 && h >= 19) {
       col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       text = S.profile.goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
+      sug = S.profile.goal === "gain" ? suggestFoods(kLeft, pLeft, fLeft, cLeft, h >= 21) : suggestFoods(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true); // без набора массы только лёгкий перекус
+      if (sug.length) text += " " + (S.profile.goal === "gain" ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");;
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
       col = "carb"; ic = "check"; title = "Отличный день"; text = "Калории в норме, белок закрыт.";
     } else if (isToday && kLeft > 0) {
       if (h < 12 && pat()) {} else {
         ic = "bulb"; title = "Осталось " + fmt(kLeft) + " ккал";
-        const next = h < 11 ? "обед и ужин" : h < 16 ? "ужин и перекус" : "ужин";
-        text = `Примерно столько можно съесть на ${next}. Белка осталось ${Math.max(0, r0(pLeft))} г.`;
+        const next = h < 11 ? "обед и ужин" : h < 16 ? "ужин и перекус" : h < 21 ? "ужин" : "вечер";
+        const pDone = pLeft <= 10, fDone = fLeft <= 5;
+        text = `Примерно столько можно съесть на ${next}.` + (pDone && fDone ? " Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира." : pDone ? " Белок уже закрыт." : ` Белка осталось ${r0(pLeft)} г.`);
+        if (h >= 15) { sug = suggestFoods(kLeft, pLeft, fLeft, cLeft, h >= 21); if (sug.length) text += " Например:"; }
       }
     } else return "";
-    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p></div>`;
+    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug)}</div>`;
   }
 
   // ---------- meals ----------
