@@ -84,10 +84,10 @@ export const T = {
     uz: "Eslatmalar o‘chirildi. Qayta yoqish: /start.",
   },
   invoice: {
-    ru: (max) => `Распознавание фото Gemini без общей очереди бесплатного тарифа, до ${max} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`,
-    en: (max) => `Photo recognition by Gemini without the shared free-tier queue, up to ${max} photos a day. 30-day subscription, renews automatically, cancel any time.`,
-    kk: (max) => `Gemini фотоларды тегін тарифтің ортақ кезегінсіз таниды, күніне ${max} фотоға дейін. 30 күндік жазылым, өздігінен ұзартылады, кез келген уақытта тоқтатуға болады.`,
-    uz: (max) => `Gemini suratlarni bepul tarifning umumiy navbatisiz aniqlaydi, kuniga ${max} tagacha surat. 30 kunlik obuna, avtomatik uzaytiriladi, istalgan vaqtda bekor qilish mumkin.`,
+    ru: (max) => `Распознавание фото Nomi AI без общей очереди бесплатного тарифа, до ${max} фото в день. Подписка на 30 дней, продлевается сама, отменить можно в любой момент.`,
+    en: (max) => `Nomi AI photo recognition without the shared free-tier queue, up to ${max} photos a day. 30-day subscription, renews automatically, cancel any time.`,
+    kk: (max) => `Nomi AI фотоларды тегін тарифтің ортақ кезегінсіз таниды, күніне ${max} фотоға дейін. 30 күндік жазылым, өздігінен ұзартылады, кез келген уақытта тоқтатуға болады.`,
+    uz: (max) => `Nomi AI suratlarni bepul tarifning umumiy navbatisiz aniqlaydi, kuniga ${max} tagacha surat. 30 kunlik obuna, avtomatik uzaytiriladi, istalgan vaqtda bekor qilish mumkin.`,
   },
   invoiceLabel: { ru: "Nomi Plus на 30 дней", en: "Nomi Plus for 30 days", kk: "Nomi Plus, 30 күн", uz: "Nomi Plus, 30 kun" },
   payOld: {

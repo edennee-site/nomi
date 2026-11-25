@@ -2326,18 +2326,20 @@
   function shotHTML() {
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
-      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Free Plan даёт ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
+      ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.limit} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Nomi Plus · ${P.stars}${icon("starf", "xtr")}${usd(P.stars, "в месяц")}</button></div>` : ""}</div>`
       : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
-  // блок «Нейросеть»: минимальная карточка с логотипом Gemini (экран съёмки и профиль)
+  // блок «Nomi AI»: карточка с нашим логотипом (экран съёмки и профиль); по логотипу медленно проходит блик
   const GEM = `<img src="gemini.png?v=1" alt="" draggable="false">`;
+  const NL = `<span class="nl" aria-hidden="true"></span>`;
+  const NL_SP = (c) => `<span class="nl-sp ${c}" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z"/></svg></span>`;
   function aiCardHTML(id, o = {}) {
     const P = PREM; if (!P) return "";
     const on = P.premium;
-    const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free Plan · ${P.left} из ${P.limit} фото`;
+    const sub = on ? `Nomi Plus · до ${P.max} фото в день` : premOut() ? "Лимит исчерпан" : `Free · ${P.left} из ${P.limit} фото`;
     const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">${P.stars}${icon("starf", "xtr")}<span class="usd" data-notr>$${(P.stars * 0.0199).toFixed(2)}</span></span>` : icon("right", "ai-chev");
-    return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo">${GEM}</span><span class="ai-name"><b>Gemini</b><span>${sub}</span></span>${right}</div>`;
+    return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo nlw">${NL}</span><span class="ai-name"><b>Nomi AI</b><span>${sub}</span></span>${right}</div>`;
   }
   function bindAi(id) {
     const c = $("#" + id + "-ai"); if (c) c.onclick = () => premiumSheet();
@@ -2438,12 +2440,13 @@
     const P = PREM, on = P.premium;
     let sel = on ? "pro" : "free";
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
-    const body = `<div class="ai-hero"><div class="ai-big">${GEM}<span class="ai-shine"></span></div><b>Gemini</b><span>Нейросеть Google, которая распознаёт блюда на фото.</span></div>
-      <div class="tiers">${tier("free", "Free Plan", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое фото расходует токены нейросети, и у каждого запроса есть стоимость. Бесплатных запросов у Google мало, в часы нагрузки они идут медленнее и возможны сбои.</div></div>
+    const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
+      <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Каждое распознавание стоит денег. Бесплатно Nomi AI работает в общей очереди, в часы нагрузки медленнее. С Nomi Plus фото обрабатываются без очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
-      <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>`;
-    openSheet("Доступ к Gemini", body, "");
+      <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>
+      <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
+    openSheet("Доступ к Nomi AI", body, "");
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
     const pick = (k) => {
       sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
@@ -2485,7 +2488,7 @@
         <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
         <span class="hb-note">${add.label ? "Название продукта, если на фото его не видно" : has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
       </div>
-      ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Free Plan · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Сменить</span></button>` : ""}
+      ${PREM && !PREM.premium && !has && !add.done ? `<button class="plan-note" id="p-plan"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Free · ${PREM.left} из ${PREM.limit} фото</b><span>В часы нагрузки медленнее, возможны сбои</span></span><span class="pn-a">Сменить</span></button>` : ""}
       <div id="p-res"></div>`;
     if ($("#p-plan")) $("#p-plan").onclick = () => premiumSheet();
     const img = $("#pv img"); const loaded = () => $("#pv").classList.add("loaded"); if (img.complete) raf2(loaded); else img.onload = loaded;
@@ -2594,7 +2597,7 @@
       if (add.failFor !== add.photo) { add.failFor = add.photo; add.fails = 0; }
       add.fails++;
       const free = !(PREM && PREM.premium);
-      const msg = err.busy ? (free ? "Бесплатная модель Gemini сейчас перегружена. Попробуй ещё раз позже или введи блюдо вручную." : "Gemini сейчас не ответил. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
+      const msg = err.busy ? (free ? "Распознавание сейчас перегружено. Попробуй ещё раз позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
       const offer = err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic">${GEM}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день, без очереди</span></span><span class="pn-a">Подключить</span></button>` : ""}`;
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
@@ -2625,7 +2628,7 @@
     finally { clearTimeout(to); }
     j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Free Plan даёт ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
+      if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Бесплатно доступно ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
       if (r.status === 429) { if (API && j.error === "daily_limit") throw new Error("Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную."); throw busyErr(); }
       if (API && r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw busyErr();
@@ -2692,7 +2695,7 @@
       if (!alive()) return;
       haptic("err");
       const plusOffer = err.lim && premUse() && PREM && !PREM.premium && PREM.ready;
-      const msg = err.busy ? "Gemini сейчас перегружен. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
+      const msg = err.busy ? "Распознавание сейчас перегружено. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars)}</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };

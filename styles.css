@@ -1952,3 +1952,25 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .bc-cam.mini .bc-line { animation: none; }
 .bc-cam.mini .bc-tip { display: none; }
 .bc-cam.off.mini { aspect-ratio: auto; }
+
+/* Nomi AI (2.1.107): наш логотип вместо значка Gemini; блик и звёздочки медленные и мягкие */
+.nl { position: relative; display: block; overflow: hidden; flex: none; isolation: isolate; border-radius: 30%; background: url(logo.png?v=1) center / cover; }
+.nl:after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 28%, rgba(255,255,255,.12) 40%, rgba(255,255,255,.55) 50%, rgba(255,255,255,.12) 60%, transparent 72%) 0 0 / 300% 100% no-repeat; animation: nlShine 8s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes nlShine { 0%, 40% { background-position: 150% 0; } 75%, 100% { background-position: -50% 0; } }
+.ai-logo.nlw { background: none; }
+.ai-logo.nlw .nl { width: 46px; height: 46px; border-radius: 15px; }
+.pn-ic.nlw { background: none; }
+.pn-ic.nlw .nl { width: 36px; height: 36px; border-radius: 12px; }
+.nl-hero { position: relative; width: 84px; height: 84px; margin: 14px 0 4px; }
+.nl-hero .nl { width: 84px; height: 84px; border-radius: 26px; animation: nlHue 8s ease-in-out infinite alternate; }
+.nl-hero .nl:after { background: linear-gradient(115deg, transparent 28%, rgba(255,255,255,.12) 40%, rgba(255,255,255,.6) 50%, rgba(255,255,255,.12) 60%, transparent 72%) 0 0 / 300% 100% no-repeat; animation-duration: 7s; }
+@keyframes nlHue { from { filter: hue-rotate(-10deg) saturate(1.02); } to { filter: hue-rotate(16deg) saturate(1.1); } }
+.nl-sp { position: absolute; width: 14px; height: 14px; color: #8b7bff; opacity: 0; animation: nlTw 5.5s ease-in-out infinite; pointer-events: none; }
+.nl-sp svg { width: 100%; height: 100%; display: block; }
+.nl-sp.a { top: 2px; right: -18px; animation-delay: .3s; }
+.nl-sp.b { bottom: 10px; left: -20px; width: 10px; height: 10px; animation-delay: 2.2s; color: #5aa0ff; }
+.nl-sp.c { top: 18px; left: -28px; width: 8px; height: 8px; animation-delay: 3.9s; color: #d27bff; }
+@keyframes nlTw { 0% { opacity: 0; transform: scale(.4) rotate(0); } 30% { opacity: .9; transform: scale(1) rotate(30deg); } 60% { opacity: 0; transform: scale(.5) rotate(60deg); } 100% { opacity: 0; transform: scale(.4) rotate(60deg); } }
+.pw-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 26px; font-size: 12.5px; line-height: 16px; color: var(--g50, var(--g60)); }
+.pw-by img { width: 12px; height: 12px; display: block; flex: none; position: relative; top: -2px; }
+@media (prefers-reduced-motion: reduce) { .nl:after, .nl-hero .nl, .nl-sp { animation: none; } .nl-sp { opacity: 0; } }
