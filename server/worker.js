@@ -560,6 +560,7 @@ async function pulse(env) {
   const use = {}; for (const r of await q("SELECT uid, day, n FROM usage WHERE day >= ? OR day >= ?", d7, "t:" + d7)) {
     const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
   const sup = (await q("SELECT SUM(open = 1) AS open_, COUNT(*) AS all_ FROM sup_t"))[0] || null;
+  const dia = new Set((await q("SELECT uid FROM diary")).map((r) => r.uid)); // у кого дневник уже есть на сервере
   const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, reminders_off: 0,
     seen: { today: 0, last_2_days: 0, last_7_days: 0 }, logged_today: 0, logged_yesterday_or_today: 0, streak_2plus: 0, best_streak_7plus: 0,
     photos_7d: 0, text_7d: 0, used_photo_7d: 0, new: { today: 0, last_7_days: 0 }, support: { open: (sup && sup.open_) || 0, total: (sup && sup.all_) || 0 } };
@@ -567,12 +568,14 @@ async function pulse(env) {
   // возвращаются ли, какими разделами пользуются, путь к оплате. У старых версий этих полей нет, поэтому есть счётчик «с_данными»
   const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
     return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, plus: { opened: 0, tapped_buy: 0, paid: prem.size } };
+  T.diary_on_server = { set_up_with_copy: 0, set_up_without_copy: 0, without_copy_seen_30d: 0 };
   const list = [];
   for (const r of rows) {
     let x = {}; try { x = JSON.parse(r.summary || "{}") || {}; } catch (e) {}
     const local = new Date(now + (r.tz || 300) * 60000).toISOString().slice(0, 10), yest = new Date(now + (r.tz || 300) * 60000 - D).toISOString().slice(0, 10);
     const setUp = x.nk != null, ago = r.updated ? now - r.updated : Infinity, u = use[r.uid] || { ph: 0, tx: 0 };
     if (!setUp) T.started_only++; else T.set_up++;
+    if (setUp) { if (dia.has(r.uid)) T.diary_on_server.set_up_with_copy++; else { T.diary_on_server.set_up_without_copy++; if (r.updated && now - r.updated < 30 * D) T.diary_on_server.without_copy_seen_30d++; } }
     if (setUp && T.goal[x.goal] != null) T.goal[x.goal]++;
     if (x.plan) T.weight_goal++;
     if (r.muted) T.reminders_off++;
