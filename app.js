@@ -13,6 +13,8 @@
   let errN = 0;
   function reportErr(e, where) {
     try { document.documentElement.classList.remove("boot"); } catch (x) {}
+    // «Script error.» без подробностей: сбой чужого скрипта (Telegram, браузер телефона), сведений о нём нет, не шлём
+    if (/^Script error\.?$/.test(String((e && e.message) || e)) && !(e && e.stack)) return;
     if (errN++ > 5 || !window.NOMI_API) return;
     try { fetch(window.NOMI_API.replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Init-Data": (tg && tg.initData) || "" }, body: JSON.stringify({ w: where || "", m: String((e && e.message) || e).slice(0, 300), s: String((e && e.stack) || "").slice(0, 900), v: window.NOMI_V, l: I18N.LANG, p: (tg && tg.platform) || "", ua: navigator.userAgent.slice(0, 160) }) }).catch(() => {}); } catch (x) {}
   }
@@ -237,16 +239,55 @@
   }
   let svFail = 0, svSent = "", svSentRev = -1; // что последним ушло на сервер: одинаковое не шлём второй раз
   // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
+  // отпечаток версии, которая сейчас на сервере (номера записей и короткий хеш каждой): по нему при встрече двух версий
+  // видно, что удалено и что исправлено на каждой стороне, и удаление или правка не откатываются
+  const hs = (o) => { const t = JSON.stringify(o, (k, v) => (k === "img" ? undefined : v)); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  function svFp(d) {
+    if (!d) return null;
+    const e = {}, m = {}, c = {}, w = {};
+    Object.values(d.days || {}).forEach((a) => (a || []).forEach((x) => { if (x && x.id) e[x.id] = hs(x); }));
+    (d.my || []).forEach((x) => { if (x && x.n) m[x.n] = hs(x); });
+    (d.combos || []).forEach((x) => { if (x && x.id) c[x.id] = hs(x); });
+    Object.entries(d.weights || {}).forEach(([k, v]) => (w[k] = hs(v)));
+    return { e, m, c, w, ep: +d.ep || 0 };
+  }
+  const setBase = (d) => { SM.b = svFp(d); smSave(); };
+  // слияние трёх версий одного ключа: l (телефон), s (сервер), b (отпечаток последней общей версии)
+  function tw(l, s, b, preferL) {
+    if (l !== undefined && s !== undefined) return b === undefined ? (preferL ? l : s) : hs(l) !== b ? l : s;
+    if (l !== undefined) return b !== undefined && hs(l) === b ? undefined : l; // на сервере удалили (а тут не меняли)
+    if (s !== undefined) return b !== undefined && hs(s) === b ? undefined : s; // тут удалили (а там не меняли)
+    return undefined;
+  }
+  // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
   function svMerge(loc, srv) {
+    // после «Удалить всё» у дневника новая отметка ep: дневник «до удаления» не подмешиваем, берём более новый целиком
+    const le = +loc.ep || 0, se = +srv.ep || 0;
+    if (le !== se) return JSON.parse(JSON.stringify(le > se ? loc : srv));
+    const B = SM.b && (+SM.b.ep || 0) === le ? SM.b : null; // общая версия известна, если телефон уже сверялся с сервером
     // профиль и цель берём с того телефона, где данных больше: сначала цель по весу, потом число записей
     const score = (x) => (x.onboarded ? 1e7 : 0) + (x.plan ? 1e6 : 0) + nEnt(x) * 10 + Object.keys(x.weights || {}).length;
-    const main = score(srv) > score(loc) ? srv : loc, other = main === srv ? loc : srv;
+    const main = score(srv) > score(loc) ? srv : loc, other = main === srv ? loc : srv, pL = main === loc;
     const out = JSON.parse(JSON.stringify(main));
-    out.days = out.days || {};
-    Object.entries(other.days || {}).forEach(([k, arr]) => { const have = new Set((out.days[k] || []).map((e) => e.id)); const add = arr.filter((e) => !have.has(e.id)); if (add.length) out.days[k] = (out.days[k] || []).concat(add).sort((a, b) => (a.t || 0) - (b.t || 0)); });
-    out.weights = Object.assign({}, other.weights || {}, main.weights || {});
-    const byKey = (a, b, key) => { const m = new Set((a || []).map((x) => x[key])); return (a || []).concat((b || []).filter((x) => !m.has(x[key]))); };
-    out.my = byKey(main.my, other.my, "n"); out.combos = byKey(main.combos, other.combos, "id");
+    // записи еды
+    const ix = (d) => { const m = new Map(); Object.entries(d.days || {}).forEach(([k, a]) => (a || []).forEach((e) => e && e.id && m.set(e.id, [k, e]))); return m; };
+    const L = ix(loc), Sv = ix(srv), days = {};
+    new Set([...L.keys(), ...Sv.keys()]).forEach((id) => {
+      const l = L.get(id), s2 = Sv.get(id), v = tw(l && l[1], s2 && s2[1], B ? B.e[id] : undefined, pL);
+      if (!v) return; const k = (v === (l && l[1]) ? l : s2)[0];
+      (days[k] = days[k] || []).push(JSON.parse(JSON.stringify(v)));
+    });
+    Object.values(days).forEach((a) => a.sort((x, y) => (x.t || 0) - (y.t || 0)));
+    out.days = days;
+    // свои блюда (по названию) и наборы (по номеру): порядок как на основном телефоне, новые со второго в конец
+    const lst = (a, b2, key, bm) => {
+      const ma = new Map((loc[a] || []).filter(Boolean).map((x) => [x[key], x])), mb = new Map((srv[a] || []).filter(Boolean).map((x) => [x[key], x]));
+      const order = [...new Set([...((main[a] || []).filter(Boolean).map((x) => x[key])), ...((other[a] || []).filter(Boolean).map((x) => x[key]))])];
+      return order.map((kk) => tw(ma.get(kk), mb.get(kk), bm ? bm[kk] : undefined, pL)).filter(Boolean);
+    };
+    out.my = lst("my", 0, "n", B && B.m); out.combos = lst("combos", 0, "id", B && B.c);
+    const W = {}; new Set([...Object.keys(loc.weights || {}), ...Object.keys(srv.weights || {})]).forEach((k) => { const v = tw((loc.weights || {})[k], (srv.weights || {})[k], B ? B.w[k] : undefined, pL); if (v !== undefined) W[k] = v; });
+    out.weights = W;
     out.onboarded = !!(loc.onboarded || srv.onboarded);
     if (!(out.profile || {}).avatar && (other.profile || {}).avatar) out.profile = Object.assign({}, out.profile, { avatar: other.profile.avatar });
     if (!out.plan && other.plan) { out.plan = other.plan; out.profile = Object.assign({}, out.profile, { goal: other.plan.type }); }
@@ -280,19 +321,13 @@
       if (svOff) return "off";
       if (st !== 200) return "fail";
       const wiped = !!(j.data && j.data.wiped); // на другом телефоне нажали «Удалить всё»
-      if (!j.data || !j.rev || (wiped && (SM.rev === 0 || SM.dirty))) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
-      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } return "same"; }
+      if (!j.data || !j.rev || (wiped && SM.rev === 0)) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
+      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; if (!SM.b) setBase(j.data); } return "same"; }
       if (sheetOpen) { svPend = "pull"; return "later"; }
-      if (wiped) {
-        const theme = S.settings.theme; S = defaults(); S.settings.theme = theme;
-        putLocal();
-        SM = { rev: j.rev, dirty: false }; smSave();
-        if (svBooted) { lastVals.clear(); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding(); }
-        return "wiped";
-      }
+      if (wiped) { svGotWipe(j.rev); return "wiped"; }
       const both = (SM.rev === 0 ? S.onboarded : SM.dirty) || svChg !== chg0; // данные на обоих концах или правки, пока шёл запрос
       const was = svApply(both ? svMerge(S, j.data) : j.data);
-      SM.rev = j.rev; SM.dirty = both; smSave();
+      SM.rev = j.rev; SM.dirty = both; SM.b = svFp(j.data); smSave(); // общая версия теперь та, что на сервере
       if (!both) { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } // телефон теперь совпадает с сервером
       svRedraw(was);
       svBusy = false;
@@ -310,17 +345,24 @@
       const lite = liteS(S), str = JSON.stringify(lite);
       if (str === svSent && SM.rev === svSentRev) { if (svChg === chg) { SM.dirty = false; smSave(); } return; } // ничего не изменилось: запрос не нужен
       const { st, j } = await svCall(CSOK ? { op: "put", base: SM.rev, gz: await gzB64(str) } : { op: "put", base: SM.rev, data: lite });
-      if (st === 200 && j.rev) { SM.rev = j.rev; svSent = str; svSentRev = j.rev; svFail = 0; if (svChg === chg) SM.dirty = false; smSave(); return; }
+      if (st === 200 && j.rev) { SM.rev = j.rev; svSent = str; svSentRev = j.rev; svFail = 0; if (svChg === chg) SM.dirty = false; SM.b = svFp(lite); smSave(); return; }
       // нет связи или сервер ответил ошибкой: повторим сами через 20 с, 40 с … до 5 минут, даже если человек больше ничего не трогает
       if (st === 0 || st >= 500) { svFail = Math.min(svFail + 1, 5); clearTimeout(svT); svT = setTimeout(() => svPush(), Math.min(300000, 20000 * 2 ** (svFail - 1))); return; }
       if (st === 409 && tries < 3) {
         if (sheetOpen) { svPend = "pull"; return; }
-        if (j.data && j.data.wiped) { SM.rev = j.rev; smSave(); }
-        else if (j.data && j.rev) { const was = svApply(svMerge(S, j.data)); SM.rev = j.rev; smSave(); svRedraw(was); }
+        if (j.data && j.data.wiped) { if (SM.rev) { svGotWipe(j.rev); return; } SM.rev = j.rev; smSave(); } // удалили на другом телефоне: неотправленное здесь тоже стирается
+        else if (j.data && j.rev) { const was = svApply(svMerge(S, j.data)); SM.rev = j.rev; SM.b = svFp(j.data); smSave(); svRedraw(was); }
         else { SM.rev = 0; smSave(); }
         svBusy = false; return svPush(true, tries + 1);
       }
     } finally { svBusy = false; }
+  }
+  // на другом телефоне нажали «Удалить всё»: этот телефон тоже очищается (даже если тут были неотправленные записи)
+  function svGotWipe(rev) {
+    const theme = S.settings.theme; S = defaults(); S.settings.theme = theme;
+    putLocal();
+    SM = { rev, dirty: false, b: null }; smSave(); svSent = ""; svSentRev = -1;
+    if (svBooted) { lastVals.clear(); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding(); }
   }
   // «Удалить всё»: стереть и копию на сервере
   function svWipe() { if (!svCan()) return; SM = { rev: 0, dirty: false }; smSave(); clearTimeout(svT); svBusy = true; svCall({ op: "del" }).then(({ j }) => { if (j.rev) { SM.rev = j.rev; smSave(); } }).finally(() => { svBusy = false; }); }
@@ -1568,7 +1610,7 @@
     const per = e.g ? { k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, f: (e.f / e.g) * 100, c: (e.c / e.g) * 100 } : { k: e.k / q0, p: e.p / q0, f: e.f / q0, c: e.c / q0 };
     const st = { g: e.g || 100, q: q0, meal: e.meal };
     const body = `<div class="portion">
-      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><input class="pe-name" id="pe-n" value="${esc(e.n)}" maxlength="60" aria-label="Название"><span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span></div></div>
+      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label><span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span></div></div>
       <div class="kbig"><span class="num" id="pe-k">${fmt(e.k)}</span><span class="u">ккал</span></div>
       <button class="res-mac" id="pe-mb" aria-label="Изменить КБЖУ"><span class="macros" id="pe-m"></span>${icon("edit")}</button>
       <div class="collapse" id="pe-ed"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-pv="${k}"></label>`).join("")}</div><p class="note" style="padding:8px 2px 0">Значения для всей порции. Если поменять вес, они пересчитаются пропорционально.</p></div></div>
@@ -2963,7 +3005,7 @@
         <div class="bc-info"><span class="at-ic">${icon("info")}</span><div><b>Как сканировать</b>Наведи камеру на штрихкод на упаковке, он считается сам. Калории и БЖУ подставятся автоматически, фото из лимита не тратятся.</div></div>`;
       sheetFoot(`<button class="btn ghost" id="bc-mb">Ввести код вручную</button>`);
       const inp = $("#bc-in");
-      const go = () => { const v = inp.value.replace(/\D/g, ""); if (!/^\d{8}$|^\d{12,14}$/.test(v)) { toast("Проверь цифры: обычно их 13 или 8"); return; } bcStop(); bcLookup(v.length === 12 ? "0" + v : v.length === 14 && v[0] === "0" ? v.slice(1) : v); };
+      const go = () => { const v = inp.value.replace(/\D/g, ""); if (!/^\d{8}$|^\d{12,14}$/.test(v)) { toast("Проверь цифры: обычно их 13 или 8"); return; } const code = v.length === 12 ? "0" + v : v.length === 14 && v[0] === "0" ? v.slice(1) : v; if (!bcCheck(code.split("").map(Number))) { toast("Проверь цифры: похоже, одна введена неверно"); return; } bcStop(); bcLookup(code); };
       $("#bc-mb").onclick = () => {
         if (!$("#bc-man").classList.contains("open")) { $("#bc-man").classList.add("open"); $("#bc-cam").classList.add("mini"); sheetFoot(`<button class="btn" id="bc-go">Найти</button>`); $("#bc-go").onclick = go; setTimeout(() => inp.focus(), 250); }
       };
@@ -3000,8 +3042,8 @@
   // вес из текста на упаковке: «270 g», «270г», «0,33 л», «2 x 135 g», «1 kg» → граммы (мл считаем как граммы)
   function qtyOf(t) {
     t = String(t || "").toLowerCase().replace(/,/g, ".");
-    const U = { g: 1, gr: 1, "г": 1, "гр": 1, kg: 1000, "кг": 1000, ml: 1, "мл": 1, cl: 10, l: 1000, "л": 1000 };
-    const u = "(kg|кг|gr|гр|g|г|ml|мл|cl|l|л)(?![a-zа-я])";
+    const U = { g: 1, gr: 1, "г": 1, "гр": 1, kg: 1000, "кг": 1000, ml: 1, "мл": 1, cl: 10, l: 1000, "л": 1000, litre: 1000, liter: 1000, "литр": 1000, "литра": 1000, "литров": 1000 };
+    const u = "(kg|кг|gr|гр|g|г|ml|мл|cl|litre|liter|l|литров|литра|литр|л)(?![a-zа-я])";
     let m = t.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*[x×х*]\\s*(\\d+(?:\\.\\d+)?)\\s*" + u));
     if (m) return +m[1] * +m[2] * U[m[3]];
     m = t.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + u));
@@ -3025,11 +3067,14 @@
         else {
           name = String(p["product_name_" + L] || p.product_name || p.product_name_en || p.product_name_ru || p.generic_name || "").trim().slice(0, 60);
           const n = p.nutriments || {};
-          let k = num0(n["energy-kcal_100g"]); if (k == null && num0(n["energy-kj_100g"]) != null) k = num0(n["energy-kj_100g"]) / 4.184; if (k == null && num0(n.energy_100g) != null) k = num0(n.energy_100g) / 4.184;
-          const pr = num0(n.proteins_100g), f = num0(n.fat_100g), c = num0(n.carbohydrates_100g);
+          const pk = num0(p.product_quantity) || qtyOf(p.quantity), sv = num0(p.serving_quantity) || qtyOf(p.serving_size);
+          // обычно значения на 100 г; у части товаров (часто американских) только на порцию: пересчитываем на 100 г
+          const per = n["energy-kcal_100g"] != null || n["energy-kj_100g"] != null || n.energy_100g != null || !(sv > 0) ? "_100g" : "_serving", m = per === "_100g" ? 1 : 100 / sv;
+          const v0 = (key) => { const x = num0(n[key + per]); return x == null ? null : x * m; };
+          let k = v0("energy-kcal"); if (k == null && v0("energy-kj") != null) k = v0("energy-kj") / 4.184; if (k == null && v0("energy") != null) k = v0("energy") / 4.184;
+          const pr = v0("proteins"), f = v0("fat"), c = v0("carbohydrates");
           if (k == null || k > 950 || (pr == null && f == null && c == null)) st = "nonut";
           else {
-            const pk = num0(p.product_quantity) || qtyOf(p.quantity), sv = num0(p.serving_quantity) || qtyOf(p.serving_size);
             const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off", v: 2 };
             bcSave(code, o);
             if (alive()) bcShow(code, o);
@@ -3045,7 +3090,7 @@
   // этикетка распознана: цифры на 100 г запоминаем под этим штрихкодом и открываем порцию
   function labelDone(items) {
     const code = add.label, x = items && items[0];
-    if (!x || !(x.k > 0)) {
+    if (!x || !(x.k >= 0)) {
       $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>Не получилось прочитать этикетку</b>Сними таблицу «Пищевая ценность» ближе и ровнее, чтобы цифры были чёткими.<div class="btn-row al"><button class="btn sm" id="lb-re">${icon("cam")}Снять ещё раз</button><button class="btn sm ghost" id="lb-man">Вручную</button></div></div></div>`;
       $("#lb-re").onclick = () => openCamera();
       $("#lb-man").onclick = () => { add.label = null; add.photo = null; add.tab = "manual"; renderAdd(1); };
@@ -3064,11 +3109,11 @@
     if (!f.g) return portionQ(f, backFn);
     const st = { g: g0 || f.g };
     const body = `<div class="portion">
-      <div class="pn">${ficHTML(f)}<div style="min-width:0"><b>${esc(f.n)}</b>${f.bc ? `<span class="bc-src">${icon("barcode")}${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
+      <div class="pn">${ficHTML(f)}<div style="min-width:0;flex:1">${f.bc || S.my.includes(f) ? `<label class="pe-wrap"><input class="pe-name" id="po-n" value="${esc(f.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>` : `<b>${esc(f.n)}</b>`}${f.bc ? `<span class="bc-src">${icon("barcode")}${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
       <div class="kbig"><span class="num" id="po-k">0</span><span class="u">ккал</span></div>
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
-      <input type="range" id="po-r" min="5" max="${Math.max(600, f.g * 3)}" step="5" value="${st.g}">
+      <input type="range" id="po-r" min="5" max="${Math.min(3000, Math.max(600, f.g * 3, f.pk || 0))}" step="5" value="${st.g}">
       <div class="presets${f.bc ? " bc-pre" : ""}">${(f.bc ? bcPresets(f) : [["½ порции", 0.5], ["Порция", 1], ["×1,5", 1.5], ["×2", 2]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
     </div>
     ${mealLine("po-meal", add.meal)}`;
@@ -3088,20 +3133,28 @@
     $("#po-r").oninput = (e) => { st.g = +e.target.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     $$("[data-pm]").forEach((b) => (b.onclick = () => { st.g = Math.round(f.g * +b.dataset.pm); $('[data-step="g"] [data-v]').textContent = st.g; haptic("sel"); upd(); }));
     bindMealLine("po-meal", (v) => (add.meal = v));
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1 }); afterAdd(v.k); };
+    // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
+    bindPoName(f);
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k); };
     upd();
   }
 
+  function bindPoName(f) {
+    const pn = $("#po-n"); if (!pn) return;
+    pn.oninput = () => { const t = pn.value.replace(/\s+/g, " ").trim(); if (t) { f.n = t; $("#sh-title").textContent = t; } };
+    pn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); pn.blur(); } };
+    pn.onblur = () => { if (!pn.value.trim()) pn.value = f.n; if (S.my.includes(f)) save(); };
+  }
   function bcPresets(f) {
     const L = [["100 г", 100 / f.g]];
     if (f.sv && f.sv !== 100) L.push(["Порция", f.sv / f.g]);
-    if (f.pk && f.pk !== 100 && f.pk !== f.sv) L.push(["Упаковка", f.pk / f.g]);
+    if (f.pk && f.pk !== 100 && f.pk !== f.sv && f.pk <= 3000) L.push(["Упаковка", f.pk / f.g]);
     return L;
   }
   function portionQ(f, backFn) {
     const st = { q: 1 }, per = { k: f.k, p: f.p, f: f.f, c: f.c };
     const body = `<div class="portion">
-      <div class="pn"><div style="min-width:0"><b>${esc(f.n)}</b><span>${fmt(f.k)} ккал за порцию</span></div></div>
+      <div class="pn"><div style="min-width:0;flex:1">${S.my.includes(f) ? `<label class="pe-wrap"><input class="pe-name" id="po-n" value="${esc(f.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>` : `<b>${esc(f.n)}</b>`}<span>${fmt(f.k)} ккал за порцию</span></div></div>
       <div class="kbig"><span class="num" id="po-k">0</span><span class="u">ккал</span></div>
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>
@@ -3113,6 +3166,7 @@
     const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
     bindMealLine("po-meal", (v) => (add.meal = v));
+    bindPoName(f);
     $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, g: 0, q: st.q, ...v, src: "manual" }], add.meal); afterAdd(v.k); };
     upd();
   }
@@ -3426,8 +3480,27 @@
   function addHome() {
     haptic("light");
     if (inTg && tg.addToHomeScreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
-      try { tg.addToHomeScreen(); tg.onEvent("homeScreenAdded", () => toast("Nomi добавлен на рабочий стол")); return; } catch (e) {}
+      // сначала спрашиваем Telegram, можно ли добавить: если иконка уже есть или Telegram не умеет, говорим об этом, а не молчим
+      let done = false;
+      const manual = () => { if (done) return; done = true; homeHow(); };
+      if (!addHome.ev) { addHome.ev = 1; try { tg.onEvent("homeScreenAdded", () => toast("Nomi добавлен на рабочий стол")); } catch (e) {} }
+      try {
+        if (tg.checkHomeScreenStatus) {
+          tg.checkHomeScreenStatus((st) => {
+            if (done) return; done = true;
+            reportErr("home status: " + st + " · " + location.hostname + " · " + (tg.platform || "") + " " + (tg.version || ""), "home");
+            if (st === "added") toast("Nomi уже есть на рабочем столе");
+            else if (st === "unsupported") { done = false; manual(); }
+            else tg.addToHomeScreen();
+          });
+          setTimeout(manual, 1500); // Telegram не ответил
+        } else { done = true; tg.addToHomeScreen(); }
+        return;
+      } catch (e) { manual(); return; }
     }
+    homeHow();
+  }
+  function homeHow() {
     const ios = /iPhone|iPad/.test(navigator.userAgent);
     openSheet("На рабочий стол", `<div class="hs-big"><img src="logo.png?v=3" alt=""><b>Nomi</b></div>
       <div class="card"><div class="card-t">Как добавить</div><div class="card-s" style="margin-top:8px;line-height:1.6">${inTg ? "Обнови Telegram до последней версии: тогда кнопка добавит иконку сама.<br><br>Или открой меню бота (три точки сверху) и выбери «Добавить на экран Домой»." : ios ? "1. Нажми «Поделиться» внизу Safari.<br>2. Выбери «На экран Домой».<br>3. Нажми «Добавить»." : "1. Открой меню браузера (три точки).<br>2. Выбери «Добавить на главный экран».<br>3. Подтверди."}</div></div>`, `<button class="btn" id="hs-ok">Понятно</button>`);
@@ -3537,7 +3610,7 @@
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rs-no">Отмена</button><button class="btn danger" id="rs-yes">Удалить</button></div>`);
     $("#rs-no").onclick = closeSheet;
     $("#rs-yes").onclick = () => {
-      const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; svWipe(); save();
+      const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; S.ep = Date.now(); svWipe(); save();
       if (CS) { try { CS.getKeys((e, keys) => { if (keys && keys.length) CS.removeItems(keys); }); } catch (e) {} }
       closeSheet(); lastVals.clear(); haptic("medium"); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding();
     };
@@ -3694,5 +3767,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();

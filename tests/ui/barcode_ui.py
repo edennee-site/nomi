@@ -5,9 +5,9 @@ from playwright.async_api import async_playwright
 TG=open("/home/claude/ptest/t5.py").read().split('TG_STUB="""')[1].split('"""')[0]
 FOUND="4600699501381"; NF="5900000000015"
 OFF={FOUND:{"code":FOUND,"status":1,"product":{"product_name":"Oat flakes","product_name_ru":"Хлопья овсяные","nutriments":{"energy-kcal_100g":352,"proteins_100g":12.3,"fat_100g":6.1,"carbohydrates_100g":61.8},"product_quantity":"400","serving_quantity":40}},
-  "4607000000003":{"code":"4607000000003","status":1,"product":{"product_name":"Сок яблочный","nutriments":{}}},
-  "4600000002706":{"code":"4600000002706","status":1,"product":{"product_name":"Тунец консервированный","nutriments":{"energy-kcal_100g":96,"proteins_100g":22,"fat_100g":1,"carbohydrates_100g":0},"product_quantity":270}},
-  "4600000002713":{"code":"4600000002713","status":1,"product":{"product_name":"Фасоль в томате","nutriments":{"energy-kcal_100g":90,"proteins_100g":5,"fat_100g":0.5,"carbohydrates_100g":14},"quantity":"270 г"}},
+  "4607000000007":{"code":"4607000000007","status":1,"product":{"product_name":"Сок яблочный","nutriments":{}}},
+  "4600000002705":{"code":"4600000002705","status":1,"product":{"product_name":"Тунец консервированный","nutriments":{"energy-kcal_100g":96,"proteins_100g":22,"fat_100g":1,"carbohydrates_100g":0},"product_quantity":270}},
+  "4600000002712":{"code":"4600000002712","status":1,"product":{"product_name":"Фасоль в томате","nutriments":{"energy-kcal_100g":90,"proteins_100g":5,"fat_100g":0.5,"carbohydrates_100g":14},"quantity":"270 г"}},
   "4006381333931":{"code":"4006381333931","status":1,"product":{"product_name":"Kekse","nutriments":{"energy-kj_100g":2000,"proteins_100g":"6,5","fat_100g":20,"carbohydrates_100g":60}}}}
 LABEL=json.dumps({"items":[{"name":"Протеиновый батончик","category":"sweet","grams":100,"kcal":380,"protein":30,"fat":12,"carbohydrates":40,"carbs":40,"pack":60,"serving":0}]})
 I=[]; ok=lambda n,c,i="": (print("ok",n) if c else I.append(f"{n} {i}"))
@@ -40,6 +40,7 @@ async def run(video, steps, perm=True):
     await b.close()
 ents=lambda pg: pg.evaluate("(()=>{const S=__porsiya.state;const d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return (S.days[k]||[]).map(e=>[e.n,e.g,e.k,e.p,e.src])})()")
 live=lambda pg: pg.evaluate("[...document.querySelectorAll('video')].some(v=>v.srcObject&&v.srcObject.getTracks().some(t=>t.readyState==='live'))")
+async def body(pg): return (await pg.inner_text("#sh-body"))+" "+(await pg.evaluate("(document.querySelector('#po-n')||{}).value||''"))
 async def open_bar(pg):
   await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(800)
   await pg.evaluate("document.querySelector('#h-bar').click()"); await pg.wait_for_timeout(300)
@@ -53,7 +54,7 @@ async def s_found(pg, net, mode):
   await pg.wait_for_selector(".portion", timeout=8000)
   await pg.wait_for_timeout(900)
   await pg.screenshot(path="/tmp/b_found.png")
-  t=await pg.inner_text("#sh-body")
+  t=await body(pg)
   ok("нашёлся: название по-русски, источник, 352 ккал на 100 г", "Хлопья овсяные" in t and "Найдено по штрихкоду" in t and "352 ккал на 100 г" in t, t[:200])
   pre=await pg.evaluate("[...document.querySelectorAll('[data-pm]')].map(b=>b.textContent+':'+b.classList.contains('on'))")
   ok("пресеты 100 г / Порция (выбрана) / Упаковка", pre==["100 г:false","Порция:true","Упаковка:false"], pre)
@@ -84,7 +85,7 @@ async def s_nf(pg, net, mode):
   await open_bar(pg)
   await pg.wait_for_selector(".bc-nf", timeout=8000); await pg.wait_for_timeout(500)
   await pg.screenshot(path="/tmp/b_nf.png")
-  t=await pg.inner_text("#sh-body")
+  t=await body(pg)
   ok("нет в базе: текст и номер", "Продукта нет в базе" in t and "5 900000 000015" in t, t)
   await pg.click("#bc-lab"); await pg.wait_for_timeout(1500)
   mode["slow"]=1; await pg.click(".cam-s"); await pg.wait_for_timeout(800)
@@ -93,7 +94,7 @@ async def s_nf(pg, net, mode):
   await pg.wait_for_selector(".portion", timeout=8000); await pg.wait_for_timeout(700)
   await pg.screenshot(path="/tmp/b_lab_found.png")
   ok("распознавание сразу, в режиме этикетки", len(net["rec"])==1 and net["rec"][0].get("label")==1, [{k:v for k,v in x.items() if k!="image"} for x in net["rec"]])
-  t=await pg.inner_text("#sh-body")
+  t=await body(pg)
   ok("порция: с этикетки, 380 ккал на 100 г", "Перенесено с этикетки" in t and "380 ккал на 100 г" in t, t[:200])
   pre=await pg.evaluate("[...document.querySelectorAll('[data-pm]')].map(b=>b.textContent+':'+b.classList.contains('on'))")
   ok("пресеты 100 г / Упаковка (выбрана, 60 г)", pre==["100 г:false","Упаковка:true"], pre)
@@ -112,37 +113,37 @@ async def s_nf(pg, net, mode):
   await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(700)
   ok("назад с этикетки → снова «нет в базе»", await pg.query_selector(".bc-nf") is not None)
   await pg.click("#bc-again"); await pg.wait_for_selector(".bc-nf", timeout=8000)
-  ok("«Сканировать другой» снова включает камеру и читает код", "Продукта нет в базе" in await pg.inner_text("#sh-body"))
+  ok("«Сканировать другой» снова включает камеру и читает код", "Продукта нет в базе" in await body(pg))
 async def s_noperm(pg, net, mode):
   await open_bar(pg); await pg.wait_for_timeout(1500)
-  t=await pg.inner_text("#sh-body"); ok("камеры нет: сообщение и ввод цифр", "Камера недоступна" in t, t[:120])
+  t=await body(pg); ok("камеры нет: сообщение и ввод цифр", "Камера недоступна" in t, t[:120])
   await pg.screenshot(path="/tmp/b_nocam.png")
   # ручной ввод: неверный и верный, нет пищевой ценности, kJ и запятая, сбой сети
   ok("камеры нет: поле для цифр открыто сразу", await pg.evaluate("document.querySelector('#bc-man').classList.contains('open')") and await pg.query_selector("#bc-go") is not None)
   await pg.fill("#bc-in","123"); await pg.click("#bc-go"); await pg.wait_for_timeout(400)
   tst=await pg.evaluate("(document.querySelector('.toast')||{}).textContent||''"); ok("короткий код: подсказка", "13 или 8" in tst, tst)
-  await pg.wait_for_timeout(900); await pg.fill("#bc-in","4607000000003"); await pg.click("#bc-go"); await pg.wait_for_selector(".bc-nf", timeout=5000)
-  t=await pg.inner_text("#sh-body"); ok("без пищевой ценности: название и предложение снять этикетку", "В базе нет пищевой ценности" in t and "Сок яблочный" in t, t)
+  await pg.wait_for_timeout(900); await pg.fill("#bc-in","4607000000007"); await pg.click("#bc-go"); await pg.wait_for_selector(".bc-nf", timeout=5000)
+  t=await body(pg); ok("без пищевой ценности: название и предложение снять этикетку", "В базе нет пищевой ценности" in t and "Сок яблочный" in t, t)
   await pg.click("#bc-again"); await pg.wait_for_timeout(900)
   await pg.fill("#bc-in","4006381333931"); await pg.keyboard.press("Enter"); await pg.wait_for_selector(".portion", timeout=5000)
-  t=await pg.inner_text("#sh-body"); ok("кДж → ккал (2000 кДж = 478), запятая в белке", "478 ккал на 100 г" in t, t[:150])
+  t=await body(pg); ok("кДж → ккал (2000 кДж = 478), запятая в белке", "478 ккал на 100 г" in t, t[:150])
   await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
-  await pg.fill("#bc-in","4600000002706"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
+  await pg.fill("#bc-in","4600000002705"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
   g=await pg.inner_text('[data-step="g"] [data-v]'); ok("банка 270 г: по умолчанию вся банка", g.strip()=="270", g)
   await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
-  await pg.fill("#bc-in","4600000002713"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
+  await pg.fill("#bc-in","4600000002712"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
   g=await pg.inner_text('[data-step="g"] [data-v]'); ok("вес только текстом «270 г»: тоже вся банка", g.strip()=="270", g)
   # старая запись в памяти (без веса упаковки) запрашивается заново
   await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
-  await pg.evaluate("(()=>{const k=Object.keys(localStorage).find(k=>k.endsWith('.bc')); const a=JSON.parse(localStorage.getItem(k)); a['4600000002713']={n:'Фасоль в томате',k:90,p:5,f:0.5,c:14,pk:0,sv:0,src:'off',g:100,t:1}; localStorage.setItem(k,JSON.stringify(a));})()")
-  n0=len(net["off"]); await pg.fill("#bc-in","4600000002713"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
+  await pg.evaluate("(()=>{const k=Object.keys(localStorage).find(k=>k.endsWith('.bc')); const a=JSON.parse(localStorage.getItem(k)); a['4600000002712']={n:'Фасоль в томате',k:90,p:5,f:0.5,c:14,pk:0,sv:0,src:'off',g:100,t:1}; localStorage.setItem(k,JSON.stringify(a));})()")
+  n0=len(net["off"]); await pg.fill("#bc-in","4600000002712"); await pg.click("#bc-go"); await pg.wait_for_selector(".portion", timeout=5000); await pg.wait_for_timeout(700)
   g=await pg.inner_text('[data-step="g"] [data-v]'); ok("старая запись без веса: запрос заново, 270 г", g.strip()=="270" and len(net["off"])==n0+1, (g, net["off"][n0:]))
   await pg.evaluate("document.querySelector('#sh-back, .sh-back, [aria-label=Назад]').click()"); await pg.wait_for_timeout(900)
   mode["off"]="down"; await pg.wait_for_timeout(900)
-  await pg.fill("#bc-in","4600000000017"); await pg.click("#bc-go"); await pg.wait_for_selector(".bc-nf", timeout=5000)
-  t=await pg.inner_text("#sh-body"); ok("нет интернета: «Не удалось открыть базу» и повтор", "Не удалось открыть базу" in t and await pg.query_selector("#bc-retry") is not None, t)
-  mode["off"]="ok"; await pg.wait_for_timeout(900); await pg.click("#bc-retry"); await pg.wait_for_selector(".bc-nf", timeout=5000)
-  t=await pg.inner_text("#sh-body"); ok("повтор: теперь «нет в базе»", "Продукта нет в базе" in t, t)
+  await pg.fill("#bc-in","4600000000015"); await pg.click("#bc-go"); await pg.wait_for_selector(".bc-nf", timeout=5000)
+  t=await body(pg); ok("нет интернета: «Не удалось открыть базу» и повтор", "Не удалось открыть базу" in t and await pg.query_selector("#bc-retry") is not None, t)
+  mode["off"]="ok"; await pg.wait_for_timeout(900); await pg.click("#bc-retry"); await pg.wait_for_function("!document.querySelector('.bc-nf .spin')", timeout=6000)
+  t=await body(pg); ok("повтор: теперь «нет в базе»", "Продукта нет в базе" in t, t)
   await pg.wait_for_timeout(900); await pg.click("#bc-hand"); await pg.wait_for_timeout(600)
   ok("«Вручную» открывает ручной ввод", await pg.inner_text("#sh-title")=="Ввести вручную")
 async def main():
