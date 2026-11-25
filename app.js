@@ -1667,12 +1667,12 @@
     const def = "Мой " + meal(mealId).n.toLowerCase();
     openSheet("Новый набор", `<label class="field"><span>Название</span><input id="cb-n" maxlength="40" value="${esc(def)}"></label>
       <p class="note">Набор появится в «Моих блюдах» и добавится в одно касание. Удобно для завтрака, который повторяется каждый день.</p>
-      <div class="meal-group" style="margin-top:14px">${items.map((e) => `<div class="item" style="pointer-events:none">${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${r0(e.g)} г</span></span><span class="kc">${fmt(e.k)}</span></div>`).join("")}</div>`,
+      <div class="meal-group" style="margin-top:14px">${items.map((e) => `<div class="item" style="pointer-events:none">${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${e.g ? r0(e.g) + " г" : qTxt(e.q || 1)}</span></span><span class="kc">${fmt(e.k)}</span></div>`).join("")}</div>`,
       `<button class="btn" id="cb-save">Сохранить · ${fmt(sum)} ккал</button>`);
     $("#cb-save").onclick = () => {
       const n = $("#cb-n").value.trim() || def;
       S.combos = S.combos.filter((c) => c.n !== n);
-      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, g: e.g, k: e.k, p: e.p, f: e.f, c: e.c })) });
+      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
       save(); closeSheet(); haptic("ok"); refreshAll(); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
     };
   }
@@ -1680,7 +1680,7 @@
     const c = S.combos.find((x) => x.id === id); if (!c) return;
     const t = c.items.reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
     setSheet(c.n, `<div class="portion"><div class="kbig" style="margin-top:0"><span class="num">${fmt(t.k)}</span><span class="u">ккал</span></div><div class="macros">${macroTags(t, true)}</div></div>
-      <div class="meal-group" style="margin-top:12px">${c.items.map((e) => `<div class="item" style="pointer-events:none">${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${r0(e.g)} г</span></span><span class="kc">${fmt(e.k)}</span></div>`).join("")}</div>
+      <div class="meal-group" style="margin-top:12px">${c.items.map((e) => `<div class="item" style="pointer-events:none">${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${e.g ? r0(e.g) + " г" : qTxt(e.q || 1)}</span></span><span class="kc">${fmt(e.k)}</span></div>`).join("")}</div>
       ${mealLine("cb-meal", add.meal)}`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="cb-del" aria-label="Удалить набор">${icon("trash")}</button><button class="btn" id="cb-add">Добавить · ${fmt(t.k)} ккал</button></div>`, () => renderAdd(-1));
     bindMealLine("cb-meal", (v) => (add.meal = v));
@@ -3114,7 +3114,7 @@
       <div class="macros" id="po-m"></div>
       <div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>
       <input type="range" id="po-r" min="5" max="${Math.min(3000, Math.max(600, f.g * 3, f.pk || 0))}" step="5" value="${st.g}">
-      <div class="presets${f.bc ? " bc-pre" : ""}">${(f.bc ? bcPresets(f) : [["½ порции", 0.5], ["Порция", 1], ["×1,5", 1.5], ["×2", 2]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
+      <div class="presets${f.bc ? " bc-pre" : " p3"}">${(f.bc ? bcPresets(f) : [["½ порции", 0.5], ["Порция", 1], [`${icon("x", "mx")}1,5`, 1.5]]).map(([l, m]) => `<button class="fchip" data-pm="${m}">${l}</button>`).join("")}</div>
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
