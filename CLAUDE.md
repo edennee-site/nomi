@@ -263,7 +263,7 @@
 
 ## Проверка перед каждым push
 - UI-тесты лежат в `tests/ui` (Python + Playwright, Chromium предустановлен). Скрипты ссылаются на `/home/claude/ptest`, поэтому сначала: `mkdir -p /home/claude/ptest && cp tests/ui/* /home/claude/ptest/`.
-  Локальный сервер: `cd /home/claude/nomi && python3 -m http.server 8765` (часто падает, перезапускать). Основные: `crawl.py`, `flows.py`, `stress.py`, `drag2.py`, `errflow.py`, `ach.py`, `over.py`, `longname.py`. `t5.py` содержит заглушку Telegram (`TG_STUB`). Устаревший `t7.py` падает и без изменений, его не учитывать.
+  Локальный сервер: `cd /home/claude/nomi && python3 -m http.server 8765` (часто падает, перезапускать). Основные: `crawl.py`, `flows.py`, `stress.py`, `drag2.py`, `errflow.py`, `ach.py`, `over.py`, `longname.py`. `t5.py` содержит заглушку Telegram (`TG_STUB`), сам тест устарел, но файл не удалять. Ночью 26.11 удалены устаревшие скрипты (t1–t4, t6, t7, prem*, api, pop, plusdbg, langsw3old, runmiss, runrec): искали элементы старых версий. `sync3.py` запускать на свежем httpsrv (после sync2 ложно падает «год записей»). В серверных тестах у сообщений бота должен быть `chat.type: "private"`, иначе бот молчит как в группе.
 - Серверные тесты в `tests/server` (Node + встроенный SQLite): `mkdir -p /tmp/claude-0/st && cp tests/server/* /tmp/claude-0/st/ && cp server/worker.js /tmp/claude-0/st/wk.mjs && cp server/texts.js /tmp/claude-0/st/`, затем `node srv.mjs` (50 пользователей, ожидается `ISSUES none`), `node rem3.mjs` (все сценарии напоминаний), `node al.mjs` (уведомления об ошибках), `node stt3.mjs` (/stats), `node story.mjs` (картинка для сторис).
 - Скриншоты для владельца: Playwright, 390×844, deviceScaleFactor 2, отправлять через SendUserFile.
 
