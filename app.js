@@ -418,6 +418,8 @@
   const paceOf = (type, pace, p = S.profile) => (type === "gain" && p && p.sex === "f" ? PACE.gainF : PACE[type])[pace];
   const planKgWeek = (pl, p = S.profile) => (pl.start * paceOf(pl.type, pl.pace, p)) / 100;
   // неделя на поддержании посреди похудения: норма без дефицита, график плана сдвигается на эти дни
+  // при ручной норме цель по весу скрыта (не удалена): этапы, советы и проверки цели не показываем (решение владельца 26.11)
+  const manualOn = () => !!(S.profile && S.profile.manual && S.profile.manual.on);
   const brkOn = (pl = S.plan, k = todayKey()) => !!(pl && pl.brk && k >= pl.brk.from && k < pl.brk.to);
   const brkMs = (pl, until) => { if (!pl || !pl.brk) return 0; const a = Math.max(+fromKey(pl.brk.from), +fromKey(pl.startDate)), b = Math.min(+fromKey(pl.brk.to), until); return Math.max(0, b - a); };
   const planAdj = (pl, p = S.profile) => (pl.type === "lose" ? -1 : 1.2) * (planKgWeek(pl, p) * 7700) / 7;
@@ -1335,7 +1337,7 @@
   }
   function coachList() {
     const tk = todayKey(), now = new Date(), h = now.getHours(), L = [];
-    const goal = S.plan ? S.plan.type : S.profile.goal, nm = normFor(tk), pi = S.plan ? planInfo() : null, brk = brkOn();
+    const goal = S.plan ? S.plan.type : S.profile.goal, nm = normFor(tk), pi = S.plan && !manualOn() ? planInfo() : null, brk = brkOn();
     const r7 = recentDays(7), r14 = recentDays(14), avg = (a, f) => a.reduce((x, d) => x + f(d), 0) / Math.max(1, a.length);
     const add = (m) => L.push(m), pid = S.plan ? `${S.plan.startDate}${S.plan.target}` : ""; // каждый совет показываем один раз
     // возвращение после перерыва
@@ -1362,7 +1364,7 @@
       add({ key: "train" + (S.profile.train.days || []).join(""), cd: 36500, ic: "dumbbell", col: "carb", t: "Сегодня тренировка", x: `Норма на сегодня ${fmt(nm.k)} ккал, на ${fmt(d)} больше обычного. Добавку лучше отдать углеводам: поесть за час или два до зала, а после добрать белок.` });
     }
     // давно не взвешивался
-    if (S.plan) {
+    if (S.plan && !manualOn()) {
       const lw = Object.keys(S.weights).sort().pop(), dd = lw ? Math.round((fromKey(tk) - fromKey(lw)) / 864e5) : 99;
       if (dd >= 7) add({ key: "weigh", cd: 7, ic: "scale", col: "fat", t: "Пора взвеситься", x: `${lw ? `Последний вес записан ${dd} ${plural(dd, "день", "дня", "дней")} назад. ` : ""}Желательно утром натощак, так норма будет точнее.`, act: "Записать вес", fn: () => weightSheet() }); // каждые 7 дней без веса (решение владельца 26.11)
     }
@@ -1393,7 +1395,7 @@
     // хорошая неделя
     if (r7.length >= 6) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 36500, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
     // цели нет
-    if (!S.plan && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
+    if (!S.plan && !manualOn() && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
   }
   function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
@@ -1860,7 +1862,7 @@
     const back = () => { closeSheet(); if (after) after(); };
     planTop = true; if (S.plan) planDetail(back); else planEdit(back);
   }
-  const weighDue = () => { if (!S.plan) return false; const e = Object.keys(S.weights).sort(); const last = e.length ? fromKey(e[e.length - 1]) : null; return !last || (new Date() - last) / 864e5 >= 7; };
+  const weighDue = () => { if (!S.plan || manualOn()) return false; const e = Object.keys(S.weights).sort(); const last = e.length ? fromKey(e[e.length - 1]) : null; return !last || (new Date() - last) / 864e5 >= 7; };
   function goalCardHTML() {
     const pi = planInfo();
     if (!pi) return `<button class="card goal-cta" id="goal-open"><span class="gc-ic">${icon("flag")}</span><span class="gc-t"><b>Поставь цель по весу</b><span>Посчитаю норму под цель и разобью путь на месячные этапы</span></span>${icon("right", "chev")}</button>`;
@@ -1998,7 +2000,7 @@
   }
   // ---------- пройден месячный этап цели: короткий праздник ----------
   function checkStage() {
-    const pl = S.plan; if (!pl || !S.game) return;
+    const pl = S.plan; if (!pl || !S.game || manualOn()) return;
     const pi = planInfo(), ok = pi.ms.filter((m) => m.ok).length, sig = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
     // n не уменьшается: колебания веса вокруг границы этапа не дают повторных поздравлений
     if (!pl.ms || pl.ms.sig !== sig) { pl.ms = { sig, n: ok }; save(); return; }
@@ -2144,7 +2146,7 @@
       const dw = r1(d.w.to - d.w.from), pts = d.w.pts, mn0 = Math.min(...pts), mx0 = Math.max(...pts), rg = mx0 - mn0 || 1;
       const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 300, 150 - ((v - mn0) / rg) * 120]);
       const path = "M" + xy.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
-      const pi = S.plan ? planInfo() : null, left = pi ? r1(Math.abs(S.plan.target - d.w.to)) : null;
+      const pi = S.plan && !manualOn() ? planInfo() : null, left = pi ? r1(Math.abs(S.plan.target - d.w.to)) : null;
       const area = path + ` L300 160 L0 160 Z`;
       const chart = `<svg class="wr-wch wa" viewBox="-6 -24 312 200"><defs><linearGradient id="wrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
         <line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
@@ -2300,6 +2302,7 @@
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
+    if (manualOn()) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; }
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
     checkStage();
@@ -2531,15 +2534,15 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
-      pace: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
+      pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
       st: ST, src7: (() => { const o = {}, cut = dkey(addDays(new Date(), -6)); for (const k in S.days) if (k >= cut) S.days[k].forEach((e) => { const s = e.src || "other"; o[s] = (o[s] || 0) + 1; }); return o; })(),
       first: Object.keys(S.days).filter(isLogged).sort()[0] || null, nEnt: Object.values(S.days).reduce((a, d) => a + d.length, 0),
       mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() ? 1 : 0,
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
-      stage: (() => { const pi = S.plan ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
+      stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;
     lastSync = body;
     fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).catch(() => { lastSync = ""; });
@@ -3435,7 +3438,7 @@
       S.weights[todayKey()] = st.w; S.profile.weight = st.w; save(); haptic("ok");
       if (cur === "history") drawWeight(); if (cur === "today") updateToday();
       const a = checkAch();
-      if (S.plan) { planCheck(); if (a) celebrate(a); return; }
+      if (S.plan && !manualOn()) { planCheck(); if (a) celebrate(a); return; }
       closeSheet(); toast("Вес записан"); if (a) celebrate(a);
     };
   }
@@ -3533,7 +3536,7 @@
       </div>
       ${premUse() ? `<div id="pr-prem-box">${PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""}</div>` : ""}
       <div class="ptitle">Цель</div>
-      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${S.plan ? (S.plan.type === "lose" ? "До " : "До ") + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Итоги месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
+      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Итоги месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
       <p class="seg-note" id="pr-gnote"${p.manual.on ? "" : " hidden"}>При ручной норме не используется. Чтобы выбрать режим, выключи «Задать вручную».</p>
       <div class="ptitle">Параметры</div>
@@ -3568,7 +3571,7 @@
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
     updNormCard();
     // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
-    const goalOff = () => { const g = $('[data-seg="goal"]', s); if (g) g.classList.toggle("off", !!p.manual.on); $("#pr-gnote").hidden = !p.manual.on; };
+    const goalOff = () => { const g = $('[data-seg="goal"]', s); if (g) g.classList.toggle("off", !!p.manual.on); $("#pr-gnote").hidden = !p.manual.on; const ps = $("#pr-plan .pl span"); if (ps) ps.textContent = planRowTxt(); };
     goalOff();
     // смена режима при цели по весу другого типа: сначала предупреждение, цель сбрасывается только после подтверждения (решение владельца 26.11)
     bindSeg(s, "goal", (v) => {
@@ -3598,7 +3601,14 @@
     $("#pc-t").onclick = () => { S.settings.carry = !S.settings.carry; save(); haptic("sel"); $("#pc-t .toggle").classList.toggle("on", S.settings.carry); lastVals.delete("wk"); };
     if ($("#pr-key")) $("#pr-key").onclick = keySheet;
     $("#pr-home").onclick = addHome;
-    $("#pr-plan").onclick = () => openGoal(renderProfile);
+    $("#pr-plan").onclick = () => {
+      if (!p.manual.on) { openGoal(renderProfile); return; }
+      // при ручной норме цель по весу не работает: сначала спрашиваем, ручная норма выключится
+      openSheet("Цель по весу", `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Ручная норма выключится</b>С целью по весу Nomi сам считает норму и ведёт к нужному весу по этапам. Цифры ручной нормы сохранятся, их можно включить снова.</div></div>`,
+        `<div class="btn-row" style="margin:0"><button class="btn ghost" id="mg-no">Отмена</button><button class="btn" id="mg-yes">Продолжить</button></div>`);
+      $("#mg-no").onclick = closeSheet;
+      $("#mg-yes").onclick = () => { p.manual.on = false; save(); haptic("sel"); lastVals.clear(); refreshAll(); renderProfile(); setTimeout(() => openGoal(renderProfile), 60); };
+    };
     if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(lastWrap());
     $("#d-redo").onclick = () => { // сначала спрашиваем: анкета пересчитает норму с нуля
       openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>Записи еды и история веса останутся. Цель по весу сохранится, если не менять режим.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
@@ -3762,6 +3772,7 @@
     b.textContent = "Проверить";
   }
   // предупреждение перед сбросом цели по весу (смена режима в профиле, анкета заново, «Удалить цель»)
+  function planRowTxt() { return manualOn() ? "Не используется при ручной норме" : S.plan ? "До " + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"; }
   function goalWarnHTML(pl) { const what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`; return `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`; }
   function confirmReset() {
     openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, наборы, свои продукты и настройки будут удалены.</div></div>`,

@@ -77,3 +77,7 @@ Nomi уже есть на рабочем столе	Nomi is already on your home
 Цель по весу сохранится, если не менять режим.	Your weight goal stays if you keep the same mode.	Режимді өзгертпесеңіз, салмақ мақсаты сақталады.	Rejimni o‘zgartirmasangiz, vazn maqsadi saqlanib qoladi.
 При ручной норме не используется.	Not used with a manual norm.	Қолмен норма кезінде қолданылмайды.	Qo‘lda kiritilgan me’yorda ishlatilmaydi.
 Чтобы выбрать режим, выключи «Задать вручную».	To choose a mode, turn off “Set manually”.	Режимді таңдау үшін «Қолмен беру» параметрін өшіріңіз.	Rejimni tanlash uchun «Qo‘lda belgilash»ni o‘chiring.
+Не используется при ручной норме	Not used with a manual norm	Қолмен норма кезінде қолданылмайды	Qo‘lda kiritilgan me’yorda ishlatilmaydi
+Ручная норма выключится	Manual norm will be turned off	Қолмен норма өшіріледі	Qo‘lda kiritilgan me’yor o‘chiriladi
+С целью по весу Nomi сам считает норму и ведёт к нужному весу по этапам.	With a weight goal, Nomi calculates your norm and guides you to your target weight step by step.	Салмақ мақсаты болғанда Nomi норманы өзі есептеп, қажетті салмаққа кезеңдер бойынша жеткізеді.	Vazn maqsadi bilan Nomi me’yorni o‘zi hisoblaydi va kerakli vaznga bosqichma-bosqich olib boradi.
+Цифры ручной нормы сохранятся, их можно включить снова.	Your manual numbers are kept, you can turn them on again.	Қолмен енгізілген сандар сақталады, оларды қайта қосуға болады.	Qo‘lda kiritilgan raqamlar saqlanadi, ularni qayta yoqish mumkin.
