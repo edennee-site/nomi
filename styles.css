@@ -1068,6 +1068,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .tr-st { font-size: 11.5px; font-weight: 500; height: 22px; padding: 0 9px; border-radius: 99px; background: var(--card-2); color: var(--g60); display: inline-flex; align-items: center; flex: none; }
 .tr.got .tr-st { color: var(--ink); }
 .tr-d { font-size: 13px; color: var(--g60); margin-top: 3px; line-height: 1.35; }
+.tr-nx { display: block; }
+.tr-dd { display: inline-block; }
+.tr-dd::first-letter { text-transform: lowercase; }
 .tr-bar { height: 6px; border-radius: 6px; background: var(--card-2); margin-top: 12px; overflow: hidden; }
 .tr-bar i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width 1s var(--ease-out) .15s; }
 .tr-bar.go i { width: var(--w); }

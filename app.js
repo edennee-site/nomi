@@ -88,6 +88,35 @@
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
   const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
   const KEY = DEMO ? "porsiya.demo" : "porsiya.v1";
+  // Два аккаунта Telegram на одном телефоне делят одно хранилище браузера. Дневник каждого аккаунта держим отдельно:
+  // при смене аккаунта данные прежнего убираются в его отделение (porsiya.u<id>:…), данные нового достаются из своего.
+  // Первый запуск этой версии: всё, что уже лежит на телефоне, считаем данными открывшего аккаунта (как было раньше).
+  let acctBad = false; // не получилось разложить данные двух аккаунтов: в этот раз без сервера, чтобы чужой дневник не ушёл не тому аккаунту
+  (function acctSwitch() {
+    if (DEMO || !inTg) return;
+    const u = tg.initDataUnsafe && tg.initDataUnsafe.user, id = String((u && u.id) || "");
+    if (!/^\d{1,15}$/.test(id)) return;
+    const AK = "porsiya.acct", KS = [KEY, KEY + ".srv", KEY + ".st", KEY + ".ref"], box = (who, k) => "porsiya.u" + who + ":" + k;
+    try {
+      const was = localStorage.getItem(AK);
+      if (was === id) return;
+      if (!was || !/^\d{1,15}$/.test(was)) { localStorage.setItem(AK, id); return; }
+      const mine = {}; KS.forEach((k) => { mine[k] = localStorage.getItem(box(id, k)); localStorage.removeItem(box(id, k)); }); // своё отделение освобождаем сразу: так хватит места
+      try { KS.forEach((k) => {
+        const v = localStorage.getItem(k);
+        if (v == null) return;
+        try { localStorage.setItem(box(was, k), v); }
+        catch (e) { // места мало: прежний дневник без миниатюр фото (они есть только на этом телефоне, сам дневник цел)
+          if (k !== KEY) throw e;
+          const d = JSON.parse(v); Object.values(d.days || {}).forEach((a) => (a || []).forEach((x) => x && delete x.img)); localStorage.setItem(box(was, k), JSON.stringify(d));
+        }
+      }); } catch (e) { KS.forEach((k) => { try { if (mine[k] != null) localStorage.setItem(box(id, k), mine[k]); } catch (e2) {} }); acctBad = true; return; }
+      KS.forEach((k) => localStorage.removeItem(k)); // прежний аккаунт уже в своём отделении
+      localStorage.setItem(AK, id);
+      try { KS.forEach((k) => { if (mine[k] != null) localStorage.setItem(k, mine[k]); }); }
+      catch (e) { KS.forEach((k) => localStorage.removeItem(k)); } // не влезло: откроемся как новый телефон, дневник придёт с сервера
+    } catch (e) { acctBad = true; }
+  })();
   const defaults = () => ({
     v: 2, onboarded: false,
     profile: { name: "", avatar: "", sex: "m", age: 26, height: 175, weight: 72, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 0, manual: { on: false, k: 0, p: 0, f: 0, c: 0 } },
@@ -217,7 +246,7 @@
   let SM = (() => { try { return Object.assign({ rev: 0, dirty: false }, JSON.parse(localStorage.getItem(SKEY) || "{}")); } catch (e) { return { rev: 0, dirty: false }; } })();
   const smSave = () => { try { localStorage.setItem(SKEY, JSON.stringify(SM)); } catch (e) {} };
   let svOff = DEMO, svBusy = false, svT = 0, svChg = 0, svPend = null;
-  const svCan = () => !svOff && !!API && inTg && !!tg.initData;
+  const svCan = () => !svOff && !acctBad && !!API && inTg && !!tg.initData;
   // фото блюд остаются на телефоне; аватарка маленькая (до ~40 КБ) и едет вместе с дневником
   const liteS = (x) => { const l = JSON.parse(JSON.stringify(x)); Object.values(l.days || {}).forEach((arr) => arr.forEach((e) => delete e.img)); if (l.profile) l.profile.avatar = l.profile.avatar || ""; return l; };
   const nEnt = (x) => Object.values((x && x.days) || {}).reduce((a, b) => a + b.length, 0);
@@ -300,7 +329,11 @@
     const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
     const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
     const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
-    S = migrate(d); if (!srvAva) S.profile.avatar = ava; if (theme && was) S.settings.theme = theme; // новый телефон или новый адрес: тема с сервера
+    const g0 = S.game && S.game.seen2 && S.game.v === 3 ? S.game : null; // какие достижения этот телефон уже показал
+    S = migrate(d);
+    // копия с сервера или с другого телефона может знать о достижениях меньше: уже показанное здесь не показываем снова
+    if (g0 && S.game && S.game.seen2 && S.game.v === 3) { Object.entries(g0.seen2).forEach(([k, v]) => { if (v > (S.game.seen2[k] || 0)) S.game.seen2[k] = v; }); S.game.mode = S.game.mode || g0.mode; }
+    else if (g0 && !S.game) S.game = JSON.parse(JSON.stringify(g0)); if (!srvAva) S.profile.avatar = ava; if (theme && was) S.settings.theme = theme; // новый телефон или новый адрес: тема с сервера
     Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
     putLocal();
     return was;
@@ -652,7 +685,7 @@
   function track(id, ic, col, t, val, base, desc, unit) {
     let st = 0; while (val >= tierAt(base, st)) st++;
     const prev = st ? tierAt(base, st - 1) : 0, next = tierAt(base, st);
-    return { id, ic, col, t, val, st, prev, next, pct: clamp((val - prev) / (next - prev), 0, 1), d: desc(next), unit, done: st > 0 };
+    return { id, ic, col, t, val, st, prev, next, pct: clamp(val / next, 0, 1), d: desc(next), unit, done: st > 0 };
   }
   // разовое достижение-сюрприз: один этап, в списке не видно, пока не получено (подсказка не должна звать пропускать дни)
   const once = (t) => Object.assign(t, { max: true, hide: !t.done }, t.done ? { st: 1, next: 1, pct: 1 } : {});
@@ -2500,7 +2533,7 @@
     const card = (t, i) => `<div class="tr ${t.st ? "got" : ""} ${fr.includes(t.id) ? "fresh" : ""} c-${t.col}" style="animation-delay:${0.08 + i * 0.03}s">
         ${achArt(t.id, t.ic, t.col, t.st, "tr-aa")}
         <div class="tr-b"><div class="tr-h"><b>${t.t}</b>${fr.includes(t.id) ? `<span class="tr-new">Новое</span>` : ""}<span class="tr-st">${t.max ? "Получено" : t.st ? "Этап " + t.st : "Не начато"}</span></div>
-          <div class="tr-d">${esc(t.d)}</div>
+          <div class="tr-d">${t.st && !t.max ? `<span class="tr-nx">Следующий этап:</span> <span class="tr-dd">${esc(t.d)}</span>` : esc(t.d)}</div>
           <div class="tr-bar"><i style="--w:${(t.pct * 100).toFixed(1)}%"></i></div>
           ${t.max ? "" : `<div class="tr-n"><span>${t.unit === "%" ? dec(t.val) + "%" : fmt(t.val)} из ${t.unit === "%" ? dec(t.next) + "%" : fmt(t.next)}</span><span>этап ${t.st + 1}</span></div>`}</div></div>`;
     const modeT = A.mode === "lose" ? "Для похудения" : A.mode === "gain" ? "Для набора массы" : "Для формы";
@@ -4254,6 +4287,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll };
 })();
