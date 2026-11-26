@@ -2514,7 +2514,7 @@
       if (!uid) { toast("Приглашение работает в Telegram"); return; }
       stAdd("ref_share"); haptic("medium");
       const link = "https://t.me/nomifit_bot?start=r" + uid;
-      const text = I18N.t(`Считаю калории в Nomi: фото еды, и всё посчитано. По ссылке тебе ${R.days} дня Nomi Plus.`);
+      const text = I18N.t(`Считаю калории в Nomi: фото еды, и всё посчитано. По этой ссылке ты получишь ${R.days} дня Nomi Plus в подарок.`);
       const share = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
       try { if (tg.openTelegramLink) tg.openTelegramLink(share); else location.href = share; } catch (e) { toast("Не удалось открыть Telegram. Попробуй чуть позже."); }
     };
