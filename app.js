@@ -2512,14 +2512,20 @@
       haptic("ok");
       openSheet(title, `<div class="sup ref"><div class="sup-ic">${icon(ic || "gift")}</div><p class="ref-h">${h}</p><p>${t}</p>${bars ? `<div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${Array.from({ length: R.cap }, (_, i) => `<span class="${i < R.n ? "on" : ""}"></span>`).join("")}</div></div>` : ""}${until}</div>`,
         `<button class="btn" id="rn-ok" style="width:100%">${btn || "Отлично"}</button>`);
-      $("#rn-ok").onclick = closeSheet;
+      $("#rn-ok").onclick = () => { closeSheet(); clearTimeout(refNote.t); refNote.t = setTimeout(refNote, 900); }; // если событий два (получил подарок и сам пригласил), второе окно следом
     };
+    const live = !!P.owner || (!!P.premium && P.until > Date.now()); // Plus сейчас действует
     if (R.n < (+seen.n || 0)) { seen.n = R.n; put(); } // счётчик на сервере уменьшился (сброс теста): следующее приглашение покажем снова
-    if (P.ref.got && seen.got !== P.ref.got) { seen.got = P.ref.got; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
+    // «Подарок от друга» только пока подарок действует: на новом телефоне или после «Удалить всё» отметки нет,
+    // и давно закончившийся подарок иначе показался бы как только что выданный
+    if (P.ref.got && seen.got !== P.ref.got) { seen.got = P.ref.got; put(); if (live) { show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; } }
     // пришёл по приглашению, настройку прошёл, еду ещё не записал: объясняем, как получить подарок (один раз на приглашение)
     if (P.ref.wait && !P.ref.got && seen.wait !== P.ref.wait) { seen.wait = P.ref.wait; put(); show("Тебя пригласил друг", "Запиши первое блюдо", `После первой записи включатся ${R.days} дня Nomi Plus в подарок.`, false, "Понятно", "dish"); // владелец принял прежний текст «… ждут тебя» за уже выданный подарок
       return; }
-    if (R.n > (+seen.n || 0)) { seen.n = R.n; put(); show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${R.days} дня Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
+    // «Приглашение принято» только о свежем событии (сервер отдаёт время последнего засчитанного друга): на новом телефоне старые приглашения не всплывают.
+    // Если с прошлого раза засчитано несколько друзей, дни пишем за всех сразу.
+    if (R.n > (+seen.n || 0)) { const k = R.n - (+seen.n || 0), d = k * R.days, fresh = !P.ref.last || Date.now() - P.ref.last < 14 * 864e5; seen.n = R.n; put();
+      if (fresh) show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${d} ${plural(d, "день", "дня", "дней")} Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
   }
   // «Пригласить друга»: ссылка на бота с кодом пригласившего, отправка через список чатов Telegram.
   // Другу и пригласившему по 3 дня Nomi Plus, когда друг пройдёт настройку и запишет первое блюдо (считает сервер). Пригласившему не больше 5 друзей.

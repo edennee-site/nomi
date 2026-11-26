@@ -1,3 +1,4 @@
+import time
 # «Пригласить друга» (2.1.188): строка под Nomi AI в профиле, окно с полоской, состояние 5 из 5, ссылка в Telegram, перевод, вылезания; окно Plus у подарочного Plus
 import json, sys
 from playwright.sync_api import sync_playwright
@@ -117,6 +118,23 @@ with sync_playwright() as p:
             early = bool(pg.query_selector("#rn-ok")); pg.click("#sh-close"); pg.wait_for_timeout(2600)
             late = bool(pg.query_selector("#rn-ok")); print("friend: при открытом окне:", early, "| после закрытия:", late)
             if early or not late: bad.append((case, "повтор после сброса / открытое окно", early, late))
+        if errs: bad.append((case, errs))
+        ctx.close()
+    # 3б) новый телефон (отметок нет): давно закончившийся подарок и старые приглашения не всплывают; свежие двое друзей → «+6 дней»
+    now = int(time.time() * 1000)
+    for case, ref, prem, want in [("stale_gift", {"n": 0, "got": now - 30 * 86400000, "wait": 0, "last": 0}, False, ""), ("stale_inv", {"n": 3, "got": 0, "wait": 0, "last": now - 20 * 86400000}, False, ""),
+                                  ("two_new", {"n": 2, "got": 0, "wait": 0, "last": now - 3600000}, True, "+6 дней Nomi Plus"), ("two_new_en", {"n": 2, "got": 0, "wait": 0, "last": now - 3600000}, True, "+6 days of Nomi Plus")]:
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        me = {"premium": prem, "owner": False, "until": now + 6 * 86400000 if prem else now - 27 * 86400000, "sub": False, "gift": prem, "limit": 50 if prem else 5, "left": 5, "stars": 100, "free": 5, "max": 50, "ready": True, "ref": dict(ref, cap=5, days=3)}
+        pg.route("**/*", mkh(me))
+        pg.add_init_script("window.NOMI_API='https://api.test'; try{ if(!localStorage.getItem('porsiya.v1')) localStorage.setItem('porsiya.v1', " + json.dumps(DEMO_STATE) + ") }catch(e){}")
+        pg.goto("http://localhost:8765/?lang=" + ("en" if case.endswith("_en") else "ru")); pg.wait_for_timeout(4200)
+        t = pg.evaluate("document.querySelector('#sheet.open #rn-ok') ? document.querySelector('#sheet').innerText : ''")
+        print(case, "|", t.replace("\n", " / ")[:160])
+        if (want == "" and t) or (want and want not in t): bad.append((case, "ожидалось: " + (want or "без окна"), t))
+        if want and t: pg.click("#rn-ok"); pg.wait_for_timeout(1500)
+        pg.reload(); pg.wait_for_timeout(4200)
+        if pg.query_selector("#sheet.open #rn-ok"): bad.append((case, "окно после перезапуска"))
         if errs: bad.append((case, errs))
         ctx.close()
     # 4) tg.shareMessage: отправлено → окно закрыто и тост; отмена → окно на месте, тоста нет; сервер отказал → старый способ ссылкой

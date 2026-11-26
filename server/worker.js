@@ -100,8 +100,9 @@ async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FR
 async function me(req, env, user) {
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
   const ref = await refCount(env, user.id).catch(() => 0);
-  const got = await env.DB.prepare("SELECT done, at FROM refs WHERE uid = ?").bind(user.id).first().catch(() => null); // сам пришёл по приглашению и получил подарок
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0, wait: got && !got.done ? +got.at || 1 : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  const got = await env.DB.prepare("SELECT done, at, dat FROM refs WHERE uid = ?").bind(user.id).first().catch(() => null); // сам пришёл по приглашению и получил подарок
+  const last = await env.DB.prepare("SELECT MAX(COALESCE(dat, at)) AS t FROM refs WHERE by = ? AND rw = 1").bind(user.id).first().catch(() => null); // когда засчитан последний друг
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0, wait: got && !got.done ? +got.at || 1 : 0, last: last && last.t ? +last.t : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;
@@ -121,7 +122,11 @@ async function userLang(env, uid, code) {
 // Когда друг прошёл настройку и записал первое блюдо (приходит в /sync): другу REF_DAYS дней Plus, пригласившему тоже, но не больше REF_CAP друзей.
 const REF_DAYS = 3, REF_CAP = 5;
 let refReady = false;
-async function refTable(env) { if (refReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS refs (uid INTEGER PRIMARY KEY, by INTEGER NOT NULL, at INTEGER, done INTEGER DEFAULT 0, rw INTEGER DEFAULT 0)").run(); refReady = true; }
+async function refTable(env) { if (refReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS refs (uid INTEGER PRIMARY KEY, by INTEGER NOT NULL, at INTEGER, done INTEGER DEFAULT 0, rw INTEGER DEFAULT 0)").run();
+  // dat: когда друг записал первое блюдо (время награды); tk: метка запроса, который выдал награду
+  try { await env.DB.prepare("ALTER TABLE refs ADD COLUMN dat INTEGER").run(); } catch (e) {}
+  try { await env.DB.prepare("ALTER TABLE refs ADD COLUMN tk TEXT").run(); } catch (e) {}
+  refReady = true; }
 async function refCount(env, uid) { await refTable(env); const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM refs WHERE by = ? AND rw = 1").bind(uid).first(); return Math.min(REF_CAP, r ? +r.n : 0); }
 // /start r<uid>: запоминаем, кто пригласил (до того, как /start создаст запись человека)
 async function refStart(env, uid, arg) {
@@ -143,14 +148,6 @@ async function refStart(env, uid, arg) {
     return true;
   } catch (e) { skip("ошибка: " + String(e && e.message || e).slice(0, 80)); }
 }
-// подарок: дни Plus добавляются к текущему сроку (или с сегодняшнего дня)
-async function giftDays(env, uid, days) {
-  await premTable(env);
-  const cur = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
-  const until = Math.max(Date.now(), cur && cur.until ? cur.until : 0) + days * 864e5;
-  await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, '', 0) ON CONFLICT(uid) DO UPDATE SET until = excluded.until").bind(uid, until).run();
-  return until;
-}
 // POST /share: готовит сообщение-приглашение для tg.shareMessage (Telegram сам покажет выбор чата и сообщит приложению, отправлено ли).
 // Нужен inline-режим бота (BotFather /setinline); если Telegram отказал, приложение отправляет по-старому, ссылкой.
 async function refShare(req, env, user) {
@@ -161,22 +158,34 @@ async function refShare(req, env, user) {
   if (!r.ok || !r.result || !r.result.id) { console.log("share fail", JSON.stringify(r).slice(0, 200)); return json(env, { error: "share", why: String(r.description || "").slice(0, 120) }, 502); }
   return json(env, { id: r.result.id });
 }
-// /sync: друг прошёл настройку и записал еду → награды (один раз: done 0 → 1 атомарно)
+// /sync: друг прошёл настройку и записал еду → награды. Всё одной транзакцией (DB.batch), условия проверяются внутри неё,
+// поэтому даже одновременные запросы (два телефона друга, два друга одного пригласившего в одну секунду) не дадут
+// двойной подарок, шестого засчитанного друга или потерянные дни: дни прибавляются к сроку самой базой (until = MAX(until, сейчас) + дни).
 async function refDone(env, user, s) {
   if (s.nk == null || !(+s.nEnt >= 1)) return false;
-  await refTable(env);
-  const r = await env.DB.prepare("UPDATE refs SET done = 1 WHERE uid = ? AND done = 0 RETURNING by").bind(user.id).first();
-  if (!r) return false;
-  const by = r.by, l = langOf(user.language_code, s.lang);
-  const fu = await giftDays(env, user.id, REF_DAYS);
-  await tg(env, "sendMessage", { chat_id: user.id, text: T.refFriend[l](REF_DAYS, dateL(l, fu), env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) }).catch(() => {});
-  if ((await refCount(env, by)) >= REF_CAP) return true;
-  await env.DB.prepare("UPDATE refs SET rw = 1 WHERE uid = ?").bind(user.id).run();
+  await refTable(env); await premTable(env);
+  const r0 = await env.DB.prepare("SELECT by, done FROM refs WHERE uid = ?").bind(user.id).first();
+  if (!r0 || r0.done) return false;
+  const by = r0.by, uid = user.id, now = Date.now(), add = REF_DAYS * 864e5, tk = now + "." + Math.random().toString(36).slice(2, 10);
+  const own = owners(env).includes(String(by)); // владельцу (безлимит) дни не нужны
+  const had = own || (await premiumOf(env, by)).on;
+  const open = "EXISTS (SELECT 1 FROM refs WHERE uid = ? AND done = 0)", room = `(SELECT COUNT(*) FROM refs WHERE by = ? AND rw = 1) < ${REF_CAP}`;
+  const up = " ON CONFLICT(uid) DO UPDATE SET until = MAX(COALESCE(premium.until, 0), ?) + ?";
+  const q = [env.DB.prepare(`INSERT INTO premium (uid, until, charge, paid_until) SELECT ?, ?, '', 0 WHERE ${open}${up}`).bind(uid, now + add, uid, now, add)];
+  if (!own) q.push(env.DB.prepare(`INSERT INTO premium (uid, until, charge, paid_until) SELECT ?, ?, '', 0 WHERE ${open} AND ${room}${up}`).bind(by, now + add, uid, by, now, add));
+  q.push(env.DB.prepare(`UPDATE refs SET rw = CASE WHEN ${room} THEN 1 ELSE 0 END, done = 1, dat = ?, tk = ? WHERE uid = ? AND done = 0`).bind(by, now, tk, uid));
+  await env.DB.batch(q);
+  const r = await env.DB.prepare("SELECT rw, tk FROM refs WHERE uid = ?").bind(uid).first();
+  if (!r || r.tk !== tk) return false; // награду выдал другой запрос
+  const l = langOf(user.language_code, s.lang);
+  const fu = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
+  await tg(env, "sendMessage", { chat_id: uid, text: T.refFriend[l](REF_DAYS, dateL(l, fu ? fu.until : now + add), env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) }).catch(() => {});
+  if (!r.rw) return true; // у пригласившего уже все друзья засчитаны: другу подарок, ему ничего
   const bl = await userLang(env, by, null);
-  // владельцу (безлимит) дни не нужны и дату не пишем; у кого Plus уже действует — «продлён», иначе «в подарок»
+  // владельцу дату не пишем; у кого Plus уже действовал — «продлён», иначе «в подарок»
   let text;
-  if (owners(env).includes(String(by))) text = T.refInviterOwner[bl];
-  else { const had = (await premiumOf(env, by)).on, bu = await giftDays(env, by, REF_DAYS); text = (had ? T.refInviterMore : T.refInviter)[bl](REF_DAYS, dateL(bl, bu)); }
+  if (own) text = T.refInviterOwner[bl];
+  else { const bu = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(by).first(); text = (had ? T.refInviterMore : T.refInviter)[bl](REF_DAYS, dateL(bl, bu ? bu.until : now + add)); }
   await tg(env, "sendMessage", { chat_id: by, text, reply_markup: openBtn(env, T.open[bl]) }).catch(() => {});
   return true;
 }
