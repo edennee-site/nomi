@@ -14,7 +14,7 @@ async def main():
             ob=await pg.evaluate("!!document.querySelector('#ob-next, .ob')")
             print(lang, "|", t, "|", body.replace("\n"," / ")[:160], "| анкета уже открыта:", ob)
             if ob: bad.append(lang+" сразу анкета")
-            if lang=="ru": await pg.screenshot(path="/tmp/redo_ru.png")
+            await pg.screenshot(path=f"/tmp/redo_{lang}.png")
             await pg.click("#rd-no"); await pg.wait_for_timeout(600)
             if await pg.evaluate("!!document.querySelector('#ob-next')"): bad.append(lang+" отмена открыла анкету")
             await pg.click("#d-redo"); await pg.wait_for_timeout(700); await pg.click("#rd-yes"); await pg.wait_for_timeout(1000)

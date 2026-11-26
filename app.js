@@ -3597,7 +3597,7 @@
     $("#pr-plan").onclick = () => openGoal(renderProfile);
     if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(lastWrap());
     $("#d-redo").onclick = () => { // сначала спрашиваем: анкета пересчитает норму с нуля
-      openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>Записи еды и история веса останутся.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
+      openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>Записи еды и история веса останутся. Цель по весу сохранится, если не менять режим.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
       $("#rd-no").onclick = closeSheet;
       $("#rd-yes").onclick = () => { closeSheet(); setTimeout(startOnboarding, 260); };
     };
