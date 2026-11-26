@@ -121,25 +121,39 @@ async function userLang(env, uid, code) {
 // Когда друг прошёл настройку и записал первое блюдо (приходит в /sync): другу REF_DAYS дней Plus, пригласившему тоже, но не больше REF_CAP друзей.
 const REF_DAYS = 3, REF_CAP = 5;
 let refReady = false;
-async function refTable(env) { if (refReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS refs (uid INTEGER PRIMARY KEY, by INTEGER NOT NULL, at INTEGER, done INTEGER DEFAULT 0, rw INTEGER DEFAULT 0)").run(); refReady = true; }
+async function refTable(env) { if (refReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS refs (uid INTEGER PRIMARY KEY, by INTEGER NOT NULL, at INTEGER, done INTEGER DEFAULT 0, rw INTEGER DEFAULT 0)").run(); await env.DB.prepare("CREATE TABLE IF NOT EXISTS reftest (uid INTEGER PRIMARY KEY, at INTEGER)").run(); refReady = true; }
 async function refCount(env, uid) { await refTable(env); const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM refs WHERE by = ? AND rw = 1").bind(uid).first(); return Math.min(REF_CAP, r ? +r.n : 0); }
 // /start r<uid>: запоминаем, кто пригласил (до того, как /start создаст запись человека)
 async function refStart(env, uid, arg) {
+  // причина отказа пишется в журнал /errors (без id), чтобы не гадать, почему приглашение не засчиталось
+  const skip = (why) => { logErr(env, "ref skip: " + why, "start").catch(() => {}); };
   try {
     const m = /^r(\d{3,15})$/.exec(arg || ""); if (!m) return;
-    const by = +m[1]; if (by === uid) return;
+    const by = +m[1]; if (by === uid) return skip("сам себя");
     await refTable(env); await premTable(env); await diaryTable(env);
     const inv = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(by).first();
     let si = null; try { si = inv && JSON.parse(inv.summary); } catch (e) {}
-    if (!si || si.nk == null) return; // пригласить может только тот, кто сам пользуется
+    if (!si || si.nk == null) return skip("пригласивший не прошёл настройку"); // пригласить может только тот, кто сам пользуется
+    // тест админа (/reftest): этот аккаунт на час считается новым, его прежние данные на сервере стираются здесь
+    const tst = await env.DB.prepare("DELETE FROM reftest WHERE uid = ? AND at > ? RETURNING uid").bind(uid, Date.now() - 36e5).first();
+    if (tst) await refWipe(env, uid);
     const me = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
     let sm = null; try { sm = me && JSON.parse(me.summary); } catch (e) {}
-    if (sm && sm.nk != null) return; // уже пользуется
-    if (await env.DB.prepare("SELECT uid FROM diary WHERE uid = ?").bind(uid).first()) return;
-    if (await env.DB.prepare("SELECT uid FROM premium WHERE uid = ?").bind(uid).first()) return;
+    if (sm && sm.nk != null) return skip("уже прошёл настройку"); // уже пользуется
+    if (await env.DB.prepare("SELECT uid FROM diary WHERE uid = ?").bind(uid).first()) return skip("есть дневник на сервере");
+    if (await env.DB.prepare("SELECT uid FROM premium WHERE uid = ?").bind(uid).first()) return skip("был Plus");
     await env.DB.prepare("INSERT OR IGNORE INTO refs (uid, by, at) VALUES (?, ?, ?)").bind(uid, by, Date.now()).run();
     return true;
-  } catch (e) { console.log("ref start", String(e).slice(0, 120)); }
+  } catch (e) { skip("ошибка: " + String(e && e.message || e).slice(0, 80)); }
+}
+// стереть серверные следы тестового аккаунта: приглашение, подарочный Plus, дневник, сводку
+async function refWipe(env, uid) {
+  await env.DB.prepare("DELETE FROM refs WHERE uid = ?").bind(uid).run();
+  await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(uid).run();
+  await env.DB.prepare("DELETE FROM diary WHERE uid = ?").bind(uid).run();
+  const u = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
+  let lang = null; try { lang = u && JSON.parse(u.summary).lang; } catch (e) {}
+  await env.DB.prepare("UPDATE users SET summary = ? WHERE uid = ?").bind(JSON.stringify({ lang }), uid).run();
 }
 // подарок: дни Plus добавляются к текущему сроку (или с сегодняшнего дня)
 async function giftDays(env, uid, days) {
@@ -184,12 +198,8 @@ async function refTestReset(env, by) {
   await refTable(env); await premTable(env); await diaryTable(env);
   const { results } = await env.DB.prepare("SELECT uid FROM refs WHERE by = ? AND at > ?").bind(by, Date.now() - 864e5).all();
   for (const r of results || []) {
-    await env.DB.prepare("DELETE FROM refs WHERE uid = ?").bind(r.uid).run();
-    await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(r.uid).run();
-    await env.DB.prepare("DELETE FROM diary WHERE uid = ?").bind(r.uid).run();
-    const u = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(r.uid).first();
-    let lang = null; try { lang = u && JSON.parse(u.summary).lang; } catch (e) {}
-    await env.DB.prepare("UPDATE users SET summary = ? WHERE uid = ?").bind(JSON.stringify({ lang }), r.uid).run();
+    await refWipe(env, r.uid);
+    await env.DB.prepare("INSERT INTO reftest (uid, at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET at = excluded.at").bind(r.uid, Date.now()).run(); // на час: /start по ссылке засчитает его как нового, даже если приложение успело снова прислать данные
   }
   await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(by).run(); // подарочные дни самого админа тоже сбрасываем
   return (results || []).length;
@@ -527,7 +537,7 @@ async function botUpdate(env, u) {
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
   } else if (m.text.startsWith("/reftest") && admins(env).includes(String(id))) {
     const n = await refTestReset(env, id);
-    await tg(env, "sendMessage", { chat_id: id, text: `Тест приглашений сброшен: ${n}. Теперь на тестовом аккаунте открой ссылку-приглашение заново.` });
+    await tg(env, "sendMessage", { chat_id: id, text: n ? `Тест приглашений сброшен: ${n}. В течение часа: на тестовом аккаунте «Удалить все данные», затем ссылка-приглашение и «Старт».` : "Сбрасывать нечего: за последние сутки по твоим приглашениям никто не пришёл. Если тестовый аккаунт уже сброшен, просто удали на нём данные и открой ссылку-приглашение." });
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {

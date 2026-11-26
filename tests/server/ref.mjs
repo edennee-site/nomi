@@ -126,4 +126,15 @@ ok("/share: кнопка со ссылкой", pm && pm.b.result.reply_markup.in
 out = []; await post("/share", 100, { lang: "uz" }); ok("/share на узбекском", /tavsiya qilaman/.test(out[0].b.result.input_message_content.message_text));
 globalThis.__shareFail = true; sh = await post("/share", 100, { lang: "ru" }); globalThis.__shareFail = false; ok("/share: Telegram отказал → 502", sh.status === 502);
 sh = await w.fetch(new Request("https://x/share", { method: "POST", body: "{}" }), env); ok("/share без подписи → 401", sh.status === 401);
+// /reftest не зависит от порядка: друг снова открыл приложение со старыми данными (сводка с nk и дневник вернулись), потом удалил данные (отметка в дневнике)
+await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+await sync(970, { nEnt: 4 }); sq.prepare("INSERT OR REPLACE INTO diary VALUES (970,5,0,'x')").run();
+ok("после сброса старые данные не дают подарок сами", until(970) === 0 && (await me(111)).ref.n === 0);
+out = []; await start(970, "r111"); ok("ссылка после /reftest засчитана, хотя сервер помнил старые данные", sq.prepare("SELECT by FROM refs WHERE uid=970").get()?.by === 111 && !sq.prepare("SELECT uid FROM diary WHERE uid=970").get());
+await sync(970); ok("и подарок приходит после первого блюда", until(970) > Date.now() && (await me(111)).ref.n === 1);
+// обычному существующему пользователю отказ, причина в журнале
+await start(300, "r100"); const sk = sq.prepare("SELECT m FROM errs WHERE m LIKE 'ref skip:%'").all().map((x) => x.m);
+ok("причина отказа в журнале", sk.some((x) => /уже прошёл настройку/.test(x)), JSON.stringify(sk));
+out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } }); await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+ok("/reftest второй раз: понятный ответ", msgs(111).some((t) => /Сбрасывать нечего/.test(t)));
 console.log("ISSUES", I.length ? I : "none");
