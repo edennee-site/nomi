@@ -3702,7 +3702,7 @@
     openSheet("Имя", `<label class="field"><span>Как к тебе обращаться</span><input id="nm-in" maxlength="20" value="${esc(S.profile.name)}" placeholder="Имя"></label>${S.profile.avatar ? `<div class="list" style="margin-top:12px"><button class="prow danger" id="nm-ava"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить фото профиля</b></span></button></div>` : ""}`, `<button class="btn" id="nm-save">Сохранить</button>`);
     setTimeout(() => $("#nm-in") && $("#nm-in").focus(), 350);
     $("#nm-save").onclick = () => { S.profile.name = $("#nm-in").value.trim(); save(); closeSheet(); haptic("ok"); renderProfile(); };
-    if ($("#nm-ava")) $("#nm-ava").onclick = () => { S.profile.avatar = ""; save(); closeSheet(); renderProfile(); toast("Фото удалено"); };
+    if ($("#nm-ava")) $("#nm-ava").onclick = () => { const old = S.profile.avatar; S.profile.avatar = ""; save(); closeSheet(); renderProfile(); toast("Фото удалено", () => { S.profile.avatar = old; save(); renderProfile(); }); };
   }
   function editParam(which) {
     const p = S.profile;
