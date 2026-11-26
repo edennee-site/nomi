@@ -109,14 +109,6 @@ env.OWNER_IDS = "1,111"; await start(111); await sync(111); await start(970, "r1
 ok("владельцу без даты", msgs(111).some((t) => /принял твоё приглашение/.test(t) && !/до \d/.test(t) && !/Plus/.test(t)), JSON.stringify(msgs(111)));
 ok("владельцу дни не начисляются", until(111) === 0);
 ok("владельцу засчитан 1 из 5", (await me(111)).ref.n === 1);
-// /reftest: админ сбрасывает своих приглашённых за сутки
-env.ADMIN_IDS = "111";
-out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
-ok("/reftest отвечает", msgs(111).some((t) => /сброшено: 1/.test(t)), JSON.stringify(msgs(111)));
-ok("/reftest: друг снова новый", !sq.prepare("SELECT uid FROM refs WHERE uid=970").get() && until(970) === 0 && (await me(111)).ref.n === 0);
-await start(970, "r111"); out = []; await sync(970); ok("после сброса приглашение снова засчитано", (await me(111)).ref.n === 1 && until(970) > Date.now());
-out = []; await bot({ message: { from: { id: 100, language_code: "ru" }, chat: { id: 100, type: "private" }, text: "/reftest" } });
-ok("/reftest не для обычных", sq.prepare("SELECT COUNT(*) AS n FROM refs WHERE by=100").get().n >= 6);
 // /share: подготовленное сообщение для tg.shareMessage
 out = []; let sh = await post("/share", 100, { lang: "ru" }); let sj = await sh.json();
 const pm = out.find((x) => x.m === "savePreparedInlineMessage");
@@ -126,22 +118,9 @@ ok("/share: кнопка со ссылкой", pm && pm.b.result.reply_markup.in
 out = []; await post("/share", 100, { lang: "uz" }); ok("/share на узбекском", /tavsiya qilaman/.test(out[0].b.result.input_message_content.message_text));
 globalThis.__shareFail = true; sh = await post("/share", 100, { lang: "ru" }); globalThis.__shareFail = false; ok("/share: Telegram отказал → 502", sh.status === 502);
 sh = await w.fetch(new Request("https://x/share", { method: "POST", body: "{}" }), env); ok("/share без подписи → 401", sh.status === 401);
-// /reftest не зависит от порядка: друг снова открыл приложение со старыми данными (сводка с nk и дневник вернулись), потом удалил данные (отметка в дневнике)
-await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
-await sync(970, { nEnt: 4 }); sq.prepare("INSERT OR REPLACE INTO diary VALUES (970,5,0,'x')").run();
-ok("после сброса старые данные не дают подарок сами", until(970) === 0 && (await me(111)).ref.n === 0);
-out = []; await start(970, "r111"); ok("ссылка после /reftest засчитана, хотя сервер помнил старые данные", sq.prepare("SELECT by FROM refs WHERE uid=970").get()?.by === 111 && !sq.prepare("SELECT uid FROM diary WHERE uid=970").get());
-await sync(970); ok("и подарок приходит после первого блюда", until(970) > Date.now() && (await me(111)).ref.n === 1);
+env.ADMIN_IDS = "111"; out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+ok("/reftest убран: ничего не сбрасывает", (await me(111)).ref.n === 1 && until(970) > Date.now());
 // обычному существующему пользователю отказ, причина в журнале
 await start(300, "r100"); const sk = sq.prepare("SELECT m FROM errs WHERE m LIKE 'ref skip:%'").all().map((x) => x.m);
 ok("причина отказа в журнале", sk.some((x) => /уже прошёл настройку/.test(x)), JSON.stringify(sk));
-// сервер уже не помнит приглашённого: после /reftest час считается новым любой, кто пришёл по ссылке админа
-sq.prepare("DELETE FROM refs WHERE uid=970").run(); sq.prepare("DELETE FROM reftest").run();
-out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
-ok("/reftest: ответ про час теста", msgs(111).some((t) => /включён на час \(сброшено: 0\)/.test(t)), JSON.stringify(msgs(111)));
-await start(970, "r111"); ok("старый тестовый аккаунт по ссылке админа снова новый", sq.prepare("SELECT by FROM refs WHERE uid=970").get()?.by === 111);
-await sync(970); ok("подарок после блюда", until(970) > Date.now());
-await start(300, "r100"); ok("по ссылке обычного человека существующий по-прежнему не засчитан", !sq.prepare("SELECT uid FROM refs WHERE uid=300").get());
-sq.prepare("UPDATE reftest SET at = ?").run(Date.now() - 2 * 36e5); sq.prepare("DELETE FROM refs WHERE uid=970").run();
-await start(970, "r111"); ok("через час окно теста закрыто", !sq.prepare("SELECT uid FROM refs WHERE uid=970").get());
 console.log("ISSUES", I.length ? I : "none");
