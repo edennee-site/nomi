@@ -3718,7 +3718,12 @@
     openSheet("Имя", `<label class="field"><span>Как к тебе обращаться</span><input id="nm-in" maxlength="20" value="${esc(S.profile.name)}" placeholder="Имя"></label>${S.profile.avatar ? `<div class="list" style="margin-top:12px"><button class="prow danger" id="nm-ava"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить фото профиля</b></span></button></div>` : ""}`, `<button class="btn" id="nm-save">Сохранить</button>`);
     setTimeout(() => $("#nm-in") && $("#nm-in").focus(), 350);
     $("#nm-save").onclick = () => { S.profile.name = $("#nm-in").value.trim(); save(); closeSheet(); haptic("ok"); renderProfile(); };
-    if ($("#nm-ava")) $("#nm-ava").onclick = () => { const old = S.profile.avatar; S.profile.avatar = ""; save(); closeSheet(); renderProfile(); toast("Фото удалено", () => { S.profile.avatar = old; save(); renderProfile(); }); };
+    if ($("#nm-ava")) $("#nm-ava").onclick = () => { // сначала спрашиваем (решение владельца 26.11)
+      setSheet("Удалить фото?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Фото профиля будет удалено</b>Новое фото можно поставить в любой момент.</div></div>`,
+        `<div class="btn-row" style="margin:0"><button class="btn ghost" id="av-no">Отмена</button><button class="btn danger" id="av-yes">Удалить</button></div>`, nameSheet, 1);
+      $("#av-no").onclick = nameSheet;
+      $("#av-yes").onclick = () => { S.profile.avatar = ""; save(); haptic("medium"); closeSheet(); renderProfile(); toast("Фото удалено"); };
+    };
   }
   function editParam(which) {
     const p = S.profile;
@@ -3728,6 +3733,7 @@
     if (which === "ph") body = `<div class="nrow"><span><b>Рост</b></span>${stepperHTML("height", st.height, "см")}</div>`;
     if (which === "pw") body = `<div class="nrow"><span><b>Вес</b></span>${stepperHTML("weight", st.weight, "кг", 0.5)}</div>`;
     if (which === "pt" || which === "ps") body = trainFields(st) + `<p class="note">Тренировки и шаги добавляют к норме средний расход за день. Например, 3 силовые по часу дают около ${fmt((3 * 60 * 5 * 3.5 * p.weight) / 200 / 7)} ккал в день.</p>`;
+    if (manualOn()) body += `<p class="note">При ручной норме эти данные не меняют норму.</p>`;
     openSheet({ pa: "Пол и возраст", ph: "Рост", pw: "Вес", pt: "Активность", ps: "Активность" }[which], body, `<button class="btn" id="ep-save">Сохранить</button>`);
     const root = $("#sh-body");
     bindSteppers(root, st, { age: [14, 90], height: [130, 220], weight: [30, 250] });
@@ -3968,5 +3974,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
