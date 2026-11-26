@@ -2515,7 +2515,8 @@
       stAdd("ref_share"); haptic("medium");
       const link = "https://t.me/nomifit_bot?start=r" + uid;
       const text = I18N.t(`Рекомендую Nomi Fit: умный трекер калорий и БЖУ по фото еды, прямо в Telegram. По этой ссылке ты получишь ${R.days} дня Nomi Plus в подарок.`);
-      const share = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
+      // Telegram ставит url первым, а text под ним; владелец хочет наоборот (текст, пустая строка, ссылка), поэтому всё сообщение целиком идёт в url
+      const share = "https://t.me/share/url?url=" + encodeURIComponent(text + "\n\n" + link);
       try { if (tg.openTelegramLink) tg.openTelegramLink(share); else location.href = share; } catch (e) { toast("Не удалось открыть Telegram. Попробуй чуть позже."); }
     };
   }

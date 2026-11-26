@@ -67,7 +67,7 @@ with sync_playwright() as p:
             if on != want: bad.append((case, "полоски", on))
             if case == "full" and ("тебе" in row or "вы оба" in sh or "Все 5 друзей засчитаны" not in sh): bad.append((case, "текст 5 из 5", row, sh))
             if case != "full" and ("тебе и другу" not in row or "вы оба" not in sh): bad.append((case, "текст", row, sh))
-            if not links or "t.me/share/url" not in links[0] or "start%3Dr777001" not in links[0] or "Nomi%20Plus" not in links[0]: bad.append((case, "ссылка", links))
+            if not links or "t.me/share/url" not in links[0] or "start%3Dr777001" not in links[0] or "Nomi%20Plus" not in links[0] or "&text=" in links[0] or not links[0].endswith("%0A%0Ahttps%3A%2F%2Ft.me%2Fnomifit_bot%3Fstart%3Dr777001"): bad.append((case, "ссылка", links))
         else:
             pg.click("#pr-ai"); pg.wait_for_timeout(1000); sh = pg.inner_text("#sheet")
             pg.screenshot(path=f"/tmp/shots/rf_{case}.png", full_page=False)
