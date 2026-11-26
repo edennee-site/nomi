@@ -1297,6 +1297,14 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 .trw-b.on svg { opacity: 1; }
 .trw-r { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); color: var(--g60); }
 .trw-r svg { width: 16px; height: 16px; }
+/* 2.1.225: микроанимации тренировок: гантелька подпрыгивает при нажатии, кнопка сброса мягко появляется и исчезает */
+.trw-b svg.hop { animation: trwHop .42s cubic-bezier(.34,1.56,.64,1); }
+@keyframes trwHop { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-4px) scale(1.12); } 70% { transform: translateY(1px) scale(.97); } 100% { transform: none; } }
+.trw-r.in { animation: trwRIn .24s var(--ease-out) both; }
+.trw-r.out { animation: trwROut .18s var(--ease) both; pointer-events: none; }
+@keyframes trwRIn { from { opacity: 0; transform: scale(.6) rotate(-90deg); } to { opacity: 1; transform: none; } }
+@keyframes trwROut { to { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .trw-b svg.hop, .trw-r.in, .trw-r.out { animation: none; } }
 
 .week .day.trd .mark svg, .cal-grid .cd.trd i svg { flex: none; }
 

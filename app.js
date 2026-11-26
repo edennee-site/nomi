@@ -1441,14 +1441,33 @@
     const days = Array.from({ length: 7 }, (_, i) => { const k = dkey(addDays(mon, i)); return { k, on: isTrainDay(k), plan: planTrain(k), today: k === tk }; });
     const n = days.filter((x) => x.on).length, up = Math.abs(trainDelta(days.find((x) => x.on) ? days.find((x) => x.on).k : tk));
     const moved = days.some((x) => x.on !== x.plan);
+    const sub = `${n} ${plural(n, "тренировка", "тренировки", "тренировок")}${n ? ` · +${fmt(up)} ккал в эти дни` : ""}`;
+    // 2.1.225: та же неделя уже на экране: меняем на месте, чтобы цвет кнопок менялся плавно, а кнопка сброса появлялась и исчезала мягко
+    const card = $(".trw", box);
+    if (card && box._wk === dkey(mon)) {
+      const s2 = $(".card-s", card); if (s2.textContent !== sub) s2.textContent = sub;
+      $$(".trw-b", card).forEach((b, i) => { b.classList.toggle("on", days[i].on); b.classList.toggle("now", days[i].today); });
+      let r = $("#trw-r", card);
+      if (moved && (!r || r.classList.contains("out"))) {
+        if (r) r.remove();
+        $(".trw-h", card).insertAdjacentHTML("beforeend", `<button class="trw-r in" id="trw-r" aria-label="Вернуть дни из плана">${icon("refresh")}</button>`);
+        r = $("#trw-r", card); r.onclick = trwReset;
+      } else if (!moved && r && !r.classList.contains("out")) { r.classList.remove("in"); r.classList.add("out"); r.disabled = true; setTimeout(() => { if (r.classList.contains("out")) r.remove(); }, 200); }
+      box._h = "";
+      return;
+    }
     const html = `<div class="gap"></div><div class="card trw">
       <div class="trw-h"><div><div class="card-t">Тренировки на неделе</div><div class="card-s">${n} ${plural(n, "тренировка", "тренировки", "тренировок")}${n ? ` · +${fmt(up)} ккал в эти дни` : ""}</div></div>${moved ? `<button class="trw-r" id="trw-r" aria-label="Вернуть дни из плана">${icon("refresh")}</button>` : ""}</div>
       <div class="trw-d">${days.map((x, i) => `<button class="trw-b${x.on ? " on" : ""}${x.today ? " now" : ""}" data-tk="${x.k}"><span>${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]}</span>${icon("dumbbell")}</button>`).join("")}</div>
     </div>`;
-    if (box._h === html) return; box._h = html; box.innerHTML = html;
-    $$(".trw-b", box).forEach((b) => (b.onclick = () => { haptic("sel"); setTrainOv(b.dataset.tk, !isTrainDay(b.dataset.tk)); save(); renderWeek(); updateToday(); }));
-    const r = $("#trw-r", box); if (r) r.onclick = () => { haptic("light"); days.forEach((x) => S.trainOv && delete S.trainOv[x.k]); save(); renderWeek(); updateToday(); };
+    if (box._h === html) return; box._h = html; box._wk = dkey(mon); box.innerHTML = html;
+    $$(".trw-b", box).forEach((b) => (b.onclick = () => {
+      haptic("sel"); setTrainOv(b.dataset.tk, !isTrainDay(b.dataset.tk)); save(); renderWeek(); updateToday();
+      if (!reduced) { const g = $("svg", b); if (g) { g.classList.remove("hop"); void g.getBoundingClientRect(); g.classList.add("hop"); } } // гантелька подпрыгивает
+    }));
+    const r = $("#trw-r", box); if (r) r.onclick = trwReset;
   }
+  function trwReset() { haptic("light"); $$("#t-trw .trw-b").forEach((b) => S.trainOv && delete S.trainOv[b.dataset.tk]); save(); renderWeek(); updateToday(); }
   function setMonthLabel(d) { const el = $("#wk-mt"); if (el) { const m = addDays(monday(d), 3); el.textContent = cap(MONN[m.getMonth()]) + " " + m.getFullYear(); } }
   function selectDay(k) {
     if (k === selDay) return;
