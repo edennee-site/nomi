@@ -1192,6 +1192,7 @@
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
       // разрешение боту писать напоминания (нужно, если приложение открыли не из чата с ботом)
       if (first && window.NOMI_API && inTg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) setTimeout(() => { try { tg.requestWriteAccess(); } catch (e) {} }, 1200);
+      if (first && !DEMO) setTimeout(() => loadMe(), 2600); // пришёл по приглашению: окно «подарок ждёт, запиши первое блюдо» (refNote)
     }
   }
 
@@ -2515,6 +2516,8 @@
     };
     if (R.n < (+seen.n || 0)) { seen.n = R.n; put(); } // счётчик на сервере уменьшился (сброс теста): следующее приглашение покажем снова
     if (P.ref.got && seen.got !== P.ref.got) { seen.got = P.ref.got; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
+    // пришёл по приглашению, настройку прошёл, еду ещё не записал: объясняем, как получить подарок (один раз на приглашение)
+    if (P.ref.wait && !P.ref.got && seen.wait !== P.ref.wait) { seen.wait = P.ref.wait; put(); show("Подарок от друга", `${R.days} дня Nomi Plus ждут тебя`, "Тебя пригласил друг. Запиши первое блюдо, и подарок включится.", false); return; }
     if (R.n > (+seen.n || 0)) { seen.n = R.n; put(); show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${R.days} дня Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
   }
   // «Пригласить друга»: ссылка на бота с кодом пригласившего, отправка через список чатов Telegram.

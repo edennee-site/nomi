@@ -101,7 +101,7 @@ async function me(req, env, user) {
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
   const ref = await refCount(env, user.id).catch(() => 0);
   const got = await env.DB.prepare("SELECT done, at FROM refs WHERE uid = ?").bind(user.id).first().catch(() => null); // сам пришёл по приглашению и получил подарок
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0, wait: got && !got.done ? +got.at || 1 : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;

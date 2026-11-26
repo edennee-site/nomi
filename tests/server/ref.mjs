@@ -25,6 +25,7 @@ await start(100); await sync(100);
 out = []; await start(200, "r100");
 const cap = out.find((x) => x.m === "sendPhoto"); ok("приветствие упоминает подарок", cap && /пригласил друг\. Пройди настройку/.test(cap.b.caption), JSON.stringify(cap && cap.b.caption));
 ok("запись приглашения", sq.prepare("SELECT by FROM refs WHERE uid=200").get()?.by === 100);
+{ const w0 = (await me(200)).ref; ok("/me: подарок ждёт (wait), ещё не получен", w0.wait > 1e12 && w0.got === 0, JSON.stringify(w0)); }
 // анкета (без nk) — ещё не засчитано
 out = []; await post("/sync", 200, { tz: 300, ob: 2 }); ok("шаг анкеты ничего не даёт", until(200) === 0 && until(100) === 0);
 // настроил, но без еды
@@ -33,13 +34,14 @@ out = []; await sync(200, { nEnt: 0 }); ok("без еды ничего", until(2
 out = []; const sr = await (await sync(200, { nEnt: 1 })).json(); ok("sync сообщает о подарке", sr.ref === 1);
 ok("другу 3 дня", Math.abs(until(200) - Date.now() - 3 * D) < 5000);
 ok("пригласившему 3 дня", Math.abs(until(100) - Date.now() - 3 * D) < 5000);
-ok("сообщение другу", msgs(200).some((t) => /Друг дарит тебе 3 дня/.test(t)));
-ok("сообщение пригласившему", msgs(100).some((t) => /в подарок 3 дня Nomi Plus, до /.test(t)));
+ok("сообщение другу", msgs(200).some((t) => /^🎁 Добро пожаловать в Nomi!\n\nДруг дарит тебе 3 дня/.test(t)));
+ok("сообщение пригласившему", msgs(100).some((t) => /^🎉 Друг принял твоё приглашение!\n\nТебе в подарок 3 дня Nomi Plus, до /.test(t)));
 // повторный sync — не дублирует
 const u1 = until(100); out = []; await sync(200, { nEnt: 3 }); ok("второй sync не дублирует", until(100) === u1 && msgs(100).length === 0);
 let m = await me(100); ok("/me: ref 1 из 5, gift, Plus", m.ref.n === 1 && m.ref.cap === 5 && m.gift === true && m.sub === false && m.premium === true, JSON.stringify(m));
 m = await me(200); ok("/me друга: gift и got", m.gift === true && m.premium === true && m.limit === 50 && m.ref.got > 1e12);
 ok("/me пригласившего: got 0", (await me(100)).ref.got === 0);
+ok("/me друга после подарка: wait 0", (await me(200)).ref.wait === 0);
 
 // старый пользователь C=300 не засчитывается
 await start(300); await sync(300); out = []; await start(300, "r100"); await sync(300, { nEnt: 5 });
