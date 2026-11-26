@@ -131,7 +131,7 @@ with sync_playwright() as p:
         sm = pg.evaluate("window.__sm"); links = pg.evaluate("window.__links"); open_ = pg.evaluate("document.querySelector('#sheet').classList.contains('open') && !!document.querySelector('#rf-go')"); toast = pg.evaluate("document.querySelector('#toast').classList.contains('show') ? document.querySelector('#toast').innerText : ''")
         print(case, "| shareMessage:", sm, "| ссылок:", len(links), "| окно открыто:", open_, "| тост:", toast)
         if mid: bad.append((case, "тост раньше времени"))
-        if case == "sent" and (sm != ["PID9"] or links or open_ or "Приглашение отправлено" not in toast): bad.append((case, sm, links, open_, toast))
+        if case == "sent" and (sm != ["PID9"] or links or open_ or toast): bad.append((case, sm, links, open_, toast))
         if case == "cancel" and (sm != ["PID9"] or links or not open_ or toast): bad.append((case, sm, links, open_, toast))
         if case == "srvfail" and (sm or len(links) != 1 or "start%3Dr777001" not in links[0] or toast or open_): bad.append((case, sm, links, open_, toast))
         if errs: bad.append((case, errs))

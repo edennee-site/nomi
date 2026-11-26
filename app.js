@@ -2532,14 +2532,14 @@
       const btn = $("#rf-go"); if (btn.disabled) return;
       stAdd("ref_share"); haptic("medium");
       // Основной способ (Telegram 8.0+): сервер готовит сообщение, tg.shareMessage показывает выбор чата и сообщает, отправлено ли.
-      // Только тогда закрываем окно и пишем «Приглашение отправлено». Нужен inline-режим бота; при любом отказе отправляем по-старому, ссылкой.
+      // Только тогда закрываем окно (о самой отправке Telegram сообщает своей плашкой). Нужен inline-режим бота; при любом отказе отправляем по-старому, ссылкой.
       if (API && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
         btn.disabled = true;
         let id = null;
         try { const r = await Promise.race([fetch(API.replace(/\/$/, "") + "/share", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: I18N.LANG }) }), new Promise((_, no) => setTimeout(no, 6000))]); if (r.ok) id = (await r.json()).id; } catch (e) {}
         const b2 = $("#rf-go"); if (b2) b2.disabled = false;
         if (id) {
-          try { tg.shareMessage(id, (ok) => { if (!ok) return; haptic("ok"); if ($("#rf-go")) closeSheet(); setTimeout(() => toast("Приглашение отправлено"), 300); }); return; } catch (e) {}
+          try { tg.shareMessage(id, (ok) => { if (!ok) return; haptic("ok"); if ($("#rf-go")) closeSheet(); }); // свою плашку не показываем: Telegram сам пишет, что сообщение отправлено return; } catch (e) {}
         }
       }
       // Запасной способ: ссылка t.me/share. Telegram ставит url первым, а text под ним, поэтому всё сообщение (текст, пустая строка, ссылка) идёт в url.
