@@ -1982,7 +1982,7 @@
           : "Записывай питание каждый день, тогда станет видно, в чём причина.");
       acts = `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
     }
-    else if (pi.diff >= 0.6) { ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`; txt = `Темп выше плана. ${lose ? "Если чувствуешь сильный голод или упадок сил, лучше немного замедлиться." : "Если вместе с весом заметно растёт талия, лучше немного замедлиться, чтобы набирать в основном мышцы."}`; acts = `${pl.pace > 0 ? `<button class="btn ghost" data-pc="slower">Замедлить темп</button>` : ""}<button class="btn" data-pc="ok">Продолжать</button>`; }
+    else if (pi.diff >= 0.6) { ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`; txt = `Темп выше плана. ${lose ? "Если чувствуешь сильный голод или упадок сил, лучше немного замедлиться." : "Если вместе с весом заметно растёт талия, лучше немного замедлиться, чтобы набирать в основном мышцы."}`; acts = `${pl.pace > 0 ? `<button class="btn ghost" data-pc="slower">Замедлить темп</button>` : ""}<button class="btn" data-pc="ok">Продолжить</button>`; }
     else { t = "Всё по плану"; txt = `Сейчас ${dec(pi.cur)} кг, по плану ${dec(pi.expected)} кг. Норма остаётся прежней, продолжай в том же духе.`; acts = `<button class="btn" data-pc="ok">Отлично</button>`; }
     setSheet("Сверка с целью", `<div class="pc-hero"><span class="pc-ic ${tone}">${icon(ic)}</span><b>${t}</b><p>${txt}</p></div>
       <div class="card"><div class="ps-row"><span>Сейчас</span><b>${dec(pi.cur)} кг</b></div>${pi.trend ? `<div class="ps-row"><span>Тренд веса</span><b>${dec(r1(pi.tw))} кг</b></div>` : ""}<div class="ps-row"><span>По плану</span><b>${dec(pi.expected)} кг</b></div><div class="ps-row"><span>Цель</span><b>${dec(pl.target)} кг</b></div><div class="ps-row"><span>Пройдено</span><b>${Math.round(pi.done * 100)}%</b></div></div>`, `<div class="btn-row pc-acts" style="margin:0">${acts}</div>`, null, 1);
@@ -3596,7 +3596,11 @@
     $("#pr-home").onclick = addHome;
     $("#pr-plan").onclick = () => openGoal(renderProfile);
     if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(lastWrap());
-    $("#d-redo").onclick = () => startOnboarding();
+    $("#d-redo").onclick = () => { // сначала спрашиваем: анкета пересчитает норму с нуля
+      openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>Записи еды и история веса останутся.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
+      $("#rd-no").onclick = closeSheet;
+      $("#rd-yes").onclick = () => { closeSheet(); setTimeout(startOnboarding, 260); };
+    };
     $("#d-reset").onclick = confirmReset;
     $("#pr-priv").onclick = privSheet;
     $("#pr-sup").onclick = supSheet;
