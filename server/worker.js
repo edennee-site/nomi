@@ -485,7 +485,7 @@ async function botUpdate(env, u) {
     await tg(env, "answerPreCheckoutQuery", good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: T.payOld[langOf(q.from && q.from.language_code)] });
     return;
   }
-  if (u.callback_query) { const q = u.callback_query; if (/^sc:\d+$/.test(q.data || "")) await supportClose(env, q); else await tg(env, "answerCallbackQuery", { callback_query_id: q.id }).catch(() => {}); return; }
+  if (u.callback_query) { const q = u.callback_query; if (/^sc:\d+$/.test(q.data || "")) await supportClose(env, q); else if (/^si:\d{1,15}$/.test(q.data || "")) await supportInfo(env, q); else await tg(env, "answerCallbackQuery", { callback_query_id: q.id }).catch(() => {}); return; }
   const m = u.message;
   if (m && m.successful_payment) { await paid(env, m); return; }
   if (m && m.refunded_payment) { await refunded(env, m); return; }
@@ -582,7 +582,7 @@ async function supportIn(env, m, l, t) {
       const P = await premiumOf(env, uid).catch(() => ({ on: false }));
       const who = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 60) || "Без имени";
       const txt = `💬 Обращение №${t.id}${first ? "" : " (продолжение)"}\n${who}${m.from.username ? " (@" + m.from.username + ")" : ""} · ${P.on ? "Nomi Plus" : "Free"} · ${l}\nОтветить: смахни сообщение влево.`;
-      const h = await tg(env, "sendMessage", { chat_id: a, text: txt, reply_markup: { inline_keyboard: [[{ text: "Закрыть №" + t.id, callback_data: "sc:" + t.id }]] } }).then((r) => r.json()).catch(() => ({}));
+      const h = await tg(env, "sendMessage", { chat_id: a, text: txt, reply_markup: { inline_keyboard: [[{ text: "Закрыть №" + t.id, callback_data: "sc:" + t.id }, { text: "Сведения", callback_data: "si:" + uid }]] } }).then((r) => r.json()).catch(() => ({}));
       if (h.ok && h.result) maps.push([a, h.result.message_id]);
     }
     let f = await tg(env, "forwardMessage", { chat_id: a, from_chat_id: uid, message_id: m.message_id }).then((r) => r.json()).catch(() => ({}));
@@ -608,6 +608,37 @@ async function supportReply(env, m) {
   else await tg(env, "sendMessage", { chat_id: a, text: /block|deactivated|not found/i.test(c.description || "") ? "Не доставлено: человек остановил бота." : "Не доставлено: " + String(c.description || "ошибка Telegram").slice(0, 120), reply_to_message_id: m.message_id });
 }
 // кнопка «Закрыть обращение» (у человека) и «Закрыть №N» (у владельца)
+// Кнопка «Сведения» в шапке обращения (только тем, кто получает обращения): коротко, что видно на сервере о человеке,
+// чтобы ответить по делу (тариф, лимиты, когда заходил, дневник и запасные копии). id нужен для /restore.
+async function supportInfo(env, q) {
+  await tg(env, "answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
+  const a = String(q.from && q.from.id);
+  if (!supportTo(env).map(String).includes(a) && !admins(env).includes(a)) return;
+  const uid = +q.data.slice(3), now = Date.now(), day = new Date().toISOString().slice(0, 10);
+  const ago = (t) => { if (!t) return "нет данных"; const m = Math.round((now - t) / 60000); return m < 60 ? `${m} мин назад` : m < 2880 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн. назад`; };
+  const dd = (t) => new Date(t).toISOString().slice(0, 10).split("-").reverse().join(".");
+  const L = [`ℹ️ Сведения · id ${uid}`];
+  try {
+    const P = await premiumOf(env, uid), lim = limits(env, P);
+    L.push("Тариф: " + (P.owner ? "владелец (Nomi Plus)" : P.on ? `Nomi Plus до ${dd(P.until)}${P.gift ? " (подарочные дни)" : ""}` : "Free" + (P.until ? `, Plus закончился ${dd(P.until)}` : "")));
+    const u1 = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, day).first(), u2 = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, "t:" + day).first();
+    L.push(`Сегодня фото ${u1 ? u1.n : 0} из ${lim}, текстом ${u2 ? u2.n : 0} из ${P.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 15)}`);
+    const u = await env.DB.prepare("SELECT tz, summary, updated, muted FROM users WHERE uid = ?").bind(uid).first();
+    if (u) {
+      let s = {}; try { s = JSON.parse(u.summary || "{}"); } catch (e) {}
+      const tz = +u.tz || 0;
+      L.push(`Последний заход: ${ago(u.updated)} · UTC${tz >= 0 ? "+" : "−"}${Math.floor(Math.abs(tz) / 60)}${Math.abs(tz) % 60 ? ":" + String(Math.abs(tz) % 60).padStart(2, "0") : ""} · язык ${s.lang || "?"}`);
+      L.push(s.nk ? `Настройка пройдена · записей ${s.nEnt != null ? s.nEnt : "?"}${s.last ? ", последняя " + s.last.split("-").reverse().join(".") : ""}` : "Настройку не прошёл");
+      L.push("Напоминания: " + (u.muted ? "бот заблокирован или выключены" : "включены"));
+    } else L.push("В боте не найден (не нажимал «Старт»)");
+    await diaryTable(env);
+    const d = await env.DB.prepare("SELECT rev, at, length(data) AS n FROM diary WHERE uid = ?").bind(uid).first();
+    L.push(d ? `Дневник на сервере: версия ${d.rev}, обновлён ${ago(d.at)}, ${Math.max(1, Math.round(d.n / 1024))} КБ` : "Дневника на сервере нет");
+    const b = await env.DB.prepare("SELECT COUNT(*) AS c, MAX(day) AS m FROM diary_bak WHERE uid = ?").bind(uid).first();
+    L.push(b && b.c ? `Запасных копий: ${b.c}, последняя ${b.m.split("-").reverse().join(".")} (вернуть: /restore ${uid})` : "Запасных копий нет");
+  } catch (e) { L.push("Часть сведений не загрузилась."); }
+  await tg(env, "sendMessage", { chat_id: a, text: L.join("\n") });
+}
 async function supportClose(env, q) {
   await supTables(env);
   const id = +String(q.data).slice(3), who = q.from.id, admin = supportTo(env).includes(String(who));
