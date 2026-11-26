@@ -30,3 +30,6 @@
 Тебя пригласил друг.	A friend invited you.	Сізді досыңыз шақырды.	Sizni do‘stingiz taklif qildi.
 Запиши первое блюдо, и подарок включится.	Log your first meal and the gift will turn on.	Алғашқы тағамды жазыңыз, сонда сыйлық қосылады.	Birinchi taomni yozing, shunda sovg‘a yoqiladi.
 Тебя пригласил друг. Запиши первое блюдо, и подарок включится.	A friend invited you. Log your first meal and the gift will turn on.	Сізді досыңыз шақырды. Алғашқы тағамды жазыңыз, сонда сыйлық қосылады.	Sizni do‘stingiz taklif qildi. Birinchi taomni yozing, shunda sovg‘a yoqiladi.
+Тебя пригласил друг	A friend invited you	Сізді досыңыз шақырды	Sizni do‘stingiz taklif qildi
+Запиши первое блюдо	Log your first meal	Алғашқы тағамды жазыңыз	Birinchi taomni yozing
+После первой записи включатся {n} дней Nomi Plus в подарок.	After your first entry you get {n} days of Nomi Plus as a gift.	Алғашқы жазбадан кейін сыйлыққа {n} күн Nomi Plus қосылады.	Birinchi yozuvdan so‘ng sovg‘a sifatida {n} kun Nomi Plus yoqiladi.

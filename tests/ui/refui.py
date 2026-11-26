@@ -99,12 +99,12 @@ with sync_playwright() as p:
         t = pg.evaluate("document.querySelector('#rn-ok') ? document.querySelector('#sheet').innerText : ''"); f = fit(pg, "#sheet")
         pg.screenshot(path=f"/tmp/shots/rn_{case}.png")
         print(case, "|", t.replace("\n", " / ")[:230], "| влезает", f)
-        want = {"friend": ["Подарок от друга", "3 дня Nomi Plus в подарок", "до 50 в день", "Действует до"], "inviter": ["Приглашение принято", "+3 дня Nomi Plus", "1 из 5", "Действует до"], "owner": ["Приглашение принято", "Друг уже в Nomi", "1 из 5"], "wait": ["Подарок от друга", "3 дня Nomi Plus ждут тебя", "Запиши первое блюдо", "Отлично"], "en": ["Invitation accepted", "+3 days of Nomi Plus", "1 of 5", "Active until", "Great"]}[case]
+        want = {"friend": ["Подарок от друга", "3 дня Nomi Plus в подарок", "до 50 в день", "Действует до"], "inviter": ["Приглашение принято", "+3 дня Nomi Plus", "1 из 5", "Действует до"], "owner": ["Приглашение принято", "Друг уже в Nomi", "1 из 5"], "wait": ["Тебя пригласил друг", "Запиши первое блюдо", "После первой записи включатся 3 дня Nomi Plus в подарок", "Понятно"], "en": ["Invitation accepted", "+3 days of Nomi Plus", "1 of 5", "Active until", "Great"]}[case]
         for w in want:
             if w not in t: bad.append((case, "нет", w, t))
         if case == "owner" and ("Действует до" in t or "+3" in t): bad.append((case, "дата у владельца", t))
         if case in ("friend", "wait") and "Приглашено" in t: bad.append((case, "полоска у друга"))
-        if case == "wait" and "Действует до" in t: bad.append((case, "дата до подарка"))
+        if case == "wait" and ("Действует до" in t or "Отлично" in t or "Подарок от друга" in t): bad.append((case, "выглядит как выданный подарок", t))
         if case == "en" and any(x in t for x in ["Друг", "Спасибо", "Приглаш"]): bad.append((case, "не переведено", t))
         if not f: bad.append((case, "вылезает"))
         if t: pg.click("#rn-ok"); pg.wait_for_timeout(700)
