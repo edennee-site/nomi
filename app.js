@@ -1190,6 +1190,7 @@
       if (!first && S.profile.manual) S.profile.manual.on = false; // анкета считает норму заново: ручная норма выключается (цифры сохраняются)
       if (S.plan && S.plan.type !== S.profile.goal) S.plan = null;
       if (first) S.weights[todayKey()] = ob.d.weight;
+      if (first && FS_ON && !hasFood()) S.settings.fs = { at: todayKey() }; // «Первые шаги» на главном только новичкам
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
       // разрешение боту писать напоминания (нужно, если приложение открыли не из чата с ботом)
       if (first && window.NOMI_API && inTg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) setTimeout(() => { try { tg.requestWriteAccess(); } catch (e) {} }, 1200);
@@ -1211,6 +1212,7 @@
       <div class="wk-head"><button class="wk-month" id="wk-month"><span id="wk-mt"></span>${icon("right")}</button><button class="wk-today" id="wk-today">${icon("refresh")}Сегодня</button></div>
       <div class="week" id="week"></div>
       <div class="gap"></div>
+      <div id="t-steps"></div>
       <div id="t-wrap"></div>
       <div class="grad g-cal tap" id="c-cal" role="button">
         <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>Калории</span><span class="chip" id="cal-chip"></span></div>
@@ -1281,7 +1283,7 @@
       $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : rest < 0 ? `+${-rest} г сверх нормы` : "норма закрыта";
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
-    updWater(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); renderSmart();
+    updWater(); renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); renderSmart();
     const av = $("#t-ava"), ai = avatarInner(); if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
     setDots($("#c-p .drow"), t.p, nm.p, { over: true }); setDots($("#c-c .drow"), t.c, nm.c, { over: true }); setDots($("#c-f .drow"), t.f, nm.f, { over: true });
     if (first) raf2(() => $$("#s-today .drow").forEach((r) => r.classList.add("go")));
@@ -2367,9 +2369,42 @@
     if (box._h === html) return; box._h = html; box.innerHTML = html;
     if (show) $("#wr-ban").onclick = () => openWrap(lastWrap());
   }
+  // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
+  const POP = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.webp"; // анимированная хлопушка Noto Emoji (Google, CC BY 4.0), без сети остаётся обычный 🎉
+  const hasFood = () => Object.values(S.days || {}).some((l) => l && l.length);
+  const fsInfo = () => {
+    const fs = S.settings && S.settings.fs; if (!fs || fs.done || !S.onboarded) return null;
+    const food = hasFood(), one = S.profile.goal === "keep" || manualOn();
+    if (one) { if (food) { fs.done = 1; save(); return null; } return { one: 1 }; }
+    const goal = !!S.plan; return { goal, food, k: (goal ? 1 : 0) + (food ? 1 : 0), all: goal && food };
+  };
+  const stepsOn = () => !!fsInfo();
+  let fsKind = null;
+  function renderSteps() {
+    const box = $("#t-steps"); if (!box) return;
+    const fi = fsInfo();
+    const st = (n, ok, t, x, id) => `<button class="stp-r${ok ? " done" : ""}" id="${id}"${ok ? " disabled" : ""}><span class="stp-c">${ok ? icon("check") : n}</span><span class="stp-t"><b>${t}</b><span>${x}</span></span>${ok ? "" : icon("right", "chev")}</button>`;
+    const html = !fi ? "" : fi.one
+      ? `<div class="stp"><div class="stp-one"><span class="stp-ic">${icon("dish")}</span><div class="stp-t"><b>Запиши первый приём пищи</b><span>Nomi AI посчитает калории и БЖУ</span></div></div><button class="btn stp-add" id="stp-add">${icon("plus")}Добавить еду</button></div><div class="gap"></div>`
+      : fi.all
+        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-img" src="${POP}" alt=""></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
+        : `<div class="stp"><div class="stp-h"><b>Первые шаги</b><span>${fi.k} из 2</span></div><div class="stp-bar"><i style="width:${Math.max(4, fi.k * 50)}%"></i></div>${st(1, fi.goal, "Поставь цель по весу", "Nomi Fit рассчитает норму и этапы", "stp-goal")}${st(2, fi.food, "Запиши первый приём пищи", "Nomi AI посчитает калории и БЖУ", "stp-food")}</div><div class="gap"></div>`;
+    if (box._h === html) return;
+    const kind = !fi ? "" : fi.one ? "one" : fi.all ? "all" : "steps", wasSteps = fsKind === "steps"; fsKind = kind; // хлопушка только в момент, когда последний шаг выполнен у человека на глазах
+    box._h = html; box.innerHTML = html;
+    const card = $(".stp", box);
+    if (card && fi.all) {
+      const img = $(".stp-img", box); img.onload = () => box.classList.add("img"); if (img.complete && img.naturalWidth) box.classList.add("img");
+      if (wasSteps && !reduced) { card.classList.add("pop"); haptic("ok"); }
+    }
+    if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();
+    if ($("#stp-food")) $("#stp-food").onclick = () => { haptic("medium"); openAdd(); };
+    if ($("#stp-add")) $("#stp-add").onclick = () => { haptic("medium"); openAdd(); };
+    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; renderTodayGoal(); }, 260); };
+  }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
-    if (manualOn()) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; }
+    if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
     checkStage();
@@ -3820,7 +3855,7 @@
   // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
   const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
   // конфиденциальность прямо в приложении (privacy.html остаётся для BotFather)
-  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Приглашения", "Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
+  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Приглашения", "Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."], ["Материалы", "Анимированные эмодзи: Noto Emoji, Google, лицензия CC BY 4.0."]];
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
     stAdd("v_sup");
@@ -3918,7 +3953,7 @@
     b.textContent = "Проверить";
   }
   // предупреждение перед сбросом цели по весу (смена режима в профиле, анкета заново, «Удалить цель»)
-  function planRowTxt() { return manualOn() ? "Не используется при ручной норме" : S.plan ? "До " + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"; }
+  function planRowTxt() { return manualOn() ? "Не используется при ручной норме" : !S.plan && S.profile.goal === "keep" ? "При поддержании не нужна" : S.plan ? "До " + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"; }
   function goalWarnHTML(pl) { const what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`; return `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`; }
   function confirmReset() {
     openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, наборы, свои продукты и настройки будут удалены.</div></div>`,
@@ -4051,6 +4086,9 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
+  // «Первые шаги»: пока включены только в демо startapp=demo_steps (владелец проверяет на iPhone), потом FS_ON = true для всех новичков
+  const FS_ON = dsc === "steps" || (() => { try { return sessionStorage.getItem("nomi-fs") === "1"; } catch (e) { return false; } })();
+  if (dsc === "steps") { try { sessionStorage.setItem("nomi-fs", "1"); localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); } catch (e) {} }
   const SCN = {
     adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, plan: { type: "lose", target: 78, pace: 1 } },
     gain: { p: { sex: "m", age: 24, height: 180, goal: "gain", train: { n: 4, min: 60, type: "strength" }, steps: 5000 }, w0: 66, w1: 68.2, plan: { type: "gain", target: 74, pace: 1 } },
@@ -4083,7 +4121,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       localStorage.setItem(KEY, JSON.stringify(d));
       history.replaceState(null, "", location.pathname);
     } catch (e) { console.error(e); }
-  } else if (/[?&]demo/.test(location.search) || /^demo/.test(START)) {
+  } else if (dsc !== "steps" && (/[?&]demo/.test(location.search) || /^demo/.test(START))) {
     const DLEN = dsc === "wrap" ? 75 : 40;
     try {
       const d = defaults(), u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; d.onboarded = true; d.profile.name = (u && u.first_name) || "Эдем"; d.profile.steps = 7000;

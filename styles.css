@@ -2028,3 +2028,40 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .sup.ref .ref-note { font-size: 13px; margin-top: 12px; color: var(--g60); }
 .ref-until { margin-top: 10px; text-align: left; }
 .sup.ref p + .ref-until { margin-top: 22px; }
+
+/* «Первые шаги» для новичков (2.1.215) */
+.stp { background: var(--card); border-radius: var(--r-xl); box-shadow: var(--shadow); padding: 20px 20px 8px; position: relative; overflow: hidden; }
+.stp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.stp-h b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.stp-h span { font-size: 13px; color: var(--g60); white-space: nowrap; }
+.stp-bar { height: 6px; border-radius: 3px; background: var(--g10); margin: 12px 0 6px; overflow: hidden; }
+.stp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--g-cal); transition: width .5s var(--ease-out); }
+.stp-r { display: flex; align-items: center; gap: 12px; padding: 14px 0; width: 100%; text-align: left; color: inherit; }
+.stp-r + .stp-r { border-top: 1px solid var(--line); }
+.stp-r:disabled { opacity: 1; cursor: default; }
+.stp-c { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid var(--g20); color: var(--g60); font-size: 14px; font-weight: 600; }
+.stp-c svg { width: 15px; height: 15px; }
+.stp-r.done .stp-c { border: 0; background: var(--g-cal); color: #fff; }
+.stp-t { flex: 1; min-width: 0; }
+.stp-t b { display: block; font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+.stp-t span { display: block; font-size: 12.5px; color: var(--g60); margin-top: 2px; }
+.stp-r.done .stp-t b { color: var(--g60); }
+.stp-r .chev { width: 16px; height: 16px; color: var(--g40); flex: none; }
+.stp-one { display: flex; align-items: center; gap: 12px; padding-top: 2px; }
+.stp-ic { width: 44px; height: 44px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; flex: none; color: var(--g70); }
+.stp-ic svg { width: 21px; height: 21px; }
+.stp-one .stp-t b { font-size: 16px; }
+.stp-add, .stp-go { width: 100%; }
+.stp-add { margin: 16px 0 12px; }
+.stp-ok { text-align: center; padding: 18px 4px 14px; }
+.stp-em { width: 64px; height: 64px; margin: 0 auto; position: relative; }
+.stp-emo { font-size: 40px; line-height: 64px; display: block; }
+.stp-img { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; }
+#t-steps.img .stp-img { opacity: 1; }
+#t-steps.img .stp-emo { visibility: hidden; }
+.stp-ok b { display: block; font-size: 18px; font-weight: 600; margin-top: 14px; }
+.stp-ok p { font-size: 14px; color: var(--g60); margin: 6px 0 16px; line-height: 1.4; }
+.stp.pop { animation: stpIn .4s var(--ease-out) both; }
+.stp.out { animation: stpOut .26s var(--ease) both; }
+@keyframes stpIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes stpOut { to { opacity: 0; transform: scale(.97); } }
