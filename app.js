@@ -1642,7 +1642,8 @@
       col = "carb"; ic = "moon"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       text = "Ложиться голодным не нужно, но и доедать всё необязательно. Лучше что-то лёгкое и белковое.";
       if (sg(250, Math.max(20, pLeft), 0, Math.min(Math.max(0, cLeft), 20), true, true, SWEETY)) text += " Например:";
-    } else if (isToday && fLeft < -5 && kLeft > 150) {
+    } else if (isToday && fLeft < -5 && kLeft > 150 && !(fLeft >= -15 && pLeft > 20 && h >= 12)) {
+      // небольшой перебор жиров (до 15 г) не так важен, как большая нехватка белка: тогда главным идёт белок, нежирный (ветка ниже)
       // жиры уже перебраны, калории ещё есть: остаток без жира
       col = "fat"; ic = "fat"; title = "Жиры выше нормы на " + r0(-fLeft) + " г";
       const lowP = pLeft <= 10, lowC = cLeft <= 15; // если добирать уже нечем (углеводы тоже закрыты), не советуем «углеводами»
@@ -1656,8 +1657,9 @@
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
       const cDone = cLeft <= 10;
       if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true); }
-      else { text = cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40); }
-      text += sug.length ? " Например:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
+      else { const fOver = fLeft < -5; // жиры немного выше нормы: белок советуем нежирный
+        text = cDone && fOver ? "Углеводы уже закрыты, а жиры немного выше нормы, поэтому лучше нежирный белок почти без углеводов." : fOver ? "Жиры уже немного выше нормы, поэтому белок лучше нежирный." : cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40); }
+      text += sug.length ? " Например:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : fLeft < -5 ? " Подойдут курица, индейка, рыба или нежирный творог." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
     } else if (isToday && pLeft <= 10 && cLeft <= 15 && fLeft > 8 && kLeft > 100) {
       col = "fat"; ic = "fat"; title = "Не хватает " + r0(fLeft) + " г жиров";
       text = (pLeft <= 3 && cLeft <= 10 ? "Белок и углеводы уже закрыты." : "Белок и углеводы почти закрыты.") + " Остаток закроет немного орехов, сыра или авокадо.";
@@ -2529,7 +2531,7 @@
     const P = PREM, top = `<span class="hs-ic">${icon("cam")}</span>`;
     const shot = premOut()
       ? `<div class="hshot g-cal">${top}<b>Лимит исчерпан</b><span class="hs-s">Бесплатно доступно ${P.free} фото в день. Завтра лимит обновится, а пока еду можно добавить вручную.</span>${P.ready ? `<div class="hs-acts"><button class="btn white" id="h-plus">Получить Plus</button></div>` : ""}</div>`
-      : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Нейросеть узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
+      : `<div class="hshot g-cal">${top}<b>Сфотографируй тарелку</b><span class="hs-s">Nomi AI узнает блюда и посчитает калории и БЖУ</span><div class="hs-acts"><button class="btn white" id="h-cam">${icon("cam")}Камера</button><button class="btn glass icon-btn" id="h-gal" aria-label="Из галереи">${icon("img")}</button></div></div>`;
     return shot + aiCardHTML("h", { noCta: premOut() });
   }
   // блок «Nomi AI»: карточка с нашим логотипом (экран съёмки и профиль); по логотипу медленно проходит блик
