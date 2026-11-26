@@ -13,7 +13,7 @@ const mkInit = (id, lc) => { const user = JSON.stringify({ id, first_name: "U", 
 const call = (path, id, lc, body) => w.fetch(new Request("https://x" + path, { method: "POST", headers: { "X-Init-Data": mkInit(id, lc) }, body: JSON.stringify(body) }), env);
 const bot = (upd) => w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify(upd) }), env);
 for (const [id, lc] of [[1, "ru"], [2, "en"], [3, "kk"], [4, "uz"], [5, "de"]]) {
-  await bot({ message: { from: { id, first_name: "Ali", language_code: lc }, chat: { id }, text: "/start" } });
+  await bot({ message: { from: { id, first_name: "Ali", language_code: lc }, chat: { id, type: "private" }, text: "/start" } });
   await call("/recognize", id, lc, { image: "AAAA" });
   await call("/invoice", id, lc, {});
   await bot({ message: { from: { id, language_code: lc }, successful_payment: { currency: "XTR", total_amount: 100, subscription_expiration_date: Math.floor(Date.now() / 1000) + 30 * 86400, is_first_recurring: true } } });

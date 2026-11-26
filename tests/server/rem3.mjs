@@ -47,4 +47,4 @@ for (const [i, n] of cases) { const s = sent.find((x) => x.chat_id === i); conso
 sent = []; await runAll(env); console.log("дубли в тот же час:", sent.length);
 // на следующий день в 13:00 старые без даты не получают повторно
 sq.exec("UPDATE users SET sent = REPLACE(sent, substr(sent, 1, instr(sent, '|') - 1), 'x')");
-sent = []; await runAll(env); console.log("повтор разовых:", sent.filter((x) => /настройка|одного блюда/.test(x.text)).map((x) => x.chat_id));
+sent = []; await runAll(env); console.log("повтор разовых:", sent.filter((x) => /настройка|одного блюда/.test(x.text)).map((x) => (cases.find((c) => c[0] === x.chat_id) || [])[1]));

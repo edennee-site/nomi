@@ -17,11 +17,11 @@ globalThis.fetch = async (u, o = {}) => {
   if (u.includes("createInvoiceLink")) return new Response(JSON.stringify({ ok: true, result: "https://t.me/$inv" }));
   return new Response('{"ok":true}');
 };
-const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, GEMINI_KEY: "g", OPENROUTER_KEY: "o", FREE_LIMIT: "5", DAILY_LIMIT: "50", PREMIUM_STARS: "100", OWNER_IDS: "1", PREVIEW_IDS: "", APP_URL: "https://a/" };
+const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, GEMINI_KEY: "g", OPENROUTER_KEY: "o", FREE_LIMIT: "5", DAILY_LIMIT: "50", PREMIUM_STARS: "100", OWNER_IDS: "1", ADMIN_IDS: "1", PREVIEW_IDS: "", APP_URL: "https://a/" };
 const mkInit = (id) => { const user = JSON.stringify({ id, first_name: "U" }); const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user }); const dcs = [...p.entries()].sort().map(([k, v]) => `${k}=${v}`).join("\n"); const sec = crypto.createHmac("sha256", "WebAppData").update("t").digest(); p.set("hash", crypto.createHmac("sha256", sec).update(dcs).digest("hex")); return p.toString(); };
 const call = async (path, id, body = {}) => { const r = await w.fetch(new Request("https://x" + path, { method: "POST", headers: { "X-Init-Data": mkInit(id) }, body: JSON.stringify(body) }), env); return [r.status, await r.json()]; };
 const bot = (upd) => w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify(upd) }), env);
-const msg = (id, text) => bot({ message: { from: { id, first_name: "A", language_code: "ru" }, chat: { id }, text } });
+const msg = (id, text) => bot({ message: { from: { id, first_name: "A", language_code: "ru" }, chat: { id, type: "private" }, text } });
 sq.exec("INSERT INTO users (uid,name,updated,summary) VALUES (900,'old'," + (Date.now() - 10 * 864e5) + ",'{\"best\":5}')");
 await msg(5, "/start"); await call("/sync", 7, { tz: 300, best: 1 }); await call("/sync", 8, { tz: 300, best: 3 });
 await call("/me?open=1", 7); await call("/me?open=1", 8); await call("/me?open=1", 8); await call("/me", 8);
