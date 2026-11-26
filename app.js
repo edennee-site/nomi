@@ -3666,8 +3666,8 @@
           <button class="p-edit" id="pr-name" aria-label="Изменить имя">${icon("edit")}</button>
         </div>
         <div class="p-stats">
-          <div><span>Серия</span><b class="num">${streak}<span class="u">${plural(streak, "день", "дня", "дней")}</span></b></div>
-          <div><span>Рекорд</span><b class="num">${sti.best}</b></div>
+          <div><span>Рекорд</span><b class="num">${sti.best}<span class="u">${plural(sti.best, "день", "дня", "дней")}</span></b></div>
+          <div><span>Уровень</span><b class="num">${gameLevel(achList()).lv}</b></div>
           <div><span>Записей</span><b class="num">${fmt(nEntries)}</b></div>
         </div>
       </div>
