@@ -135,8 +135,10 @@ async function refStart(env, uid, arg) {
     let si = null; try { si = inv && JSON.parse(inv.summary); } catch (e) {}
     if (!si || si.nk == null) return skip("пригласивший не прошёл настройку"); // пригласить может только тот, кто сам пользуется
     // тест админа (/reftest): этот аккаунт на час считается новым, его прежние данные на сервере стираются здесь
+    // и любой, кто в этот час придёт по ссылке этого админа (строка с uid = −id админа): сервер мог уже не помнить, кого он приглашал
     const tst = await env.DB.prepare("DELETE FROM reftest WHERE uid = ? AND at > ? RETURNING uid").bind(uid, Date.now() - 36e5).first();
-    if (tst) await refWipe(env, uid);
+    const win = await env.DB.prepare("SELECT uid FROM reftest WHERE uid = ? AND at > ?").bind(-by, Date.now() - 36e5).first();
+    if (tst || win) await refWipe(env, uid);
     const me = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
     let sm = null; try { sm = me && JSON.parse(me.summary); } catch (e) {}
     if (sm && sm.nk != null) return skip("уже прошёл настройку"); // уже пользуется
@@ -201,6 +203,7 @@ async function refTestReset(env, by) {
     await refWipe(env, r.uid);
     await env.DB.prepare("INSERT INTO reftest (uid, at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET at = excluded.at").bind(r.uid, Date.now()).run(); // на час: /start по ссылке засчитает его как нового, даже если приложение успело снова прислать данные
   }
+  await env.DB.prepare("INSERT INTO reftest (uid, at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET at = excluded.at").bind(-by, Date.now()).run(); // час теста для ссылки этого админа
   await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(by).run(); // подарочные дни самого админа тоже сбрасываем
   return (results || []).length;
 }
@@ -537,7 +540,7 @@ async function botUpdate(env, u) {
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
   } else if (m.text.startsWith("/reftest") && admins(env).includes(String(id))) {
     const n = await refTestReset(env, id);
-    await tg(env, "sendMessage", { chat_id: id, text: n ? `Тест приглашений сброшен: ${n}. В течение часа: на тестовом аккаунте «Удалить все данные», затем ссылка-приглашение и «Старт».` : "Сбрасывать нечего: за последние сутки по твоим приглашениям никто не пришёл. Если тестовый аккаунт уже сброшен, просто удали на нём данные и открой ссылку-приглашение." });
+    await tg(env, "sendMessage", { chat_id: id, text: `Тест приглашений включён на час (сброшено: ${n}). Любой аккаунт, который за этот час нажмёт «Старт» по твоей ссылке, считается новым: его старые данные на сервере сотрутся. На тестовом аккаунте сначала «Удалить все данные», потом ссылка и «Старт».` });
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {
