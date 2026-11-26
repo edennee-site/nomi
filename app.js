@@ -475,6 +475,7 @@
   }
   // ---------- плато: 3 недели вес не идёт к цели ----------
   function plateauInfo() {
+    if (manualOn()) return null; // при ручной норме Nomi не меняет норму, совет «вес стоит» не к месту
     const goal = S.plan ? S.plan.type : S.profile.goal; if (goal !== "lose" && goal !== "gain") return null;
     const first = Object.keys(S.weights).sort()[0]; if (!first || (new Date() - fromKey(first)) / 864e5 < 28) return null;
     if (S.plan && (new Date() - fromKey(S.plan.startDate)) / 864e5 < 21) return null;
@@ -1180,6 +1181,7 @@
     function obFinish() {
       const first = !S.onboarded;
       S.profile = Object.assign(S.profile, ob.d);
+      if (!first && S.profile.manual) S.profile.manual.on = false; // анкета считает норму заново: ручная норма выключается (цифры сохраняются)
       if (S.plan && S.plan.type !== S.profile.goal) S.plan = null;
       if (first) S.weights[todayKey()] = ob.d.weight;
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
@@ -3611,7 +3613,7 @@
     };
     if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(lastWrap());
     $("#d-redo").onclick = () => { // сначала спрашиваем: анкета пересчитает норму с нуля
-      openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>Записи еды и история веса останутся. Цель по весу сохранится, если не менять режим.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
+      openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>${p.manual.on ? "Ручная норма выключится, её цифры сохранятся. " : ""}Записи еды и история веса останутся. Цель по весу сохранится, если не менять режим.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
       $("#rd-no").onclick = closeSheet;
       $("#rd-yes").onclick = () => { closeSheet(); setTimeout(startOnboarding, 260); };
     };
