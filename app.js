@@ -933,6 +933,11 @@
   }
   let footTapAt = -1e9; // когда нажали кнопку внизу окна
   $("#sh-foot").addEventListener("click", () => { footTapAt = performance.now(); }, true);
+  // крестик или тап мимо окна при открытой клавиатуре: окно тоже исчезает сразу, как после «Сохранить» (решение владельца 26.11).
+  // Клавиатуру проверяем в момент касания: поле ещё в фокусе или экран стал ниже, чем при открытии окна.
+  let xKbAt = -1e9;
+  const kbOpen = () => { const a = document.activeElement; if (a && a.matches && a.matches(TXT_IN) && $("#sheet").contains(a)) return true; const vv = window.visualViewport; return innerHeight < tabKbH - 120 || (!!vv && vv.height < tabKbH - 120); };
+  ["#sh-close", "#scrim"].forEach((sel) => $(sel).addEventListener("pointerdown", () => { if (kbOpen()) xKbAt = performance.now(); }, true));
   function closeSheet() {
     if (!sheetOpen) return;
     bcStop();
@@ -941,7 +946,7 @@
     sheetOpen = false; setBack(null);
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
-      const now = shEl.classList.contains("pin") && !shEl.style.transform && performance.now() - footTapAt < 1000;
+      const now = shEl.classList.contains("pin") && !shEl.style.transform && (performance.now() - footTapAt < 1000 || performance.now() - xKbAt < 1000);
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
     }
