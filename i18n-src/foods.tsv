@@ -113,3 +113,89 @@
 Кофе с молоком	Coffee with milk	Сүт қосылған кофе	Sutli qahva
 Кола	Cola	Кола	Kola
 Сок	Juice	Шырын	Sharbat
+Овсянка	Oatmeal	Сұлы ботқасы	Suli bo‘tqasi
+Рис бурый	Boiled brown rice	Пісірілген қоңыр күріш	Qaynatilgan jigarrang guruch
+Киноа варёная	Boiled quinoa	Пісірілген киноа	Qaynatilgan kinoa
+Перловка варёная	Boiled pearl barley	Пісірілген арпа жармасы	Qaynatilgan arpa yormasi
+Пшённая каша	Millet porridge	Тары ботқасы	Tariq bo‘tqasi
+Кускус варёный	Cooked couscous	Пісірілген кускус	Pishirilgan kuskus
+Картофель запечённый	Baked potato	Пеште піскен картоп	Pechda pishgan kartoshka
+Батат запечённый	Baked sweet potato	Пеште піскен батат	Pechda pishgan batat
+Кукуруза варёная	Boiled corn	Пісірілген жүгері	Qaynatilgan makkajo‘xori
+Макароны из твёрдых сортов	Durum wheat pasta	Қатты бидай макароны	Qattiq bug‘doy makaroni
+Гречневая лапша	Buckwheat noodles	Қарақұмық кеспесі	Grechka lag‘moni
+Чечевица варёная	Boiled lentils	Пісірілген жасымық	Qaynatilgan yasmiq
+Фасоль варёная	Boiled beans	Пісірілген үрме бұршақ	Qaynatilgan loviya
+Нут варёный	Boiled chickpeas	Пісірілген ноқат	Qaynatilgan no‘xat
+Маш варёный	Boiled mung beans	Пісірілген маш	Qaynatilgan mosh
+Гороховая каша	Pea porridge	Асбұршақ ботқасы	No‘xat bo‘tqasi
+Зелёный горошек	Green peas	Жасыл бұршақ	Yashil no‘xat
+Хлеб цельнозерновой	Whole grain bread	Тұтас дәнді нан	Butun donli non
+Хлебцы цельнозерновые	Whole grain crispbread	Тұтас дәнді қытырлақ нан	Butun donli xlebsi
+Куриная грудка запечённая	Baked chicken breast	Пеште піскен тауық төсі	Pechda pishgan tovuq ko‘kragi
+Куриное бедро без кожи	Skinless chicken thigh	Терісіз тауық саны	Terisiz tovuq soni
+Говядина постная отварная	Boiled lean beef	Пісірілген майсыз сиыр еті	Qaynatilgan yog‘siz mol go‘shti
+Телятина отварная	Boiled veal	Пісірілген бұзау еті	Qaynatilgan buzoq go‘shti
+Говяжья печень тушёная	Stewed beef liver	Бұқтырылған сиыр бауыры	Dimlangan mol jigari
+Куриные котлеты на пару	Steamed chicken cutlets	Буға піскен тауық котлеті	Bug‘da pishgan tovuq kotleti
+Тефтели из индейки	Turkey meatballs	Күркетауық тефтелі	Kurka tefteli
+Кролик тушёный	Stewed rabbit	Бұқтырылған қоян еті	Dimlangan quyon go‘shti
+Курица тушёная с овощами	Chicken stewed with vegetables	Көкөніспен бұқтырылған тауық	Sabzavotli dimlangan tovuq
+Форель запечённая	Baked trout	Пеште піскен бахтах	Pechda pishgan gulmohi
+Треска запечённая	Baked cod	Пеште піскен нәлім	Pechda pishgan treska
+Минтай	Pollock	Минтай	Mintay
+Хек	Hake	Хек	Xek
+Судак запечённый	Baked zander	Пеште піскен көксерке	Pechda pishgan sudak
+Скумбрия запечённая	Baked mackerel	Пеште піскен скумбрия	Pechda pishgan skumbriya
+Креветки варёные	Boiled shrimp	Пісірілген асшаян	Qaynatilgan krevetka
+Кальмар варёный	Boiled squid	Пісірілген кальмар	Qaynatilgan kalmar
+Мидии	Mussels	Мидия	Midiya
+Омлет с овощами	Vegetable omelet	Көкөніс қосылған омлет	Sabzavotli omlet
+Йогурт натуральный	Plain yogurt	Табиғи йогурт	Tabiiy yogurt
+Айран	Ayran	Айран	Ayron
+Сыр адыгейский	Adyghe cheese	Адыгей ірімшігі	Adigey pishlog‘i
+Моцарелла	Mozzarella	Моцарелла	Motsarella
+Мандарин	Tangerine	Мандарин	Mandarin
+Киви	Kiwi	Киви	Kivi
+Грейпфрут	Grapefruit	Грейпфрут	Greypfrut
+Персик	Peach	Шабдалы	Shaftoli
+Абрикос	Apricot	Өрік	O‘rik
+Слива	Plum	Қара өрік	Olxo‘ri
+Клубника	Strawberries	Құлпынай	Qulupnay
+Черешня	Sweet cherries	Қызыл шие	Gilos
+Малина	Raspberries	Таңқурай	Malina
+Черника	Blueberries	Қаражидек	Chernika
+Ягоды	Berries	Жидектер	Rezavorlar
+Ананас	Pineapple	Ананас	Ananas
+Манго	Mango	Манго	Mango
+Инжир	Figs	Інжір	Anjir
+Чернослив	Prunes	Қара өрік қағы	Qora olxo‘ri qoqisi
+Морковь	Carrot	Сәбіз	Sabzi
+Капуста тушёная	Stewed cabbage	Бұқтырылған қырыққабат	Dimlangan karam
+Овощи на пару	Steamed vegetables	Буға піскен көкөністер	Bug‘da pishgan sabzavotlar
+Тыква запечённая	Baked pumpkin	Пеште піскен асқабақ	Pechda pishgan qovoq
+Свёкла варёная	Boiled beetroot	Пісірілген қызылша	Qaynatilgan lavlagi
+Цветная капуста	Cauliflower	Гүлді қырыққабат	Gulkaram
+Кабачки тушёные	Stewed zucchini	Бұқтырылған кәді	Dimlangan qovoqcha
+Баклажаны запечённые	Baked eggplant	Пеште піскен баялды	Pechda pishgan baqlajon
+Стручковая фасоль	Green beans	Бұршаққынды үрме бұршақ	Ko‘k loviya
+Шпинат	Spinach	Саумалдық	Ismaloq
+Перец болгарский	Bell pepper	Болгар бұрышы	Bulg‘or qalampiri
+Салат из капусты и моркови	Cabbage and carrot salad	Қырыққабат пен сәбіз салаты	Karam va sabzi salati
+Овощное рагу	Vegetable stew	Көкөніс рагуы	Sabzavotli ragu
+Кешью	Cashews	Кешью	Keshyu
+Фундук	Hazelnuts	Орман жаңғағы	Funduk
+Арахис	Peanuts	Жержаңғақ	Yeryong‘oq
+Семена тыквы	Pumpkin seeds	Асқабақ дәні	Qovoq urug‘i
+Чечевичный суп	Lentil soup	Жасымық сорпасы	Yasmiq sho‘rva
+Овощной суп	Vegetable soup	Көкөніс сорпасы	Sabzavotli sho‘rva
+Уха	Fish soup	Балық сорпасы	Baliq sho‘rva
+Гороховый суп	Pea soup	Асбұршақ сорпасы	No‘xat sho‘rva
+Суп с фрикадельками	Meatball soup	Фрикаделька қосылған сорпа	Frikadelkali sho‘rva
+Рыба с овощами на пару	Steamed fish with vegetables	Көкөніспен буға піскен балық	Bug‘da pishgan sabzavotli baliq
+Курица с рисом	Chicken with rice	Күріш қосылған тауық	Guruchli tovuq
+Гречка с курицей	Buckwheat with chicken	Тауық қосылған қарақұмық	Tovuqli grechka
+Творожная запеканка без сахара	Sugar-free cottage cheese casserole	Қантсыз сүзбе запеканкасы	Shakarsiz tvorog zapekankasi
+Салат с тунцом	Tuna salad	Тунец салаты	Tunetsli salat
+Салат с курицей	Chicken salad	Тауық салаты	Tovuqli salat
+Лобио	Lobio	Лобио	Lobio
