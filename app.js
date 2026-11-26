@@ -2370,7 +2370,6 @@
     if (show) $("#wr-ban").onclick = () => openWrap(lastWrap());
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
-  const POP = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/lottie.json"; // анимированная хлопушка Noto Emoji (Google, CC BY 4.0), без сети остаётся обычный 🎉
   const hasFood = () => Object.values(S.days || {}).some((l) => l && l.length);
   const fsInfo = () => {
     const fs = S.settings && S.settings.fs; if (!fs || fs.done || !S.onboarded) return null;
@@ -2380,22 +2379,27 @@
   };
   const stepsOn = () => !!fsInfo();
   let fsKind = null;
-  // хлопушка проигрывается один раз (Lottie, цикл выключен) и замирает на последнем кадре; нет сети или плеера: обычный 🎉
-  const LOT_JS = "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js";
-  let lotP = null;
-  const lottieLib = () => lotP || (lotP = new Promise((ok, no) => { if (window.lottie) return ok(window.lottie); const sc = document.createElement("script"); sc.src = LOT_JS; sc.async = true; sc.onload = () => (window.lottie ? ok(window.lottie) : no()); sc.onerror = () => { lotP = null; no(); }; document.head.appendChild(sc); }));
-  const POP_SVG = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/emoji.svg"; // та же хлопушка Google, неподвижная, с конфетти
+  // хлопушка неподвижная (Noto Emoji, Google, CC BY 4.0; без сети обычный 🎉), в момент выполнения за ней разлетаются частички (2.1.218)
+  const POP_SVG = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/emoji.svg";
+  const CF_C = ["#6553E0", "#9A8EF2", "#EE6079", "#F6967B", "#43A469", "#C6DC6C", "#5B7FEC", "#FDBE86"];
   function playPop(box, animate) {
-    const host = $(".stp-lot", box), img = $(".stp-svg", box); if (!host) return;
-    const rest = () => { if (img && img.complete && img.naturalWidth) box.classList.add("fin"); else if (box.classList.contains("done")) box.classList.remove("img"); }; // нет картинки: возвращаем обычный 🎉 // в конце анимации хлопушка пустая: плавно меняем на неподвижную с конфетти
-    if (img) img.onload = () => { if (!animate || box.classList.contains("done")) rest(); };
-    if (!animate || reduced) { rest(); return; }
-    Promise.all([lottieLib(), fetch(POP).then((r) => (r.ok ? r.json() : Promise.reject()))]).then(([L, data]) => {
-      if (!host.isConnected) return;
-      const an = L.loadAnimation({ container: host, renderer: "svg", loop: false, autoplay: false, animationData: data });
-      an.addEventListener("DOMLoaded", () => { box.classList.add("img"); an.play(); });
-      an.addEventListener("complete", () => { box.classList.add("done"); rest(); });
-    }).catch(() => rest());
+    const em = $(".stp-em", box), img = $(".stp-svg", box); if (!em) return;
+    const ok = () => { if (img.naturalWidth) box.classList.add("fin"); };
+    if (img) { if (img.complete) ok(); else img.onload = ok; }
+    if (!animate || reduced || !em.animate) return;
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement("span"); s.className = "stp-cf"; s.style.background = CF_C[i % CF_C.length];
+      if (i % 3 === 0) { s.style.width = s.style.height = "6px"; s.style.borderRadius = "50%"; }
+      em.insertBefore(s, em.firstChild);
+      const a = (-168 + (i / 15) * 156 + (Math.random() * 10 - 5)) * Math.PI / 180, d = 55 + Math.random() * 55;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d, r = Math.random() * 540 - 270;
+      const an = s.animate([
+        { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${r / 2}deg) scale(1)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(calc(-50% + ${x * 1.15}px), calc(-50% + ${y + 70}px)) rotate(${r}deg) scale(.9)`, opacity: 0 }
+      ], { duration: 1000 + Math.random() * 250, easing: "cubic-bezier(.2,.7,.4,1)", delay: 250, fill: "both" });
+      an.onfinish = () => s.remove();
+    }
   }
   function renderSteps() {
     const box = $("#t-steps"); if (!box) return;
@@ -2423,9 +2427,9 @@
     const html = !fi ? "" : fi.one
       ? `<div class="stp"><div class="stp-one"><span class="stp-ic">${icon("dish")}</span><div class="stp-t"><b>Запиши первый приём пищи</b><span>Nomi AI посчитает калории и БЖУ</span></div></div><button class="btn stp-add" id="stp-add">${icon("plus")}Добавить еду</button></div><div class="gap"></div>`
       : fi.all
-        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-svg" src="${POP_SVG}" alt=""><div class="stp-lot"></div></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
+        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-svg" src="${POP_SVG}" alt=""></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
         : `<div class="stp"><div class="stp-h"><b>Первые шаги</b><span>${fi.k} из 2</span></div><div class="stp-bar"><i style="width:${Math.max(4, fi.k * 50)}%"></i></div>${st(1, fi.goal, "Поставь цель по весу", "Рассчитаем норму и этапы до цели", "stp-goal")}${st(2, fi.food, "Запиши первый приём пищи", "Nomi AI посчитает калории и БЖУ", "stp-food")}</div><div class="gap"></div>`;
-    box._h = html; box._k = fi && !fi.one && !fi.all ? fi.k + "" + fi.goal : ""; box.classList.remove("img", "fin", "done"); box.innerHTML = html;
+    box._h = html; box._k = fi && !fi.one && !fi.all ? fi.k + "" + fi.goal : ""; box.classList.remove("fin"); box.innerHTML = html;
     const card = $(".stp", box);
     if (card && fi.all) { const pop = prev === "steps" && anim; if (pop) { card.classList.add("pop"); haptic("ok"); } playPop(box, pop); }
     if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();

@@ -2057,16 +2057,12 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stp-add, .stp-go { width: 100%; }
 .stp-add { margin: 16px 0 12px; }
 .stp-ok { text-align: center; padding: 18px 4px 14px; }
-.stp-em { width: 64px; height: 64px; margin: 0 auto; position: relative; }
-.stp-emo { font-size: 40px; line-height: 64px; display: block; }
-.stp-lot { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; }
-#t-steps.img .stp-lot { opacity: 1; }
-.stp-svg { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; transition: opacity .35s var(--ease); }
-.stp-lot { transition: opacity .35s var(--ease); }
+.stp-em { width: 48px; height: 48px; margin: 0 auto; position: relative; }
+.stp-emo { font-size: 32px; line-height: 48px; display: block; position: relative; }
+.stp-svg { position: absolute; inset: 0; width: 48px; height: 48px; opacity: 0; transition: opacity .25s var(--ease); }
 #t-steps.fin .stp-svg { opacity: 1; }
-#t-steps.fin .stp-lot { opacity: 0; }
-#t-steps.fin .stp-emo, #t-steps.img .stp-emo { visibility: hidden; }
-#t-steps.img .stp-emo { visibility: hidden; }
+#t-steps.fin .stp-emo { visibility: hidden; }
+.stp-cf { position: absolute; left: 50%; top: 50%; width: 7px; height: 10px; border-radius: 2px; pointer-events: none; }
 .stp-ok b { display: block; font-size: 18px; font-weight: 600; margin-top: 14px; }
 .stp-ok p { font-size: 14px; color: var(--g60); margin: 6px 0 16px; line-height: 1.4; }
 .stp.pop { animation: stpIn .4s var(--ease-out) both; }
