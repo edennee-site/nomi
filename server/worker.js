@@ -79,19 +79,28 @@ function gemini(env, payload, total = 30000, step = 8000) {
 // бесплатно: распознавание через бесплатный Gemini и FREE_LIMIT фото в день.
 // Premium (оплата Telegram Stars, подписка на 30 дней): быстрый OpenRouter и DAILY_LIMIT фото. Владельцы из OWNER_IDS всегда Premium.
 let premReady = false;
-async function premTable(env) { if (premReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS premium (uid INTEGER PRIMARY KEY, until INTEGER, charge TEXT)").run(); premReady = true; }
+async function premTable(env) {
+  if (premReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS premium (uid INTEGER PRIMARY KEY, until INTEGER, charge TEXT)").run();
+  // paid_until: конец оплаченного срока (until может быть дальше на подарочные дни); gnote: до какого until уже сообщили «подарочные дни закончились»
+  try { await env.DB.prepare("ALTER TABLE premium ADD COLUMN paid_until INTEGER").run(); await env.DB.prepare("UPDATE premium SET paid_until = until WHERE paid_until IS NULL").run(); } catch (e) {}
+  try { await env.DB.prepare("ALTER TABLE premium ADD COLUMN gnote INTEGER").run(); } catch (e) {}
+  premReady = true;
+}
 const owners = (env) => String(env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
 async function premiumOf(env, uid) {
   if (owners(env).includes(String(uid))) return { on: true, owner: true, until: 0 };
   await premTable(env);
-  const r = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
-  return { on: !!(r && r.until > Date.now()), owner: false, until: r ? r.until : 0 };
+  const r = await env.DB.prepare("SELECT until, paid_until FROM premium WHERE uid = ?").bind(uid).first(), now = Date.now();
+  const pu = r ? +(r.paid_until || 0) : 0;
+  return { on: !!(r && r.until > now), owner: false, until: r ? r.until : 0, sub: pu > now, gift: !!(r && r.until > now && r.until > pu + 6e4) };
 }
 const limits = (env, prem) => (prem.on ? +(env.DAILY_LIMIT || 50) : +(env.FREE_LIMIT || 5));
 async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, new Date().toISOString().slice(0, 10)).first(); return r ? r.n : 0; }
 async function me(req, env, user) {
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  const ref = await refCount(env, user.id).catch(() => 0);
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;
@@ -106,18 +115,80 @@ async function userLang(env, uid, code) {
   let saved = null; try { saved = r && JSON.parse(r.summary).lang; } catch (e) {}
   return langOf(code, saved);
 }
+// ---------- приглашения друзей ----------
+// Ссылка t.me/<бот>?start=r<uid>. Засчитывается только новый человек (ещё не проходил настройку, нет дневника и Plus).
+// Когда друг прошёл настройку и записал первое блюдо (приходит в /sync): другу REF_DAYS дней Plus, пригласившему тоже, но не больше REF_CAP друзей.
+const REF_DAYS = 3, REF_CAP = 5;
+let refReady = false;
+async function refTable(env) { if (refReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS refs (uid INTEGER PRIMARY KEY, by INTEGER NOT NULL, at INTEGER, done INTEGER DEFAULT 0, rw INTEGER DEFAULT 0)").run(); refReady = true; }
+async function refCount(env, uid) { await refTable(env); const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM refs WHERE by = ? AND rw = 1").bind(uid).first(); return Math.min(REF_CAP, r ? +r.n : 0); }
+// /start r<uid>: запоминаем, кто пригласил (до того, как /start создаст запись человека)
+async function refStart(env, uid, arg) {
+  try {
+    const m = /^r(\d{3,15})$/.exec(arg || ""); if (!m) return;
+    const by = +m[1]; if (by === uid) return;
+    await refTable(env); await premTable(env); await diaryTable(env);
+    const inv = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(by).first();
+    let si = null; try { si = inv && JSON.parse(inv.summary); } catch (e) {}
+    if (!si || si.nk == null) return; // пригласить может только тот, кто сам пользуется
+    const me = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
+    let sm = null; try { sm = me && JSON.parse(me.summary); } catch (e) {}
+    if (sm && sm.nk != null) return; // уже пользуется
+    if (await env.DB.prepare("SELECT uid FROM diary WHERE uid = ?").bind(uid).first()) return;
+    if (await env.DB.prepare("SELECT uid FROM premium WHERE uid = ?").bind(uid).first()) return;
+    await env.DB.prepare("INSERT OR IGNORE INTO refs (uid, by, at) VALUES (?, ?, ?)").bind(uid, by, Date.now()).run();
+    return true;
+  } catch (e) { console.log("ref start", String(e).slice(0, 120)); }
+}
+// подарок: дни Plus добавляются к текущему сроку (или с сегодняшнего дня)
+async function giftDays(env, uid, days) {
+  await premTable(env);
+  const cur = await env.DB.prepare("SELECT until FROM premium WHERE uid = ?").bind(uid).first();
+  const until = Math.max(Date.now(), cur && cur.until ? cur.until : 0) + days * 864e5;
+  await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, '', 0) ON CONFLICT(uid) DO UPDATE SET until = excluded.until").bind(uid, until).run();
+  return until;
+}
+// /sync: друг прошёл настройку и записал еду → награды (один раз: done 0 → 1 атомарно)
+async function refDone(env, user, s) {
+  if (s.nk == null || !(+s.nEnt >= 1)) return;
+  await refTable(env);
+  const r = await env.DB.prepare("UPDATE refs SET done = 1 WHERE uid = ? AND done = 0 RETURNING by").bind(user.id).first();
+  if (!r) return;
+  const by = r.by, l = langOf(user.language_code, s.lang);
+  const fu = await giftDays(env, user.id, REF_DAYS);
+  await tg(env, "sendMessage", { chat_id: user.id, text: T.refFriend[l](dateL(l, fu), env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) }).catch(() => {});
+  if ((await refCount(env, by)) >= REF_CAP) return;
+  await env.DB.prepare("UPDATE refs SET rw = 1 WHERE uid = ?").bind(user.id).run();
+  const bu = await giftDays(env, by, REF_DAYS), bl = await userLang(env, by, null);
+  await tg(env, "sendMessage", { chat_id: by, text: T.refInviter[bl](dateL(bl, bu)), reply_markup: openBtn(env, T.open[bl]) }).catch(() => {});
+}
+// cron: «подарочные дни закончились» (раз в 10 минут, не больше 20 за раз; только если срок кончился за последние 2 дня)
+async function giftEnded(env) {
+  await premTable(env);
+  const now = Date.now();
+  const { results } = await env.DB.prepare("SELECT uid, until FROM premium WHERE until <= ? AND until > ? AND until > COALESCE(paid_until, 0) + 60000 AND COALESCE(gnote, 0) < until LIMIT 20").bind(now, now - 2 * 864e5).all();
+  for (const r of results || []) {
+    if (owners(env).includes(String(r.uid))) continue;
+    await env.DB.prepare("UPDATE premium SET gnote = ? WHERE uid = ?").bind(r.until, r.uid).run();
+    const l = await userLang(env, r.uid, null);
+    const res = await tg(env, "sendMessage", { chat_id: r.uid, text: T.giftEnd[l], reply_markup: { inline_keyboard: [[{ text: T.giftBtn[l], web_app: { url: env.APP_URL + "?plus=1" } }]] } }).catch(() => null);
+    if (res && res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run().catch(() => {});
+  }
+}
 // оплата: проверяем, что это наш счёт (payload, звёзды, сумма). Повтор того же платежа (тот же charge id) не продлевает второй раз.
 // Срок никогда не укорачивается: если подписка уже действует дольше, оставляем больший.
 const okPay = (env, x) => x && x.invoice_payload === "premium_30d" && x.currency === "XTR" && +x.total_amount === +(env.PREMIUM_STARS || 100);
 async function paid(env, m) {
   const sp = m.successful_payment, uid = m.from.id; await premTable(env);
   if (sp.invoice_payload !== "premium_30d" || sp.currency !== "XTR") { await alertAdmin(env, "pay odd", `Странная оплата от ${uid}: ${sp.currency} ${sp.total_amount} ${String(sp.invoice_payload).slice(0, 40)}`); return; }
-  const cur = await env.DB.prepare("SELECT until, charge FROM premium WHERE uid = ?").bind(uid).first();
-  const ch = sp.telegram_payment_charge_id || "";
+  const cur = await env.DB.prepare("SELECT until, charge, paid_until FROM premium WHERE uid = ?").bind(uid).first();
+  const ch = sp.telegram_payment_charge_id || "", now = Date.now();
   if (cur && ch && cur.charge === ch) return; // Telegram прислал тот же платёж ещё раз
-  const base = Math.max(Date.now(), cur && cur.until ? cur.until : 0);
-  const until = Math.max(sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5, cur && cur.until ? cur.until : 0);
-  await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, ch).run();
+  const cu = cur && cur.until ? cur.until : 0, cp = cur ? (cur.paid_until == null ? cu : +cur.paid_until) : 0;
+  const extra = Math.max(0, cu - Math.max(cp, now)); // подарочные дни сверх оплаченного срока не сгорают
+  const paidEnd = Math.max(sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : Math.max(now, cp) + 30 * 864e5, cp);
+  const until = Math.max(paidEnd + extra, cu);
+  await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge, paid_until = excluded.paid_until").bind(uid, until, ch, paidEnd).run();
   const l = await userLang(env, uid, m.from.language_code), dd = dateL(l, until);
   const renew = sp.is_recurring && !sp.is_first_recurring;
   await tg(env, "sendMessage", { chat_id: uid, text: renew ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
@@ -135,7 +206,7 @@ async function refunded(env, m) {
   const rp = m.refunded_payment, uid = m.from.id; await premTable(env);
   const cur = await env.DB.prepare("SELECT until, charge FROM premium WHERE uid = ?").bind(uid).first();
   if (!cur || cur.charge !== rp.telegram_payment_charge_id || cur.until <= Date.now()) return;
-  await env.DB.prepare("UPDATE premium SET until = ? WHERE uid = ?").bind(Date.now(), uid).run();
+  await env.DB.prepare("UPDATE premium SET until = ?, paid_until = ? WHERE uid = ?").bind(Date.now(), Date.now(), uid).run();
   const l = await userLang(env, uid, m.from.language_code);
   await tg(env, "sendMessage", { chat_id: uid, text: T.refunded[l] });
 }
@@ -266,6 +337,7 @@ async function sync(req, env, user) {
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
+  await refDone(env, user, s).catch((e) => logErr(env, "ref done: " + String(e && e.message || e), "sync"));
   return json(env, { ok: true });
 }
 
@@ -408,9 +480,10 @@ async function botUpdate(env, u) {
   m.text = txt;
   if (m.text.startsWith("/start")) {
     await ensureCreated(env);
+    const refd = await refStart(env, id, m.text.split(/\s+/)[1]);
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, ?, ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", JSON.stringify({ lang: l }), Date.now(), Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
-    const caption = T.welcome[l](name);
+    const caption = T.welcome[l](name) + (refd ? "\n\n" + T.refWelcome[l](REF_DAYS) : "");
     const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, T.open[l]) });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env, T.open[l]) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/stats") && admins(env).includes(String(id))) {
@@ -596,22 +669,25 @@ async function stats(env) {
 // ---------- /pulse: как пользуются (анонимно) ----------
 async function pulse(env) {
   await ensureCreated(env);
+  await premTable(env).catch(() => {}); await refTable(env).catch(() => {});
   const now = Date.now(), H = 36e5, D = 864e5;
   const q = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results || []; } catch (e) { return []; } };
   const rows = await q("SELECT uid, tz, summary, updated, created, muted FROM users");
   const prem = new Set((await q("SELECT uid FROM premium WHERE until > ?", now)).map((r) => r.uid));
+  const premPaid = (await q("SELECT COUNT(*) AS n FROM premium WHERE paid_until > ?", now))[0];
+  const refs = (await q("SELECT COUNT(*) AS n, SUM(done) AS d, SUM(rw) AS w FROM refs"))[0] || {};
   const d7 = new Date(now - 7 * D).toISOString().slice(0, 10);
   const use = {}; for (const r of await q("SELECT uid, day, n FROM usage WHERE day >= ? OR day >= ?", d7, "t:" + d7)) {
     const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
   const sup = (await q("SELECT SUM(open = 1) AS open_, COUNT(*) AS all_ FROM sup_t"))[0] || null;
   const dia = new Set((await q("SELECT uid FROM diary")).map((r) => r.uid)); // у кого дневник уже есть на сервере
-  const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, reminders_off: 0,
+  const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, plus_paid: premPaid ? +premPaid.n : 0, invites: { came: +refs.n || 0, logged_food: +refs.d || 0, rewarded: +refs.w || 0 }, reminders_off: 0,
     seen: { today: 0, last_2_days: 0, last_7_days: 0 }, logged_today: 0, logged_yesterday_or_today: 0, streak_2plus: 0, best_streak_7plus: 0,
     photos_7d: 0, text_7d: 0, used_photo_7d: 0, new: { today: 0, last_7_days: 0 }, support: { open: (sup && sup.open_) || 0, total: (sup && sup.all_) || 0 } };
   // данные новых версий приложения (2.1.104+): где бросают анкету, первая запись, способы добавления, качество распознавания,
   // возвращаются ли, какими разделами пользуются, путь к оплате. У старых версий этих полей нет, поэтому есть счётчик «с_данными»
   const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
-    return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, plus: { opened: 0, tapped_buy: 0, paid: prem.size } };
+    return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, plus: { opened: 0, tapped_buy: 0, paid: premPaid ? +premPaid.n : 0 } };
   T.diary_on_server = { set_up_with_copy: 0, set_up_without_copy: 0, without_copy_seen_30d: 0 };
   const list = [];
   for (const r of rows) {
@@ -730,6 +806,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
 const REMIND_SLOTS = 30;
 async function remind(env) {
   await ensureCreated(env);
+  if (env._slot == null ? Math.floor(new Date().getUTCMinutes() / 2) % 5 === 0 : env._gift) await giftEnded(env).catch((e) => logErr(env, "gift end: " + String(e && e.message || e), "cron"));
   const slot = env._slot != null ? env._slot : Math.floor(new Date().getUTCMinutes() / 2) % REMIND_SLOTS, cap = Math.max(1, Math.min(45, +(env.REMIND_CAP || 45)));
   const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created, updated FROM users WHERE muted = 0 AND updated > ? AND uid % ? = ?")
     .bind(Date.now() - 14 * 864e5, REMIND_SLOTS, slot).all();

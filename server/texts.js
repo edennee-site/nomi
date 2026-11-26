@@ -115,6 +115,32 @@ export const T = {
     kk: (d, max) => `Nomi Plus қосылды, мерзімі: ${d}.\n\nФотолар ортақ кезексіз танылады, күніне ${max} дейін. Жазылым өздігінен ұзартылады, оны Telegram параметрлеріндегі «Жұлдыздар» бөлімінде тоқтатуға болады.`,
     uz: (d, max) => `Nomi Plus ulandi, amal qilish muddati: ${d}.\n\nSuratlar umumiy navbatsiz aniqlanadi, kuniga ${max} tagacha. Obuna avtomatik uzaytiriladi, uni Telegram sozlamalaridagi «Yulduzlar» bo‘limida bekor qilish mumkin.`,
   },
+  // приглашения друзей
+  refWelcome: {
+    ru: (d) => `Тебя пригласил друг: после настройки и первой записи еды тебе ${d} дня Nomi Plus.`,
+    en: (d) => `A friend invited you: after setup and your first food entry you get ${d} days of Nomi Plus.`,
+    kk: (d) => `Сізді досыңыз шақырды: баптаудан және алғашқы тағам жазбасынан кейін сізге ${d} күн Nomi Plus беріледі.`,
+    uz: (d) => `Sizni do‘stingiz taklif qildi: sozlash va birinchi ovqat yozuvidan so‘ng sizga ${d} kun Nomi Plus beriladi.`,
+  },
+  refFriend: {
+    ru: (d, max) => `Подарок от друга: Nomi Plus до ${d}.\nФото распознаются без очереди, до ${max} в день.`,
+    en: (d, max) => `A gift from your friend: Nomi Plus until ${d}.\nPhotos are recognized without the queue, up to ${max} a day.`,
+    kk: (d, max) => `Досыңыздан сыйлық: Nomi Plus, мерзімі: ${d}.\nФотолар кезексіз танылады, күніне ${max} дейін.`,
+    uz: (d, max) => `Do‘stingizdan sovg‘a: Nomi Plus, amal qilish muddati: ${d}.\nSuratlar navbatsiz aniqlanadi, kuniga ${max} tagacha.`,
+  },
+  refInviter: {
+    ru: (d) => `Друг начал пользоваться Nomi.\nNomi Plus включён до ${d}.`,
+    en: (d) => `Your friend started using Nomi.\nNomi Plus is on until ${d}.`,
+    kk: (d) => `Досыңыз Nomi қолдана бастады.\nNomi Plus қосылды, мерзімі: ${d}.`,
+    uz: (d) => `Do‘stingiz Nomi’dan foydalanishni boshladi.\nNomi Plus yoqildi, amal qilish muddati: ${d}.`,
+  },
+  giftEnd: {
+    ru: "Подарочные дни Nomi Plus закончились.\nПродлить можно в приложении.",
+    en: "Your gift days of Nomi Plus are over.\nYou can extend it in the app.",
+    kk: "Nomi Plus сыйлық күндері аяқталды.\nҚосымшада ұзартуға болады.",
+    uz: "Nomi Plus sovg‘a kunlari tugadi.\nIlovada uzaytirish mumkin.",
+  },
+  giftBtn: { ru: "Продлить", en: "Extend", kk: "Ұзарту", uz: "Uzaytirish" },
   commands: {
     ru: ["Открыть Nomi", "Отключить напоминания", "Помощь с оплатой"],
     en: ["Open Nomi", "Turn off reminders", "Payment help"],

@@ -1,0 +1,18 @@
+Пригласить друга	Invite a friend	Досты шақыру	Do‘stni taklif qilish
+{n} дней Nomi Plus тебе и другу	{n} days of Nomi Plus for you and a friend	Сізге және досыңызға {n} күн Nomi Plus	Sizga va do‘stingizga {n} kun Nomi Plus
+{n} дней Nomi Plus другу	{n} days of Nomi Plus for a friend	Досыңызға {n} күн Nomi Plus	Do‘stingizga {n} kun Nomi Plus
+Отправь приглашение.	Send an invitation.	Шақыру жіберіңіз.	Taklif yuboring.
+Когда друг пройдёт настройку и запишет первое блюдо, вы оба получите {n} дней Nomi Plus.	When your friend completes setup and logs the first meal, you both get {n} days of Nomi Plus.	Досыңыз баптаудан өтіп, алғашқы тағамды жазғанда, екеуіңіз де {n} күн Nomi Plus аласыздар.	Do‘stingiz sozlashdan o‘tib, birinchi taomni yozganda, ikkalangiz ham {n} kun Nomi Plus olasiz.
+Когда друг пройдёт настройку и запишет первое блюдо, он получит {n} дней Nomi Plus.	When your friend completes setup and logs the first meal, they get {n} days of Nomi Plus.	Досыңыз баптаудан өтіп, алғашқы тағамды жазғанда, ол {n} күн Nomi Plus алады.	Do‘stingiz sozlashdan o‘tib, birinchi taomni yozganda, u {n} kun Nomi Plus oladi.
+Отправь приглашение. Когда друг пройдёт настройку и запишет первое блюдо, вы оба получите {n} дней Nomi Plus.	Send an invitation. When your friend completes setup and logs the first meal, you both get {n} days of Nomi Plus.	Шақыру жіберіңіз. Досыңыз баптаудан өтіп, алғашқы тағамды жазғанда, екеуіңіз де {n} күн Nomi Plus аласыздар.	Taklif yuboring. Do‘stingiz sozlashdan o‘tib, birinchi taomni yozganda, ikkalangiz ham {n} kun Nomi Plus olasiz.
+Отправь приглашение. Когда друг пройдёт настройку и запишет первое блюдо, он получит {n} дней Nomi Plus.	Send an invitation. When your friend completes setup and logs the first meal, they get {n} days of Nomi Plus.	Шақыру жіберіңіз. Досыңыз баптаудан өтіп, алғашқы тағамды жазғанда, ол {n} күн Nomi Plus алады.	Taklif yuboring. Do‘stingiz sozlashdan o‘tib, birinchi taomni yozganda, u {n} kun Nomi Plus oladi.
+Приглашено друзей	Friends invited	Шақырылған достар	Taklif qilingan do‘stlar
+Засчитываются до {n} новых друзей.	Up to {n} new friends are counted.	{n} жаңа досқа дейін есептеледі.	{n} tagacha yangi do‘st hisoblanadi.
+Все {n} друзей засчитаны.	All {n} friends are counted.	Барлық {n} дос есептелді.	Barcha {n} do‘st hisoblandi.
+В демо приглашения недоступны	Invitations are not available in the demo	Демода шақыру қолжетімсіз	Demoda taklif qilib bo‘lmaydi
+Приглашение работает в Telegram	Invitations work in Telegram	Шақыру Telegram-да жұмыс істейді	Taklif Telegram’da ishlaydi
+Не удалось открыть Telegram. Попробуй чуть позже.	Couldn’t open Telegram. Try again a bit later.	Telegram ашылмады. Сәл кейінірек қайталап көріңіз.	Telegram ochilmadi. Birozdan so‘ng qayta urinib ko‘ring.
+Считаю калории в Nomi: фото еды, и всё посчитано. По ссылке тебе {n} дней Nomi Plus.	I count calories with Nomi: snap your food and it’s all counted. With this link you get {n} days of Nomi Plus.	Мен Nomi-де калория санаймын: тағамды суретке түсірсеңіз, бәрі есептеледі. Осы сілтеме арқылы сізге {n} күн Nomi Plus.	Men Nomi’da kaloriya sanayman: ovqatni suratga oling, hammasi hisoblanadi. Shu havola orqali sizga {n} kun Nomi Plus.
+Действует до	Active until	Мерзімі	Amal qilish muddati
+Приглашения	Invitations	Шақырулар	Takliflar
+Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus.	If a user joined by invitation, the server stores who invited them in order to grant the Nomi Plus gift days.	Егер пайдаланушы шақыру арқылы келсе, Nomi Plus сыйлық күндерін есептеу үшін сервер оны кім шақырғанын сақтайды.	Agar foydalanuvchi taklif orqali kelgan bo‘lsa, Nomi Plus sovg‘a kunlarini berish uchun server uni kim taklif qilganini saqlaydi.

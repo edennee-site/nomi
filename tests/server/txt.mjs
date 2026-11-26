@@ -32,7 +32,7 @@ orOk = false; [s5] = await call(14, { text: "плов" }); const u14 = (sq.prepa
 if (s5 !== 429 || u14 !== 0) I.push(`total fail status=${s5} used=${u14}`);
 gem = "ok"; orOk = true;
 // 6) Nomi Plus: 100 в день, сначала OpenRouter
-sq.exec("CREATE TABLE IF NOT EXISTS premium (uid INTEGER PRIMARY KEY, until INTEGER, charge TEXT)"); sq.prepare("INSERT INTO premium VALUES (?, ?, ?)").run(20, Date.now() + 864e5 * 10, "c");
+sq.exec("CREATE TABLE IF NOT EXISTS premium (uid INTEGER PRIMARY KEY, until INTEGER, charge TEXT)"); sq.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?)").run(20, Date.now() + 864e5 * 10, "c");
 prompts = []; res = await Promise.all(Array.from({ length: 105 }, () => call(20, { text: "яйца 2 шт" })));
 const okp = res.filter((x) => x[0] === 200).length; if (okp !== 100) I.push("plus ok=" + okp); if (!prompts.some((p) => p === "OR:t")) I.push("plus not via openrouter " + prompts[0]);
 console.log("ISSUES", I.length ? I : "none");

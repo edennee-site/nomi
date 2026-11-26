@@ -1,0 +1,86 @@
+# «Пригласить друга» (2.1.188): строка под Nomi AI в профиле, окно с полоской, состояние 5 из 5, ссылка в Telegram, перевод, вылезания; окно Plus у подарочного Plus
+import json, sys
+from playwright.sync_api import sync_playwright
+TG = open("/home/claude/ptest/t5.py").read().split('TG_STUB="""')[1].split('"""')[0]
+bad = []
+def fit(pg, sel):
+    return pg.evaluate("(s)=>[...document.querySelectorAll(s+' *')].every(e=>{const r=e.getBoundingClientRect();return r.width==0||(r.left>=-1&&r.right<=innerWidth+1)})", sel)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # 1) демо: строка и окно на 4 языках, 2 темы, 2 ширины
+    for lang in ["ru", "en", "kk", "uz"]:
+      for th, vw in [("light", 390), ("dark", 360)]:
+        pg = b.new_page(viewport={"width": vw, "height": 760}, device_scale_factor=2); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(f"http://localhost:8765/?demo=1&lang={lang}"); pg.wait_for_timeout(1700)
+        pg.evaluate(f"document.documentElement.dataset.theme='{th}'"); pg.evaluate("document.querySelectorAll('.celeb,.coach,.ach-ban').forEach(e=>e.remove())")
+        pg.click('.tab[data-tab="profile"]'); pg.wait_for_timeout(900)
+        row = pg.inner_text("#pr-ref"); 
+        order = pg.evaluate("(()=>{const a=document.querySelector('#pr-ai'),r=document.querySelector('#pr-ref');return !!a && a.getBoundingClientRect().bottom < r.getBoundingClientRect().top})()")
+        pg.evaluate("document.querySelector('#pr-ref').scrollIntoView({block:'center'})"); pg.wait_for_timeout(300)
+        if vw == 390: pg.screenshot(path=f"/tmp/shots/rf_prof_{lang}_{th}.png")
+        pg.click("#pr-ref"); pg.wait_for_timeout(900)
+        sh = pg.inner_text("#sheet"); f = fit(pg, "#sheet")
+        if vw == 390: pg.screenshot(path=f"/tmp/shots/rf_sheet_{lang}_{th}.png")
+        pg.click("#rf-go"); pg.wait_for_timeout(500); toast = pg.inner_text("#toast")
+        miss = pg.evaluate("(window.NOMI_I18N&&NOMI_I18N.miss)?[...NOMI_I18N.miss].filter(x=>/друг|Plus|Приглаш|Засчит|Отправь|демо/i.test(x)):[]") if lang != "ru" else []
+        print(lang, th, vw, "|", row.replace("\n", " / "), "| под AI:", order, "| влезает:", f, "| тост:", toast)
+        if not order: bad.append((lang, "не под Nomi AI"))
+        if not f: bad.append((lang, th, vw, "вылезает"))
+        if "0 из 5" not in sh and lang == "ru": bad.append(("нет 0 из 5", sh))
+        if lang in ("en", "uz", "kk") and any(w in sh + row + toast for w in ["Пригласить", "друг", "Отправь", "Засчит"]): bad.append((lang, "не переведено", sh))
+        if miss: bad.append((lang, "MISS", miss))
+        if errs: bad.append(errs)
+        pg.close()
+    # 2) настоящий режим (заглушка Telegram + подставной сервер): 2 из 5, 5 из 5, ссылка, окно Plus у подарка и подписки
+    TG2 = TG.replace("initData:''", "initData:'query_id=1&user=x&hash=abc'").replace("user:{first_name:'Эдем'", "user:{id:777001,first_name:'Эдем'")
+    pg0 = b.new_page(); pg0.goto("http://localhost:8765/?demo=1"); pg0.wait_for_timeout(1500)
+    DEMO_STATE = pg0.evaluate("localStorage.getItem('porsiya.demo')"); pg0.close()
+    for case in ["n2", "full", "free", "gift", "sub"]:
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        me = {"premium": case in ("gift", "sub"), "owner": False, "until": 1797000000000 if case in ("gift", "sub") else 0, "sub": case == "sub", "gift": case == "gift", "limit": 50, "left": 50, "stars": 100, "free": 5, "max": 50, "ready": True,
+              "ref": {"n": {"n2": 2, "full": 5}.get(case, 0), "cap": 5, "days": 3}}
+        def mkh(me):
+          def h(r, *_):
+            u = r.request.url
+            if "telegram.org" in u: r.fulfill(status=200, content_type="application/javascript", body=TG2); return
+            if u.startswith("https://api.test/") or "workers.dev" in u:
+                body = json.dumps(me) if u.endswith("/me") or "/me?" in u else ('{"rev":0}' if u.endswith("/diary") else "{}")
+                r.fulfill(status=200, content_type="application/json", body=body, headers={"Access-Control-Allow-Origin": "*"}); return
+            if "googleapis" in u or "gstatic" in u or "openfoodfacts" in u: r.abort(); return
+            r.continue_()
+          return h
+        pg.route("**/*", mkh(me))
+        pg.add_init_script("window.NOMI_API='https://api.test'; try{ if(!localStorage.getItem('porsiya.v1')) localStorage.setItem('porsiya.v1', " + json.dumps(DEMO_STATE) + ") }catch(e){}")
+        pg.goto("http://localhost:8765/?lang=ru"); pg.wait_for_timeout(2600)
+        pg.evaluate("document.querySelectorAll('.celeb,.coach,.ach-ban').forEach(e=>e.remove())")
+        pg.click('.tab[data-tab="profile"]'); pg.wait_for_timeout(1400)
+        if not pg.query_selector("#pr-ref"): bad.append((case, "нет строки")); print(case, "нет строки"); ctx.close(); continue
+        row = pg.inner_text("#pr-ref")
+        if case in ("n2", "full", "free"):
+            pg.click("#pr-ref"); pg.wait_for_timeout(900); sh = pg.inner_text("#sheet")
+            on = pg.evaluate("document.querySelectorAll('.ref-bars span.on').length")
+            pg.screenshot(path=f"/tmp/shots/rf_{case}.png")
+            pg.evaluate("()=>{window.__links=[];Telegram.WebApp.openTelegramLink=(u)=>window.__links.push(u)}")
+            pg.click("#rf-go"); pg.wait_for_timeout(400); links = pg.evaluate("window.__links")
+            print(case, "|", row.replace("\n", " / "), "| полосок", on, "|", links[:1])
+            want = {"n2": 2, "full": 5, "free": 0}[case]
+            if on != want: bad.append((case, "полоски", on))
+            if case == "full" and ("тебе" in row or "вы оба" in sh or "Все 5 друзей засчитаны" not in sh): bad.append((case, "текст 5 из 5", row, sh))
+            if case != "full" and ("тебе и другу" not in row or "вы оба" not in sh): bad.append((case, "текст", row, sh))
+            if not links or "t.me/share/url" not in links[0] or "start%3Dr777001" not in links[0] or "Nomi%20Plus" not in links[0]: bad.append((case, "ссылка", links))
+        else:
+            pg.click("#pr-ai"); pg.wait_for_timeout(1000); sh = pg.inner_text("#sheet")
+            pg.screenshot(path=f"/tmp/shots/rf_{case}.png", full_page=False)
+            print(case, "| окно Plus: Действует", "Действует до" in sh, "| Оплачено", "Оплачено до" in sh, "| Отменить", "Отменить подписку" in sh)
+            if case == "gift" and ("Действует до" not in sh or "Отменить подписку" in sh): bad.append((case, sh[-200:]))
+            if case == "sub" and ("Оплачено до" not in sh or "Отменить подписку" not in sh): bad.append((case, sh[-200:]))
+        # ?plus=1 открывает окно Nomi AI
+        if case == "free":
+            pg.goto("http://localhost:8765/?plus=1&lang=ru"); pg.wait_for_timeout(3200)
+            t = pg.evaluate("(document.querySelector('#sheet.open, #sheet')||{}).innerText||''")
+            print("?plus=1 →", "Доступ к Nomi AI" in t)
+            if "Доступ к Nomi AI" not in t: bad.append(("plus=1 не открыл окно", t[:80]))
+        if errs: bad.append((case, errs))
+        ctx.close()
+    b.close()
+print("ISSUES", bad or "none")

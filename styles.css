@@ -2013,3 +2013,14 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .seg.off { opacity: .38; pointer-events: none; transition: opacity .2s; }
 .seg-note { font-size: 12.5px; color: var(--g60); padding: 8px 6px 0; line-height: 1.4; margin: 0; }
 .seg-note[hidden] { display: none; }
+/* «Пригласить друга» (2.1.188): строка под карточкой Nomi AI и окно приглашения */
+.ref-list { margin-top: 10px; }
+.sup.ref .ref-h { font-size: 17px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.sup.ref .ref-h + p { color: var(--g60); }
+.ref-box { margin: 22px 0 6px; padding: 16px; border-radius: 18px; background: var(--card); text-align: left; }
+.ref-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; color: var(--ink); margin-bottom: 12px; }
+.ref-row b { font-weight: 600; white-space: nowrap; }
+.ref-bars { display: flex; gap: 6px; }
+.ref-bars span { flex: 1; height: 6px; border-radius: 3px; background: var(--g10); transition: background .3s; }
+.ref-bars span.on { background: var(--ink); }
+.sup.ref .ref-note { font-size: 13px; margin-top: 12px; color: var(--g60); }

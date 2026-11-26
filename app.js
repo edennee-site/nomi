@@ -2487,6 +2487,37 @@
   }
   function bindAi(id) {
     const c = $("#" + id + "-ai"); if (c) c.onclick = () => premiumSheet();
+    const r = id === "pr" && $("#pr-ref"); if (r) r.onclick = refSheet;
+  }
+  // профиль: карточка Nomi AI и под ней «Пригласить друга»
+  const refInfo = () => { const r = (PREM && PREM.ref) || {}; return { n: Math.max(0, +r.n || 0), cap: +r.cap || 5, days: +r.days || 3 }; };
+  function prBoxHTML() {
+    if (!PREM) return "";
+    const R = refInfo(), full = R.n >= R.cap;
+    return `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}<div class="list ref-list"><button class="prow" id="pr-ref"><span class="pi">${icon("gift")}</span><span class="pl"><b>Пригласить друга</b><span>${full ? `${R.days} дня Nomi Plus другу` : `${R.days} дня Nomi Plus тебе и другу`}</span></span><span class="pv">${icon("right")}</span></button></div>`;
+  }
+  // «Пригласить друга»: ссылка на бота с кодом пригласившего, отправка через список чатов Telegram.
+  // Другу и пригласившему по 3 дня Nomi Plus, когда друг пройдёт настройку и запишет первое блюдо (считает сервер). Пригласившему не больше 5 друзей.
+  function refSheet() {
+    stAdd("v_ref"); haptic("light");
+    const R = refInfo(), full = R.n >= R.cap;
+    const bars = Array.from({ length: R.cap }, (_, i) => `<span class="${i < R.n ? "on" : ""}"></span>`).join("");
+    openSheet("Пригласить друга", `<div class="sup ref"><div class="sup-ic">${icon("gift")}</div>
+      <p class="ref-h">${full ? `${R.days} дня Nomi Plus другу` : `${R.days} дня Nomi Plus тебе и другу`}</p>
+      <p>Отправь приглашение. ${full ? `Когда друг пройдёт настройку и запишет первое блюдо, он получит ${R.days} дня Nomi Plus.` : `Когда друг пройдёт настройку и запишет первое блюдо, вы оба получите ${R.days} дня Nomi Plus.`}</p>
+      <div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${bars}</div></div>
+      <p class="ref-note">${full ? `Все ${R.cap} друзей засчитаны.` : `Засчитываются до ${R.cap} новых друзей.`}</p></div>`,
+      `<button class="btn" id="rf-go" style="width:100%">Пригласить друга</button>`);
+    $("#rf-go").onclick = () => {
+      if (DEMO) { toast("В демо приглашения недоступны"); return; }
+      const uid = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+      if (!uid) { toast("Приглашение работает в Telegram"); return; }
+      stAdd("ref_share"); haptic("medium");
+      const link = "https://t.me/nomifit_bot?start=r" + uid;
+      const text = I18N.t(`Считаю калории в Nomi: фото еды, и всё посчитано. По ссылке тебе ${R.days} дня Nomi Plus.`);
+      const share = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
+      try { if (tg.openTelegramLink) tg.openTelegramLink(share); else location.href = share; } catch (e) { toast("Не удалось открыть Telegram. Попробуй чуть позже."); }
+    };
   }
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
@@ -2563,13 +2594,14 @@
   // демо исчерпанного лимита: ?demo=limit или startapp=demo_limit
   const DEMO_LIMIT = /[?&]demo=limit/.test(location.search) || /^demo_limit/.test(START);
   async function loadMe(open) {
-    if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true }; premT = Date.now(); premRefresh(); return PREM; }
+    if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, sub: true, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true };
+      PREM.ref = { n: 0, cap: 5, days: 3 }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
     try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
     return PREM;
   }
   function premRefresh() {
-    const w = $("#pr-prem-box"); if (w) { w.innerHTML = PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""; bindAi("pr"); }
+    const w = $("#pr-prem-box"); if (w) { w.innerHTML = prBoxHTML(); bindAi("pr"); }
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
   // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $1.99 при покупке в Telegram)
@@ -2587,8 +2619,8 @@
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
       <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus вы получаете до\u00a0${P.max} фото в\u00a0день без\u00a0ожидания очереди.</div></div>
-      ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>Оплачено до</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
-      <p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>
+      ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
+      ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
     openSheet("Доступ к Nomi AI", body, "");
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
@@ -3541,7 +3573,7 @@
         <div class="stats3"><div><span>Белки</span><b class="num"><span id="pr-p">0</span> г</b></div><div><span>Жиры</span><b class="num"><span id="pr-f">0</span> г</b></div><div><span>Углеводы</span><b class="num"><span id="pr-c">0</span> г</b></div></div>
         <div class="p-tdee" id="pr-tdee"></div>
       </div>
-      ${premUse() ? `<div id="pr-prem-box">${PREM ? `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}` : ""}</div>` : ""}
+      ${premUse() ? `<div id="pr-prem-box">${prBoxHTML()}</div>` : ""}
       <div class="ptitle">Цель</div>
       <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Итоги месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
@@ -3682,7 +3714,7 @@
   // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
   const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
   // конфиденциальность прямо в приложении (privacy.html остаётся для BotFather)
-  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
+  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Приглашения", "Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."]];
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
     stAdd("v_sup");
@@ -3895,6 +3927,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
+      // ссылка из сообщения бота «Подарочные дни закончились» («Продлить»): ?plus=1 или startapp=plus, окно Nomi AI
+      if (S.onboarded && premUse() && (/[?&]plus=1/.test(location.search) || START === "plus")) { let tries = 0; const op = () => { if (sheetOpen) return; if (PREM) premiumSheet(); else if (++tries < 12) setTimeout(op, 500); }; setTimeout(op, 1000); }
       if (!DEMO && S.onboarded && (/[?&]wrap=1/.test(location.search) || START === "wrap")) setTimeout(() => { const w = lastWrap(); if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями за прошлый месяц"); }, 1100);
       const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
       fonts.then(() => {
