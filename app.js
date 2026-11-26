@@ -3900,7 +3900,7 @@
   function updNormCard() {
     const p = S.profile, nm = norm(), auto = calcNorm(), adj = GOALS[p.goal].adj;
     if (!$("#pr-k")) return;
-    $("#pr-chip").textContent = p.manual.on ? "Задана вручную" : GOALS[p.goal].n;
+    $("#pr-chip").textContent = p.manual.on ? "Задана вручную" : { gain: "Набор массы", lose: "Похудение", keep: "Поддержание" }[p.goal];
     // норма на сегодня, ровно как на главном экране (в день тренировки больше, в день отдыха меньше)
     const tk = todayKey(), nd = normFor(tk), trd = trainSet() && isTrainDay(tk);
     countUp($("#pr-k"), dayNorm(tk), { key: "prk" }); countUp($("#pr-p"), nd.p, { key: "prp" }); countUp($("#pr-f"), nd.f, { key: "prf" }); countUp($("#pr-c"), nd.c, { key: "prc" });
