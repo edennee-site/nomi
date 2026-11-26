@@ -119,7 +119,16 @@ async function paid(env, m) {
   const until = Math.max(sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : base + 30 * 864e5, cur && cur.until ? cur.until : 0);
   await env.DB.prepare("INSERT INTO premium (uid, until, charge) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge").bind(uid, until, ch).run();
   const l = await userLang(env, uid, m.from.language_code), dd = dateL(l, until);
-  await tg(env, "sendMessage", { chat_id: uid, text: sp.is_recurring && !sp.is_first_recurring ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
+  const renew = sp.is_recurring && !sp.is_first_recurring;
+  await tg(env, "sendMessage", { chat_id: uid, text: renew ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
+  // владельцу: каждая покупка и продление (без склейки, сбой не мешает оплате)
+  try {
+    const to = String(env.ALERT_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const act = await env.DB.prepare("SELECT COUNT(*) AS n FROM premium WHERE until > ?").bind(Date.now()).first();
+    const nm = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 60) || "без имени";
+    const txt = `${renew ? "🔄 Продление Nomi Plus" : "⭐ Новая покупка Nomi Plus"}\n${nm} · ${l} · ${sp.total_amount} ⭐\nСейчас с Plus: ${act ? act.n : "?"}`;
+    for (const id of to) if (String(id) !== String(uid)) await tg(env, "sendMessage", { chat_id: id, text: txt });
+  } catch (e) { console.log("pay notify", String(e).slice(0, 120)); }
 }
 // возврат звёзд (делается вручную через Telegram): Plus отключается сразу, если возвращён последний платёж
 async function refunded(env, m) {

@@ -37,3 +37,15 @@ ok("база упала при оплате → 500, Telegram повторит",
 r = await pay("c4", { subscription_expiration_date: exp1 }); ok("повтор после сбоя записал Plus", r.status === 200 && until() > Date.now());
 broken = true; r = await send({ message: { from: { id: 8 }, chat: { id: 8, type: "private" }, text: "привет" } }); broken = false; ok("обычный сбой → 200", r.status === 200);
 console.log("ISSUES", I.length ? I : "none");
+// владельцу приходит сообщение о покупке и продлении
+{
+  out = []; await send({ message: { from: { id: 11, first_name: "Аня", language_code: "ru" }, chat: { id: 11, type: "private" }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: "n1", is_recurring: true, is_first_recurring: true, subscription_expiration_date: Math.floor(Date.now() / 1000) + 30 * 86400 } } });
+  const o = out.filter((x) => x.m === "sendMessage" && String(x.b.chat_id) === "1");
+  ok("владельцу «Новая покупка»", o.length === 1 && /Новая покупка/.test(o[0].b.text) && /Аня/.test(o[0].b.text) && /Сейчас с Plus: \d/.test(o[0].b.text), JSON.stringify(o));
+  out = []; await send({ message: { from: { id: 11, first_name: "Аня", language_code: "ru" }, chat: { id: 11, type: "private" }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: "n2", is_recurring: true, subscription_expiration_date: Math.floor(Date.now() / 1000) + 60 * 86400 } } });
+  const o2 = out.filter((x) => x.m === "sendMessage" && String(x.b.chat_id) === "1");
+  ok("владельцу «Продление»", o2.length === 1 && /Продление/.test(o2[0].b.text));
+  out = []; await send({ message: { from: { id: 11, first_name: "Аня" }, chat: { id: 11, type: "private" }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: "n2" } } });
+  ok("повтор того же платежа → владельцу ничего", !out.some((x) => String(x.b.chat_id) === "1"));
+  console.log("ISSUES2", I.length ? I : "none");
+}
