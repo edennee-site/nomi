@@ -32,11 +32,11 @@ Nomi добавлен на рабочий стол	Nomi has been added to your h
 {n} дней с завтраком до {n}:{n}	{n} {day|days} with breakfast before {n}:{n}	{n}:{n} дейін таңғы ас ішілген {n} күн	{n}:{n} gacha nonushta qilingan {n} kun
 {n} дней с завтраком, обедом и ужином	{n} {day|days} with breakfast, lunch and dinner	Таңғы, түскі және кешкі ас болған {n} күн	Nonushta, tushlik va kechki ovqat bo‘lgan {n} kun
 {n} дней с записями	{n} {day|days} with entries	Жазбасы бар {n} күн	Yozuvli {n} kun
-{n} дней, где белки, жиры и углеводы в норме	{n} {day|days} with protein, fat and carbs within the norm	Ақуыз, май және көмірсу нормада болған {n} күн	Oqsil, yog‘ va uglevod me’yorda bo‘lgan {n} kun
-{n} дней, где в завтрак, обед и ужин от {n} г белка	{n} {day|days} with at least {n} g of protein at breakfast, lunch and dinner	Таңғы, түскі және кешкі аста кемінде {n} г ақуыз болған {n} күн	Nonushta, tushlik va kechki ovqatda kamida {n} g oqsil bo‘lgan {n} kun
-{n} дней, где калории совпали с нормой до {n}%	{n} {day|days} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымаған {n} күн	Kaloriya me’yordan {n}% gacha farq qilgan {n} kun
-{n} дней, где сладкое не больше {n}% калорий	{n} {day|days} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспаған {n} күн	Shirinliklar kaloriyaning {n}% idan oshmagan {n} kun
-{n} дней, где ужин не больше {n}% калорий	{n} {day|days} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспаған {n} күн	Kechki ovqat kaloriyaning {n}% idan oshmagan {n} kun
+{n} дней, когда белки, жиры и углеводы в норме	{n} {day|days} with protein, fat and carbs within the norm	Ақуыз, май және көмірсу нормада болған {n} күн	Oqsil, yog‘ va uglevod me’yorda bo‘lgan {n} kun
+{n} дней, когда в завтраке, обеде и ужине не меньше {n} г белка	{n} {day|days} with at least {n} g of protein at breakfast, lunch and dinner	Таңғы, түскі және кешкі аста кемінде {n} г ақуыз болған {n} күн	Nonushta, tushlik va kechki ovqatda kamida {n} g oqsil bo‘lgan {n} kun
+{n} дней, когда калории совпали с нормой с точностью до {n}%	{n} {day|days} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымаған {n} күн	Kaloriya me’yordan {n}% gacha farq qilgan {n} kun
+{n} дней, когда сладкое не больше {n}% калорий	{n} {day|days} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспаған {n} күн	Shirinliklar kaloriyaning {n}% idan oshmagan {n} kun
+{n} дней, когда ужин не больше {n}% калорий	{n} {day|days} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспаған {n} күн	Kechki ovqat kaloriyaning {n}% idan oshmagan {n} kun
 {n} записей · белок {n} г	{n} {entry|entries} · protein {n} g	{n} жазба · ақуыз {n} г	{n} ta yozuv · oqsil {n} g
 {n} из {n}	{n} of {n}	{n} / {n}	{n} / {n}
 {n} из {n} дней в норме	{n} of {n} days within the norm	{n} / {n} күн нормада	{n} / {n} kun me’yorda
@@ -50,8 +50,8 @@ Nomi добавлен на рабочий стол	Nomi has been added to your h
 {n} на дефиците	{n} on a deficit	{n} дефицитте	{n} defitsitda
 {n} недель на дефиците	{n} {week|weeks} on a deficit	Дефицитте {n} апта	Defitsitda {n} hafta
 {n} недель с плавным ростом веса, до {n}% в неделю	{n} {week|weeks} of steady weight gain, up to {n}% a week	Салмақ біркелкі өскен {n} апта, аптасына {n}%-ға дейін	Vazn bir maromda oshgan {n} hafta, haftasiga {n}% gacha
-{n} недель, где {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{n} күн нормада болған {n} апта	{n} kun me’yorda bo‘lgan {n} hafta
-{n} недель, где вес изменился не больше чем на {n}%	{n} {week|weeks} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерген {n} апта	Vazn {n}% dan ko‘p o‘zgarmagan {n} hafta
+{n} недель, в которых {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{n} күн нормада болған {n} апта	{n} kun me’yorda bo‘lgan {n} hafta
+{n} недель, когда вес изменился не больше чем на {n}%	{n} {week|weeks} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерген {n} апта	Vazn {n}% dan ko‘p o‘zgarmagan {n} hafta
 {n} по фото	{n} from photos	Фото бойынша {n}	Surat bo‘yicha {n}
 {n} подряд	{n} in a row	Қатарынан {n}	Ketma-ket {n}
 {n} подряд без перебора калорий	{n} in a row without going over calories	Қатарынан {n}, калория асқан жоқ	Ketma-ket {n}, kaloriyadan oshmasdan
@@ -71,13 +71,13 @@ Nomi добавлен на рабочий стол	Nomi has been added to your h
 {n}% из {n}%	{n}% of {n}%	{n}% / {n}%	{n}% / {n}%
 {n}% калорий на ужин	{n}% of calories at dinner	Калорияның {n}%-ы кешкі асқа	Kaloriyaning {n}% i kechki ovqatga
 {n}% нормы	{n}% of norm	Норманың {n}%-ы	Me’yorning {n}%
-{n}, где {n} дней в норме	{n} with {n} days within the norm	{n} күн нормада: {n}	{n} kun me’yorda: {n}
-{n}, где белки, жиры и углеводы в норме	{n} with protein, fat and carbs within the norm	Ақуыз, май, көмірсу нормада: {n}	Oqsil, yog‘, uglevod me’yorda: {n}
-{n}, где в завтрак, обед и ужин от {n} г белка	{n} with at least {n} g of protein at breakfast, lunch and dinner	Әр аста кемінде {n} г ақуыз: {n}	Har ovqatda kamida {n} g oqsil: {n}
-{n}, где вес изменился не больше чем на {n}%	{n} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерді: {n}	Vazn {n}% dan ko‘p o‘zgarmadi: {n}
-{n}, где калории совпали с нормой до {n}%	{n} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымады: {n}	Kaloriya me’yordan {n}% gacha farq qildi: {n}
-{n}, где сладкое не больше {n}% калорий	{n} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспады: {n}	Shirinliklar kaloriyaning {n}% idan oshmadi: {n}
-{n}, где ужин не больше {n}% калорий	{n} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспады: {n}	Kechki ovqat kaloriyaning {n}% idan oshmadi: {n}
+{n}, в которых {n} дней в норме	{n} with {n} days within the norm	{n} күн нормада: {n}	{n} kun me’yorda: {n}
+{n}, когда белки, жиры и углеводы в норме	{n} with protein, fat and carbs within the norm	Ақуыз, май, көмірсу нормада: {n}	Oqsil, yog‘, uglevod me’yorda: {n}
+{n}, когда в завтраке, обеде и ужине не меньше {n} г белка	{n} with at least {n} g of protein at breakfast, lunch and dinner	Әр аста кемінде {n} г ақуыз: {n}	Har ovqatda kamida {n} g oqsil: {n}
+{n}, когда вес изменился не больше чем на {n}%	{n} with weight change of at most {n}%	Салмақ {n}%-дан аспай өзгерді: {n}	Vazn {n}% dan ko‘p o‘zgarmadi: {n}
+{n}, когда калории совпали с нормой с точностью до {n}%	{n} with calories within {n}% of the norm	Калория нормадан {n}% ауытқымады: {n}	Kaloriya me’yordan {n}% gacha farq qildi: {n}
+{n}, когда сладкое не больше {n}% калорий	{n} with sweets at most {n}% of calories	Тәттілер калорияның {n}%-ынан аспады: {n}	Shirinliklar kaloriyaning {n}% idan oshmadi: {n}
+{n}, когда ужин не больше {n}% калорий	{n} with dinner at most {n}% of calories	Кешкі ас калорияның {n}%-ынан аспады: {n}	Kechki ovqat kaloriyaning {n}% idan oshmadi: {n}
 {n}. Вставь его сюда и нажми «Проверить».	{n}. Paste it here and tap “Check”.	{n}. Оны осында қойып, «Тексеру» батырмасын басыңыз.	{n}. Uni shu yerga qo‘yib, «Tekshirish» tugmasini bosing.
 {n}. Выбери «Добавить на главный экран».	{n}. Choose “Add to Home screen”.	{n}. «Басты экранға қосу» тармағын таңдаңыз.	{n}. «Bosh ekranga qo‘shish» bandini tanlang.
 {n}. Выбери «На экран Домой».	{n}. Choose “Add to Home Screen”.	{n}. «Басты экранға» тармағын таңдаңыз.	{n}. «Bosh ekranga» bandini tanlang.
@@ -103,8 +103,8 @@ Nomi добавлен на рабочий стол	Nomi has been added to your h
 Белковая серия	Protein streak	Ақуыз сериясы	Oqsil seriyasi
 Белок	Protein	Ақуыз	Oqsil
 Белок в каждом приёме	Protein at every meal	Әр аста ақуыз	Har ovqatda oqsil
-Белок важнее всего для результата, а он чаще не добирается. Проще всего добирать его на завтраке и перекусе.	Protein matters most for results, and it is the one most often missed. The easiest way to get it is at breakfast and snacks.	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады. Оны таңғы аста және жеңіл тамақта толтыру оңай.	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi. Uni nonushta va gazaklarda to‘ldirish oson.
-Белок важнее всего для результата, а он чаще не добирается.{n}	Protein matters most for results, and it is the one most often missed.{n}	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады.{n}	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi.{n}
+Белок важнее всего для результата, а его чаще всего не хватает. Проще всего добирать его за завтраком и на перекусе.	Protein matters most for results, and it is the one most often missed. The easiest way to get it is at breakfast and snacks.	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады. Оны таңғы аста және жеңіл тамақта толтыру оңай.	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi. Uni nonushta va gazaklarda to‘ldirish oson.
+Белок важнее всего для результата, а его чаще всего не хватает.{n}	Protein matters most for results, and it is the one most often missed.{n}	Нәтиже үшін ақуыз ең маңызды, бірақ ол жиі жетпей қалады.{n}	Natija uchun oqsil eng muhim, lekin u ko‘pincha yetmay qoladi.{n}
 Белок закрыт в {n} из {n} дней	Protein reached on {n} of {n} days	Ақуыз {n} / {n} күнде толтырылды	Oqsil {n} / {n} kunda to‘ldirildi
 Блюдо	Dish	Тағам	Taom
 Большая цель. Лучше разбить её на несколько этапов и начать с первого.	A big goal. It is better to split it into several stages and start with the first one.	Үлкен мақсат. Оны бірнеше кезеңге бөліп, біріншісінен бастаған дұрыс.	Katta maqsad. Uni bir necha bosqichga bo‘lib, birinchisidan boshlagan ma’qul.

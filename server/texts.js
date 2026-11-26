@@ -156,7 +156,7 @@ export const T = {
   refShareBtn: { ru: "Открыть Nomi Fit", en: "Open Nomi Fit", kk: "Nomi Fit ашу", uz: "Nomi Fit’ni ochish" },
   giftEnd: {
     ru: "⏳ Подарочные дни Nomi Plus закончились.\n\nПродлить можно в приложении.",
-    en: "⏳ Your gift days of Nomi Plus are over.\n\nYou can extend it in the app.",
+    en: "⏳ Your gift days of Nomi Plus are over.\n\nYou can extend Nomi Plus in the app.",
     kk: "⏳ Nomi Plus сыйлық күндері аяқталды.\n\nҚосымшада ұзартуға болады.",
     uz: "⏳ Nomi Plus sovg‘a kunlari tugadi.\n\nIlovada uzaytirish mumkin.",
   },
@@ -203,7 +203,7 @@ export const R = {
   // похудение, сегодня сильно больше нормы: спокойно, без упрёков
   overLose: {
     ru: "🤍 Сегодня вышло больше нормы, и это нормально.\nОдин день не сбивает прогресс, завтра просто продолжай как обычно.",
-    en: "🤍 Today went over your norm, and that’s okay.\nOne day doesn’t undo your progress, just carry on as usual tomorrow.",
+    en: "🤍 Today you went over your norm, and that’s okay.\nOne day doesn’t undo your progress, just carry on as usual tomorrow.",
     kk: "🤍 Бүгін нормадан асып кетті, бұл қалыпты.\nБір күн нәтижені бұзбайды, ертең әдеттегідей жалғастырыңыз.",
     uz: "🤍 Bugun me’yordan oshdi, bu normal.\nBir kun natijani buzmaydi, ertaga odatdagidek davom eting.",
   },

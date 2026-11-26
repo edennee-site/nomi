@@ -662,11 +662,11 @@
       track("streak", "bolt", "pro", "Серия", best, [3, 7, 14, 30, 60, 100], (x) => `Отмечай питание ${D(x)} подряд`, "дн."),
       track("diary", "cal", "cal", "Дневник", g.days, [3, 10, 30, 60, 120, 240], (x) => `${D(x)} с записями`, "дн."),
       track("norm", "target", "carb", "В точку", g.inNorm, [1, 5, 15, 30, 60], (x) => `${D(x)} в норме калорий`, "дн."),
-      track("precise", "crosshair", "cal", "Снайпер", g.precise, [1, 3, 10, 25, 50], (x) => `${D(x)}, где калории совпали с нормой до 5%`, "дн."),
+      track("precise", "crosshair", "cal", "Снайпер", g.precise, [1, 3, 10, 25, 50], (x) => `${D(x)}, когда калории совпали с нормой с точностью до 5%`, "дн."),
       track("protein", "protein", "pro", "Белковая серия", g.proRun, [2, 5, 10, 20, 40], (x) => `Закрывай белок ${D(x)} подряд`, "дн."),
-      track("balance", "check", "carb", "Баланс БЖУ", g.balanced, [1, 5, 15, 30, 60], (x) => `${D(x)}, где белки, жиры и углеводы в норме`, "дн."),
+      track("balance", "check", "carb", "Баланс БЖУ", g.balanced, [1, 5, 15, 30, 60], (x) => `${D(x)}, когда белки, жиры и углеводы в норме`, "дн."),
       track("meals", "dinner", "fat", "Режим", g.fullDays, [1, 7, 21, 50, 100], (x) => `${D(x)} с завтраком, обедом и ужином`, "дн."),
-      track("week", "star", "carb", "Идеальная неделя", g.goodWeeks, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, где 5 дней в норме`, "нед."),
+      track("week", "star", "carb", "Идеальная неделя", g.goodWeeks, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, в которых 5 дней в норме`, "нед."),
       track("weigh", "scale", "fat", "Контроль веса", g.weighWeeks, [1, 2, 4, 8, 16], (x) => x === 1 ? "Взвесься на этой неделе" : `Взвешивайся каждую неделю: ${x} ${plural(x, "неделя", "недели", "недель")} подряд`, "нед."),
       track("photo", "cam", "cal", "Фотограф", g.photos, [1, 5, 15, 40, 100], (x) => `${x} ${plural(x, "блюдо", "блюда", "блюд")} по фото`, "фото"),
       track("own", "bookmark", "pro", "Своя кухня", g.own, [1, 3, 7, 15, 30], (x) => `Сохрани ${x} ${plural(x, "своё блюдо", "своих блюда", "своих блюд")} или набор`, "шт."),
@@ -680,20 +680,20 @@
       track("minus", "down-trend", "carb", "Минус", r1(g.lostPct), [1, 2, 3, 5, 7, 10], (x) => pctT(x, "Сбрось"), "%"),
       track("calm", "check", "carb", "Без срывов", g.noOver, [3, 7, 14, 30, 60], (x) => `${D(x)} подряд без перебора калорий`, "дн."),
       track("keepm", "dumbbell", "pro", "Сохрани мышцы", g.proKg, [3, 7, 14, 30, 60], (x) => `${D(x)} с белком от 1,8 г на кг веса`, "дн."),
-      track("eve", "dinner", "cal", "Лёгкий вечер", g.lightEve, [3, 7, 14, 30, 60], (x) => `${D(x)}, где ужин не больше 35% калорий`, "дн."),
-      track("sweet", "sweet", "pro", "Сладкое в меру", g.sweetOk, [3, 7, 14, 30, 60], (x) => `${D(x)}, где сладкое не больше 10% калорий`, "дн."),
+      track("eve", "dinner", "cal", "Лёгкий вечер", g.lightEve, [3, 7, 14, 30, 60], (x) => `${D(x)}, когда ужин не больше 35% калорий`, "дн."),
+      track("sweet", "sweet", "pro", "Сладкое в меру", g.sweetOk, [3, 7, 14, 30, 60], (x) => `${D(x)}, когда сладкое не больше 10% калорий`, "дн."),
     ] : mode === "gain" ? [
       track("plus", "muscle", "carb", "Плюс", r1(g.gainedPct), [1, 2, 3, 5, 7, 10], (x) => pctT(x, "Набери"), "%"),
       track("surplus", "flame", "pro", "Профицит", g.surplus, [3, 7, 14, 30, 60], (x) => `Добирай калории ${D(x)} подряд`, "дн."),
       track("pro2", "dumbbell", "pro", "Строитель", g.proKg, [3, 7, 14, 30, 60], (x) => `${D(x)} с белком от 1,8 г на кг веса`, "дн."),
       track("clean", "up-trend", "carb", "Чистый набор", g.clean, [1, 2, 4, 8, 12], (x) => `${x} ${plural(x, "неделя", "недели", "недель")} с плавным ростом веса, до 0,5% в неделю`, "нед."),
-      track("pmeal", "medal", "pro", "Белок в каждом приёме", g.proMeals, [3, 7, 14, 30, 60], (x) => `${D(x)}, где в завтрак, обед и ужин от 20 г белка`, "дн."),
+      track("pmeal", "medal", "pro", "Белок в каждом приёме", g.proMeals, [3, 7, 14, 30, 60], (x) => `${D(x)}, когда в завтраке, обеде и ужине не меньше 20 г белка`, "дн."),
     ] : [
       track("calm", "check", "carb", "Стабильность", g.noOver, [3, 7, 14, 30, 60], (x) => `${D(x)} подряд без перебора калорий`, "дн."),
       track("keepm", "dumbbell", "pro", "Сохрани мышцы", g.proKg, [3, 7, 14, 30, 60], (x) => `${D(x)} с белком от 1,8 г на кг веса`, "дн."),
-      track("stablew", "equal", "fat", "Ровный вес", g.stableW, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, где вес изменился не больше чем на 0,5%`, "нед."),
-      track("eve", "dinner", "cal", "Лёгкий вечер", g.lightEve, [3, 7, 14, 30, 60], (x) => `${D(x)}, где ужин не больше 35% калорий`, "дн."),
-      track("sweet", "sweet", "pro", "Сладкое в меру", g.sweetOk, [3, 7, 14, 30, 60], (x) => `${D(x)}, где сладкое не больше 10% калорий`, "дн."),
+      track("stablew", "equal", "fat", "Ровный вес", g.stableW, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, когда вес изменился не больше чем на 0,5%`, "нед."),
+      track("eve", "dinner", "cal", "Лёгкий вечер", g.lightEve, [3, 7, 14, 30, 60], (x) => `${D(x)}, когда ужин не больше 35% калорий`, "дн."),
+      track("sweet", "sweet", "pro", "Сладкое в меру", g.sweetOk, [3, 7, 14, 30, 60], (x) => `${D(x)}, когда сладкое не больше 10% калорий`, "дн."),
     ];
     if (S.plan) G.push(track("stage", "flag", "carb", "Этапы цели", g.planMs, [1, 2, 3, 6, 12], (x) => `Пройди ${x} ${plural(x, "месячный этап", "месячных этапа", "месячных этапов")}`, "эт."));
     L.common = L.slice(); L.goal = G; L.mode = mode;
@@ -1387,7 +1387,7 @@
       else if (pi.diff > 0.5) add({ key: "pace-up" + pid, cd: 36500, ic: lose ? "down-trend" : "up-trend", col: "carb", t: "Опережаешь план", x: lose ? `Ты на ${dec(r1(pi.diff))} кг впереди графика. Хороший результат, но следи за самочувствием: если норму держать тяжело или падают силы на тренировках, лучше снизить темп.` : `Ты на ${dec(r1(pi.diff))} кг впереди графика. При слишком быстром наборе растёт доля жира, поэтому лучше не выходить за норму.` });
       else {
         const lg = r14.length, over = avg(r14, (d) => d.t.k - d.nm.k), eat = lose ? over > 100 : over < -100;
-        const why = lg < 10 ? `За 2 недели записано ${lg} ${plural(lg, "день", "дня", "дней")} из 14, часть еды могла остаться без учёта.` : eat ? `За 2 недели ты ешь в среднем на ${fmt(Math.round(Math.abs(over) / 10) * 10)} ккал ${lose ? "больше" : "меньше"} нормы.` : "Калории при этом в норме, так что скорее всего это колебания воды.";
+        const why = lg < 10 ? `За 2 недели записано ${lg} ${plural(lg, "день", "дня", "дней")} из 14, часть еды могла остаться без учёта.` : eat ? `Последние 2 недели ты ешь в среднем на ${fmt(Math.round(Math.abs(over) / 10) * 10)} ккал ${lose ? "больше" : "меньше"} нормы.` : "Калории при этом в норме, так что скорее всего это колебания воды.";
         const fix = lg < 10 ? "Записывай всё, включая напитки и перекусы, и через неделю картина станет точнее." : eat ? "Неделя в пределах нормы обычно закрывает такое отставание." : "Продолжай в том же режиме. Если отставание сохранится, Nomi предложит уточнить норму.";
         add({ key: "pace-down" + pid, cd: 36500, ic: "clock", col: "pro", t: `Отстаёшь от плана на ${dec(r1(-pi.diff))} кг`, x: `${why} ${fix}` });
       }
@@ -1515,8 +1515,8 @@
     const pClosed = days.filter((x) => x.t.p >= nm.p * 0.95).length;
     if (pClosed / days.length < 0.5) {
       const withBf = days.filter((x) => x.list.some((e) => e.meal === "breakfast")), noBf = days.filter((x) => !x.list.some((e) => e.meal === "breakfast"));
-      const tail = withBf.length >= 3 && noBf.length >= 3 && avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p) > 15 ? ` В дни с завтраком белка у тебя в среднем на ${r0(avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p))} г больше.` : " Проще всего добирать его на завтраке и перекусе.";
-      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${days.length} дней`, x: `Белок важнее всего для результата, а он чаще не добирается.${tail}` };
+      const tail = withBf.length >= 3 && noBf.length >= 3 && avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p) > 15 ? ` В дни с завтраком белка у тебя в среднем на ${r0(avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p))} г больше.` : " Проще всего добирать его за завтраком и на перекусе.";
+      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${days.length} дней`, x: `Белок важнее всего для результата, а его чаще всего не хватает.${tail}` };
     }
     const din = avg(days, (x) => x.list.filter((e) => e.meal === "dinner").reduce((a, e) => a + e.k, 0) / Math.max(1, x.t.k));
     if (din > 0.45) return { ic: "dinner", col: "cal", t: `${Math.round(din * 100)}% калорий на ужин`, x: "Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед." };
@@ -3182,7 +3182,7 @@
       const nm = (f) => (I18N.LANG === "ru" ? normS(f.n) : normS(tr(f.n)));
       const res = allFoods().filter((f) => nm(f).includes(q) || normS(f.n).includes(q) || (f.t || []).some((t) => normS(t).includes(q)));
       res.sort((a, b) => { const ia = nm(a).indexOf(q), ib = nm(b).indexOf(q); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
-      html = res.length ? res.slice(0, 40).map(foodRow).join("") : `<div class="empty"><div class="em">${icon("search")}</div><b>Ничего не нашлось</b><p>Добавь продукт вручную, он сохранится в «Мои продукты».</p><button class="btn sm" id="to-man">Ввести вручную</button></div>`;
+      html = res.length ? res.slice(0, 40).map(foodRow).join("") : `<div class="empty"><div class="em">${icon("search")}</div><b>Ничего не нашлось</b><p>Добавь блюдо вручную, его можно сохранить в «Мои блюда».</p><button class="btn sm" id="to-man">Ввести вручную</button></div>`;
     }
     fl.innerHTML = `<div class="stagger">${html}</div>`;
     $$(".stagger > *", fl).forEach((el, i) => (el.style.animationDelay = Math.min(i, 12) * 0.022 + "s"));
@@ -3991,7 +3991,7 @@
   function planRowTxt() { return manualOn() ? "Не используется при ручной норме" : !S.plan && S.profile.goal === "keep" ? "При поддержании не нужна" : S.plan ? "До " + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"; }
   function goalWarnHTML(pl) { const what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`; return `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`; }
   function confirmReset() {
-    openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, наборы, свои продукты и настройки будут удалены.</div></div>`,
+    openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, «Мои блюда», наборы и настройки будут удалены.</div></div>`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rs-no">Отмена</button><button class="btn danger" id="rs-yes">Удалить</button></div>`);
     $("#rs-no").onclick = closeSheet;
     $("#rs-yes").onclick = () => {
@@ -4121,8 +4121,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
-  // «Первые шаги»: пока включены только в демо startapp=demo_steps (владелец проверяет на iPhone), потом FS_ON = true для всех новичков
-  const FS_ON = dsc === "steps" || (() => { try { return sessionStorage.getItem("nomi-fs") === "1"; } catch (e) { return false; } })();
+  const FS_ON = true; // 2.1.219: включено для всех; отметка ставится только при первой анкете без записей, то есть только новичкам
   if (dsc === "steps") { try { sessionStorage.setItem("nomi-fs", "1"); localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); } catch (e) {} }
   const SCN = {
     adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, plan: { type: "lose", target: 78, pace: 1 } },
