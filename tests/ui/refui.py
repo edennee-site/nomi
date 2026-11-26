@@ -63,6 +63,10 @@ with sync_playwright() as p:
             pg.screenshot(path=f"/tmp/shots/rf_{case}.png")
             pg.evaluate("()=>{window.__links=[];Telegram.WebApp.openTelegramLink=(u)=>window.__links.push(u)}")
             pg.click("#rf-go"); pg.wait_for_timeout(400); links = pg.evaluate("window.__links")
+            closed = pg.evaluate("!document.querySelector('#rf-go') || !document.querySelector('#sheet').classList.contains('open')")
+            early = pg.inner_text("#toast"); pg.wait_for_timeout(900); pg.mouse.click(200, 300); pg.wait_for_timeout(700); sent = pg.inner_text("#toast")
+            print(case, "| окно закрылось:", closed, "| тост:", sent)
+            if "Приглашение отправлено" in early or "Приглашение отправлено" not in sent: bad.append((case, "тост отправлено", early, sent))
             print(case, "|", row.replace("\n", " / "), "| полосок", on, "|", links[:1])
             want = {"n2": 2, "full": 5, "free": 0}[case]
             if on != want: bad.append((case, "полоски", on))
