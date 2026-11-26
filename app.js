@@ -2370,6 +2370,9 @@
     if (show) $("#wr-ban").onclick = () => openWrap(lastWrap());
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
+  // одно и то же блюдо, записанное по-разному («Куриная грудка отварная» и «грудка куриная варёная»): без регистра, ё, знаков и порядка слов
+  const NK_SYN = { "отварная": "вар", "отварной": "вар", "отварное": "вар", "отварные": "вар", "варёная": "вар", "варёный": "вар", "варёное": "вар", "варёные": "вар", "вареная": "вар", "вареный": "вар", "вареное": "вар", "вареные": "вар" };
+  const nameKey = (n) => String(n || "").toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9%ʻ‘'әғқңөұүһі]+/gi, " ").trim().split(/\s+/).map((w) => NK_SYN[w] || NK_SYN[w.replace(/е/g, "ё")] || w).sort().join(" ");
   const hasFood = () => Object.values(S.days || {}).some((l) => l && l.length);
   const fsInfo = () => {
     const fs = S.settings && S.settings.fs; if (!fs || fs.done || !S.onboarded) return null;
@@ -2540,7 +2543,8 @@
     const rows = 10, unit = (nm[k] * 1.3) / rows, nRow = Math.round(nm[k] / unit);
     // главные источники за 30 дней
     const agg = {};
-    for (let i = 0; i < 30; i++) { const kk = dkey(addDays(end, -i)); dayEntries(kk).forEach((e) => { const n = e.n.trim(); if (!agg[n]) agg[n] = { n, v: 0, times: 0, img: e.img }; agg[n].v += e[k]; agg[n].times++; }); }
+    for (let i = 0; i < 30; i++) { const kk = dkey(addDays(end, -i)); dayEntries(kk).forEach((e) => { const n = e.n.trim(), key = nameKey(n); if (!agg[key]) agg[key] = { n, v: 0, times: 0, img: e.img, vars: {} }; const g = agg[key]; g.v += e[k]; g.times++; g.vars[n] = (g.vars[n] || 0) + 1; }); }
+    Object.values(agg).forEach((g) => { g.n = Object.keys(g.vars).sort((a, b) => g.vars[b] - g.vars[a])[0]; }); // показываем название, которое записывали чаще
     const tot30 = Object.values(agg).reduce((a, x) => a + x.v, 0);
     const top = Object.values(agg).filter((x) => x.v > 1).sort((a, b) => b.v - a.v).slice(0, 5);
     const body = `
