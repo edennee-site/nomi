@@ -16,3 +16,12 @@
 Действует до	Active until	Мерзімі	Amal qilish muddati
 Приглашения	Invitations	Шақырулар	Takliflar
 Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus.	If a user joined by invitation, the server stores who invited them in order to grant the Nomi Plus gift days.	Егер пайдаланушы шақыру арқылы келсе, Nomi Plus сыйлық күндерін есептеу үшін сервер оны кім шақырғанын сақтайды.	Agar foydalanuvchi taklif orqali kelgan bo‘lsa, Nomi Plus sovg‘a kunlarini berish uchun server uni kim taklif qilganini saqlaydi.
+Подарок от друга	A gift from a friend	Досыңыздан сыйлық	Do‘stingizdan sovg‘a
+{n} дней Nomi Plus в подарок	{n} days of Nomi Plus as a gift	Сыйлыққа {n} күн Nomi Plus	Sovg‘a sifatida {n} kun Nomi Plus
+Фото распознаются без очереди, до {n} в день.	Photos are recognized without the queue, up to {n} a day.	Фотолар кезексіз танылады, күніне {n} дейін.	Suratlar navbatsiz aniqlanadi, kuniga {n} tagacha.
+Приглашение принято	Invitation accepted	Шақыру қабылданды	Taklif qabul qilindi
+Друг уже в Nomi	Your friend is now on Nomi	Досыңыз енді Nomi-де	Do‘stingiz endi Nomi’da
++{n} дней Nomi Plus	+{n} days of Nomi Plus	+{n} күн Nomi Plus	+{n} kun Nomi Plus
+Друг начал пользоваться Nomi.	Your friend started using Nomi.	Досыңыз Nomi қолдана бастады.	Do‘stingiz Nomi’dan foydalanishni boshladi.
+Спасибо за приглашение!	Thank you for the invitation!	Шақырғаныңызға рақмет!	Taklif uchun rahmat!
+Друг начал пользоваться Nomi. Спасибо за приглашение!	Your friend started using Nomi. Thank you for the invitation!	Досыңыз Nomi қолдана бастады. Шақырғаныңызға рақмет!	Do‘stingiz Nomi’dan foydalanishni boshladi. Taklif uchun rahmat!

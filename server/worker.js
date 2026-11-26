@@ -100,7 +100,8 @@ async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FR
 async function me(req, env, user) {
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
   const ref = await refCount(env, user.id).catch(() => 0);
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  const got = await env.DB.prepare("SELECT done FROM refs WHERE uid = ?").bind(user.id).first().catch(() => null); // сам пришёл по приглашению и получил подарок
+  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? 1 : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;
@@ -150,17 +151,38 @@ async function giftDays(env, uid, days) {
 }
 // /sync: друг прошёл настройку и записал еду → награды (один раз: done 0 → 1 атомарно)
 async function refDone(env, user, s) {
-  if (s.nk == null || !(+s.nEnt >= 1)) return;
+  if (s.nk == null || !(+s.nEnt >= 1)) return false;
   await refTable(env);
   const r = await env.DB.prepare("UPDATE refs SET done = 1 WHERE uid = ? AND done = 0 RETURNING by").bind(user.id).first();
-  if (!r) return;
+  if (!r) return false;
   const by = r.by, l = langOf(user.language_code, s.lang);
   const fu = await giftDays(env, user.id, REF_DAYS);
-  await tg(env, "sendMessage", { chat_id: user.id, text: T.refFriend[l](dateL(l, fu), env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) }).catch(() => {});
-  if ((await refCount(env, by)) >= REF_CAP) return;
+  await tg(env, "sendMessage", { chat_id: user.id, text: T.refFriend[l](REF_DAYS, dateL(l, fu), env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) }).catch(() => {});
+  if ((await refCount(env, by)) >= REF_CAP) return true;
   await env.DB.prepare("UPDATE refs SET rw = 1 WHERE uid = ?").bind(user.id).run();
-  const bu = await giftDays(env, by, REF_DAYS), bl = await userLang(env, by, null);
-  await tg(env, "sendMessage", { chat_id: by, text: T.refInviter[bl](dateL(bl, bu)), reply_markup: openBtn(env, T.open[bl]) }).catch(() => {});
+  const bl = await userLang(env, by, null);
+  // владельцу (безлимит) дни не нужны и дату не пишем; у кого Plus уже действует — «продлён», иначе «в подарок»
+  let text;
+  if (owners(env).includes(String(by))) text = T.refInviterOwner[bl];
+  else { const had = (await premiumOf(env, by)).on, bu = await giftDays(env, by, REF_DAYS); text = (had ? T.refInviterMore : T.refInviter)[bl](REF_DAYS, dateL(bl, bu)); }
+  await tg(env, "sendMessage", { chat_id: by, text, reply_markup: openBtn(env, T.open[bl]) }).catch(() => {});
+  return true;
+}
+// ТЕСТ для админов: /reftest сбрасывает друзей, приглашённых этим админом за последние сутки (приглашение, подарок, дневник, сводка),
+// чтобы тот же тестовый аккаунт можно было пригласить ещё раз. Перед этим на тестовом аккаунте: Профиль → «Удалить все данные».
+async function refTestReset(env, by) {
+  await refTable(env); await premTable(env); await diaryTable(env);
+  const { results } = await env.DB.prepare("SELECT uid FROM refs WHERE by = ? AND at > ?").bind(by, Date.now() - 864e5).all();
+  for (const r of results || []) {
+    await env.DB.prepare("DELETE FROM refs WHERE uid = ?").bind(r.uid).run();
+    await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(r.uid).run();
+    await env.DB.prepare("DELETE FROM diary WHERE uid = ?").bind(r.uid).run();
+    const u = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(r.uid).first();
+    let lang = null; try { lang = u && JSON.parse(u.summary).lang; } catch (e) {}
+    await env.DB.prepare("UPDATE users SET summary = ? WHERE uid = ?").bind(JSON.stringify({ lang }), r.uid).run();
+  }
+  await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(by).run(); // подарочные дни самого админа тоже сбрасываем
+  return (results || []).length;
 }
 // cron: «подарочные дни закончились» (раз в 10 минут, не больше 20 за раз; только если срок кончился за последние 2 дня)
 async function giftEnded(env) {
@@ -337,8 +359,8 @@ async function sync(req, env, user) {
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
-  await refDone(env, user, s).catch((e) => logErr(env, "ref done: " + String(e && e.message || e), "sync"));
-  return json(env, { ok: true });
+  const ref = await refDone(env, user, s).catch((e) => { logErr(env, "ref done: " + String(e && e.message || e), "sync"); return false; });
+  return json(env, ref ? { ok: true, ref: 1 } : { ok: true });
 }
 
 // ---------- дневник на сервере: одна сжатая копия на пользователя ----------
@@ -493,6 +515,9 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
+  } else if (m.text.startsWith("/reftest") && admins(env).includes(String(id))) {
+    const n = await refTestReset(env, id);
+    await tg(env, "sendMessage", { chat_id: id, text: `Тест приглашений сброшен: ${n}. Теперь на тестовом аккаунте открой ссылку-приглашение заново.` });
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {

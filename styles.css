@@ -2024,3 +2024,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .ref-bars span { flex: 1; height: 6px; border-radius: 3px; background: var(--g10); transition: background .3s; }
 .ref-bars span.on { background: var(--ink); }
 .sup.ref .ref-note { font-size: 13px; margin-top: 12px; color: var(--g60); }
+.ref-until { margin-top: 10px; text-align: left; }

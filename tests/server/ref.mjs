@@ -30,15 +30,16 @@ out = []; await post("/sync", 200, { tz: 300, ob: 2 }); ok("шаг анкеты 
 // настроил, но без еды
 out = []; await sync(200, { nEnt: 0 }); ok("без еды ничего", until(200) === 0 && until(100) === 0);
 // первая запись
-out = []; await sync(200, { nEnt: 1 });
+out = []; const sr = await (await sync(200, { nEnt: 1 })).json(); ok("sync сообщает о подарке", sr.ref === 1);
 ok("другу 3 дня", Math.abs(until(200) - Date.now() - 3 * D) < 5000);
 ok("пригласившему 3 дня", Math.abs(until(100) - Date.now() - 3 * D) < 5000);
-ok("сообщение другу", msgs(200).some((t) => /Подарок от друга/.test(t)));
-ok("сообщение пригласившему", msgs(100).some((t) => /Друг начал/.test(t)));
+ok("сообщение другу", msgs(200).some((t) => /Друг дарит тебе 3 дня/.test(t)));
+ok("сообщение пригласившему", msgs(100).some((t) => /в подарок 3 дня Nomi Plus, до /.test(t)));
 // повторный sync — не дублирует
 const u1 = until(100); out = []; await sync(200, { nEnt: 3 }); ok("второй sync не дублирует", until(100) === u1 && msgs(100).length === 0);
 let m = await me(100); ok("/me: ref 1 из 5, gift, Plus", m.ref.n === 1 && m.ref.cap === 5 && m.gift === true && m.sub === false && m.premium === true, JSON.stringify(m));
-m = await me(200); ok("/me друга: gift", m.gift === true && m.premium === true && m.limit === 50);
+m = await me(200); ok("/me друга: gift и got", m.gift === true && m.premium === true && m.limit === 50 && m.ref.got === 1);
+ok("/me пригласившего: got 0", (await me(100)).ref.got === 0);
 
 // старый пользователь C=300 не засчитывается
 await start(300); await sync(300); out = []; await start(300, "r100"); await sync(300, { nEnt: 5 });
@@ -97,4 +98,21 @@ await bot({ message: { from: { id: 950 }, chat: { id: 950, type: "private" }, re
 // /pulse
 const pl = await (await w.fetch(new Request("https://x/pulse"), env)).json();
 ok("/pulse: приглашения", pl.totals.invites.came >= 8 && pl.totals.invites.rewarded === 6 && pl.totals.plus_paid >= 1, JSON.stringify(pl.totals.invites) + " " + pl.totals.plus_paid);
+// у кого Plus уже был — «продлён»; владельцу без даты и без дней
+await start(960); await sync(960); await pay(960, "w1", { subscription_expiration_date: exp1, is_recurring: true, is_first_recurring: true });
+await start(961, "r960"); out = []; await sync(961);
+ok("подписчику «продлён на 3 дня»", msgs(960).some((t) => /Nomi Plus продлён на 3 дня, до /.test(t)), JSON.stringify(msgs(960)));
+ok("подписчику +3 дня к оплаченному", Math.abs(until(960) - (exp1 * 1000 + 3 * D)) < 5000);
+env.OWNER_IDS = "1,111"; await start(111); await sync(111); await start(970, "r111"); out = []; await sync(970);
+ok("владельцу без даты", msgs(111).some((t) => /принял твоё приглашение/.test(t) && !/до \d/.test(t) && !/Plus/.test(t)), JSON.stringify(msgs(111)));
+ok("владельцу дни не начисляются", until(111) === 0);
+ok("владельцу засчитан 1 из 5", (await me(111)).ref.n === 1);
+// /reftest: админ сбрасывает своих приглашённых за сутки
+env.ADMIN_IDS = "111";
+out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+ok("/reftest отвечает", msgs(111).some((t) => /сброшен: 1/.test(t)), JSON.stringify(msgs(111)));
+ok("/reftest: друг снова новый", !sq.prepare("SELECT uid FROM refs WHERE uid=970").get() && until(970) === 0 && (await me(111)).ref.n === 0);
+await start(970, "r111"); out = []; await sync(970); ok("после сброса приглашение снова засчитано", (await me(111)).ref.n === 1 && until(970) > Date.now());
+out = []; await bot({ message: { from: { id: 100, language_code: "ru" }, chat: { id: 100, type: "private" }, text: "/reftest" } });
+ok("/reftest не для обычных", sq.prepare("SELECT COUNT(*) AS n FROM refs WHERE by=100").get().n >= 6);
 console.log("ISSUES", I.length ? I : "none");

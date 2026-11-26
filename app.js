@@ -2496,6 +2496,23 @@
     const R = refInfo(), full = R.n >= R.cap;
     return `<div class="ptitle">Нейросеть</div>${aiCardHTML("pr")}<div class="list ref-list"><button class="prow" id="pr-ref"><span class="pi">${icon("gift")}</span><span class="pl"><b>Пригласить друга</b><span>${full ? `${R.days} дня Nomi Plus другу` : `${R.days} дня Nomi Plus тебе и другу`}</span></span><span class="pv">${icon("right")}</span></button></div>`;
   }
+  // Окно внутри приложения, один раз на событие (отметки на телефоне, `porsiya.v1.ref`): другу «подарок от друга», пригласившему «приглашение принято».
+  // Сообщение в чате бота приходит тоже. Если сейчас открыто другое окно или анкета, покажем при следующей проверке.
+  function refNote() {
+    if (DEMO || !PREM || !PREM.ref || !S.onboarded || sheetOpen) return;
+    if (performance.now() < 2600) { clearTimeout(refNote.t); refNote.t = setTimeout(refNote, 2700 - performance.now()); return; } // не поверх заставки при запуске
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem("porsiya.v1.ref") || "{}") || {}; } catch (e) {}
+    const R = refInfo(), P = PREM, put = () => { try { localStorage.setItem("porsiya.v1.ref", JSON.stringify(seen)); } catch (e) {} };
+    const until = !P.owner && P.premium && P.until > Date.now() ? `<div class="pm-until ref-until"><span>Действует до</span><b>${fmtD(new Date(P.until))}</b></div>` : "";
+    const show = (title, h, t, bars) => {
+      haptic("ok");
+      openSheet(title, `<div class="sup ref"><div class="sup-ic">${icon("gift")}</div><p class="ref-h">${h}</p><p>${t}</p>${bars ? `<div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${Array.from({ length: R.cap }, (_, i) => `<span class="${i < R.n ? "on" : ""}"></span>`).join("")}</div></div>` : ""}${until}</div>`,
+        `<button class="btn" id="rn-ok" style="width:100%">Отлично</button>`);
+      $("#rn-ok").onclick = closeSheet;
+    };
+    if (P.ref.got && !seen.got) { seen.got = 1; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
+    if (R.n > (+seen.n || 0)) { seen.n = R.n; put(); show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${R.days} дня Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
+  }
   // «Пригласить друга»: ссылка на бота с кодом пригласившего, отправка через список чатов Telegram.
   // Другу и пригласившему по 3 дня Nomi Plus, когда друг пройдёт настройку и запишет первое блюдо (считает сервер). Пригласившему не больше 5 друзей.
   function refSheet() {
@@ -2584,7 +2601,7 @@
       stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;
     lastSync = body;
-    fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).catch(() => { lastSync = ""; });
+    fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).then((r) => r.json()).then((j) => { if (j && j.ref) loadMe(); }).catch(() => { lastSync = ""; }); // ref: только что начислен подарок за приглашение
   }
   // ----- доступ к Gemini: бесплатный или платный (подписка через Telegram Stars) -----
   // PREM = ответ /me: premium, owner, until, limit, left, stars, free, max. null — неизвестно (демо, браузер, нет связи)
@@ -2598,7 +2615,7 @@
     if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, sub: true, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true };
       PREM.ref = { n: 0, cap: 5, days: 3 }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
-    try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); } } catch (e) {}
+    try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); refNote(); } } catch (e) {}
     return PREM;
   }
   function premRefresh() {
@@ -3843,6 +3860,7 @@
     else {
       if (svBooted && Date.now() - hiddenAt > 5000) svPull();
       const tk = todayKey(); coachLater(1500); trackDay();
+      if (premUse() && !DEMO && Date.now() - premT > 20000) loadMe(); // в т. ч. окно «приглашение принято», если друг записал еду, пока нас не было
       if (lastToday !== tk) { if (selDay === lastToday) { selDay = tk; weekAnchor = null; } lastToday = tk; if (cur === "today" && !sheetOpen) { buildToday(); return; } }
       if (cur === "today" && !sheetOpen && Date.now() - hiddenAt > 10 * 60 * 1000) buildToday();
     }
