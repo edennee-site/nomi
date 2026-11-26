@@ -2525,18 +2525,29 @@
       <div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${bars}</div></div>
       <p class="ref-note">${full ? `Все ${R.cap} друзей засчитаны.` : `Засчитываются до ${R.cap} новых друзей.`}</p></div>`,
       `<button class="btn" id="rf-go" style="width:100%">Пригласить друга</button>`);
-    $("#rf-go").onclick = () => {
+    $("#rf-go").onclick = async () => {
       if (DEMO) { toast("В демо приглашения недоступны"); return; }
       const uid = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
       if (!uid) { toast("Приглашение работает в Telegram"); return; }
+      const btn = $("#rf-go"); if (btn.disabled) return;
       stAdd("ref_share"); haptic("medium");
+      // Основной способ (Telegram 8.0+): сервер готовит сообщение, tg.shareMessage показывает выбор чата и сообщает, отправлено ли.
+      // Только тогда закрываем окно и пишем «Приглашение отправлено». Нужен inline-режим бота; при любом отказе отправляем по-старому, ссылкой.
+      if (API && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
+        btn.disabled = true;
+        let id = null;
+        try { const r = await Promise.race([fetch(API.replace(/\/$/, "") + "/share", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: I18N.LANG }) }), new Promise((_, no) => setTimeout(no, 6000))]); if (r.ok) id = (await r.json()).id; } catch (e) {}
+        const b2 = $("#rf-go"); if (b2) b2.disabled = false;
+        if (id) {
+          try { tg.shareMessage(id, (ok) => { if (!ok) return; haptic("ok"); if ($("#rf-go")) closeSheet(); setTimeout(() => toast("Приглашение отправлено"), 300); }); return; } catch (e) {}
+        }
+      }
+      // Запасной способ: ссылка t.me/share. Telegram ставит url первым, а text под ним, поэтому всё сообщение (текст, пустая строка, ссылка) идёт в url.
+      // Здесь Telegram не сообщает ни об отправке, ни о закрытии списка чатов, поэтому плашку не показываем, только закрываем окно.
       const link = "https://t.me/nomifit_bot?start=r" + uid;
       const text = I18N.t(`Рекомендую Nomi Fit: умный трекер калорий и БЖУ по фото еды, прямо в Telegram. По этой ссылке ты получишь ${R.days} дня Nomi Plus в подарок.`);
-      // Telegram ставит url первым, а text под ним; владелец хочет наоборот (текст, пустая строка, ссылка), поэтому всё сообщение целиком идёт в url
       const share = "https://t.me/share/url?url=" + encodeURIComponent(text + "\n\n" + link);
       try { if (tg.openTelegramLink) tg.openTelegramLink(share); else location.href = share; } catch (e) { toast("Не удалось открыть Telegram. Попробуй чуть позже."); return; }
-      // Окно закрываем. Плашку «Приглашение отправлено» НЕ показываем: через ссылку t.me/share Telegram не сообщает ни об отправке, ни о закрытии списка чатов
-      // (2.1.193 по касанию и 2.1.194 заранее владелец отклонил). Честное подтверждение возможно только через tg.shareMessage (нужен inline-режим бота).
       closeSheet();
     };
   }

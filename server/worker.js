@@ -149,6 +149,16 @@ async function giftDays(env, uid, days) {
   await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, '', 0) ON CONFLICT(uid) DO UPDATE SET until = excluded.until").bind(uid, until).run();
   return until;
 }
+// POST /share: готовит сообщение-приглашение для tg.shareMessage (Telegram сам покажет выбор чата и сообщит приложению, отправлено ли).
+// Нужен inline-режим бота (BotFather /setinline); если Telegram отказал, приложение отправляет по-старому, ссылкой.
+async function refShare(req, env, user) {
+  const body = await req.json().catch(() => ({})), l = langOf(user.language_code, body.lang);
+  const link = `https://t.me/${env.BOT_NAME || "nomifit_bot"}?start=r${user.id}`;
+  const r = await tg(env, "savePreparedInlineMessage", { user_id: user.id, allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
+    result: { type: "article", id: "inv" + user.id, title: "Nomi Fit", input_message_content: { message_text: T.refShare[l](REF_DAYS) + "\n\n" + link }, reply_markup: { inline_keyboard: [[{ text: T.refShareBtn[l], url: link }]] } } }).then((x) => x.json()).catch(() => ({}));
+  if (!r.ok || !r.result || !r.result.id) { console.log("share fail", JSON.stringify(r).slice(0, 200)); return json(env, { error: "share", why: String(r.description || "").slice(0, 120) }, 502); }
+  return json(env, { id: r.result.id });
+}
 // /sync: друг прошёл настройку и записал еду → награды (один раз: done 0 → 1 атомарно)
 async function refDone(env, user, s) {
   if (s.nk == null || !(+s.nEnt >= 1)) return false;
@@ -972,6 +982,7 @@ const H = {
     if (url.pathname === "/story") return story(req, env, user, url);
     if (url.pathname === "/diary") return diary(req, env, user);
     if (url.pathname === "/support") return supportOpen(req, env, user);
+    if (url.pathname === "/share") return refShare(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env).catch((e) => logErr(env, String(e && e.message || e), "cron"))); },

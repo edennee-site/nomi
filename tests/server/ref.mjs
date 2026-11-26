@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
 const mk = (sql) => { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); return {}; }, async all() { return { results: st.all(...a) }; } }; return o; };
 const DB = { prepare: mk, async batch(l) { for (const s of l) await s.run(); return []; } };
-let out = []; globalThis.fetch = async (u, o = {}) => { out.push({ m: String(u).split("/").pop(), b: JSON.parse(o.body || "{}") }); return new Response('{"ok":true}'); };
+let out = []; globalThis.fetch = async (u, o = {}) => { out.push({ m: String(u).split("/").pop(), b: JSON.parse(o.body || "{}") }); if (String(u).endsWith("/savePreparedInlineMessage")) return new Response(globalThis.__shareFail ? '{"ok":false,"description":"Bad Request: BOT_INLINE_DISABLED"}' : '{"ok":true,"result":{"id":"PID1"}}'); return new Response('{"ok":true}'); };
 const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, APP_URL: "https://a/", ALERT_IDS: "1", OWNER_IDS: "1", PREMIUM_STARS: "100", DAILY_LIMIT: "50", FREE_LIMIT: "5", OPENROUTER_KEY: "k" };
 const I = []; const ok = (n, c, i = "") => { if (!c) I.push(n + " " + i); else console.log("ok", n); };
 const bot = (u) => w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify(u) }), env);
@@ -115,4 +115,13 @@ ok("/reftest: друг снова новый", !sq.prepare("SELECT uid FROM refs
 await start(970, "r111"); out = []; await sync(970); ok("после сброса приглашение снова засчитано", (await me(111)).ref.n === 1 && until(970) > Date.now());
 out = []; await bot({ message: { from: { id: 100, language_code: "ru" }, chat: { id: 100, type: "private" }, text: "/reftest" } });
 ok("/reftest не для обычных", sq.prepare("SELECT COUNT(*) AS n FROM refs WHERE by=100").get().n >= 6);
+// /share: подготовленное сообщение для tg.shareMessage
+out = []; let sh = await post("/share", 100, { lang: "ru" }); let sj = await sh.json();
+const pm = out.find((x) => x.m === "savePreparedInlineMessage");
+ok("/share отдаёт id", sh.status === 200 && sj.id === "PID1");
+ok("/share: текст, пустая строка, ссылка с кодом", pm && pm.b.user_id === 100 && /^Рекомендую Nomi Fit.*в подарок\.\n\nhttps:\/\/t\.me\/nomifit_bot\?start=r100$/.test(pm.b.result.input_message_content.message_text), JSON.stringify(pm && pm.b));
+ok("/share: кнопка со ссылкой", pm && pm.b.result.reply_markup.inline_keyboard[0][0].url === "https://t.me/nomifit_bot?start=r100" && pm.b.result.reply_markup.inline_keyboard[0][0].text === "Открыть Nomi Fit");
+out = []; await post("/share", 100, { lang: "uz" }); ok("/share на узбекском", /tavsiya qilaman/.test(out[0].b.result.input_message_content.message_text));
+globalThis.__shareFail = true; sh = await post("/share", 100, { lang: "ru" }); globalThis.__shareFail = false; ok("/share: Telegram отказал → 502", sh.status === 502);
+sh = await w.fetch(new Request("https://x/share", { method: "POST", body: "{}" }), env); ok("/share без подписи → 401", sh.status === 401);
 console.log("ISSUES", I.length ? I : "none");

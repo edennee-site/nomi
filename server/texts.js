@@ -146,6 +146,14 @@ export const T = {
     kk: "Досыңыз шақыруыңызды қабылдады, рақмет!",
     uz: "Do‘stingiz taklifingizni qabul qildi, rahmat!",
   },
+  // приглашение, которое человек отправляет другу из приложения (tg.shareMessage)
+  refShare: {
+    ru: (n) => `Рекомендую Nomi Fit: умный трекер калорий и БЖУ по фото еды, прямо в Telegram. По этой ссылке ты получишь ${n} дня Nomi Plus в подарок.`,
+    en: (n) => `I recommend Nomi Fit: a smart calorie and macro tracker that works from food photos, right in Telegram. With this link you get ${n} days of Nomi Plus as a gift.`,
+    kk: (n) => `Nomi Fit-ті ұсынамын: тағам суреті бойынша калория мен БЖУ санайтын ақылды трекер, тікелей Telegram-да. Осы сілтеме арқылы сыйлыққа ${n} күн Nomi Plus аласыз.`,
+    uz: (n) => `Nomi Fit’ni tavsiya qilaman: ovqat surati bo‘yicha kaloriya va BJU hisoblaydigan aqlli treker, to‘g‘ridan-to‘g‘ri Telegram’da. Shu havola orqali sovg‘a sifatida ${n} kun Nomi Plus olasiz.`,
+  },
+  refShareBtn: { ru: "Открыть Nomi Fit", en: "Open Nomi Fit", kk: "Nomi Fit ашу", uz: "Nomi Fit’ni ochish" },
   giftEnd: {
     ru: "Подарочные дни Nomi Plus закончились.\nПродлить можно в приложении.",
     en: "Your gift days of Nomi Plus are over.\nYou can extend it in the app.",

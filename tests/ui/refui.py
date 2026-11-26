@@ -110,5 +110,31 @@ with sync_playwright() as p:
         if pg.query_selector("#rn-ok"): bad.append((case, "показано второй раз"))
         if errs: bad.append((case, errs))
         ctx.close()
+    # 4) tg.shareMessage: отправлено → окно закрыто и тост; отмена → окно на месте, тоста нет; сервер отказал → старый способ ссылкой
+    for case in ["sent", "cancel", "srvfail"]:
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        me = {"premium": False, "owner": False, "until": 0, "limit": 5, "left": 5, "stars": 100, "free": 5, "max": 50, "ready": True, "ref": {"n": 0, "cap": 5, "days": 3, "got": 0}}
+        base = mkh(me)
+        def mk2(case, base):
+            def h(r, *_):
+                if r.request.url.endswith("/share"):
+                    r.fulfill(status=502 if case == "srvfail" else 200, content_type="application/json", body='{"error":"share"}' if case == "srvfail" else '{"id":"PID9"}', headers={"Access-Control-Allow-Origin": "*"}); return
+                base(r)
+            return h
+        pg.route("**/*", mk2(case, base))
+        pg.add_init_script("window.NOMI_API='https://api.test'; try{ if(!localStorage.getItem('porsiya.v1')) localStorage.setItem('porsiya.v1', " + json.dumps(DEMO_STATE) + ") }catch(e){}")
+        pg.goto("http://localhost:8765/?lang=ru"); pg.wait_for_timeout(2600)
+        pg.evaluate("document.querySelectorAll('.celeb,.coach,.ach-ban').forEach(e=>e.remove())")
+        pg.evaluate("(ok)=>{window.__sm=[];window.__links=[];Telegram.WebApp.shareMessage=(id,cb)=>{window.__sm.push(id);setTimeout(()=>cb(ok),600)};Telegram.WebApp.openTelegramLink=(u)=>window.__links.push(u)}", case != "cancel")
+        pg.click('.tab[data-tab="profile"]'); pg.wait_for_timeout(1300); pg.click("#pr-ref"); pg.wait_for_timeout(900)
+        pg.click("#rf-go"); pg.wait_for_timeout(300); mid = pg.evaluate("document.querySelector('#toast').classList.contains('show')"); pg.wait_for_timeout(1500)
+        sm = pg.evaluate("window.__sm"); links = pg.evaluate("window.__links"); open_ = pg.evaluate("document.querySelector('#sheet').classList.contains('open') && !!document.querySelector('#rf-go')"); toast = pg.evaluate("document.querySelector('#toast').classList.contains('show') ? document.querySelector('#toast').innerText : ''")
+        print(case, "| shareMessage:", sm, "| ссылок:", len(links), "| окно открыто:", open_, "| тост:", toast)
+        if mid: bad.append((case, "тост раньше времени"))
+        if case == "sent" and (sm != ["PID9"] or links or open_ or "Приглашение отправлено" not in toast): bad.append((case, sm, links, open_, toast))
+        if case == "cancel" and (sm != ["PID9"] or links or not open_ or toast): bad.append((case, sm, links, open_, toast))
+        if case == "srvfail" and (sm or len(links) != 1 or "start%3Dr777001" not in links[0] or toast or open_): bad.append((case, sm, links, open_, toast))
+        if errs: bad.append((case, errs))
+        ctx.close()
     b.close()
 print("ISSUES", bad or "none")
