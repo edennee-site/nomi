@@ -1891,6 +1891,7 @@
       S.combos = S.combos.filter((c) => c.n !== n);
       S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
       save(); closeSheet(); haptic("ok"); refreshAll(); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
+      setTimeout(() => starPop($(`[data-save="${mealId}"]`)), 300); // звёздочка набора тоже подпрыгивает (2.1.229)
     };
   }
   function comboSheet(id) {
