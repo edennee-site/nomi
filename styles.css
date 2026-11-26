@@ -2061,6 +2061,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stp-emo { font-size: 40px; line-height: 64px; display: block; }
 .stp-lot { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; }
 #t-steps.img .stp-lot { opacity: 1; }
+.stp-svg { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; transition: opacity .35s var(--ease); }
+.stp-lot { transition: opacity .35s var(--ease); }
+#t-steps.fin .stp-svg { opacity: 1; }
+#t-steps.fin .stp-lot { opacity: 0; }
+#t-steps.fin .stp-emo, #t-steps.img .stp-emo { visibility: hidden; }
 #t-steps.img .stp-emo { visibility: hidden; }
 .stp-ok b { display: block; font-size: 18px; font-weight: 600; margin-top: 14px; }
 .stp-ok p { font-size: 14px; color: var(--g60); margin: 6px 0 16px; line-height: 1.4; }
