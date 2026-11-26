@@ -11,7 +11,7 @@
 Приёмы пищи · вчера	Meals · yesterday	Тамақтанулар · кеше	Ovqatlanishlar · kecha
 Проверить	Check	Тексеру	Tekshirish
 Прогресс и награды	Progress and rewards	Прогресс және марапаттар	Natijalar va mukofotlar
-Продолжай в том же режиме. Если отставание сохранится, бот предложит уточнить норму.	Keep going the same way. If the lag persists, the bot will suggest adjusting the norm.	Осы режимде жалғастырыңыз. Артта қалу сақталса, бот норманы нақтылауды ұсынады.	Shu rejimda davom eting. Orqada qolish saqlansa, bot me’yorni aniqlashtirishni taklif qiladi.
+Продолжай в том же режиме. Если отставание сохранится, Nomi предложит уточнить норму.	Keep going the same way. If the lag persists, Nomi will suggest adjusting the norm.	Осы режимде жалғастырыңыз. Артта қалу сақталса, Nomi норманы нақтылауды ұсынады.	Shu rejimda davom eting. Orqada qolish saqlansa, Nomi me’yorni aniqlashtirishni taklif qiladi.
 Продолжать	Keep going	Жалғастыру	Davom etish
 Продолжить	Continue	Жалғастыру	Davom etish
 Пройдено	Done	Өтілді	O‘tildi
@@ -53,7 +53,7 @@
 С возвращением	Welcome back	Қайта оралуыңызбен	Qaytganingiz bilan
 С записями	With entries	Жазбалары бар	Yozuvli
 С учётом недели всё в порядке: за прошлые дни недели недобор {n} ккал.	Taking the week into account, all is fine: the previous days of the week are {n} kcal short.	Аптаны ескергенде бәрі дұрыс: аптаның өткен күндерінде {n} ккал жетіспеді.	Haftani hisobga olsak, hammasi joyida: haftaning o‘tgan kunlarida {n} kkal kam bo‘ldi.
-С целью бот разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.	With a goal, the bot will split the way into stages, calculate the norm for the right pace and let you know if something goes wrong.	Мақсат болса, бот жолды кезеңдерге бөліп, қажетті қарқынға норманы есептейді және бір нәрсе дұрыс болмаса, ескертеді.	Maqsad bo‘lsa, bot yo‘lni bosqichlarga bo‘ladi, kerakli sur’atga me’yorni hisoblaydi va biror narsa noto‘g‘ri ketsa, ogohlantiradi.
+С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.	With a goal, Nomi will split the way into stages, calculate the norm for the right pace and let you know if something goes wrong.	Мақсат болса, Nomi жолды кезеңдерге бөліп, қажетті қарқынға норманы есептейді және бір нәрсе дұрыс болмаса, ескертеді.	Maqsad bo‘lsa, Nomi yo‘lni bosqichlarga bo‘ladi, kerakli sur’atga me’yorni hisoblaydi va biror narsa noto‘g‘ri ketsa, ogohlantiradi.
 Сб	Sat	Сб	Sh
 Сбросить вес	Lose weight	Салмақ тастау	Vazn tashlash
 Сбросить уточнение	Reset adjustment	Нақтылауды болдырмау	Aniqlashtirishni bekor qilish
