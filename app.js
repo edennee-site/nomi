@@ -4013,6 +4013,7 @@
     // повторное нажатие на открытую вкладку: плавно наверх, в календаре ещё и к текущему месяцу
     if (id === cur) { window.scrollTo({ top: 0, behavior: "smooth" }); if (id === "calendar" && calMonth) { calMonth = null; calSel = null; renderCalendar(); } return; }
     if (id === "calendar") { calMonth = null; calSel = null; }
+    if (!reduced) { b.classList.remove("draw"); void b.offsetWidth; b.classList.add("draw"); } // 2.1.221: иконка вкладки прорисовывается заново
     show(id);
   }));
   let hiddenAt = 0, lastToday = todayKey();
