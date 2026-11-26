@@ -2075,3 +2075,10 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stp.out { animation: stpOut .26s var(--ease) both; }
 @keyframes stpIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes stpOut { to { opacity: 0; transform: scale(.97); } }
+
+/* 2.1.222: иконка в шапке окна подробностей прорисовывается один раз при открытии (после выезда окна) */
+.ia { --d0: .28s; }
+.ia .dw { stroke-dasharray: 1; animation: tabDraw .7s cubic-bezier(.65,0,.35,1) both; animation-delay: calc(var(--d0) + var(--dl, 0s)); }
+.ia .fl { animation: iaFill .45s var(--ease) both; animation-delay: calc(var(--d0) + var(--dl, 0s)); }
+.ia .dt { animation: tabDot .4s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--d0) + var(--dl, 0s)); transform-box: fill-box; transform-origin: center; }
+@keyframes iaFill { from { opacity: 0; } to { opacity: 1; } }

@@ -1959,7 +1959,7 @@
     const pi = planInfo(), pl = S.plan, st = goalStatus(pi), nm = norm();
     const body = `
       <div class="d-hero g-carb">
-        <div class="c-head"><span class="c-title"><span class="ic">${icon(pi.reached ? "trophy" : pl.type === "lose" ? "down-trend" : "muscle")}</span>${pl.type === "lose" ? "Похудение" : "Набор массы"}</span><span class="chip">${st.t}</span></div>
+        <div class="c-head"><span class="c-title"><span class="ic">${aIcon(pi.reached ? "trophy" : pl.type === "lose" ? "down-trend" : "muscle")}</span>${pl.type === "lose" ? "Похудение" : "Набор массы"}</span><span class="chip">${st.t}</span></div>
         <div class="big"><span class="num" id="pd-p">0</span><span class="of">% пути</span></div>
         ${dotRow(24)}
         <div class="stats3"><div><span>Старт</span><b class="num">${dec(pl.start)} кг</b></div><div><span>Сейчас</span><b class="num">${dec(pi.cur)} кг</b></div><div><span>Цель</span><b class="num">${dec(pl.target)} кг</b></div></div>
@@ -2501,7 +2501,7 @@
     const wb = weekBalance(selDay);
     const body = `
       <div class="d-hero g-cal">
-        <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>${dayLabel(selDay)}</span><span class="chip">${nm.k ? Math.round((t.k / nm.k) * 100) : 0}% нормы</span></div>
+        <div class="c-head"><span class="c-title"><span class="ic">${aIcon("flame")}</span>${dayLabel(selDay)}</span><span class="chip">${nm.k ? Math.round((t.k / nm.k) * 100) : 0}% нормы</span></div>
         <div class="big"><span class="num">${fmt(t.k)}</span><span class="of">из ${fmt(nm.k)} ккал</span></div>
         ${dotRow(24)}
       </div>
@@ -2526,6 +2526,18 @@
     $$(".mbar .drow").forEach((r, i) => setDots(r, byMeal[i].k, maxM));
     raf2(() => { $("#d-hours").classList.add("go"); $("#d-wbal").classList.add("go"); });
   }
+  // 2.1.222: иконка в шапке окна подробностей (калории, белки, углеводы, жиры, цель) один раз прорисовывается при открытии окна
+  const AI_SVG = (b) => `<svg class="ia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+  const AI = {
+    flame: '<path class="dw" pathLength="1" stroke-width="1.6" d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/><path class="fl" style="--dl:0.50s" fill="currentColor" stroke-width="1.6" d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    protein: '<path class="dw" pathLength="1" stroke-width="1.6" d="M10.4 13.6c-1.4-2.8-.6-6.9 2.1-9.6 2.6-2.6 6.4-2.9 8.3-1s1.6 5.7-1 8.3c-2.7 2.7-6.6 3.6-9.4 2.3z"/><path class="fl" style="--dl:0.50s" fill="currentColor" stroke-width="1.6" d="M10.4 13.6c-1.4-2.8-.6-6.9 2.1-9.6 2.6-2.6 6.4-2.9 8.3-1s1.6 5.7-1 8.3c-2.7 2.7-6.6 3.6-9.4 2.3z"/><path class="dw" pathLength="1" style="--dl:0.35s" stroke-width="2.2" d="M10.4 13.6 6.9 17.1"/><circle class="dt" style="--dl:0.55s" cx="4.6" cy="17.3" r="1.75" fill="currentColor" stroke="none"/><circle class="dt" style="--dl:0.62s" cx="6.7" cy="19.4" r="1.75" fill="currentColor" stroke="none"/>',
+    carbs: '<path class="dw" pathLength="1" stroke-width="1.9" d="M2.5 21.5 16 8"/><path class="dt" style="--dl:0.30s" fill="currentColor" stroke="none" d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path class="dt" style="--dl:0.35s" fill="currentColor" stroke="none" d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path class="dt" style="--dl:0.42s" fill="currentColor" stroke="none" d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path class="dt" style="--dl:0.47s" fill="currentColor" stroke="none" d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path class="dt" style="--dl:0.54s" fill="currentColor" stroke="none" d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path class="dt" style="--dl:0.59s" fill="currentColor" stroke="none" d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path class="dt" style="--dl:.7s" fill="currentColor" stroke="none" d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/>',
+    fat: '<path class="dw" pathLength="1" style="--dl:0.00s" stroke-width="2.2" d="M3 7.5c1.5-1.4 3-1.4 4.5 0s3 1.4 4.5 0 3-1.4 4.5 0 3 1.4 4.5 0"/><path class="dw" pathLength="1" style="--dl:0.12s" stroke-width="2.2" d="M3 12.5c1.5-1.4 3-1.4 4.5 0s3 1.4 4.5 0 3-1.4 4.5 0 3 1.4 4.5 0"/><path class="dw" pathLength="1" style="--dl:0.24s" stroke-width="2.2" d="M3 17.5c1.5-1.4 3-1.4 4.5 0s3 1.4 4.5 0 3-1.4 4.5 0 3 1.4 4.5 0"/>',
+    muscle: '<path class="dw" pathLength="1" stroke-width="1.8" d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1"/><path class="dw" pathLength="1" style="--dl:0.35s" stroke-width="1.8" d="M15 14a5 5 0 0 0-7.584 2"/><path class="dw" pathLength="1" style="--dl:0.42s" stroke-width="1.8" d="M9.964 6.825C8.019 7.977 9.5 13 8 15"/>',
+    "down-trend": '<path class="dw" pathLength="1" stroke-width="1.8" d="m3.5 7.5 6 6 4-4 7 7"/><path class="dw" pathLength="1" style="--dl:0.45s" stroke-width="1.8" d="M15.5 16.5h5v-5"/>',
+    trophy: '<path class="dw" pathLength="1" stroke-width="1.7" d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0z"/><path class="dw" pathLength="1" style="--dl:0.30s" stroke-width="1.7" d="M7.5 6.5h-3c0 3 1.5 4.5 3.3 4.7"/><path class="dw" pathLength="1" style="--dl:0.30s" stroke-width="1.7" d="M16.5 6.5h3c0 3-1.5 4.5-3.3 4.7"/><path class="dw" pathLength="1" style="--dl:0.45s" stroke-width="1.7" d="M12 14v3.5M9.5 17.5h5M8.5 20.5h7"/>',
+  };
+  const aIcon = (id) => (reduced || !AI[id] ? icon(id) : AI_SVG(AI[id]));
   const MACRO = {
     p: { n: "Белки", g: "белка", i: "protein", kind: "pro", tip: (nm) => `Раздели белок на 3–4 приёма примерно по ${Math.round(nm.p / 4 / 5) * 5} г: так он лучше идёт в мышцы, чем одна большая порция вечером.` },
     c: { n: "Углеводы", g: "углеводов", i: "carbs", kind: "carb", tip: () => "Больше углеводов стоит оставлять на приёмы до и после тренировки: это энергия для подходов и восстановление." },
@@ -2549,7 +2561,7 @@
     const top = Object.values(agg).filter((x) => x.v > 1).sort((a, b) => b.v - a.v).slice(0, 5);
     const body = `
       <div class="d-hero g-${M.kind}">
-        <div class="c-head"><span class="c-title"><span class="ic">${icon(M.i)}</span>${dayLabel(selDay)}</span><span class="chip">${nm[k] ? Math.round((t[k] / nm[k]) * 100) : 0}% нормы</span></div>
+        <div class="c-head"><span class="c-title"><span class="ic">${aIcon(M.i)}</span>${dayLabel(selDay)}</span><span class="chip">${nm[k] ? Math.round((t[k] / nm[k]) * 100) : 0}% нормы</span></div>
         <div class="big"><span class="num">${r0(t[k])}</span><span class="of">из ${nm[k]} г</span></div>
         ${dotRow(24)}
         <div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / S.profile.weight)} г</b></div></div>
