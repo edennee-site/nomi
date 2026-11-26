@@ -2,7 +2,7 @@
 import w, { _pick as pick } from "./wk.mjs";
 const iss = [];
 const L = (day, h, dow = 3) => ({ day, h, dow });
-const chk = (name, got, want) => { const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "—").split("\n")[0]); };
+const chk = (name, got, want) => { got = typeof got === "string" ? got.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : got; const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "—").split("\n")[0]); };
 // итоги месяца
 chk("1 дек 11:00, ноябрь 12 дней → итоги ноября", pick({ lang: "ru", day: "2026-11-30", last: "2026-11-30", mon: { k: "2026-11", n: 12 }, pmon: { k: "2026-10", n: 5 } }, L("2026-12-01", 11)), /^Итоги ноября готовы/);
 chk("сводка уже за декабрь, ноябрь в pmon", pick({ lang: "en", day: "2026-12-01", last: "2026-12-01", mon: { k: "2026-12", n: 1 }, pmon: { k: "2026-11", n: 4 } }, L("2026-12-01", 11)), /November recap/);
@@ -61,5 +61,5 @@ put(3, { lang: "ru", day: "2026-11-30", last: "2026-11-30", mon: { k: "2026-11",
 sq.prepare("UPDATE users SET tz = ?, updated = ? WHERE uid = 3").run(tzW, Date.now() - 3600e3);
 await runAll(env);
 const m3 = sent.find((m) => m.chat_id === 3), b3 = m3 && m3.reply_markup.inline_keyboard[0][0];
-if (!m3 || !/^Итоги ноября/.test(m3.text) || b3.text !== "Открыть итоги" || b3.web_app.url !== "https://a/?wrap=1") iss.push("кнопка итогов " + JSON.stringify(m3)); else console.log("ok сообщение 1-го числа с кнопкой", b3.web_app.url);
+if (!m3 || !/^🤩 Итоги ноября/.test(m3.text) || b3.text !== "Открыть итоги" || b3.web_app.url !== "https://a/?wrap=1") iss.push("кнопка итогов " + JSON.stringify(m3)); else console.log("ok сообщение 1-го числа с кнопкой", b3.web_app.url);
 console.log("ISSUES", iss.length ? iss : "none");

@@ -2683,7 +2683,7 @@
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
       st: ST, src7: (() => { const o = {}, cut = dkey(addDays(new Date(), -6)); for (const k in S.days) if (k >= cut) S.days[k].forEach((e) => { const s = e.src || "other"; o[s] = (o[s] || 0) + 1; }); return o; })(),
       first: Object.keys(S.days).filter(isLogged).sort()[0] || null, nEnt: Object.values(S.days).reduce((a, d) => a + d.length, 0),
-      mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() ? 1 : 0,
+      mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() && !(S.settings.platSkip && S.settings.platSkip > todayKey()) ? 1 : 0, // бот пишет «в приложении есть подсказка», только если она правда показана (не скрыта человеком)
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
       stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
     if (body === lastSync) return;

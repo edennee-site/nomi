@@ -2,7 +2,7 @@
 import w, { _pick as pick } from "./wk.mjs";
 const iss = [];
 const L = (day, h, dow = 1) => ({ day, h, dow });
-const chk = (name, got, want) => { const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "null").replace(/\n/g, " / ")); };
+const chk = (name, got, want) => { got = typeof got === "string" ? got.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : got; const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "null").replace(/\n/g, " / ")); };
 const mon = "2026-11-30", base = { lang: "ru", day: mon, last: mon, plan: { type: "gain" } };
 chk("9 дней", pick({ ...base, lastWeigh: "2026-11-21" }, L(mon, 9)), /^Пора взвеситься, последний вес записан 9 дней назад\.\nЖелательно утром натощак, так норма будет точнее\.$/);
 chk("7 дней", pick({ ...base, lastWeigh: "2026-11-23" }, L(mon, 9)), /записан 7 дней назад/);
