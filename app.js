@@ -2539,7 +2539,7 @@
         try { const r = await Promise.race([fetch(API.replace(/\/$/, "") + "/share", { method: "POST", headers: { "X-Init-Data": tg.initData }, body: JSON.stringify({ lang: I18N.LANG }) }), new Promise((_, no) => setTimeout(no, 6000))]); if (r.ok) id = (await r.json()).id; } catch (e) {}
         const b2 = $("#rf-go"); if (b2) b2.disabled = false;
         if (id) {
-          try { tg.shareMessage(id, (ok) => { if (!ok) return; haptic("ok"); if ($("#rf-go")) closeSheet(); }); // свою плашку не показываем: Telegram сам пишет, что сообщение отправлено return; } catch (e) {}
+          try { tg.shareMessage(id, (ok) => { if (!ok) return; haptic("ok"); if ($("#rf-go")) closeSheet(); }); return; } catch (e) {} // свою плашку не показываем: Telegram сам пишет, что сообщение отправлено
         }
       }
       // Запасной способ: ссылка t.me/share. Telegram ставит url первым, а text под ним, поэтому всё сообщение (текст, пустая строка, ссылка) идёт в url.
