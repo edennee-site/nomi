@@ -2025,3 +2025,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .ref-bars span.on { background: var(--ink); }
 .sup.ref .ref-note { font-size: 13px; margin-top: 12px; color: var(--g60); }
 .ref-until { margin-top: 10px; text-align: left; }
+.sup.ref p + .ref-until { margin-top: 22px; }

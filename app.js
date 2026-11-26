@@ -2508,16 +2508,16 @@
     let seen = {}; try { seen = JSON.parse(localStorage.getItem("porsiya.v1.ref") || "{}") || {}; } catch (e) {}
     const R = refInfo(), P = PREM, put = () => { try { localStorage.setItem("porsiya.v1.ref", JSON.stringify(seen)); } catch (e) {} };
     const until = !P.owner && P.premium && P.until > Date.now() ? `<div class="pm-until ref-until"><span>Действует до</span><b>${fmtD(new Date(P.until))}</b></div>` : "";
-    const show = (title, h, t, bars, btn) => {
+    const show = (title, h, t, bars, btn, ic) => {
       haptic("ok");
-      openSheet(title, `<div class="sup ref"><div class="sup-ic">${icon("gift")}</div><p class="ref-h">${h}</p><p>${t}</p>${bars ? `<div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${Array.from({ length: R.cap }, (_, i) => `<span class="${i < R.n ? "on" : ""}"></span>`).join("")}</div></div>` : ""}${until}</div>`,
+      openSheet(title, `<div class="sup ref"><div class="sup-ic">${icon(ic || "gift")}</div><p class="ref-h">${h}</p><p>${t}</p>${bars ? `<div class="ref-box"><div class="ref-row"><span>Приглашено друзей</span><b>${R.n} из ${R.cap}</b></div><div class="ref-bars">${Array.from({ length: R.cap }, (_, i) => `<span class="${i < R.n ? "on" : ""}"></span>`).join("")}</div></div>` : ""}${until}</div>`,
         `<button class="btn" id="rn-ok" style="width:100%">${btn || "Отлично"}</button>`);
       $("#rn-ok").onclick = closeSheet;
     };
     if (R.n < (+seen.n || 0)) { seen.n = R.n; put(); } // счётчик на сервере уменьшился (сброс теста): следующее приглашение покажем снова
     if (P.ref.got && seen.got !== P.ref.got) { seen.got = P.ref.got; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
     // пришёл по приглашению, настройку прошёл, еду ещё не записал: объясняем, как получить подарок (один раз на приглашение)
-    if (P.ref.wait && !P.ref.got && seen.wait !== P.ref.wait) { seen.wait = P.ref.wait; put(); show("Тебя пригласил друг", "Запиши первое блюдо", `После первой записи включатся ${R.days} дня Nomi Plus в подарок.`, false, "Понятно"); // владелец принял прежний текст «… ждут тебя» за уже выданный подарок
+    if (P.ref.wait && !P.ref.got && seen.wait !== P.ref.wait) { seen.wait = P.ref.wait; put(); show("Тебя пригласил друг", "Запиши первое блюдо", `После первой записи включатся ${R.days} дня Nomi Plus в подарок.`, false, "Понятно", "dish"); // владелец принял прежний текст «… ждут тебя» за уже выданный подарок
       return; }
     if (R.n > (+seen.n || 0)) { seen.n = R.n; put(); show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${R.days} дня Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
   }
