@@ -14,6 +14,8 @@ with sync_playwright() as p:
     L = pg.evaluate("__porsiya.sugList()"); D = pg.evaluate("window.NOMI_DICT"); bad = []
     print("продуктов:", len(L))
     if len(L) < 120: bad.append(("мало продуктов", len(L)))
+    rare = [x["n"] for x in L if re.search("мошкичири|мастав|димлам|долм|лобио|шурп|катык|сузьм|ачичук|маш |лагман|нарын|курт", x["n"].lower())]
+    if rare: bad.append(("редкие местные блюда в списке", rare))
     if len(set(x["n"] for x in L)) != len(L): bad.append("повторы")
     for x in L:
         n = x["n"]
