@@ -3714,18 +3714,11 @@
       closeSheet(); renderProfile(); lastSync = ""; serverSync();
     }));
   }
-  function nameSheet(back) { // back === true: возврат из «Удалить фото?» в том же окне, без нового выезда
-    const nmArgs = ["Имя", `<label class="field"><span>Как к тебе обращаться</span><input id="nm-in" maxlength="20" value="${esc(S.profile.name)}" placeholder="Имя"></label>${S.profile.avatar ? `<div class="list" style="margin-top:12px"><button class="prow danger" id="nm-ava"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить фото профиля</b></span></button></div>` : ""}`, `<button class="btn" id="nm-save">Сохранить</button>`];
-    if (back === true) setSheet(nmArgs[0], nmArgs[1], nmArgs[2], null, -1);
-    else { openSheet(...nmArgs); setTimeout(() => $("#nm-in") && $("#nm-in").focus(), 350); }
+  function nameSheet() {
+    openSheet("Имя", `<label class="field"><span>Как к тебе обращаться</span><input id="nm-in" maxlength="20" value="${esc(S.profile.name)}" placeholder="Имя"></label>${S.profile.avatar ? `<div class="list" style="margin-top:12px"><button class="prow danger" id="nm-ava"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить фото профиля</b></span></button></div>` : ""}`, `<button class="btn" id="nm-save">Сохранить</button>`);
+    setTimeout(() => $("#nm-in") && $("#nm-in").focus(), 350);
     $("#nm-save").onclick = () => { S.profile.name = $("#nm-in").value.trim(); save(); closeSheet(); haptic("ok"); renderProfile(); };
-    if ($("#nm-ava")) $("#nm-ava").onclick = () => { // сначала спрашиваем (решение владельца 26.11)
-      setSheet("Удалить фото?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Фото профиля будет удалено</b>Новое фото можно поставить в любой момент.</div></div>`,
-        `<div class="btn-row" style="margin:0"><button class="btn ghost" id="av-no">Отмена</button><button class="btn danger" id="av-yes">Удалить</button></div>`, () => nameSheet(true), 1);
-      pinSheet(true); // окно остаётся той же высоты, что «Имя»: меняется только содержимое, ничего не прыгает
-      $("#av-no").onclick = () => nameSheet(true);
-      $("#av-yes").onclick = () => { S.profile.avatar = ""; save(); haptic("medium"); closeSheet(); renderProfile(); toast("Фото удалено"); };
-    };
+    if ($("#nm-ava")) $("#nm-ava").onclick = () => { const old = S.profile.avatar; S.profile.avatar = ""; save(); closeSheet(); renderProfile(); toast("Фото удалено", () => { S.profile.avatar = old; save(); renderProfile(); }); };
   }
   function editParam(which) {
     const p = S.profile;
