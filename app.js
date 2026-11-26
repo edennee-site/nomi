@@ -1529,17 +1529,30 @@
   // 1) категория: её ставит Nomi AI при распознавании фото и текста («Наполеон» на фото придёт как сладкое), иначе слова в названии;
   // 2) слова в названии: чипсы, бургеры, газировка, «3 в 1» и т. п. на четырёх языках;
   // 3) цифры: напиток с калориями почти без белка (сахар) и плотная еда почти без белка (сахар и жир: торт, печенье, чипсы, масло).
-  const JUNK_RE = /колбас|сосиск|сардельк|салями|сервелат|бекон|ветчин|копч[её]н|sausage|salami|bacon|\bham\b|kolbasa|sosiska|шұжық|чипс|сухарик|кириешк|попкорн|снэк|снек|крекер|бургер|гамбургер|чизбургер|пицц|хот-?дог|шаурм|шаверм|донер|наггетс|фри(?![а-яё])|(?<![а-яё])кола(?![а-яё])|кока|пепси|фант[аы](?![а-яё])|спрайт|газиров|лимонад|энергетик|сладк(ий|ая|ое) (чай|кофе|напит)|3\s*в\s*1|три в одном|сироп|варень|джем|нутелл|круассан|пончик|булочк|слойк|эклер|наполеон|тирамису|чизкейк|пирог|кекс|маффин|пряник|сушк[аи](?![а-яё])|баранк|карамел|леденц|щербет|рахат|лукум|chips|crisps|popcorn|cracker|burger|pizza|hot ?dog|shawarma|doner|kebab wrap|nugget|fries|\bcola\b|coke|pepsi|fanta|sprite|soda|lemonade|energy drink|3 ?in ?1|syrup|\bjam\b|nutella|croissant|muffin|pastry|\bpie\b|\bbun\b|tiramisu|lollipop|chipsi|gazlangan|gazli|limonad|energetik|murabbo|somsa shirin|пирожок|чебурек|беляш|хворост/i;
+  const JUNK_RE = /синнабон|сникерс|твикс|баунти|кит ?кат|орео|милки ?вей|чупа|киндер|принглс|лейс|doritos|pringles|oreo|snickers|twix|kit ?kat|cinnabon|bounty|kinder|haribo|skittles|m&m|колбас|сосиск|сардельк|салями|сервелат|бекон|ветчин|копч[её]н|sausage|salami|bacon|\bham\b|kolbasa|sosiska|шұжық|чипс|сухарик|кириешк|попкорн|снэк|снек|крекер|бургер|гамбургер|чизбургер|пицц|хот-?дог|шаурм|шаверм|донер|наггетс|фри(?![а-яё])|(?<![а-яё])кола(?![а-яё])|кока|пепси|фант[аы](?![а-яё])|спрайт|газиров|лимонад|энергетик|сладк(ий|ая|ое) (чай|кофе|напит)|3\s*в\s*1|три в одном|сироп|варень|джем|нутелл|круассан|пончик|булочк|слойк|эклер|наполеон|тирамису|чизкейк|пирог|кекс|маффин|пряник|сушк[аи](?![а-яё])|баранк|карамел|леденц|щербет|рахат|лукум|chips|crisps|popcorn|cracker|burger|pizza|hot ?dog|shawarma|doner|kebab wrap|nugget|fries|\bcola\b|coke|pepsi|fanta|sprite|soda|lemonade|energy drink|3 ?in ?1|syrup|\bjam\b|nutella|croissant|muffin|pastry|\bpie\b|\bbun\b|tiramisu|lollipop|chipsi|gazlangan|gazli|limonad|energetik|murabbo|somsa shirin|пирожок|чебурек|беляш|хворост/i;
   const DRINK_RE = /(?<![а-яё])чай|кофе|(?<![а-яё])сок(?![а-яё])|напит|компот|морс|кисель|какао|смузи|juice|tea\b|coffee|drink|sharbat|ichimlik|сусын|шырын/i;
   function junkFood(n, cats, x) {
     const cs = (cats || []).filter(Boolean), ct = catOf(n, cs[0]);
-    if (cs.includes("sweet") || cs.includes("fast") || ct === "sweet" || ct === "fast" || JUNK_RE.test(n)) return true;
+    if (cs.includes("sweet") || cs.includes("fast") || ct === "sweet" || ct === "fast" || JUNK_RE.test(n) || CAT_RULES.some(([c, re]) => (c === "sweet" || c === "fast") && re.test(n))) return true; // слова сладкого и фастфуда проверяем напрямую: «овсяное печенье» по общему правилу считалось крупой
     if (!(x && x.k > 0)) return false;
     const pShare = (x.p * 4) / x.k; // доля калорий из белка
     if ((ct === "drink" || cs.includes("drink") || DRINK_RE.test(n)) && x.k > 15 && pShare < 0.12) return true; // сладкий напиток (молочные и протеиновые проходят)
     if (ct !== "fruit" && ct !== "nut" && x.k >= 250 && pShare < 0.08) return true; // плотно и почти без белка: сахар и жир
     if (ct === "nut" && pShare < 0.04) return true; // «масло» в этой категории
     return false;
+  }
+  // Что МОЖНО советовать из своей еды. Правило «только проверенное»: неизвестное не советуем вовсе, поэтому случайная вредная еда пройти не может.
+  // 1) явно вредное (junkFood) отсекается всегда, даже с отметкой «можно»;
+  // 2) отметка Nomi AI при распознавании фото и текста (e.ok: 1 можно, 0 нельзя): нейросеть знает блюда любых кухонь;
+  // 3) без отметки (ручной ввод, штрихкод, старые записи): только если название из списка обычной еды GOOD_RE.
+  const GOOD_RE = /гречк|гречнев|рис(?![а-яё])|рисов|овсян|геркулес|каш[аи](?![а-яё])|булгур|киноа|перлов|пшён|пшен|кускус|полб|макарон|спагетти|паст[аы](?![а-яё])|лапш|картоф|картошк|батат|кури|цыпл|индейк|индюш|говядин|телятин|баранин|кролик|печень|мяс[оа](?![а-яё])|фарш|котлет|тефтел|фрикадел|гуляш|рыб[аы](?![а-яё])|лосос|сёмг|семг|форел|тунец|тунц|треск|минтай|хек|судак|скумбри|сельд|кревет|кальмар|морепродукт|яйц|яичн|омлет|глазунь|творог|творож|йогурт|кефир|ряженк|катык|сузьм|айран|молок|сыр(?![а-яё])|брынз|моцарелл|банан|яблок|груш|апельсин|мандарин|грейпфрут|киви|виноград|хурм|гранат|персик|абрикос|слив[аы](?![а-яё])|ягод|клубник|малин|черник|арбуз|дын[яи](?![а-яё])|финик|курага|чернослив|авокадо|овощ|салат|огур|помидор|томат|капуст|брокколи|морков|свёкл|свекл|перец|кабач|баклажан|тыкв|шпинат|зелень|ачичук|фасол|чечевиц|нут(?![а-яё])|горох|маш(?![а-яё])|бобы|соя|тофу|хумус|орех|миндал|фисташ|кешью|арахис|семечк|хлеб|лаваш|лепёшк|лепешк|хлебц|суп(?![а-яё])|бульон|борщ|шурп|мастав|щи(?![а-яё])|уха(?![а-яё])|плов|димлам|долм|голубц|нарын|лагман|манты|рагу|тушён|тушен|запеканк|протеин|buckwheat|\brice\b|oat|porridge|bulgur|quinoa|pasta|noodle|potato|chicken|turkey|beef|lamb|\bmeat|fish|salmon|tuna|cod\b|shrimp|\begg|omelet|cottage|yogurt|yoghurt|kefir|\bmilk|cheese|banana|apple|pear|orange|grape|berr|melon|peach|avocado|vegetable|salad|cucumber|tomato|cabbage|broccoli|carrot|bean|lentil|chickpea|\bpea|tofu|hummus|\bnut|almond|pistachio|bread|soup|broth|stew|pilaf|protein|guruch|grechka|suli|tovuq|go.sht|baliq|tuxum|tvorog|qatiq|\bsut\b|olma|banan|sabzavot|salat|non\b|sho.rva|palov|күріш|қарақұмық|сұлы|тауық|балық|жұмыртқа|сүзбе|айран|алма|көкөніс|нан(?![а-яё])|сорпа|палау/i;
+  const BAD_EXTRA = /жарен(ая|ый|ое|ые|ой) карто|карто\S* жарен|оливье|майонез|под шубой|во фритюре|фритюр|в кляре|в панировке|в тесте|драник|оладь|блин|сырник|сырок|глазирован|творожн\S* масс|самс|чебурек|беляш|пирож|бутерброд|сэндвич|сендвич|молочн\S* коктейл|милкшейк|(?<![а-яё])сок(?![а-яё])|нектар|быстрого приготовления|доширак|роллтон|биг ?ланч|kfc|кфс|макдон|биг ?мак|крылышк|стрипс|банановый хлеб|пудинг|буррито|тако(?![а-яё])|начос|кесадиль|джерки|сладк|в шоколаде|в глазури|в сахаре|с сахаром|со сгущ|с вареньем|с мёдом|с медом|алкогол|пиво|вино(?![а-яё])|водк|коньяк|виски|deep.?fried|fried chicken|fried potato|\bwings\b|mayo|sandwich|milkshake|juice|nectar|instant|mcdonald|big mac|mc[a-z]{4,}|banana bread|pudding|burrito|\btaco|nachos|quesadilla|jerky|sweet(?!\s*(potato|corn))|sugar|glazed|frosted|beer|wine|vodka|whisk|somsa|shirin|qandli|тәтті/i;
+  function goodFood(n, L, x) {
+    if (junkFood(n, (L || []).map((e) => e.cat), x) || BAD_EXTRA.test(n)) return false;
+    const oks = (L || []).map((e) => e.ok);
+    if (oks.includes(0)) return false;
+    if (oks.includes(1)) return true;
+    return GOOD_RE.test(n);
   }
   function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
     pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
@@ -1551,7 +1564,7 @@
     const agg = {}, end = new Date();
     for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim(); (agg[n] = agg[n] || []).push(e); });
     Object.entries(agg).forEach(([n, L]) => { const ct = catOf(n, L[0].cat); if (L.length < 2 || (snack && ["grain", "bread", "dish", "soup", "dough"].includes(ct))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length, x = { n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") };
-      if (junkFood(n, L.map((e) => e.cat), x)) return; // сладкое, фастфуд, чипсы, сладкие напитки не советуем, даже если человек ест их каждый день
+      if (!goodFood(n, L, x)) return; // советуем только то, что точно знаем как обычную еду; вредное и непонятное не советуем, даже если человек ест это каждый день
       cand.push(x); seen.add(n.toLowerCase()); });
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = (window.FOODS || []).find((x) => x.n === n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
     const out = [];
@@ -1634,7 +1647,7 @@
       if (h < 12 && pat()) {} else {
         ic = "bulb"; title = "Осталось " + fmt(kLeft) + " ккал";
         const next = h < 11 ? "обед и ужин" : h < 16 ? "ужин и перекус" : h < 21 ? "ужин" : "вечер";
-        const pDone = pLeft <= 10, fDone = fLeft <= 5;
+        const pDone = pLeft <= 3, fDone = fLeft <= 5; // «закрыт» пишем, только когда осталось не больше 3 г (при 10 г владелец справедливо счёл это ошибкой)
         text = `Примерно столько можно съесть на ${next}.`;
         if (h < 12 && pLeft > 20) text += " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
         else {
@@ -1665,7 +1678,7 @@
       if ($("#empty-add")) $("#empty-add").onclick = () => { haptic("medium"); openAdd(); };
       if ($("#rep-btn")) $("#rep-btn").onclick = () => {
         const m = mealByTime(), ys = dayEntries(dkey(addDays(new Date(), -1))).filter((e) => e.meal === m);
-        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
+        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
         afterAdd(ys.reduce((a, e) => a + e.k, 0));
       };
       return;
@@ -1722,7 +1735,7 @@
     const base = dayK === todayKey() ? Date.now() : fromKey(dayK).setHours(mealHour(m), 0, 0, 0);
     arr.forEach((x, i) => {
       const id = uid(); fresh.add(id);
-      S.days[dayK].push({ id, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db" });
+      S.days[dayK].push({ id, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined });
       if (x.src !== "photo" && x.src !== "combo") S.recent = [x.n].concat(S.recent.filter((r) => r !== x.n)).slice(0, 12);
     });
     save();
@@ -1770,7 +1783,7 @@
 
   // ---------- мои блюда: звёздочка у приёма пищи и в записи ----------
   const myOf = (e) => S.my.find((x) => x.n === e.n);
-  const asMy = (e) => { const q = e.g ? e.g / 100 : e.q || 1; return { n: e.n, cat: e.cat, g: e.g || 0, k: r1(e.k / q), p: r1(e.p / q), f: r1(e.f / q), c: r1(e.c / q), t: [] }; };
+  const asMy = (e) => { const q = e.g ? e.g / 100 : e.q || 1; return { n: e.n, cat: e.cat, ok: e.ok, g: e.g || 0, k: r1(e.k / q), p: r1(e.p / q), f: r1(e.f / q), c: r1(e.c / q), t: [] }; };
   const nameSet = (a) => a.map((x) => x.n).sort().join("\u0001");
   const comboOf = (items) => { const s = nameSet(items); return S.combos.find((c) => c.items.length === items.length && nameSet(c.items) === s); };
   const savedSig = (list) => list.map((e) => (myOf(e) ? 1 : 0)).join("") + S.combos.map((c) => c.id).join(",");
@@ -1805,7 +1818,7 @@
     $("#cb-save").onclick = () => {
       const n = $("#cb-n").value.trim() || def;
       S.combos = S.combos.filter((c) => c.n !== n);
-      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
+      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
       save(); closeSheet(); haptic("ok"); refreshAll(); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
     };
   }
@@ -2898,6 +2911,7 @@
     return (data.items || []).filter((x) => x && x.name).map((x) => {
       const it = { n: String(x.name).slice(0, 60), cat: catOf(String(x.name), x.category), g: clamp(Math.round(+x.grams || 100), 1, 3000), k: Math.max(0, +x.kcal || 0), p: Math.max(0, +x.protein || 0), f: Math.max(0, +x.fat || 0), c: Math.max(0, +x.carbs || 0) };
       if (+x.pack > 0) it.pack = +x.pack; if (+x.serving > 0) it.serving = +x.serving;
+      if (x.ok === true) it.ok = 1; else if (x.ok === false) it.ok = 0; // отметка Nomi AI: уместно ли советовать эту еду в подсказке
       it.per = { k: (it.k / it.g) * 100, p: (it.p / it.g) * 100, f: (it.f / it.g) * 100, c: (it.c / it.g) * 100 };
       return it;
     });
@@ -2999,7 +3013,7 @@
     const fitName = (inp) => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
     $$("[data-name]", box).forEach((inp) => {
       fitName(inp); requestAnimationFrame(() => fitName(inp));
-      inp.oninput = () => { const x = add.items[+inp.dataset.name]; inp.value = inp.value.replace(/\n/g, " "); x.n = inp.value; x.cat = undefined; fitName(inp); };
+      inp.oninput = () => { const x = add.items[+inp.dataset.name]; inp.value = inp.value.replace(/\n/g, " "); x.n = inp.value; x.cat = undefined; x.ok = undefined; fitName(inp); };
       inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } };
     });
     $$("[data-edit]", box).forEach((b) => (b.onclick = () => { haptic("sel"); $("#re-" + b.dataset.edit).classList.toggle("open"); b.classList.toggle("on"); }));
@@ -3017,7 +3031,7 @@
     }));
     upd();
   }
-  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
   function afterAdd(k) {
     closeSheet(); haptic("ok"); if (cur !== "today") show("today"); else { renderWeek(); updateToday(); }
     const bump = streakBump; streakBump = 0;
@@ -4073,5 +4087,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { junkFood, coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { junkFood, goodFood, coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
