@@ -1525,6 +1525,22 @@
   // и одной порцией не выходят за остаток. Сначала то, что человек сам часто ест, потом проверенные продукты из базы.
   const SUG = ["Банан", "Яблоко", "Груша", "Апельсин", "Хурма", "Виноград", "Финики", "Курага", "Рис варёный", "Гречка варёная", "Овсянка на воде", "Булгур варёный", "Картофель варёный", "Макароны варёные", "Хлеб чёрный", "Лаваш", "Творог 0%", "Творог 5%", "Греческий йогурт", "Йогурт протеиновый", "Кефир 1%", "Куриная грудка варёная", "Индейка", "Тунец консервированный", "Яичные белки", "Яйцо варёное", "Грецкие орехи", "Авокадо", "Сыр твёрдый"];
   const MEALY = ['Рис варёный', 'Гречка варёная', 'Овсянка на воде', 'Булгур варёный', 'Картофель варёный', 'Макароны варёные', 'Лаваш', 'Хлеб чёрный'];
+  // Что не советуем в подсказке «что съесть» (записывать можно, советовать сами не будем). Три проверки, чтобы не зависеть от названия:
+  // 1) категория: её ставит Nomi AI при распознавании фото и текста («Наполеон» на фото придёт как сладкое), иначе слова в названии;
+  // 2) слова в названии: чипсы, бургеры, газировка, «3 в 1» и т. п. на четырёх языках;
+  // 3) цифры: напиток с калориями почти без белка (сахар) и плотная еда почти без белка (сахар и жир: торт, печенье, чипсы, масло).
+  const JUNK_RE = /чипс|сухарик|кириешк|попкорн|снэк|снек|крекер|бургер|гамбургер|чизбургер|пицц|хот-?дог|шаурм|шаверм|донер|наггетс|фри(?![а-яё])|(?<![а-яё])кола(?![а-яё])|кока|пепси|фант[аы](?![а-яё])|спрайт|газиров|лимонад|энергетик|сладк(ий|ая|ое) (чай|кофе|напит)|3\s*в\s*1|три в одном|сироп|варень|джем|нутелл|круассан|пончик|булочк|слойк|эклер|наполеон|тирамису|чизкейк|пирог|кекс|маффин|пряник|сушк[аи](?![а-яё])|баранк|карамел|леденц|щербет|рахат|лукум|chips|crisps|popcorn|cracker|burger|pizza|hot ?dog|shawarma|doner|kebab wrap|nugget|fries|\bcola\b|coke|pepsi|fanta|sprite|soda|lemonade|energy drink|3 ?in ?1|syrup|\bjam\b|nutella|croissant|muffin|pastry|\bpie\b|\bbun\b|tiramisu|lollipop|chipsi|gazlangan|gazli|limonad|energetik|murabbo|somsa shirin|пирожок|чебурек|беляш|хворост/i;
+  const DRINK_RE = /(?<![а-яё])чай|кофе|(?<![а-яё])сок(?![а-яё])|напит|компот|морс|кисель|какао|смузи|juice|tea\b|coffee|drink|sharbat|ichimlik|сусын|шырын/i;
+  function junkFood(n, cats, x) {
+    const cs = (cats || []).filter(Boolean), ct = catOf(n, cs[0]);
+    if (cs.includes("sweet") || cs.includes("fast") || ct === "sweet" || ct === "fast" || JUNK_RE.test(n)) return true;
+    if (!(x && x.k > 0)) return false;
+    const pShare = (x.p * 4) / x.k; // доля калорий из белка
+    if ((ct === "drink" || cs.includes("drink") || DRINK_RE.test(n)) && x.k > 15 && pShare < 0.12) return true; // сладкий напиток (молочные и протеиновые проходят)
+    if (ct !== "fruit" && ct !== "nut" && x.k >= 250 && pShare < 0.08) return true; // плотно и почти без белка: сахар и жир
+    if (ct === "nut" && pShare < 0.04) return true; // «масло» в этой категории
+    return false;
+  }
   function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
     pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
     const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
@@ -1534,7 +1550,9 @@
     // свои частые продукты за 30 дней (с граммами)
     const agg = {}, end = new Date();
     for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim(); (agg[n] = agg[n] || []).push(e); });
-    Object.entries(agg).forEach(([n, L]) => { const ct = catOf(n, L[0].cat); if (L.length < 2 || (ex && ct === "sweet") || (snack && ["grain", "bread", "dish", "soup", "dough"].includes(ct))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length; cand.push({ n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") }); seen.add(n.toLowerCase()); });
+    Object.entries(agg).forEach(([n, L]) => { const ct = catOf(n, L[0].cat); if (L.length < 2 || (snack && ["grain", "bread", "dish", "soup", "dough"].includes(ct))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length, x = { n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") };
+      if (junkFood(n, L.map((e) => e.cat), x)) return; // сладкое, фастфуд, чипсы, сладкие напитки не советуем, даже если человек ест их каждый день
+      cand.push(x); seen.add(n.toLowerCase()); });
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = (window.FOODS || []).find((x) => x.n === n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
     const out = [];
     cand.forEach((x) => {
@@ -4055,5 +4073,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+  window.__porsiya = { junkFood, coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
 })();
