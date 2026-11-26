@@ -118,8 +118,23 @@ ok("/share: кнопка со ссылкой", pm && pm.b.result.reply_markup.in
 out = []; await post("/share", 100, { lang: "uz" }); ok("/share на узбекском", /tavsiya qilaman/.test(out[0].b.result.input_message_content.message_text));
 globalThis.__shareFail = true; sh = await post("/share", 100, { lang: "ru" }); globalThis.__shareFail = false; ok("/share: Telegram отказал → 502", sh.status === 502);
 sh = await w.fetch(new Request("https://x/share", { method: "POST", body: "{}" }), env); ok("/share без подписи → 401", sh.status === 401);
-env.ADMIN_IDS = "111"; out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
-ok("/reftest убран: ничего не сбрасывает", (await me(111)).ref.n === 1 && until(970) > Date.now());
+// ВРЕМЕННО /reftest: сбрасывает только друзей этого админа за сутки, порядок шагов не важен, остальных не трогает
+env.ADMIN_IDS = "111"; const others = JSON.stringify(sq.prepare("SELECT * FROM refs WHERE by != 111 ORDER BY uid").all()) + JSON.stringify(sq.prepare("SELECT uid, until FROM premium WHERE uid NOT IN (111, 970) ORDER BY uid").all());
+out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+ok("/reftest: сброшен 1", msgs(111).some((t) => /Сброшено тестовых друзей: 1/.test(t)), JSON.stringify(msgs(111)));
+ok("/reftest: друг снова новый, счётчик 0", !sq.prepare("SELECT uid FROM refs WHERE uid=970").get() && until(970) === 0 && (await me(111)).ref.n === 0);
+ok("/reftest: остальных не тронул", others === JSON.stringify(sq.prepare("SELECT * FROM refs WHERE by != 111 ORDER BY uid").all()) + JSON.stringify(sq.prepare("SELECT uid, until FROM premium WHERE uid NOT IN (111, 970) ORDER BY uid").all()));
+// тестовый телефон успел снова прислать старые данные и «Удалить всё» (след в дневнике) — ссылка всё равно засчитается
+await sync(970, { nEnt: 4 }); sq.exec("CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL)"); sq.prepare("INSERT OR REPLACE INTO diary VALUES (970,5,0,'x')").run();
+ok("старые данные сами подарок не дают", until(970) === 0 && (await me(111)).ref.n === 0);
+await start(970, "r111"); ok("после сброса ссылка засчитана", sq.prepare("SELECT by FROM refs WHERE uid=970").get()?.by === 111 && (await me(970)).ref.wait > 0);
+await sync(970, { nEnt: 0 }); ok("до еды подарка нет", until(970) === 0); await sync(970); ok("после еды подарок и 1 из 5", until(970) > Date.now() && (await me(111)).ref.n === 1);
+await start(970, "r111"); await sync(970, { nEnt: 3 }); ok("метка теста одноразовая: повторная ссылка ничего не меняет", (await me(111)).ref.n === 1);
+out = []; await bot({ message: { from: { id: 100, language_code: "ru" }, chat: { id: 100, type: "private" }, text: "/reftest" } });
+ok("/reftest не для обычных", sq.prepare("SELECT COUNT(*) AS n FROM refs WHERE by=100").get().n >= 6);
+out = []; await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } }); await bot({ message: { from: { id: 111, language_code: "ru" }, chat: { id: 111, type: "private" }, text: "/reftest" } });
+ok("второй /reftest подряд: некого", msgs(111).some((t) => /Сбрасывать некого/.test(t)));
+await start(970, "r111"); await sync(970);
 // обычному существующему пользователю отказ, причина в журнале
 await start(300, "r100"); const sk = sq.prepare("SELECT m FROM errs WHERE m LIKE 'ref skip:%'").all().map((x) => x.m);
 ok("причина отказа в журнале", sk.some((x) => /уже прошёл настройку/.test(x)), JSON.stringify(sk));
