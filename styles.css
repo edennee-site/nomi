@@ -2092,7 +2092,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @keyframes iaFill { from { opacity: 0; } to { opacity: 1; } }
 
 /* 2.1.226: микроанимации */
-.fab.prs { transform: scale(.92); transition: transform .12s var(--ease); }
+.fab.prs { transform: scale(.93); transition: transform .3s cubic-bezier(.22,1,.36,1); }
 .ck path { stroke-dasharray: 1; animation: tabDraw .42s cubic-bezier(.65,0,.35,1) .08s both; }
 .mg-save, #pe-fav { position: relative; overflow: visible; }
 .mg-save.pop svg, #pe-fav.pop svg { animation: starPop .5s cubic-bezier(.34,1.56,.64,1); }
