@@ -2008,3 +2008,8 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pw-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 26px; font-size: 12.5px; line-height: 16px; color: var(--g50, var(--g60)); }
 .pw-by img { width: 12px; height: 12px; display: block; flex: none; position: relative; top: 0; } /* выровнено по iPhone (SF): центр значка = середина заглавных букв */
 @media (prefers-reduced-motion: reduce) { .nl:after, .nl-hero .nl, .nl-sp { animation: none; } .nl-sp { opacity: 0; } }
+
+/* переключатель режима при ручной норме (2.1.181) */
+.seg.off { opacity: .38; pointer-events: none; transition: opacity .2s; }
+.seg-note { font-size: 12.5px; color: var(--g60); padding: 8px 6px 0; line-height: 1.4; margin: 0; }
+.seg-note[hidden] { display: none; }

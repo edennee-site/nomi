@@ -3535,6 +3535,7 @@
       <div class="ptitle">Цель</div>
       <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${S.plan ? (S.plan.type === "lose" ? "До " : "До ") + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Итоги месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
+      <p class="seg-note" id="pr-gnote"${p.manual.on ? "" : " hidden"}>При ручной норме не используется. Чтобы выбрать режим, выключи «Задать вручную».</p>
       <div class="ptitle">Параметры</div>
       <div class="list">
         ${prow("pa", "user", "Пол и возраст", (p.sex === "f" ? "Жен." : "Муж.") + ", " + p.age)}
@@ -3566,6 +3567,9 @@
       </div>
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
     updNormCard();
+    // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
+    const goalOff = () => { const g = $('[data-seg="goal"]', s); if (g) g.classList.toggle("off", !!p.manual.on); $("#pr-gnote").hidden = !p.manual.on; };
+    goalOff();
     // смена режима при цели по весу другого типа: сначала предупреждение, цель сбрасывается только после подтверждения (решение владельца 26.11)
     bindSeg(s, "goal", (v) => {
       const seg = $('[data-seg="goal"]', s), prev = p.goal;
@@ -3588,7 +3592,7 @@
     $("#pm-t").onclick = () => {
       p.manual.on = !p.manual.on;
       if (p.manual.on && !p.manual.k) { const a = calcNorm(); Object.assign(p.manual, { k: a.k, p: a.p, f: a.f, c: a.c }); $$("[data-m]", s).forEach((i) => (i.value = p.manual[i.dataset.m])); }
-      save(); haptic("sel"); $("#pm-t .toggle").classList.toggle("on", p.manual.on); $("#pm-f").classList.toggle("open", p.manual.on); updNormCard();
+      save(); haptic("sel"); $("#pm-t .toggle").classList.toggle("on", p.manual.on); $("#pm-f").classList.toggle("open", p.manual.on); updNormCard(); goalOff();
     };
     $$("[data-m]", s).forEach((i) => (i.oninput = () => { p.manual[i.dataset.m] = Math.max(0, parseInt(i.value, 10) || 0); save(); updNormCard(); }));
     $("#pc-t").onclick = () => { S.settings.carry = !S.settings.carry; save(); haptic("sel"); $("#pc-t .toggle").classList.toggle("on", S.settings.carry); lastVals.delete("wk"); };
