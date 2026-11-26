@@ -64,10 +64,9 @@ with sync_playwright() as p:
             pg.evaluate("()=>{window.__links=[];Telegram.WebApp.openTelegramLink=(u)=>window.__links.push(u)}")
             pg.click("#rf-go"); pg.wait_for_timeout(400); links = pg.evaluate("window.__links")
             closed = pg.evaluate("!document.querySelector('#rf-go') || !document.querySelector('#sheet').classList.contains('open')")
-            shown = lambda: pg.evaluate("document.querySelector('#toast').classList.contains('show') && document.querySelector('#toast').innerText")
-            pg.wait_for_timeout(600); t1 = shown(); pg.wait_for_timeout(3500); t2 = shown(); pg.mouse.click(200, 300); pg.wait_for_timeout(700); t3 = shown(); pg.wait_for_timeout(2200); t4 = shown()
-            print(case, "| окно закрылось:", closed, "| тост без касания:", t1, "| через 3,5 с:", t2, "| после касания:", t3, "| потом:", t4)
-            if not closed or "Приглашение отправлено" not in str(t1) or "Приглашение отправлено" not in str(t2) or "Приглашение отправлено" not in str(t3) or t4: bad.append((case, "тост отправлено", t1, t2, t3, t4))
+            pg.wait_for_timeout(1200); t1 = pg.evaluate("document.querySelector('#toast').classList.contains('show')")
+            print(case, "| окно закрылось:", closed, "| тоста нет:", not t1)
+            if not closed or t1: bad.append((case, "окно/тост", closed, t1))
             print(case, "|", row.replace("\n", " / "), "| полосок", on, "|", links[:1])
             want = {"n2": 2, "full": 5, "free": 0}[case]
             if on != want: bad.append((case, "полоски", on))

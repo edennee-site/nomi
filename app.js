@@ -2535,18 +2535,9 @@
       // Telegram ставит url первым, а text под ним; владелец хочет наоборот (текст, пустая строка, ссылка), поэтому всё сообщение целиком идёт в url
       const share = "https://t.me/share/url?url=" + encodeURIComponent(text + "\n\n" + link);
       try { if (tg.openTelegramLink) tg.openTelegramLink(share); else location.href = share; } catch (e) { toast("Не удалось открыть Telegram. Попробуй чуть позже."); return; }
-      // Окно закрываем и показываем «Приглашение отправлено» (решение владельца; Telegram не сообщает, отправлено ли на самом деле).
-      // На iPhone возврат из списка чатов не даёт никаких событий (ни focus, ни visibilitychange, ни activated: проверено владельцем 26.11),
-      // поэтому плашка включается сразу (через 0,7 с, когда список чатов уже закрыл экран) и ждёт под ним; гаснет через 2 с после первого касания или через 45 с.
+      // Окно закрываем. Плашку «Приглашение отправлено» НЕ показываем: через ссылку t.me/share Telegram не сообщает ни об отправке, ни о закрытии списка чатов
+      // (2.1.193 по касанию и 2.1.194 заранее владелец отклонил). Честное подтверждение возможно только через tg.shareMessage (нужен inline-режим бота).
       closeSheet();
-      setTimeout(() => {
-        toast("Приглашение отправлено"); clearTimeout(toastT);
-        const el = $("#toast"), mine = el.innerHTML;
-        const hide = () => { document.removeEventListener("pointerdown", tap, true); clearTimeout(max); if (el.innerHTML === mine) el.classList.remove("show"); };
-        const tap = () => { document.removeEventListener("pointerdown", tap, true); clearTimeout(max); setTimeout(hide, 2000); };
-        const max = setTimeout(hide, 45000);
-        document.addEventListener("pointerdown", tap, true);
-      }, 700);
     };
   }
   function bindShot() {
