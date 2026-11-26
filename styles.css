@@ -1370,7 +1370,7 @@ html, body, button, a, input, textarea, label, [role="button"] { touch-action: m
 .stepper button { flex: none; }
 .tcard { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 6px 18px; }
 .tcard + .tcard { margin-top: 10px; }
-.tc-h { display: flex; align-items: center; gap: 10px; padding: 12px 0 6px; }
+.tc-h { display: flex; align-items: center; gap: 10px; padding: 12px 0 14px; } /* владелец: больше воздуха под «Тренировки» (2.1.216) */
 .tc-h b { font-weight: 500; font-size: 16.5px; letter-spacing: -0.01em; }
 .tc-ic { width: 30px; height: 30px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; flex: none; color: var(--g70); }
 .tc-ic svg { width: 15px; height: 15px; }
@@ -2035,17 +2035,20 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stp-h b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .stp-h span { font-size: 13px; color: var(--g60); white-space: nowrap; }
 .stp-bar { height: 6px; border-radius: 3px; background: var(--g10); margin: 12px 0 6px; overflow: hidden; }
-.stp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--g-cal); transition: width .5s var(--ease-out); }
+.stp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--g-cal); transition: width .6s var(--ease-out); }
 .stp-r { display: flex; align-items: center; gap: 12px; padding: 14px 0; width: 100%; text-align: left; color: inherit; }
 .stp-r + .stp-r { border-top: 1px solid var(--line); }
 .stp-r:disabled { opacity: 1; cursor: default; }
-.stp-c { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid var(--g20); color: var(--g60); font-size: 14px; font-weight: 600; }
+.stp-c { transition: background .35s var(--ease), border-color .35s var(--ease), color .35s var(--ease); width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid var(--g20); color: var(--g60); font-size: 14px; font-weight: 600; }
 .stp-c svg { width: 15px; height: 15px; }
 .stp-r.done .stp-c { border: 0; background: var(--g-cal); color: #fff; }
 .stp-t { flex: 1; min-width: 0; }
 .stp-t b { display: block; font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
 .stp-t span { display: block; font-size: 12.5px; color: var(--g60); margin-top: 2px; }
 .stp-r.done .stp-t b { color: var(--g60); }
+.stp-t b { transition: color .35s var(--ease); }
+.stp-r.tick .stp-c { animation: stpTick .45s var(--spring) both; }
+@keyframes stpTick { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: none; } }
 .stp-r .chev { width: 16px; height: 16px; color: var(--g40); flex: none; }
 .stp-one { display: flex; align-items: center; gap: 12px; padding-top: 2px; }
 .stp-ic { width: 44px; height: 44px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; flex: none; color: var(--g70); }
@@ -2056,8 +2059,8 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .stp-ok { text-align: center; padding: 18px 4px 14px; }
 .stp-em { width: 64px; height: 64px; margin: 0 auto; position: relative; }
 .stp-emo { font-size: 40px; line-height: 64px; display: block; }
-.stp-img { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; }
-#t-steps.img .stp-img { opacity: 1; }
+.stp-lot { position: absolute; inset: 0; width: 64px; height: 64px; opacity: 0; }
+#t-steps.img .stp-lot { opacity: 1; }
 #t-steps.img .stp-emo { visibility: hidden; }
 .stp-ok b { display: block; font-size: 18px; font-weight: 600; margin-top: 14px; }
 .stp-ok p { font-size: 14px; color: var(--g60); margin: 6px 0 16px; line-height: 1.4; }

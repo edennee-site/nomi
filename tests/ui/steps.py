@@ -25,7 +25,11 @@ with sync_playwright() as p:
     pg = page(st("lose")); t = txt(pg)
     ok("Первые шаги" in t and "0 из 2" in t and "Поставь цель" in t, "без цели: 0 из 2"); ok(not goalcta(pg), "без цели: карточка «Поставь цель» на главной не дублируется")
     # цель появилась → 1 из 2
-    pg.evaluate("__porsiya.state.plan={type:'lose',start:68,startDate:'2026-11-26',target:60,pace:1};__porsiya.save();__porsiya.show('today',{force:true})"); pg.wait_for_timeout(500)
+    pg.evaluate("window._box=document.querySelector('#t-steps .stp');__porsiya.state.plan={type:'lose',start:68,startDate:'2026-11-26',target:60,pace:1};__porsiya.save();__porsiya.refreshAll()"); pg.wait_for_timeout(500)
+    ok(pg.evaluate("window._box===document.querySelector('#t-steps .stp')"), "цель: карточка обновлена на месте, без перерисовки")
+    ok(pg.evaluate("!!document.querySelector('#stp-goal.done.tick')"), "цель: галочка появилась с анимацией")
+    ok(pg.evaluate("document.querySelector('.stp-bar i').style.width") == "50%", "цель: полоска 50% (плавно)")
+    ok("Рассчитаем норму" in txt(pg) and txt(pg).count("Nomi") == 1, "подписи не начинаются обе с Nomi")
     ok("1 из 2" in txt(pg), "цель поставлена: 1 из 2")
     # нажатие на шаг еды открывает «Добавить еду»
     pg.click("#stp-food"); pg.wait_for_timeout(700); ok(pg.evaluate("!!document.querySelector('#sheet.open')"), "шаг еды открывает окно"); pg.keyboard.press("Escape"); pg.evaluate("document.querySelector('#scrim')&&document.querySelector('#scrim').click()"); pg.wait_for_timeout(600)

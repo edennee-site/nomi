@@ -2370,7 +2370,7 @@
     if (show) $("#wr-ban").onclick = () => openWrap(lastWrap());
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
-  const POP = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.webp"; // анимированная хлопушка Noto Emoji (Google, CC BY 4.0), без сети остаётся обычный 🎉
+  const POP = "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/lottie.json"; // анимированная хлопушка Noto Emoji (Google, CC BY 4.0), без сети остаётся обычный 🎉
   const hasFood = () => Object.values(S.days || {}).some((l) => l && l.length);
   const fsInfo = () => {
     const fs = S.settings && S.settings.fs; if (!fs || fs.done || !S.onboarded) return null;
@@ -2380,27 +2380,53 @@
   };
   const stepsOn = () => !!fsInfo();
   let fsKind = null;
+  // хлопушка проигрывается один раз (Lottie, цикл выключен) и замирает на последнем кадре; нет сети или плеера: обычный 🎉
+  const LOT_JS = "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js";
+  let lotP = null;
+  const lottieLib = () => lotP || (lotP = new Promise((ok, no) => { if (window.lottie) return ok(window.lottie); const sc = document.createElement("script"); sc.src = LOT_JS; sc.async = true; sc.onload = () => (window.lottie ? ok(window.lottie) : no()); sc.onerror = () => { lotP = null; no(); }; document.head.appendChild(sc); }));
+  function playPop(box, animate) {
+    const host = $(".stp-lot", box); if (!host) return;
+    Promise.all([lottieLib(), fetch(POP).then((r) => (r.ok ? r.json() : Promise.reject()))]).then(([L, data]) => {
+      if (!host.isConnected) return;
+      const an = L.loadAnimation({ container: host, renderer: "svg", loop: false, autoplay: false, animationData: data });
+      an.addEventListener("DOMLoaded", () => { box.classList.add("img"); if (animate && !reduced) an.play(); else an.goToAndStop(an.totalFrames - 1, true); });
+    }).catch(() => {});
+  }
   function renderSteps() {
     const box = $("#t-steps"); if (!box) return;
     const fi = fsInfo();
+    const kind = !fi ? "" : fi.one ? "one" : fi.all ? "all" : "steps", prev = fsKind;
+    // пока открыто окно (цель, добавление еды), карточку не трогаем: обновим после закрытия, чтобы человек увидел, как отмечается шаг
+    if (sheetOpen && prev && kind !== "" && (kind !== prev || (kind === "steps" && box._k !== fi.k + "" + fi.goal))) { clearTimeout(box._w); box._w = setTimeout(renderSteps, 250); return; }
+    const anim = !reduced && !!prev;
+    if (kind === "steps" && prev === "steps" && $(".stp-bar", box)) { // тот же список: меняем на месте и плавно
+      const key = fi.k + "" + fi.goal; if (box._k === key) return; box._k = key;
+      $(".stp-h span", box).textContent = fi.k + " из 2";
+      $(".stp-bar i", box).style.width = Math.max(4, fi.k * 50) + "%";
+      [["#stp-goal", fi.goal], ["#stp-food", fi.food]].forEach(([id, ok], i) => {
+        const r = $(id, box); if (!r || r.classList.contains("done") === ok) return;
+        r.classList.toggle("done", ok); r.disabled = ok;
+        $(".stp-c", r).innerHTML = ok ? icon("check") : String(i + 1);
+        const ch = $(".chev", r); if (ok && ch) ch.remove(); else if (!ok && !ch) r.insertAdjacentHTML("beforeend", icon("right", "chev"));
+        if (ok && anim) { r.classList.remove("tick"); void r.offsetWidth; r.classList.add("tick"); haptic("light"); }
+      });
+      return;
+    }
+    if (kind === prev && box._h) return;
+    fsKind = kind;
     const st = (n, ok, t, x, id) => `<button class="stp-r${ok ? " done" : ""}" id="${id}"${ok ? " disabled" : ""}><span class="stp-c">${ok ? icon("check") : n}</span><span class="stp-t"><b>${t}</b><span>${x}</span></span>${ok ? "" : icon("right", "chev")}</button>`;
     const html = !fi ? "" : fi.one
       ? `<div class="stp"><div class="stp-one"><span class="stp-ic">${icon("dish")}</span><div class="stp-t"><b>Запиши первый приём пищи</b><span>Nomi AI посчитает калории и БЖУ</span></div></div><button class="btn stp-add" id="stp-add">${icon("plus")}Добавить еду</button></div><div class="gap"></div>`
       : fi.all
-        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-img" src="${POP}" alt=""></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
-        : `<div class="stp"><div class="stp-h"><b>Первые шаги</b><span>${fi.k} из 2</span></div><div class="stp-bar"><i style="width:${Math.max(4, fi.k * 50)}%"></i></div>${st(1, fi.goal, "Поставь цель по весу", "Nomi Fit рассчитает норму и этапы", "stp-goal")}${st(2, fi.food, "Запиши первый приём пищи", "Nomi AI посчитает калории и БЖУ", "stp-food")}</div><div class="gap"></div>`;
-    if (box._h === html) return;
-    const kind = !fi ? "" : fi.one ? "one" : fi.all ? "all" : "steps", wasSteps = fsKind === "steps"; fsKind = kind; // хлопушка только в момент, когда последний шаг выполнен у человека на глазах
-    box._h = html; box.innerHTML = html;
+        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><div class="stp-lot"></div></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
+        : `<div class="stp"><div class="stp-h"><b>Первые шаги</b><span>${fi.k} из 2</span></div><div class="stp-bar"><i style="width:${Math.max(4, fi.k * 50)}%"></i></div>${st(1, fi.goal, "Поставь цель по весу", "Рассчитаем норму и этапы до цели", "stp-goal")}${st(2, fi.food, "Запиши первый приём пищи", "Nomi AI посчитает калории и БЖУ", "stp-food")}</div><div class="gap"></div>`;
+    box._h = html; box._k = fi && !fi.one && !fi.all ? fi.k + "" + fi.goal : ""; box.classList.remove("img"); box.innerHTML = html;
     const card = $(".stp", box);
-    if (card && fi.all) {
-      const img = $(".stp-img", box); img.onload = () => box.classList.add("img"); if (img.complete && img.naturalWidth) box.classList.add("img");
-      if (wasSteps && !reduced) { card.classList.add("pop"); haptic("ok"); }
-    }
+    if (card && fi.all) { const pop = prev === "steps" && anim; if (pop) { card.classList.add("pop"); haptic("ok"); } playPop(box, pop); }
     if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();
     if ($("#stp-food")) $("#stp-food").onclick = () => { haptic("medium"); openAdd(); };
     if ($("#stp-add")) $("#stp-add").onclick = () => { haptic("medium"); openAdd(); };
-    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; renderTodayGoal(); }, 260); };
+    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); }, 260); };
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
@@ -4154,5 +4180,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
-      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo };
+      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll };
 })();
