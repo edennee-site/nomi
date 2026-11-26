@@ -1643,7 +1643,7 @@
       if ($("#empty-add")) $("#empty-add").onclick = () => { haptic("medium"); openAdd(); };
       if ($("#rep-btn")) $("#rep-btn").onclick = () => {
         const m = mealByTime(), ys = dayEntries(dkey(addDays(new Date(), -1))).filter((e) => e.meal === m);
-        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, g: e.g, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
+        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
         afterAdd(ys.reduce((a, e) => a + e.k, 0));
       };
       return;
