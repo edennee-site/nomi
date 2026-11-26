@@ -34,6 +34,8 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const icon = (id, cls = "") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+  // 2.1.226: микроанимации. Галочка, которая дорисовывается линией
+  const CHK = `<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
   const pad = (n) => String(n).padStart(2, "0");
   const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -765,7 +767,7 @@
   let toastT;
   function toast(text, undo, ic, label) {
     const t = $("#toast");
-    t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${icon(ic || "check")}</span><span class="tx">${esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
+    t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${ic ? icon(ic) : CHK}</span><span class="tx">${esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
     t.classList.add("show"); clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.remove("show"), undo ? 4500 : 2300);
     if (undo) { let used = false; $("#t-undo").onclick = () => { if (used) return; used = true; undo(); t.classList.remove("show"); haptic("light"); }; } // повторное нажатие не возвращает запись второй раз
@@ -1741,7 +1743,7 @@
         ${items.map((e) => itemHTML(e, fresh.has(e.id))).join("")}</div>`;
     }).join("");
     fresh.clear();
-    $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); mealStar(b.dataset.save); }));
+    $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const id = b.dataset.save, was = b.classList.contains("on"); mealStar(id); const nb = $(`[data-save="${id}"]`); if (nb && !was && nb.classList.contains("on")) starPop(nb); }));
     $$(".item", box).forEach((el) => { el.onclick = () => { if (!el.dataset.sw) editEntry(el.dataset.id); }; bindSwipe(el); });
   }
   const qTxt = (q) => `${dec(q)} ${plural(Math.ceil(q), "порция", "порции", "порций")}`;
@@ -1790,6 +1792,17 @@
     save();
   }
   function findEntry(id) { for (const k in S.days) { const i = S.days[k].findIndex((e) => e.id === id); if (i > -1) return { k, i, e: S.days[k][i] }; } return null; }
+  // 2.1.226: удаление из карточки записи: строка плавно сворачивается, список ниже мягко подъезжает (как при смахивании)
+  function collapseDel(id) {
+    const it = $(`.item[data-id="${id}"]`), wrap = it && it.closest(".item-wrap");
+    if (!wrap || reduced || cur !== "today") return deleteEntry(id);
+    const grp = wrap.closest(".meal-group"), one = grp && $$(".item-wrap", grp).length === 1, el = one ? grp : wrap;
+    const cs = getComputedStyle(el);
+    el.style.overflow = "hidden"; el.style.height = el.offsetHeight + "px"; el.style.marginTop = cs.marginTop; el.style.marginBottom = cs.marginBottom;
+    el.style.transition = "height .32s var(--ease), opacity .22s var(--ease), margin .32s var(--ease)";
+    requestAnimationFrame(() => { el.style.height = "0px"; el.style.opacity = "0"; el.style.marginTop = "0px"; el.style.marginBottom = "0px"; });
+    setTimeout(() => deleteEntry(id), 320);
+  }
   function deleteEntry(id) {
     const f = findEntry(id); if (!f) return;
     const copy = JSON.parse(JSON.stringify(f.e));
@@ -1822,11 +1835,11 @@
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
     $("#pe-save").onclick = () => { if (byQ) Object.assign(e, roundM(scaleFood(per, st.q * 100)), { q: st.q }); else Object.assign(e, roundM(scaleFood(per, st.g)), { g: st.g }); e.meal = st.meal; const nn = $("#pe-n").value.trim(); if (nn && nn !== e.n) { e.n = nn; e.cat = catOf(nn); } save(); closeSheet(); refreshAll(); toast("Сохранено"); haptic("ok"); };
-    $("#pe-del").onclick = () => { closeSheet(); setTimeout(() => deleteEntry(id), 200); };
+    $("#pe-del").onclick = () => { closeSheet(); setTimeout(() => collapseDel(id), 230); };
     const favE = () => { const n = $("#pe-n").value.trim() || e.n, v = scaleFood(per, byQ ? st.q * 100 : st.g); return Object.assign({ n, cat: catOf(n) }, byQ ? { g: 0, q: st.q } : { g: st.g }, v); };
     const favUpd = () => { const b = $("#pe-fav"); if (!b) return; const on = !!myOf(favE()); b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»"); b.innerHTML = icon(on ? "starf" : "star"); };
     favUpd(); $("#pe-n").addEventListener("input", favUpd);
-    $("#pe-fav").onclick = () => { toggleMy(favE()); favUpd(); };
+    $("#pe-fav").onclick = () => { toggleMy(favE()); favUpd(); const b = $("#pe-fav"); if (b && b.classList.contains("on")) starPop(b); };
   }
   const roundM = (v) => ({ k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c) });
 
@@ -1847,6 +1860,15 @@
     S.my.unshift(asMy(e)); save(); haptic("ok"); refreshAll();
     const a = checkAch(); if (a) celebrate(a); else if (!quiet) toast("Добавлено в «Мои блюда»");
     return true;
+  }
+  // звёздочка «Мои блюда» при сохранении подпрыгивает, от неё разлетаются точки
+  function starPop(b) {
+    if (reduced || !b) return;
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    const old = $(".sburst", b); if (old) old.remove();
+    const w = document.createElement("span"); w.className = "sburst";
+    w.innerHTML = Array.from({ length: 6 }, (_, i) => `<i style="--a:${i * 60 + 30}deg"></i>`).join("");
+    b.appendChild(w); setTimeout(() => w.remove(), 700);
   }
   function mealStar(mealId) {
     const items = dayEntries(selDay).filter((e) => e.meal === mealId); if (!items.length) return;
@@ -2437,7 +2459,7 @@
       [["#stp-goal", fi.goal], ["#stp-food", fi.food]].forEach(([id, ok], i) => {
         const r = $(id, box); if (!r || r.classList.contains("done") === ok) return;
         r.classList.toggle("done", ok); r.disabled = ok;
-        $(".stp-c", r).innerHTML = ok ? icon("check") : String(i + 1);
+        $(".stp-c", r).innerHTML = ok ? CHK : String(i + 1);
         const ch = $(".chev", r); if (ok && ch) ch.remove(); else if (!ok && !ch) r.insertAdjacentHTML("beforeend", icon("right", "chev"));
         if (ok && anim) { r.classList.remove("tick"); void r.offsetWidth; r.classList.add("tick"); haptic("light"); }
       });
@@ -3175,7 +3197,12 @@
       setTimeout(() => { toast(gotFz ? `Серия ${st.n} ${plural(st.n, "день", "дня", "дней")}. Получена заморозка` : `Серия: ${st.n} ${plural(st.n, "день", "дня", "дней")} подряд`, null, "bolt"); bumpStreak(); haptic("ok"); }, 450);
     } else toast(`Добавлено · ${fmt(k)} ккал`);
   }
-  function bumpStreak() { const sp = $("#t-streak"); if (sp) { sp.classList.remove("bump"); void sp.offsetWidth; sp.classList.add("bump"); } }
+  function bumpStreak() {
+    const sp = $("#t-streak"); if (!sp) return;
+    sp.classList.remove("bump"); void sp.offsetWidth; sp.classList.add("bump");
+    const g = $("svg", sp); // молния прорисовывается контуром и заливается
+    if (g && !reduced) g.outerHTML = `<svg class="ia sb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="dw" pathLength="1" style="fill:none" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/><path class="fl" style="--dl:.4s" fill="currentColor" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/></svg>`;
+  }
   function celebrate(a) {
     S.game.unread = (S.game.unread || 0) + 1; save(); updBadge();
     const later = (f) => setTimeout(() => (stageBusy ? afterStage.push(f) : f()), 500); // после экрана этапа
@@ -4038,6 +4065,9 @@
 
   // ---------- nav ----------
   $("#fab").onclick = () => { haptic("medium"); openAdd(); };
+  document.addEventListener("touchstart", () => {}, { passive: true }); // чтобы на iPhone срабатывали стили нажатия (:active)
+  // лёгкое «нажатие» кнопки «+»: чуть уменьшается под пальцем (на iPhone :active срабатывает не всегда)
+  { const f = $("#fab"), up = () => f.classList.remove("prs"); f.addEventListener("pointerdown", () => f.classList.add("prs")); ["pointerup", "pointercancel", "pointerleave"].forEach((e) => f.addEventListener(e, up)); }
   $$(".tab").forEach((b) => (b.onclick = () => {
     const id = b.dataset.tab; haptic("light");
     if (id === "today" && cur === "today") { window.scrollTo({ top: 0, behavior: "smooth" }); if (selDay !== todayKey()) selectDay(todayKey()); return; }
@@ -4223,6 +4253,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll };
 })();

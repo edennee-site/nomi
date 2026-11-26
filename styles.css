@@ -2090,3 +2090,19 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .ia .fl { animation: iaFill .45s var(--ease) both; animation-delay: calc(var(--d0) + var(--dl, 0s)); }
 .ia .dt { animation: tabDot .4s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--d0) + var(--dl, 0s)); transform-box: fill-box; transform-origin: center; }
 @keyframes iaFill { from { opacity: 0; } to { opacity: 1; } }
+
+/* 2.1.226: микроанимации */
+.fab.prs { transform: scale(.92); transition: transform .12s var(--ease); }
+.ck path { stroke-dasharray: 1; animation: tabDraw .42s cubic-bezier(.65,0,.35,1) .08s both; }
+.mg-save, #pe-fav { position: relative; overflow: visible; }
+.mg-save.pop svg, #pe-fav.pop svg { animation: starPop .5s cubic-bezier(.34,1.56,.64,1); }
+@keyframes starPop { 0% { transform: scale(.6) rotate(-25deg); } 55% { transform: scale(1.25) rotate(8deg); } 100% { transform: none; } }
+.sburst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.sburst i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; transform: rotate(var(--a)) translateY(0); animation: sBurst .55s var(--ease-out) .05s forwards; }
+@keyframes sBurst { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-6px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-19px) scale(1); } }
+.toggle::after { transition: transform .45s cubic-bezier(.34,1.56,.64,1), width .2s var(--ease), left .2s var(--ease); }
+.toggle:active::after, :active > .toggle::after { width: 30px; }
+.toggle.on:active::after, :active > .toggle.on::after { transform: translateX(14px); }
+.ach-ban.on .ab-aa { animation: achStamp .7s cubic-bezier(.22,1,.36,1) .2s both; }
+@keyframes achStamp { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ck path, .mg-save.pop svg, #pe-fav.pop svg, .sburst i, .ach-ban.on .ab-aa { animation: none; } }
