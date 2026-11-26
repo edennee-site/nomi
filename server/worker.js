@@ -126,7 +126,6 @@ async function refTable(env) { if (refReady) return; await env.DB.prepare("CREAT
   // dat: когда друг записал первое блюдо (время награды); tk: метка запроса, который выдал награду
   try { await env.DB.prepare("ALTER TABLE refs ADD COLUMN dat INTEGER").run(); } catch (e) {}
   try { await env.DB.prepare("ALTER TABLE refs ADD COLUMN tk TEXT").run(); } catch (e) {}
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS reftest (uid INTEGER PRIMARY KEY, at INTEGER)").run(); // ВРЕМЕННО: проверка владельца (/reftest)
   refReady = true; }
 async function refCount(env, uid) { await refTable(env); const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM refs WHERE by = ? AND rw = 1").bind(uid).first(); return Math.min(REF_CAP, r ? +r.n : 0); }
 // /start r<uid>: запоминаем, кто пригласил (до того, как /start создаст запись человека)
@@ -140,8 +139,6 @@ async function refStart(env, uid, arg) {
     const inv = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(by).first();
     let si = null; try { si = inv && JSON.parse(inv.summary); } catch (e) {}
     if (!si || si.nk == null) return skip("пригласивший не прошёл настройку"); // пригласить может только тот, кто сам пользуется
-    // ВРЕМЕННО (/reftest): конкретный тестовый аккаунт, сброшенный админом, в течение часа считается новым; его следы на сервере стираются здесь
-    if (await env.DB.prepare("DELETE FROM reftest WHERE uid = ? AND at > ? RETURNING uid").bind(uid, Date.now() - 36e5).first()) await refWipe(env, uid);
     const me = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
     let sm = null; try { sm = me && JSON.parse(me.summary); } catch (e) {}
     if (sm && sm.nk != null) return skip("уже прошёл настройку"); // уже пользуется
@@ -150,26 +147,6 @@ async function refStart(env, uid, arg) {
     await env.DB.prepare("INSERT OR IGNORE INTO refs (uid, by, at) VALUES (?, ?, ?)").bind(uid, by, Date.now()).run();
     return true;
   } catch (e) { skip("ошибка: " + String(e && e.message || e).slice(0, 80)); }
-}
-// ВРЕМЕННО, для проверки владельцем: /reftest (только ADMIN_IDS) сбрасывает ТОЛЬКО тех, кого этот админ пригласил за последние сутки
-// (приглашение, подарочный Plus, дневник, сводка), и на час помечает именно эти аккаунты как «новые». Других людей не касается.
-async function refWipe(env, uid) {
-  await env.DB.prepare("DELETE FROM refs WHERE uid = ?").bind(uid).run();
-  await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(uid).run();
-  await env.DB.prepare("DELETE FROM diary WHERE uid = ?").bind(uid).run();
-  const u = await env.DB.prepare("SELECT summary FROM users WHERE uid = ?").bind(uid).first();
-  let lang = null; try { lang = u && JSON.parse(u.summary).lang; } catch (e) {}
-  await env.DB.prepare("UPDATE users SET summary = ? WHERE uid = ?").bind(JSON.stringify({ lang }), uid).run();
-}
-async function refTestReset(env, by) {
-  await refTable(env); await premTable(env); await diaryTable(env);
-  const { results } = await env.DB.prepare("SELECT uid FROM refs WHERE by = ? AND at > ?").bind(by, Date.now() - 864e5).all();
-  for (const r of results || []) {
-    await refWipe(env, r.uid);
-    await env.DB.prepare("INSERT INTO reftest (uid, at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET at = excluded.at").bind(r.uid, Date.now()).run();
-  }
-  await env.DB.prepare("DELETE FROM premium WHERE uid = ? AND COALESCE(paid_until, 0) = 0").bind(by).run();
-  return (results || []).length;
 }
 // POST /share: готовит сообщение-приглашение для tg.shareMessage (Telegram сам покажет выбор чата и сообщит приложению, отправлено ли).
 // Нужен inline-режим бота (BotFather /setinline); если Telegram отказал, приложение отправляет по-старому, ссылкой.
@@ -543,9 +520,6 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
-  } else if (m.text.startsWith("/reftest") && admins(env).includes(String(id))) {
-    const n = await refTestReset(env, id);
-    await tg(env, "sendMessage", { chat_id: id, text: n ? `Сброшено тестовых друзей: ${n}. В течение часа открой на тестовом аккаунте ссылку-приглашение и нажми «Старт».` : "Сбрасывать некого: за последние сутки по твоей ссылке никто не приходил." });
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {

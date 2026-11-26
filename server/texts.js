@@ -123,10 +123,10 @@ export const T = {
     uz: (d) => `🎁 Sizni do‘stingiz taklif qildi. Sozlashdan o‘ting va birinchi taomni yozing, shunda sovg‘a sifatida ${d} kun Nomi Plus olasiz.`,
   },
   refFriend: {
-    ru: (n, d, max) => `🎁 Добро пожаловать в Nomi!\n\nДруг дарит тебе ${n} дня Nomi Plus, до ${d}. Фото распознаются без очереди, до ${max} в день.`,
-    en: (n, d, max) => `🎁 Welcome to Nomi!\n\nYour friend is giving you ${n} days of Nomi Plus, until ${d}. Photos are recognized without the queue, up to ${max} a day.`,
-    kk: (n, d, max) => `🎁 Nomi-ге қош келдіңіз!\n\nДосыңыз сізге ${n} күн Nomi Plus сыйлайды, мерзімі: ${d}. Фотолар кезексіз танылады, күніне ${max} дейін.`,
-    uz: (n, d, max) => `🎁 Nomi’ga xush kelibsiz!\n\nDo‘stingiz sizga ${n} kun Nomi Plus sovg‘a qiladi, amal qilish muddati: ${d}. Suratlar navbatsiz aniqlanadi, kuniga ${max} tagacha.`,
+    ru: (n, d, max) => `🎁 Добро пожаловать в Nomi Fit!\n\nДруг дарит тебе ${n} дня Nomi Plus, до ${d}. Фото распознаются без очереди, до ${max} в день.`,
+    en: (n, d, max) => `🎁 Welcome to Nomi Fit!\n\nYour friend is giving you ${n} days of Nomi Plus, until ${d}. Photos are recognized without the queue, up to ${max} a day.`,
+    kk: (n, d, max) => `🎁 Nomi Fit-ке қош келдіңіз!\n\nДосыңыз сізге ${n} күн Nomi Plus сыйлайды, мерзімі: ${d}. Фотолар кезексіз танылады, күніне ${max} дейін.`,
+    uz: (n, d, max) => `🎁 Nomi Fit’ga xush kelibsiz!\n\nDo‘stingiz sizga ${n} kun Nomi Plus sovg‘a qiladi, amal qilish muddati: ${d}. Suratlar navbatsiz aniqlanadi, kuniga ${max} tagacha.`,
   },
   refInviter: {
     ru: (n, d) => `🎉 Друг принял твоё приглашение!\n\nТебе в подарок ${n} дня Nomi Plus, до ${d}.`,

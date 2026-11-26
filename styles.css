@@ -941,7 +941,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .res-legend span { flex: 1; font-size: 15px; }
 .res-legend b { font-weight: 500; font-size: 16px; }
 .res-legend em { font-style: normal; font-size: 13px; color: var(--g60); width: 40px; text-align: right; font-feature-settings: "tnum" 1; }
-.res-note { text-align: center; padding: 14px 8px 0; animation: fadeSw .5s var(--ease-out) 1.4s both; }
+.res-note { text-align: center; padding: 14px 8px 26px; animation: fadeSw .5s var(--ease-out) 1.4s both; }
+/* невысокий экран (iPhone в Telegram около 730px): отступы плотнее, чтобы текст под таблицей был виден без прокрутки */
+@media (max-height: 800px) { .ob-res .rs-head { margin-top: 12px; } .ob-res .rs-head h2 { margin-top: 10px; } .ob-res .dring { margin: 14px auto 0; } .ob-res .res-legend { margin-top: 10px; } .ob-res .res-legend > div { padding: 11px 0; } }
 .stats3.two { grid-template-columns: 1fr 1fr; }
 .stats3.two > div + div { padding-left: 18px; }
 

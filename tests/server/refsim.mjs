@@ -27,7 +27,7 @@ const near = (a, b) => Math.abs(a - b) < 0.02; // ±30 минут
 const msgs = (id, re) => out.filter((x) => x.m === "sendMessage" && String(x.b.chat_id) === String(id) && (!re || re.test(x.b.text || ""))).length;
 const pay = (id, ch, o = {}) => bot({ message: { from: { id, language_code: "ru" }, chat: { id, type: "private" }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: ch, ...o } } });
 const cron = async () => { env._gift = true; for (let i = 0; i < 12; i++) { env._slot = i; await w.scheduled({}, env, { waitUntil: (p) => p }); } await new Promise((r) => setTimeout(r, 80)); };
-const FR = /Добро пожаловать в Nomi/, INV = /принял твоё приглашение/, END = /Подарочные дни Nomi Plus закончились/;
+const FR = /Добро пожаловать в Nomi Fit/, INV = /принял твоё приглашение/, END = /Подарочные дни Nomi Plus закончились/;
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // ---------- 1. Много пригласивших, у каждого своё число друзей, всё вперемешку и одновременно ----------
