@@ -3197,17 +3197,17 @@
       setTimeout(() => { toast(gotFz ? `Серия ${st.n} ${plural(st.n, "день", "дня", "дней")}. Получена заморозка` : `Серия: ${st.n} ${plural(st.n, "день", "дня", "дней")} подряд`, null, "bolt"); bumpStreak(); haptic("ok"); }, 450);
     } else toast(`Добавлено · ${fmt(k)} ккал`);
   }
-  function bumpStreak() {
+  function bumpStreak(draw = true) {
     const sp = $("#t-streak"); if (!sp) return;
     sp.classList.remove("bump"); void sp.offsetWidth; sp.classList.add("bump");
     const g = $("svg", sp); // молния прорисовывается контуром и заливается
-    if (g && !reduced) g.outerHTML = `<svg class="ia sb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="dw" pathLength="1" style="fill:none" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/><path class="fl" style="--dl:.4s" fill="currentColor" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/></svg>`;
+    if (g && draw && !reduced && !g.classList.contains("sbolt")) g.outerHTML = `<svg class="ia sbolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="dw" pathLength="1" style="fill:none" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/><path class="fl" style="--dl:.4s" fill="currentColor" d="M13 3 5.5 13.5h6L10.5 21 18 10.5h-6z"/></svg>`;
   }
   function celebrate(a) {
     S.game.unread = (S.game.unread || 0) + 1; save(); updBadge();
     const later = (f) => setTimeout(() => (stageBusy ? afterStage.push(f) : f()), 500); // после экрана этапа
     later(() => {
-      haptic("ok"); bumpStreak();
+      haptic("ok"); bumpStreak(false); // при достижении молния только подпрыгивает, без перерисовки (иначе на миг пропадала)
       const old = $(".ach-ban"); if (old) old.remove();
       const el = document.createElement("button"); el.className = "ach-ban";
       el.innerHTML = `${achArt(a.id, a.ic, a.col, a.st || 1, "ab-aa")}<span class="ab-t"><em>${a.n > 1 ? `Новых достижений: ${a.n}` : "Новое достижение"}</em><b>${esc(a.t)}</b></span>${icon("right", "chev")}`;
