@@ -38,7 +38,7 @@ ok("сообщение пригласившему", msgs(100).some((t) => /в п
 // повторный sync — не дублирует
 const u1 = until(100); out = []; await sync(200, { nEnt: 3 }); ok("второй sync не дублирует", until(100) === u1 && msgs(100).length === 0);
 let m = await me(100); ok("/me: ref 1 из 5, gift, Plus", m.ref.n === 1 && m.ref.cap === 5 && m.gift === true && m.sub === false && m.premium === true, JSON.stringify(m));
-m = await me(200); ok("/me друга: gift и got", m.gift === true && m.premium === true && m.limit === 50 && m.ref.got === 1);
+m = await me(200); ok("/me друга: gift и got", m.gift === true && m.premium === true && m.limit === 50 && m.ref.got > 1e12);
 ok("/me пригласившего: got 0", (await me(100)).ref.got === 0);
 
 // старый пользователь C=300 не засчитывается

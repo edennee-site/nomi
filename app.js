@@ -2499,7 +2499,10 @@
   // Окно внутри приложения, один раз на событие (отметки на телефоне, `porsiya.v1.ref`): другу «подарок от друга», пригласившему «приглашение принято».
   // Сообщение в чате бота приходит тоже. Если сейчас открыто другое окно или анкета, покажем при следующей проверке.
   function refNote() {
-    if (DEMO || !PREM || !PREM.ref || !S.onboarded || sheetOpen) return;
+    if (DEMO || !PREM || !PREM.ref || !S.onboarded) return;
+    // открыто другое окно (например, только что добавляли еду): пробуем снова, пока оно не закроется (до ~1 минуты)
+    if (sheetOpen) { clearTimeout(refNote.t); if ((refNote.tries = (refNote.tries || 0) + 1) < 40) refNote.t = setTimeout(refNote, 1500); return; }
+    refNote.tries = 0;
     if (performance.now() < 2600) { clearTimeout(refNote.t); refNote.t = setTimeout(refNote, 2700 - performance.now()); return; } // не поверх заставки при запуске
     let seen = {}; try { seen = JSON.parse(localStorage.getItem("porsiya.v1.ref") || "{}") || {}; } catch (e) {}
     const R = refInfo(), P = PREM, put = () => { try { localStorage.setItem("porsiya.v1.ref", JSON.stringify(seen)); } catch (e) {} };
@@ -2510,7 +2513,8 @@
         `<button class="btn" id="rn-ok" style="width:100%">Отлично</button>`);
       $("#rn-ok").onclick = closeSheet;
     };
-    if (P.ref.got && !seen.got) { seen.got = 1; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
+    if (R.n < (+seen.n || 0)) { seen.n = R.n; put(); } // счётчик на сервере уменьшился (сброс теста): следующее приглашение покажем снова
+    if (P.ref.got && seen.got !== P.ref.got) { seen.got = P.ref.got; seen.n = Math.max(+seen.n || 0, R.n); put(); show("Подарок от друга", `${R.days} дня Nomi Plus в подарок`, `Фото распознаются без очереди, до ${P.max || 50} в день.`, false); return; }
     if (R.n > (+seen.n || 0)) { seen.n = R.n; put(); show("Приглашение принято", P.owner ? "Друг уже в Nomi" : `+${R.days} дня Nomi Plus`, "Друг начал пользоваться Nomi. Спасибо за приглашение!", true); }
   }
   // «Пригласить друга»: ссылка на бота с кодом пригласившего, отправка через список чатов Telegram.

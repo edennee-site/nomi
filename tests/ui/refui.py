@@ -91,7 +91,7 @@ with sync_playwright() as p:
     for case in ["friend", "inviter", "owner", "en"]:
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         me = {"premium": True, "owner": case == "owner", "until": 0 if case == "owner" else 1797000000000, "sub": False, "gift": case != "owner", "limit": 50, "left": 50, "stars": 100, "free": 5, "max": 50, "ready": True,
-              "ref": {"n": 0 if case == "friend" else 1, "cap": 5, "days": 3, "got": 1 if case == "friend" else 0}}
+              "ref": {"n": 0 if case == "friend" else 1, "cap": 5, "days": 3, "got": 1795000000000 if case == "friend" else 0}}
         pg.route("**/*", mkh(me))
         pg.add_init_script("window.NOMI_API='https://api.test'; try{ if(!localStorage.getItem('porsiya.v1')) localStorage.setItem('porsiya.v1', " + json.dumps(DEMO_STATE) + ") }catch(e){}")
         pg.goto("http://localhost:8765/?lang=" + ("en" if case == "en" else "ru")); pg.wait_for_timeout(4200)
@@ -108,6 +108,13 @@ with sync_playwright() as p:
         if t: pg.click("#rn-ok"); pg.wait_for_timeout(700)
         pg.reload(); pg.wait_for_timeout(4200)
         if pg.query_selector("#rn-ok"): bad.append((case, "показано второй раз"))
+        if case == "friend":
+            # старая отметка от прошлого приглашения (после сброса теста) не мешает показать новое; открытое окно не теряет показ
+            pg.evaluate("localStorage.setItem('porsiya.v1.ref', JSON.stringify({n:3,got:1}))"); pg.reload(); pg.wait_for_timeout(1500)
+            pg.evaluate("document.querySelectorAll('.celeb,.coach,.ach-ban').forEach(e=>e.remove())"); pg.click("#fab"); pg.wait_for_timeout(3500)
+            early = bool(pg.query_selector("#rn-ok")); pg.click("#sh-close"); pg.wait_for_timeout(2600)
+            late = bool(pg.query_selector("#rn-ok")); print("friend: при открытом окне:", early, "| после закрытия:", late)
+            if early or not late: bad.append((case, "повтор после сброса / открытое окно", early, late))
         if errs: bad.append((case, errs))
         ctx.close()
     # 4) tg.shareMessage: отправлено → окно закрыто и тост; отмена → окно на месте, тоста нет; сервер отказал → старый способ ссылкой
