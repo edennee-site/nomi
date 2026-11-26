@@ -117,10 +117,10 @@ export const T = {
   },
   // приглашения друзей
   refWelcome: {
-    ru: (d) => `Тебя пригласил друг: после настройки и первой записи еды тебе ${d} дня Nomi Plus.`,
-    en: (d) => `A friend invited you: after setup and your first food entry you get ${d} days of Nomi Plus.`,
-    kk: (d) => `Сізді досыңыз шақырды: баптаудан және алғашқы тағам жазбасынан кейін сізге ${d} күн Nomi Plus беріледі.`,
-    uz: (d) => `Sizni do‘stingiz taklif qildi: sozlash va birinchi ovqat yozuvidan so‘ng sizga ${d} kun Nomi Plus beriladi.`,
+    ru: (d) => `Тебя пригласил друг. Пройди настройку и запиши первое блюдо, и ты получишь ${d} дня Nomi Plus в подарок.`,
+    en: (d) => `A friend invited you. Complete setup and log your first meal to get ${d} days of Nomi Plus as a gift.`,
+    kk: (d) => `Сізді досыңыз шақырды. Баптаудан өтіп, алғашқы тағамды жазыңыз, сонда сыйлыққа ${d} күн Nomi Plus аласыз.`,
+    uz: (d) => `Sizni do‘stingiz taklif qildi. Sozlashdan o‘ting va birinchi taomni yozing, shunda sovg‘a sifatida ${d} kun Nomi Plus olasiz.`,
   },
   refFriend: {
     ru: (d, max) => `Подарок от друга: Nomi Plus до ${d}.\nФото распознаются без очереди, до ${max} в день.`,

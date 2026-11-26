@@ -23,7 +23,7 @@ const D = 864e5;
 await start(100); await sync(100);
 // друг B=200 по ссылке
 out = []; await start(200, "r100");
-const cap = out.find((x) => x.m === "sendPhoto"); ok("приветствие упоминает подарок", cap && /пригласил друг/.test(cap.b.caption), JSON.stringify(cap && cap.b.caption));
+const cap = out.find((x) => x.m === "sendPhoto"); ok("приветствие упоминает подарок", cap && /пригласил друг\. Пройди настройку/.test(cap.b.caption), JSON.stringify(cap && cap.b.caption));
 ok("запись приглашения", sq.prepare("SELECT by FROM refs WHERE uid=200").get()?.by === 100);
 // анкета (без nk) — ещё не засчитано
 out = []; await post("/sync", 200, { tz: 300, ob: 2 }); ok("шаг анкеты ничего не даёт", until(200) === 0 && until(100) === 0);
