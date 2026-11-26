@@ -662,6 +662,16 @@ async function alertAdmin(env, key, text) {
     if (!to.length || !env.BOT_TOKEN) return;
     if (!alertReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS alerts (k TEXT PRIMARY KEY, at INTEGER, n INTEGER DEFAULT 0)").run(); alertReady = true; }
     const now = Date.now(), k = key.slice(0, 200);
+    // Владельцу в Telegram пишем только то, где нужно его внимание: оплата и переполнение рассылки. Остальное идёт в журнал /errors,
+    // его читает ежедневная проверка. Ошибки приложения (c:) молча; сбои распознавания (r: фото, x: текст) считаем,
+    // и если их набралось 10 за 3 часа, одно короткое сообщение простыми словами (значит, сбой массовый).
+    if (!/^(pay|remind-overflow)/.test(key)) {
+      if (!/^[rx]:/.test(key)) return;
+      const kind = key[0], qk = "q:" + kind;
+      const q = await env.DB.prepare("INSERT INTO alerts (k, at, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN alerts.at > ? THEN alerts.n + 1 ELSE 1 END, at = CASE WHEN alerts.at > ? THEN alerts.at ELSE excluded.at END RETURNING n").bind(qk, now, now - 3 * 36e5, now - 3 * 36e5).first();
+      if (q && q.n === 10) for (const id of to) await tg(env, "sendMessage", { chat_id: id, text: `⚠️ Распознавание ${kind === "r" ? "фото" : "текста"} сбоит: 10 неудач за последние 3 часа.\nПодробности в журнале. Напиши Claude «посмотри ошибки».` });
+      return;
+    }
     const row = await env.DB.prepare("SELECT at, n FROM alerts WHERE k = ?").bind(k).first();
     if (row && row.at > now - 3 * 36e5) { await env.DB.prepare("UPDATE alerts SET n = n + 1 WHERE k = ?").bind(k).run(); return; }
     const capK = "_day:" + new Date().toISOString().slice(0, 10);

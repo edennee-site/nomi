@@ -22,16 +22,31 @@ const mkInit = (id) => { const user = JSON.stringify({ id, first_name: "U" }); c
 const call = async (path, id, body = {}) => { const r = await w.fetch(new Request("https://x" + path, { method: "POST", headers: { "X-Init-Data": mkInit(id) }, body: JSON.stringify(body) }), env); return [r.status, await r.json()]; };
 const log = (id, m) => w.fetch(new Request("https://x/log", { method: "POST", headers: id ? { "X-Init-Data": mkInit(id) } : {}, body: JSON.stringify({ w: "window", m, s: "at x", v: 164, l: "ru", p: "ios", ua: "iPhone" }) }), env);
 const alerts = () => sent.filter((s) => s[0] === "sendMessage" && s[1].chat_id === "1").map((s) => s[1].text);
-sent = []; await log(0, "spam"); console.log("unsigned:", alerts().length);
-sent = []; await log(5, "TypeError: x is null"); await log(6, "TypeError: x is null"); await log(7, "Other"); console.log("signed (expect 2):", alerts().length); console.log(alerts()[0]);
-// after 3h repeat
-sq.exec("UPDATE alerts SET at = at - 4*3600000 WHERE k LIKE 'c:%'"); sent = []; await log(5, "TypeError: x is null"); console.log("after window:", alerts().map(t=>t.split("\n").pop()));
-// spam cap
-sent = []; for (let i = 0; i < 50; i++) await log(5, "e" + i); console.log("cap total today <=30:", alerts().length);
-// recognize failure
-failRate = 1; sent = []; sq.exec("DELETE FROM alerts");
-const r1 = await call("/recognize", 11, { image: "aaa" }); const r2 = await call("/recognize", 12, { image: "aaa" });
-console.log("recog status", r1[0], r1[1], "alerts:", alerts().length); console.log(alerts()[0]);
-env.OPENROUTER_KEY = ""; sent = [];
-const a = await call("/recognize", 13, { image: "aaa" }); await call("/recognize", 14, { image: "aaa" });
-console.log("noOR", a[0], a[1], "alerts:", alerts().length); console.log(alerts()[0]);
+const I = []; const ok = (n, c, i = "") => { if (!c) I.push(n + " " + i); else console.log("ok", n); };
+const errs = () => { try { return sq.prepare("SELECT m, n FROM errs").all(); } catch (e) { return []; } };
+// ошибки приложения: владельцу не пишем, в журнал пишем (только с подписью Telegram)
+sent = []; await log(0, "spam"); ok("без подписи: ни сообщения, ни журнала", alerts().length === 0 && !errs().some((e) => /spam/.test(e.m)));
+sent = []; await log(5, "TypeError: x is null"); await log(6, "TypeError: x is null"); await log(7, "Other");
+ok("ошибки приложения владельцу не шлём", alerts().length === 0, JSON.stringify(alerts()));
+ok("но в журнале они есть", errs().some((e) => /x is null/.test(e.m)) && errs().some((e) => /Other/.test(e.m)), JSON.stringify(errs()));
+sent = []; for (let i = 0; i < 50; i++) await log(5, "e" + i); ok("поток ошибок приложения: тишина", alerts().length === 0);
+// фото не распозналось: единичные сбои молча, в журнал; 10 за 3 часа → одно сообщение простыми словами
+failRate = 1; env.OPENROUTER_KEY = ""; sent = [];
+for (let i = 0; i < 9; i++) await call("/recognize", 100 + i, { image: "aaa" });
+ok("9 сбоев фото: владельцу ничего", alerts().length === 0, JSON.stringify(alerts()));
+ok("сбои фото в журнале", errs().some((e) => /^r:/.test(e.m)), JSON.stringify(errs().map((e) => e.m)));
+await call("/recognize", 120, { image: "aaa" });
+ok("10-й сбой: одно короткое сообщение", alerts().length === 1 && /Распознавание фото сбоит: 10 неудач/.test(alerts()[0]) && !/id \d|503|UNAVAILABLE|@/.test(alerts()[0]), JSON.stringify(alerts()));
+for (let i = 0; i < 15; i++) await call("/recognize", 130 + i, { image: "aaa" });
+ok("дальше в те же 3 часа не повторяем", alerts().length === 1, alerts().length);
+sq.exec("UPDATE alerts SET at = at - 4*3600000 WHERE k = 'q:r'"); sent = [];
+for (let i = 0; i < 9; i++) await call("/recognize", 200 + i, { image: "aaa" }); ok("новое окно: счёт заново, 9 сбоев молча", alerts().length === 0);
+await call("/recognize", 220, { image: "aaa" }); ok("и снова одно сообщение на 10-м", alerts().length === 1);
+// текст
+sent = []; for (let i = 0; i < 10; i++) await call("/recognize", 300 + i, { text: "гречка 200 г" });
+ok("текст: одно сообщение на 10-м сбое", alerts().length === 1 && /Распознавание текста сбоит/.test(alerts()[0]), JSON.stringify(alerts()));
+// оплата: по-прежнему сразу
+failRate = 0; sent = [];
+await w.fetch(new Request("https://x/bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify({ message: { from: { id: 77 }, chat: { id: 77, type: "private" }, successful_payment: { currency: "USD", total_amount: 5, invoice_payload: "zzz", telegram_payment_charge_id: "c1" } } }) }), env);
+ok("странная оплата: владельцу сразу", alerts().some((t) => /Странная оплата/.test(t)), JSON.stringify(alerts()));
+console.log("ISSUES", I.length ? I : "none");
