@@ -23,7 +23,6 @@ const json = (env, data, status = 200) => new Response(JSON.stringify(data), { s
 // ALLOW_ORIGIN может содержать несколько адресов через запятую (переезд на свой домен): в ответ подставляется тот, с которого пришёл запрос
 const origins = (env) => String(env.ALLOW_ORIGIN || "*").split(",").map((x) => x.trim()).filter(Boolean);
 const cors = (env) => ({ "Access-Control-Allow-Origin": origins(env)[0] || "*", "Access-Control-Allow-Headers": "Content-Type, X-Init-Data", "Access-Control-Allow-Methods": "POST, OPTIONS" });
-const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 // ---------- проверка подписи Telegram initData ----------
 async function hmac(key, data) {
@@ -713,9 +712,6 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   if (L.h === 19 && daysSince === 7) return R.back7[l];
   return null;
 }
-const dec = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
-const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
-const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
 
 // Рассылка напоминаний. Бесплатный Cloudflare даёт за один запуск не больше 50 внешних запросов, 50 запросов к базе и ~10 мс процессора.
 // Поэтому cron идёт каждые 2 минуты, и каждый запуск проверяет только свою долю людей: uid % 30 = номер запуска в часе.

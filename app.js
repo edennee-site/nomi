@@ -74,7 +74,6 @@
   ];
   const CATS = ["dish", "soup", "dough", "meat", "fish", "egg", "milk", "bread", "grain", "fruit", "veg", "nut", "sweet", "drink", "fast", "shaker"];
   const catOf = (n, c) => (c && CATS.includes(c) ? c : (CAT_RULES.find(([, re]) => re.test(n)) || ["dish"])[0]);
-  function tint(e) { const p = (e.p || 0) * 4, c = (e.c || 0) * 4, f = (e.f || 0) * 9; if (!p && !c && !f) return "t-n"; const m = Math.max(p, c, f); return m === p ? "t-pro" : m === f ? "t-fat" : "t-carb"; }
   const ficHTML = (e, cls = "") => (e.img ? `<span class="fic ${cls}"><img src="${e.img}" alt=""></span>` : "");
 
   // ---------- state ----------
@@ -1050,11 +1049,6 @@
   }
   function setRangeFill(r) { const p = ((r.value - r.min) / (r.max - r.min)) * 100; r.style.setProperty("--p", p + "%"); }
 
-  // ---------- greeting, avatar ----------
-  function greet() {
-    const h = new Date().getHours(), n = S.profile.name ? ", " + S.profile.name : "";
-    if (h >= 5 && h < 12) return "Доброе утро" + n; if (h >= 12 && h < 17) return "Добрый день" + n; if (h >= 17 && h < 23) return "Добрый вечер" + n; return "Доброй ночи" + n;
-  }
   function avatarInner() {
     if (S.profile.avatar) return `<img src="${S.profile.avatar}" alt="">`;
     const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -1858,22 +1852,6 @@
     const b = $("#w-plus"); if (b && d > 0) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
     if (sheetOpen && $("#ws-v")) { $("#ws-v").textContent = dec(v / 1000); setDots($("#ws-dots"), v, waterNorm()); }
   }
-  function waterSheet() {
-    haptic("light");
-    const g = S.settings.glass || 250, wn = waterNorm();
-    openSheet("Вода", `<div class="portion" style="text-align:center;padding:28px 22px">
-        <div class="kbig" style="justify-content:center;margin-top:0"><span class="num" id="ws-v">${dec(waterOf(selDay) / 1000)}</span><span class="u">из ${dec(wn / 1000)} л</span></div>
-        ${dotRow(16, "ink w-dots")}
-        <div class="w-acts"><button class="btn ghost icon-btn" id="ws-m" aria-label="Убрать">${icon("minus")}</button><button class="btn" id="ws-p">${icon("plus")}<span id="ws-pl">${g} мл</span></button></div>
-      </div>
-      <div class="subh">Объём одного нажатия</div>
-      ${segHTML("glass", [["200", "200 мл"], ["250", "250 мл"], ["330", "330 мл"], ["500", "500 мл"]], String(g))}
-      <p class="note">Норма считается от веса: около 30 мл на килограмм, плюс немного в дни тренировок. Чай и кофе тоже считаются.</p>`);
-    $(".w-dots").id = "ws-dots"; setDots($("#ws-dots"), waterOf(selDay), wn);
-    bindSeg($("#sh-body"), "glass", (v) => { S.settings.glass = +v; save(); $("#ws-pl").textContent = v + " мл"; });
-    $("#ws-p").onclick = () => addWater(S.settings.glass || 250);
-    $("#ws-m").onclick = () => addWater(-(S.settings.glass || 250));
-  }
   const fmtD = (d) => d.getDate() + " " + MON[d.getMonth()];
   const fmtDY = (d) => fmtD(d) + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
   let planTop = false;
@@ -2466,11 +2444,6 @@
     if (dir) setSheet(ttl, body, "", back, dir);
     else { $("#sh-title").textContent = ttl; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     if (home) bindAddHome(); else renderAddBody(false);
-  }
-  function recentFoods() {
-    const seen = new Set(), out = [];
-    Object.keys(S.days).sort().reverse().some((k) => { S.days[k].slice().sort((a, b) => b.t - a.t).forEach((e) => { const key = e.n.toLowerCase(); if (!seen.has(key) && e.g) { seen.add(key); out.push({ n: e.n, g: e.g, k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, f: (e.f / e.g) * 100, c: (e.c / e.g) * 100, img: e.img }); } }); return out.length >= 6; });
-    return out.slice(0, 6);
   }
   function addHomeHTML() {
     const mine = S.my.slice(0, 12);
