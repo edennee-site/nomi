@@ -2050,7 +2050,7 @@
     const B = cL >= 30 ? pick(C.filter(baseOk), (x) => x.pr + x.fs * (tight ? 4 : 1) + (x.ct === "bread" ? 0.15 : 0) + (MORN.test(x.n) ? 0.5 : 0)) : null; // углеводы закрыты: без гарнира
     // 3) третий продукт: фрукт, молочное или хлеб (другой основы), обычная порция, не больше трети остатка
     let X = null;
-    if (third) X = pick(C.filter((x) => x !== B && !used(x) && !(B && same(B.n, x.n)) && (cL >= 30 ? ["fruit", "milk", "bread", "grain", "nut", "egg"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && (x.ct !== "nut" || fB > 12) && (x.ct !== "grain" || !B)), (x) => x.pr + ({ milk: 0, bread: 0.05, egg: 0.1, fruit: 0.35, nut: 0.45, grain: 0.5 }[x.ct] || 0.3) + (pL < 15 && x.ps > 0.4 ? 0.3 : 0) + (tight ? x.fs * 2 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0) + (out.some((y) => y.x.ct === x.ct) ? 0.6 : 0) + (x.ps >= 0.4 && out.some((y) => y.x.ps >= 0.4) ? 0.6 : 0));
+    if (third) X = pick(C.filter((x) => x !== B && !used(x) && !(B && same(B.n, x.n)) && (pL >= 15 || x.ps <= 0.3) && (cL >= 30 ? ["fruit", "milk", "bread", "grain", "nut", "egg"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && (x.ct !== "nut" || fB > 12) && (x.ct !== "grain" || !B)), (x) => x.pr + ({ milk: 0, bread: 0.05, egg: 0.1, fruit: 0.35, nut: 0.45, grain: 0.5 }[x.ct] || 0.3) + (pL < 15 && x.ps > 0.4 ? 0.3 : 0) + (tight ? x.fs * 2 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0) + (out.some((y) => y.x.ct === x.ct) ? 0.6 : 0) + (x.ps >= 0.4 && out.some((y) => y.x.ps >= 0.4) ? 0.6 : 0));
     const fruitMax = (x) => (x.ct === "fruit" ? Math.min(x.g, 200) : x.fs > 0.5 ? x.g : Infinity); // фрукт и жирное (сыр, орехи) не больше одной обычной порции
     let gX = 0; if (X) { gX = Math.min(X.g, (R * 0.35 * 100) / X.k); if ((X.f * gX) / 100 > fB * 0.5) gX = (fB * 0.5 * 100) / Math.max(0.1, X.f); if (gX < Math.min(X.g * 0.5, 40)) X = null; }
     if (B) {
@@ -2065,8 +2065,8 @@
       if (g >= (X.ct === "nut" ? 15 : X.g * 0.5)) put(X, g); // меньше половины обычной порции не советуем (выглядит странно: «творог 40 г»)
     }
     // всё ещё заметно меньше остатка и продуктов меньше трёх: добавляем ещё один нежирный (хлеб, фрукт, молочное другой основы)
-    if (out.length < 3 && R > 120) {
-      const Y = pick(C.filter((x) => !used(x) && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + ({ bread: 0, milk: 0.05, fruit: 0.35, grain: 0.3 }[x.ct] || 0.3) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0));
+    for (let yi = 0; yi < 2; yi++) if (out.length < 3 && R > 120) {
+      const Y = pick(C.filter((x) => !used(x) && pCap(x) > x.g * 0.5 && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + ({ bread: 0, milk: 0.05, fruit: 0.35, grain: 0.3 }[x.ct] || 0.3) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0));
       if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y), fruitMax(Y)); if (g >= Y.g * 0.5) { put(Y, g); R -= out[out.length - 1].k; } }
     }
     // не больше остатка: если минимальные порции перебрали, уменьшаем самый калорийный продукт
@@ -2181,7 +2181,7 @@
     if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
       text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
       if (!swTip && kLeft >= 450 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
-      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : " Например, на\u00a0ужин:";
+      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Например:" : " Например, на\u00a0ужин:"; // «на ужин» уже есть в тексте: не повторяем
     }
     lastSug = sug; lastMeal = meal;
     return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug, meal)}</div>`;
@@ -4689,6 +4689,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     pause: { p: { sex: "f", age: 31, height: 167, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 8000 }, w0: 82, w1: 77.3, days: 90, plan: { type: "lose", target: 70, pace: 1 } },
     over: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 70.6, w1: 72, plan: { type: "gain", target: 80, pace: 1 }, today: { p: 1.25, f: 1.4, c: 0.8 } },
     stage: { p: { sex: "m", age: 30, height: 180, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 6000 }, w0: 80, w1: 77.8, last: 77.5, days: 40, plan: { type: "lose", target: 72, pace: 1 } },
+    // набор на ужин (2.1.278): набор массы, обычная еда с граммами, сегодня записаны завтрак, обед и перекус, ужина нет (видно с 18:00)
+    dinner: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 71, w1: 72, days: 30, plan: { type: "gain", target: 80, pace: 1 }, real: true },
   };
   if (dsc && SCN[dsc]) {
     try {
@@ -4704,7 +4706,11 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
         if (sc.skip && sc.skip(i)) continue;
         const n = calcNorm(d.profile, d.plan), target = n.k * (sc.eat || 1) * (1 + (rnd() - 0.5) * 0.06);
         const mm = i === days && sc.today ? sc.today : { p: 1, f: 1, c: 1 }; // сценарий перебора БЖУ: сегодня все приёмы уже записаны
-        const arr = meals.filter((m) => i < days || sc.today || now.getHours() > m[2]).map(([meal, f, h, nm]) => { const t = new Date(day); t.setHours(h, 5, 0, 0);
+        const RF = [["breakfast", 8, "Овсянка", 88, 3, 1.7, 15, 300], ["breakfast", 8, "Яйцо варёное", 155, 12.6, 10.6, 1.1, 110], ["lunch", 13, "Гречка варёная", 110, 4.2, 1.1, 21.3, 250], ["lunch", 13, "Куриная грудка отварная", 137, 29.8, 1.8, 0.5, 200], ["snack", 16, "Творог 5%", 121, 17, 5, 1.8, 180], ["dinner", 19, "Рис варёный", 130, 2.7, 0.3, 28, 250], ["dinner", 19, "Говядина тушёная", 232, 16.8, 18.3, 0, 150]];
+        const rsc = target / RF.reduce((a, m) => a + (m[3] * m[7]) / 100, 0); // порции под норму дня (сегодня без ужина остаётся около трети)
+        const arr = sc.real ? RF.filter((m) => i < days || m[0] !== "dinner").map(([meal, h, nm, k1, p1, f1, c1, g]) => { const t = new Date(day); t.setHours(h, 5, 0, 0); g = Math.round(g * rsc * (i === days ? 1.15 : 0.92 + rnd() * 0.16) / 10) * 10;
+          return { id: uid(), n: nm, cat: catOf(nm), g, k: r0(k1 * g / 100), p: r1(p1 * g / 100), f: r1(f1 * g / 100), c: r1(c1 * g / 100), meal, t: +t, ok: 1 }; })
+          : meals.filter((m) => i < days || sc.today || now.getHours() > m[2]).map(([meal, f, h, nm]) => { const t = new Date(day); t.setHours(h, 5, 0, 0);
           return { id: uid(), n: nm, cat: "dish", g: 250, k: r0(target * f), p: r1(n.p * f * mm.p), f: r1(n.f * f * mm.f), c: r1(n.c * f * mm.c), meal, t: +t }; });
         if (arr.length) d.days[k] = arr;
       }
