@@ -1527,7 +1527,7 @@
       }
     }
     // хорошая неделя
-    if (r7.length >= 6) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 14, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
+    if (r7.length >= 6 && !card) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 14, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
     // цели нет
     if (!S.plan && !manualOn() && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
@@ -1961,7 +1961,9 @@
     const din = avg(days, (x) => x.list.filter((e) => e.meal === "dinner").reduce((a, e) => a + e.k, 0) / Math.max(1, x.t.k));
     if (din > 0.45) return { ic: "dinner", col: "cal", t: `${Math.round(din * 100)}% калорий на ужин`, x: "Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед." };
     const inN = days.filter((x) => Math.abs(x.t.k - nm.k) <= nm.k * 0.1).length;
-    if (inN / days.length >= 0.6) return { ic: "check", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
+    // 2.1.287: похвала «в норме» не рядом с подсказкой «Норму можно уточнить» / «Вес стоит» (там норма как раз не подходит, вместе читается как противоречие)
+    const st_ = S.settings, tk_ = todayKey(), smartOn = (() => { try { return (!(st_.adaptSkip && st_.adaptSkip > tk_) && !!adaptInfo()) || (!(st_.platSkip && st_.platSkip > tk_) && !!plateauInfo()); } catch (e) { return false; } })();
+    if (!smartOn && inN / days.length >= 0.6) return { ic: "check", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
     return null;
   }
   // что съесть на оставшиеся калории: продукты, которые по белкам/жирам/углеводам ближе всего к тому, чего не хватает,
