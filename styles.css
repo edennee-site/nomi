@@ -2114,7 +2114,9 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-cd i svg { width: 13px; height: 13px; }
 .wk-cd em { font-style: normal; font-size: 12px; color: var(--g60); }
 .wk-cd .ok i { background: var(--wb); }
-.wk-cd .now i { background: transparent; border: 2.5px dotted var(--wb); }
+.wk-cd .now i { background: transparent; }
+/* кружок «сегодня» из ровных точек (рамка dotted на iPhone рисовала точки неравномерно, справа был разрыв) */
+.wk-cd .now i::after { content: ""; width: 100%; height: 100%; background: var(--wb); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14.0' cy='14.0' r='12.7500' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='0 5.0069' transform='rotate(-90 14.0 14.0)'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14.0' cy='14.0' r='12.7500' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='0 5.0069' transform='rotate(-90 14.0 14.0)'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .wk-cd .now em { color: var(--ink); font-weight: 600; }
 .wk-cd .fut i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--g10); }
 .wk-cd .pre i { background: transparent; } .wk-cd .pre i::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--g20); }
@@ -2138,7 +2140,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-cd.on-grad i { width: 34px; height: 34px; background: rgba(255,255,255,.2); }
 .wk-cd.on-grad i svg { width: 15px; height: 15px; }
 .wk-cd.on-grad .ok i { background: #fff; color: var(--wb); }
-.wk-cd.on-grad .now i { background: transparent; border-color: #fff; }
+.wk-cd.on-grad .now i { background: transparent; } .wk-cd.on-grad .now i::after { background: #fff; }
 .wk-cd.on-grad .fut i { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
 .wk-cd.on-grad .pre i { background: transparent; } .wk-cd.on-grad .pre i::after { background: rgba(255,255,255,.5); }
 .wk-cd.on-grad em { color: rgba(255,255,255,.75); } .wk-cd.on-grad .now em { color: #fff; }
@@ -2192,7 +2194,8 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-tl .ok i::before, .wk-tl .now i::before { display: none; }
 .wk-tl .ok i { border-radius: 50%; background: var(--wb); color: #fff; box-shadow: 0 0 0 3px var(--card); }
 .wk-tl .ok i svg { width: 11px; height: 11px; }
-.wk-tl .now i { border-radius: 50%; background: var(--card); border: 2.5px dotted var(--wb); box-sizing: border-box; }
+.wk-tl .now i { border-radius: 50%; background: var(--card); box-sizing: border-box; }
+.wk-tl .now i::after { content: ""; width: 100%; height: 100%; background: var(--wb); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10.0' cy='10.0' r='8.7500' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='0 4.5815' transform='rotate(-90 10.0 10.0)'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10.0' cy='10.0' r='8.7500' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='0 4.5815' transform='rotate(-90 10.0 10.0)'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .wk-tl .pre i::before { width: 6px; height: 6px; background: var(--g20); box-shadow: none; }
 .wk-tl em { font-style: normal; font-size: 12px; color: var(--g60); }
 .wk-tl .now em { color: var(--ink); font-weight: 600; }
