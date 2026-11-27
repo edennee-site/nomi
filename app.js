@@ -1290,6 +1290,7 @@
         ${dotRow(24, "anim")}
       </div>
       <div id="t-trw"></div>
+      <div id="t-wk"></div>
       <div id="t-smart"></div>
       <div id="t-ins"></div>
       <div class="section-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
@@ -1340,7 +1341,7 @@
       $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : rest < 0 ? `+${-rest} г сверх нормы` : "норма закрыта";
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
-    renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); renderSmart();
+    renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); try { renderWeekTask(); } catch (e) { reportErr(e, "week task"); } renderSmart();
     const av = $("#t-ava"), ai = avatarInner(); if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
     setDots($("#c-p .drow"), t.p, nm.p, { over: true }); setDots($("#c-c .drow"), t.c, nm.c, { over: true }); setDots($("#c-f .drow"), t.f, nm.f, { over: true });
     if (first) raf2(() => $$("#s-today .drow").forEach((r) => r.classList.add("go")));
@@ -1491,6 +1492,214 @@
     el.addEventListener("touchend", () => { el.style.transition = ""; el.style.transform = ""; if (dy > 50) close(); y0 = null; });
   }
   const coachLater = (ms = 1800) => setTimeout(() => (stageBusy ? afterStage.push(() => setTimeout(coachPop, 600)) : coachPop()), ms);
+  // ---------- Задание недели (2.1.240): одно небольшое задание по слабому месту, лесенка сложности, темы чередуются ----------
+  // Пока только аккаунт владельца «А» (и демо с ?wk=1). Данные в S.wk: w — понедельник недели, from — день выдачи, it — пункты [{m, n}],
+  // lv — лесенка каждой темы {n, w (удачных подряд), f (неудачных подряд), ms (освоена, понедельник)}, h — история, st — недель подряд, res — неделя, чьи итоги показать, rs — показанные итоги, sw — неделя, когда меняли задание
+  const WK = {
+    log: { ic: "dish", c: "carb", t: (n) => `Записывай еду ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Еда записана", po: "по записям", ph: "с записями", lim: 0 },
+    kcal: { ic: "flame", c: "cal", t: (n) => `Укладывайся в норму калорий ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Калории в норме", po: "по калориям", ph: "с калориями в норме", lim: 1 },
+    enough: { ic: "flame", c: "cal", t: (n) => `Добирай норму калорий ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Калорий хватило", po: "по калориям", ph: "с нормой калорий", lim: 0 },
+    pro: { ic: "protein", c: "pro", t: (n) => `Добирай белок ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Белка хватило", po: "по белку", ph: "с нормой белка", lim: 0 },
+    fat: { ic: "fat", c: "fat", t: (n) => `Держи жиры в норме ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Жиры в норме", po: "по жирам", ph: "с жирами в норме", lim: 1 },
+    sweet: { ic: "sweet", c: "pro", t: (n) => `Держи сладкое в меру ${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Сладкое в меру", po: "по сладкому", ph: "со сладким в меру", lim: 1 },
+  };
+  const WK_W = { lose: { kcal: 1, fat: 0.8, pro: 0.7, sweet: 0.6 }, gain: { enough: 1, pro: 0.9, fat: 0.4, sweet: 0.2 }, keep: { kcal: 1, pro: 0.7, fat: 0.6, sweet: 0.4 } };
+  const WK_DEMO = (() => { try { if (DEMO && /[?&]wk=1/.test(location.search)) sessionStorage.setItem("nomi-wk", "1"); return DEMO && sessionStorage.getItem("nomi-wk") === "1"; } catch (e) { return false; } })();
+  const wkOn = () => { try { if (window.NOMI_WK) return true; if (DEMO) return WK_DEMO; const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; return String((u && u.id) || "") === "7522707503"; } catch (e) { return false; } };
+  const wkGoal = () => (manualOn() ? "keep" : WK_W[S.profile.goal] ? S.profile.goal : "keep");
+  const sweetK = (L) => L.filter((e) => catOf(e.n || "", e.cat) === "sweet").reduce((a, e) => a + (+e.k || 0), 0);
+  // засчитан ли день по теме (для прошедшего дня окончательно; для сегодня «пока»)
+  function wkPass(m, k) {
+    const L = dayEntries(k); if (!L.length) return false;
+    const t = totals(k), nk = dayNorm(k), nf = normFor(k);
+    if (m === "log") return new Set(L.map((e) => e.meal || e.id)).size >= 2;
+    if (m === "kcal") return Math.abs(t.k - nk) <= nk * 0.1;
+    if (m === "enough") return t.k >= nk * 0.95;
+    if (m === "pro") return t.p >= nf.p * 0.9;
+    if (m === "fat") return t.f <= nf.f * 1.1 && t.k >= nk * 0.7;
+    if (m === "sweet") return sweetK(L) <= t.k * 0.1 && t.k >= nk * 0.6;
+    return false;
+  }
+  const wkDays = (mon) => Array.from({ length: 7 }, (_, i) => dkey(addDays(fromKey(mon), i)));
+  // сколько дней засчитано: прошедшие дни недели с дня выдачи; сегодня засчитывается сразу у тем «добрать», у тем «не больше» только когда день закончится
+  function wkGot(mon, from, m, final) {
+    const tk = todayKey(); let g = 0;
+    wkDays(mon).forEach((k) => { if (k < from || k > tk) return; if (k === tk && !final && WK[m].lim) return; if (wkPass(m, k)) g++; });
+    return g;
+  }
+  // статистика за последние полные недели до понедельника mon (не больше 3, только недели после первой записи)
+  function wkStats(mon) {
+    const first = Object.keys(S.days).filter(isLogged).sort()[0]; if (!first) return null;
+    const weeks = [1, 2, 3].map((i) => dkey(addDays(fromKey(mon), -7 * i))).filter((w) => dkey(addDays(fromKey(w), 6)) >= first);
+    if (!weeks.length) return null;
+    const avg = {}; Object.keys(WK).forEach((m) => { let s = 0; weeks.forEach((w) => wkDays(w).forEach((k) => { if (k >= first && wkPass(m, k)) s++; })); avg[m] = s / weeks.length; });
+    return { n: weeks.length, avg };
+  }
+  function wkPool(st, except) {
+    const W = WK_W[wkGoal()], lv = S.wk.lv, mon = S.wk.w;
+    return Object.keys(W).filter((m) => m !== except && !(lv[m] && lv[m].ms && dkey(addDays(fromKey(lv[m].ms), 28)) > mon))
+      .map((m) => ({ m, s: W[m] * Math.max(0, 5.5 - st.avg[m]) / 5.5 })).filter((x) => x.s > 0.08).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.m);
+  }
+  function wkLevel(m, st, left) {
+    const L = S.wk.lv[m], logd = st ? st.avg.log : 0;
+    let n = L ? L.n : Math.max(2, Math.floor(st ? st.avg[m] : 2));
+    const cap = m === "log" ? 6 : Math.max(2, Math.min(6, Math.round(logd)));
+    n = Math.max(2, Math.min(cap, 6, n));
+    return Math.max(1, Math.min(n, left));
+  }
+  function wkAssign(mon, from, except) {
+    const st = wkStats(mon), left = wkDays(mon).filter((k) => k >= from).length, last = S.wk.h[S.wk.h.length - 1];
+    let m, it;
+    if (!st || st.avg.log < 4) { m = "log"; it = [{ m, n: st ? wkLevel("log", st, left) : Math.max(1, Math.min(3, left)) }]; }
+    else {
+      const pool = wkPool(st, except), prevM = last && last.it[0] && last.it[0].m;
+      m = pool.find((x) => x !== prevM) || pool[0] || (wkGoal() === "gain" ? "enough" : "kcal");
+      if (except && m === except) m = Object.keys(WK_W[wkGoal()]).find((x) => x !== except);
+      it = [{ m, n: wkLevel(m, st, left) }];
+      // второй пункт: записывает 5+ дней и прошлое задание выполнено; второе слабое место на лёгком уровне
+      const m2 = pool.find((x) => x !== m);
+      if (!except && st.avg.log >= 5 && last && last.ok && m2) it.push({ m: m2, n: Math.max(1, Math.min(4, left, Math.max(2, Math.floor(st.avg[m2])))) });
+    }
+    S.wk.w = mon; S.wk.from = from; S.wk.it = it;
+  }
+  function wkFinish() {
+    const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
+    const it = w.it.map((x) => ({ m: x.m, n: x.n, g: wkGot(w.w, w.from || w.w, x.m, true) })), ok = it.every((x) => x.g >= x.n);
+    it.forEach((x) => {
+      const L = w.lv[x.m] || (w.lv[x.m] = { n: x.n, w: 0, f: 0 }); L.n = x.n;
+      if (x.g >= x.n) { L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
+      else { L.f++; L.w = 0; if (x.n - x.g >= 2 || L.f >= 2) { L.n = Math.max(2, L.n - 1); L.f = 0; } }
+    });
+    w.st = ok ? (w.st || 0) + 1 : 0;
+    w.h.push({ w: w.w, from: w.from || w.w, it, ok }); if (w.h.length > 26) w.h.splice(0, w.h.length - 26);
+    w.res = w.w;
+  }
+  // раз в неделю: подвести итог прошлой и выдать новое; вызывать можно сколько угодно раз
+  function wkSync() {
+    if (!wkOn() || !S.onboarded || stepsOn()) return false;
+    const mon = dkey(monday(new Date())), tk = todayKey();
+    if (!S.wk || typeof S.wk !== "object") S.wk = { lv: {}, h: [], st: 0 };
+    if (!S.wk.lv) S.wk.lv = {}; if (!Array.isArray(S.wk.h)) S.wk.h = [];
+    if (S.wk.w === mon && S.wk.it && S.wk.it.length) return true;
+    if (S.wk.w && S.wk.w < mon) wkFinish();
+    wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
+    if (S.wk.res && dkey(addDays(fromKey(S.wk.res), 7)) !== mon) S.wk.res = null; // итоги давно прошедшей недели не показываем
+    save(); return true;
+  }
+  const wkDn = (n) => `${n}\u00a0${plural(n, "день", "дня", "дней")}`;
+  // неразрывные пробелы в тексте (не в тегах): число со словом и короткие слова со следующим, чтобы не было висячих «в», «2 / дня»
+  const wkNb = (h) => h.split(/(<[^>]*>)/).map((x) => (x[0] === "<" ? x : x.replace(/(\d) (?=[а-яё])/gi, "$1\u00a0").replace(/(^|[\s(«])(в|с|и|к|у|о|а|на|до|за|из|не|по|без|от|со|В|С|И|К|На|До|За|Не|По|Со)\s/g, "$1$2\u00a0"))).join("");
+  // состояние пункта на сегодня
+  function wkItem(x) {
+    const w = S.wk, tk = todayKey(), g = wkGot(w.w, w.from || w.w, x.m), days = wkDays(w.w);
+    const todayOk = wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk;
+    const leftDays = days.filter((k) => k >= tk && k >= (w.from || w.w)).length - (cntToday ? 1 : 0);
+    const done = g >= x.n, lost = !done && g + leftDays < x.n;
+    const marks = days.map((k) => k < (w.from || w.w) ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k) ? "ok" : "miss");
+    return { g, done, lost, need: x.n - g, marks, todayOk };
+  }
+  function wkTodayLine(x, s) {
+    const tk = todayKey(), L = dayEntries(tk), t = totals(tk), nk = dayNorm(tk), nf = normFor(tk);
+    const more = s.need === 1 ? "Ещё один такой день, и задание выполнено." : `Ещё ${wkDn(s.need)}, и задание выполнено.`;
+    let a = "";
+    if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
+    else if (!L.length) a = "Сегодня пока ничего не записано.";
+    else if (x.m === "fat") a = t.f <= nf.f * 1.1 ? `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f * 1.1)} г</b>.` : "Сегодня жиров уже больше нормы.";
+    else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
+    else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
+    else if (x.m === "pro") a = s.todayOk ? "Сегодня белка уже хватает." : `Сегодня <b>${r0(t.p)} из ${r0(nf.p * 0.9)} г</b> белка.`;
+    else if (x.m === "enough") a = s.todayOk ? "Сегодня калорий уже хватает." : `Сегодня <b>${fmt(t.k)} из ${fmt(nk * 0.95)} ккал</b>.`;
+    return s.done ? "" : `${a} ${s.todayOk && !WK[x.m].lim && s.need <= 0 ? "" : more}`;
+  }
+  const wkCircles = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
+  function renderWeekTask() {
+    const box = $("#t-wk"); if (!box) return;
+    const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
+    if (!show) { if (box._h) { box._h = ""; box.innerHTML = ""; } return; }
+    const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
+    let html;
+    if (its.length === 1) {
+      const s = its[0], x = s.x, T = WK[x.m];
+      html = all
+        ? `<div class="card wkc c-${T.c}" id="wk-open" role="button"><div class="wk-hd"><span class="wk-bd">${icon("trophy")}</span><div><div class="card-t">Задание выполнено</div><div class="card-s">${T.lbl} <b>${wkDn(s.g)} из ${x.n}</b></div></div></div>${wkCircles(s.marks)}<div class="wk-f">Отличная неделя! Новое задание будет в понедельник.</div></div>`
+        : `<div class="card wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button"><div class="wk-hd"><span class="wk-bd">${icon(T.ic)}</span><div><div class="card-t">${T.t(x.n)}</div><div class="card-s">Задание недели · выполнено ${s.lost ? `${s.g} из ${x.n}` : `<b>${s.g} из ${x.n}</b>`}</div></div></div>${wkCircles(s.marks)}<div class="wk-f">${s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s)}</div></div>`;
+    } else {
+      const nd = its.filter((s) => s.done).length, rest = its.filter((s) => !s.done);
+      const foot = all ? "Отличная неделя! Новое задание будет в понедельник." : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
+      html = `<div class="card wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button"><div class="card-t">${all ? "Задание выполнено" : "Задание недели"}</div><div class="card-s">До воскресенья · выполнено ${nd} из ${its.length}</div>
+        ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="dot"></span><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="pd">${Array.from({ length: s.x.n }, (_, i) => `<i class="${i < s.g ? "on" : ""}"></i>`).join("")}</span>`}</div>`).join("")}
+        ${foot ? `<div class="wk-f">${foot}</div>` : ""}</div>`;
+    }
+    html = `<div class="gap"></div>${html}`;
+    html = wkNb(html);
+    if (box._h !== html) { box._h = html; box.innerHTML = html; $("#wk-open", box).onclick = () => { haptic("light"); wkSheet(); }; }
+    if (w.res && w.rs !== w.res) wkResLater();
+  }
+  // окно задания
+  function wkWhy(m) {
+    const st = wkStats(S.wk.w); if (!st) return "Пока записей мало. Начнём с привычки записывать еду";
+    const x = Math.round(st.avg[m]), per = st.n === 1 ? "На прошлой неделе" : `Последние ${st.n} ${plural(st.n, "неделю", "недели", "недель")}`;
+    const nd = (v) => `${v} ${plural(v, "день", "дня", "дней")}${st.n === 1 ? "" : " в неделю"}`;
+    if (m === "log") return `${per} еда записана ${nd(x)}. Чем полнее дневник, тем точнее подсказки`;
+    if (m === "fat") return x < 1 ? `${per} жиры почти всегда выше нормы, а из‑за них проще всего перебрать калории` : `${per} жиры были в норме только ${nd(x)}, а из‑за них проще всего перебрать калории`;
+    if (m === "kcal") return `${per} калории попадали в норму только ${nd(x)}. Ровные дни дают самый понятный результат`;
+    if (m === "enough") return `${per} калорий хватало только ${nd(x)}, а для набора массы важен каждый день`;
+    if (m === "pro") return `${per} белка хватало только ${nd(x)}. Белок сохраняет мышцы и дольше держит сытость`;
+    if (m === "sweet") return `${per} сладкое часто занимало больше десятой части калорий. Его проще всего сократить без голода`;
+    return "";
+  }
+  function wkGoalTxt(m) {
+    const tk = todayKey(), nk = dayNorm(tk), nf = normFor(tk);
+    return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Не меньше ${fmt(nk * 0.95)} ккал`, ""],
+      pro: [`Не меньше ${r0(nf.p * 0.9)} г белка`, ""], fat: [`Не больше ${r0(nf.f * 1.1)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
+      sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
+  }
+  const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: орехи, творог или банан",
+    pro: "Добавь белок в завтрак: яйца, творог или йогурт", fat: "Меньше масла при жарке, соусов и сыра", sweet: "Сладкое лучше после еды, а не вместо неё" };
+  function wkNext(x) {
+    const L = S.wk.lv[x.m], po = WK[x.m].po;
+    if (x.n >= 6) return "Справишься 2 недели подряд, и тема будет освоена";
+    return L && L.w === 1 ? `Справишься, и следующее задание ${po} будет на ${wkDn(x.n + 1)}` : `Справишься 2 недели подряд, и задание ${po} станет на день больше`;
+  }
+  function wkSheet() {
+    const w = S.wk, mon = dkey(monday(new Date()));
+    const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
+    const blocks = w.it.map((x) => {
+      const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m);
+      const nm = { log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[x.m];
+      return `<div class="wk-hero c-${T.c}"><div class="wk-ht"><span class="ic">${icon(T.ic)}</span>${s.done ? "Выполнено" : `До воскресенья · выполнено ${s.g} из ${x.n}`}</div><h4>${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}</div>
+        <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x))}</div>`;
+    }).join('<div class="gap"></div>');
+    const canSwap = w.sw !== mon && w.it.length === 1 && w.it[0].m !== "log" && !wkItem(w.it[0]).done;
+    openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>${canSwap ? `<button class="wk-sw" id="wk-sw">Поменять задание</button>` : ""}`);
+    $("#wk-ok").onclick = () => closeSheet();
+    if ($("#wk-sw")) $("#wk-sw").onclick = () => {
+      const was = w.it[0].m; wkAssign(w.w, w.from || w.w, was); w.sw = mon; save(); haptic("light"); closeSheet();
+      setTimeout(() => { renderWeekTask(); toast("Задание изменено"); }, 350);
+    };
+  }
+  // итоги прошлой недели: появляются сами, когда нет другого окна (этап цели, достижение, совет, приглашение)
+  let wkResT = 0, wkResN = 0;
+  function wkResLater() { if (wkResT) return; wkResT = setTimeout(wkResult, 2800); }
+  function wkResult() {
+    wkResT = 0; const w = S.wk; if (!w || !w.res || w.rs === w.res) return;
+    if (sheetOpen || stageBusy || coachClose || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkResN < 60) wkResT = setTimeout(wkResult, 1500); return; }
+    const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
+    const p = h.it[0], T = WK[p.m], cur0 = w.it[0], marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
+    const L = w.lv[p.m], lowered = L && L.n < p.n;
+    let sub = "Новая тема на эту неделю";
+    if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: 2 недели подряд получилось" : cur0.n < p.n ? "На день меньше, чтобы легче вернуться в ритм" : "Закрепляем ту же цель";
+    const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
+      <h4>${h.ok ? "Задание выполнено!" : "Неделя не задалась"}</h4>
+      <p>${h.ok ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}.` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
+      ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
+      <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${7 - marks.filter((x) => x === "pre").length} ${plural(7 - marks.filter((x) => x === "pre").length, "дня", "дней", "дней")}</b></h6>${wkCircles(marks)}</div>
+      <div class="wk-nh">Задание на новую неделю</div>
+      <div class="wk-nx c-${WK[cur0.m].c}"><span class="wk-bd">${icon(WK[cur0.m].ic)}</span><div><b>${WK[cur0.m].t(cur0.n)}</b><em>${sub}</em></div></div>`;
+    openSheet("Итоги недели", wkNb(body), `<button class="btn" id="wk-go">Начать</button>`);
+    if (h.ok) haptic("ok");
+    $("#wk-go").onclick = () => closeSheet();
+  }
   function renderTrainWeek() {
     const box = $("#t-trw"); if (!box) return;
     if (!trainSet()) { if (box.innerHTML) { box.innerHTML = ""; box._h = ""; } return; }
@@ -4309,4 +4518,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
+  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S };
 })();
