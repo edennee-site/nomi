@@ -1741,11 +1741,12 @@
     const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
     const p = h.it[0], T = WK[p.m], cur0 = w.it[0], marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
     const L = w.lv[p.m], lowered = L && L.n < p.n;
+    const bxOk = !!(h.ok && h.bx && h.bx.g >= h.bx.n);
     const g0 = wkGoalTxt(cur0.m)[0].split(",")[0]; let sub = "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1);
     if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
-      <h4>${h.ok ? "Задание выполнено!" : "Неделя не задалась"}</h4>
-      <p>${h.ok ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}.${h.bx && h.bx.g >= h.bx.n ? " И дополнительное задание тоже!" : ""}` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
+      <h4>${h.ok ? (bxOk ? "Все задания выполнены!" : "Задание выполнено!") : "Неделя не задалась"}</h4>
+      <p>${h.ok ? (bxOk ? `${T.lbl} ${wkDn(p.g)}, ${WK[h.bx.m].lbl.toLowerCase()} ${wkDn(h.bx.g)}. Так держать!` : `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!`) : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
       ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
       <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${7 - marks.filter((x) => x === "pre").length} ${plural(7 - marks.filter((x) => x === "pre").length, "дня", "дней", "дней")}</b></h6>${wkCircles(marks)}</div>
       <div class="wk-nh">Задание на новую неделю</div>
