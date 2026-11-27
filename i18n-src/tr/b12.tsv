@@ -1,0 +1,23 @@
+# Перебор/недобор за неделю и набор на ужин (2.1.274), генератор /tmp/tr/b12gen.py
+Часто выше нормы	Often above your norm	Жиі нормадан жоғары	Ko‘pincha me’yordan yuqori
+Часто ниже нормы	Often below your norm	Жиі нормадан төмен	Ko‘pincha me’yordan past
+{n} дней из последних {n} выше нормы, в среднем на {n} ккал.	{n} of the last {n} days above your norm, by {n} kcal on average.	Соңғы {1} күннің {0} күні нормадан жоғары, орта есеппен {2} ккал артық.	So‘nggi {1} kunning {0} kuni me’yordan yuqori, o‘rtacha {2} kkal ortiq.
+{n} дней из последних {n} ниже нормы, в среднем на {n} ккал.	{n} of the last {n} days below your norm, by {n} kcal on average.	Соңғы {1} күннің {0} күні нормадан төмен, орта есеппен {2} ккал кем.	So‘nggi {1} kunning {0} kuni me’yordan past, o‘rtacha {2} kkal kam.
+Из‑за этого вес уходит медленнее.	This slows down weight loss.	Осыдан салмақ баяу кетеді.	Shu sababli vazn sekinroq ketadi.
+Голодать не нужно, просто старайся держаться нормы.	No need to starve, just try to stick to your norm.	Аш жүрудің қажеті жоқ, нормада болуға тырысыңыз.	Och qolish shart emas, me’yorda qolishga harakat qiling.
+Запас для набора уже есть в норме, лишнее чаще уходит в жир.	The surplus for gaining is already in your norm, anything extra tends to turn into fat.	Салмақ қосуға арналған қор нормада бар, артығы көбіне майға айналады.	Vazn olish uchun zaxira me’yorda bor, ortig‘i ko‘pincha yog‘ga aylanadi.
+Старайся держаться нормы.	Try to stick to your norm.	Нормада болуға тырысыңыз.	Me’yorda qolishga harakat qiling.
+Так вес начнёт понемногу расти.	This way your weight will slowly go up.	Осылай салмақ біртіндеп өседі.	Shunday davom etsa, vazn asta oshadi.
+Старайся держаться своей нормы.	Try to stick to your norm.	Өз нормаңызда болуға тырысыңыз.	O‘z me’yoringizda qolishga harakat qiling.
+Слишком большой дефицит ведёт к срывам и потере мышц.	Too big a deficit leads to breakdowns and muscle loss.	Тым үлкен тапшылық үзіліске және бұлшықеттің жоғалуына әкеледі.	Juda katta defitsit uzilishlarga va mushak yo‘qotilishiga olib keladi.
+Ешь ближе к норме, вес пойдёт так же.	Eat closer to your norm, the weight will still go down.	Нормаға жақынырақ тамақтаныңыз, салмақ бәрібір кетеді.	Me’yorga yaqinroq ovqatlaning, vazn baribir ketadi.
+Без запаса калорий мышцы растут медленно.	Without a calorie surplus muscles grow slowly.	Калория қорынсыз бұлшықет баяу өседі.	Kaloriya zaxirasisiz mushaklar sekin o‘sadi.
+Так ты уходишь в дефицит, и вес начнёт снижаться.	This puts you in a deficit, and your weight will start to drop.	Осылай тапшылыққа кетесіз, салмақ төмендей бастайды.	Shunday qilib defitsitga ketasiz, vazn kamaya boshlaydi.
+Если что-то не записано, добавь.	If something isn't logged, add it.	Бірдеңе жазылмаса, қосыңыз.	Biror narsa yozilmagan bo‘lsa, qo‘shing.
+Например, на ужин:	For example, for dinner:	Мысалы, кешкі асқа:	Masalan, kechki ovqatga:
+Чтобы добрать:	To reach your norm:	Нормаға жету үшін:	Me’yorga yetish uchun:
+Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.	If it's hard to eat that much, going slightly over on fat is fine: nuts or cheese add calories in a smaller volume.	Сонша жеу қиын болса, майдан сәл асу қорқынышты емес: жаңғақ не ірімшік калорияны аз көлеммен қосады.	Shuncha yeyish qiyin bo‘lsa, yog‘dan biroz oshish qo‘rqinchli emas: yong‘oq yoki pishloq kaloriyani kamroq hajmda qo‘shadi.
+Если тяжело съесть столько, немного выйти за норму жиров не страшно:	If it's hard to eat that much, going slightly over on fat is fine:	Сонша жеу қиын болса, майдан сәл асу қорқынышты емес:	Shuncha yeyish qiyin bo‘lsa, yog‘dan biroz oshish qo‘rqinchli emas:
+орехи или сыр добавят калорий меньшим объёмом.	nuts or cheese add calories in a smaller volume.	жаңғақ не ірімшік калорияны аз көлеммен қосады.	yong‘oq yoki pishloq kaloriyani kamroq hajmda qo‘shadi.
+Вместе около {n} ккал	About {n} kcal in total	Барлығы шамамен {n} ккал	Jami taxminan {n} kkal
+Проще всего добрать перекусом: творог, орехи, {f} или стакан молока.	The easiest way is a snack: cottage cheese, nuts, {f} or a glass of milk.	Ең оңайы жеңіл тағаммен толтыру: сүзбе, жаңғақ, {f} немесе бір стақан сүт.	Eng osoni tamaddi bilan to‘ldirish: tvorog, yong‘oq, {f} yoki bir stakan sut.

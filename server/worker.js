@@ -847,8 +847,14 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     if (!logged && daysSince === 1 && s.streak > 0) return R.streak[l](s.streak, s.sex);
     // сегодня седьмой день подряд с записями: похвала
     if (logged && today && s.streak === 7) { s._kind = "week7"; return R.week7[l](s.sex); }
-    // похудение, сегодня заметно больше нормы: спокойное сообщение, не чаще раза в 4 дня
-    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
+    // часто выше или ниже нормы последние 2 недели (считает приложение, normPat: 5+ дней из 14): короткое сообщение не чаще раза в 7 дней, только по свежей сводке
+    const pt = s.pat && s.pat.n >= 6 ? s.pat : null;
+    if (pt && today && !active && (pt.o >= 5 || pt.u >= 5) && (!s._pt || (Date.parse(L.day) - Date.parse(s._pt)) / 864e5 >= 7)) {
+      const g = ["lose", "gain", "keep", "man"].includes(pt.g) ? pt.g : "keep"; s._kind = "pat";
+      return pt.o >= 5 && pt.o >= pt.u ? R.patOver[l](g, pt.o | 0) : R.patUnder[l](g, pt.u | 0);
+    }
+    // похудение, сегодня заметно больше нормы: спокойное сообщение, не чаще раза в 4 дня; только если перебор разовый (за прошлую неделю не больше одного такого дня), иначе «это нормально» было бы неправдой
+    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && !(s.pat && s.pat.o >= 2) && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
     // вчера пропуск, сегодня тоже пусто: зовём начать новую серию
     if (!logged && daysSince === 2) return R.miss[l];
     // дальше подсказки по сегодняшней еде: не дублируем дневную и не мешаем, если человек в приложении
@@ -886,10 +892,10 @@ async function remind(env) {
     const mark = (sent) => { if (sent != null) writes.push(env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(sent, r.uid)); };
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
     if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
-    // sent = ключ_часа | день_белка | разовое | день_дневного | день_перебора | день_плато | день:сколько_сегодня
-    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd, ol, pl, dc] = String(r.sent || "").split("|");
+    // sent = ключ_часа | день_белка | разовое | день_дневного | день_перебора | день_плато | день:сколько_сегодня | день_про_норму
+    const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd, ol, pl, dc, pt] = String(r.sent || "").split("|");
     if (last === key) continue;
-    s._lp = lp || null; s._once = once === "1"; s._hd = hd || ""; s._ol = ol || ""; s._pl = pl || "";
+    s._lp = lp || null; s._once = once === "1"; s._hd = hd || ""; s._ol = ol || ""; s._pl = pl || ""; s._pt = pt || "";
     let text = null;
     try { text = pick(s, L, r.created, r.tz, { updated: r.updated }); } catch (e) { await logErr(env, "pick: " + String(e && e.message || e), "remind"); continue; } // кривая сводка одного человека не ломает рассылку остальным
     if (!text) continue;
@@ -905,7 +911,7 @@ async function remind(env) {
     if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован
     if (res.status !== 200) continue;
     mark([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
-      s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`].join("|"));
+      s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`, s._kind === "pat" ? L.day : pt || ""].join("|"));
   }
   if (writes.length) await env.DB.batch(writes);
   if (over) { console.log("remind overflow", over); await alertAdmin(env, "remind-overflow", `⚠️ Напоминания: за один запуск нужно было отправить больше ${cap} сообщений, ${over} пропущено.\nПользователей стало много, пора перейти на платный Cloudflare Workers ($5 в месяц).`); }

@@ -44,7 +44,7 @@ with sync_playwright() as p:
         pg.add_init_script("localStorage.setItem('porsiya.v1', %s);" % json.dumps(json.dumps(st)))
         pg.goto(f"http://localhost:8765/?lang={lang}"); pg.wait_for_timeout(1500)
         pg.evaluate("document.querySelectorAll('.celeb,.coach,.ach-ban').forEach(e=>e.remove())")
-        tip = pg.evaluate("(()=>{const t=document.querySelector('#t-ins .tip');if(!t)return null;return {t:t.querySelector('b').innerText,p:t.querySelector('p').innerText,rows:[...t.querySelectorAll('.sug-r')].map(r=>[r.querySelector('.sug-n').innerText,r.querySelector('.sug-v').innerText])}})()")
+        tip = pg.evaluate("(()=>{const t=document.querySelector('#t-ins .tip');if(!t)return null;return {t:t.querySelector('b').innerText,p:t.querySelector('p').innerText,rows:[...t.querySelectorAll('.sug-r:not(.sug-t)')].map(r=>[r.querySelector('.sug-n').innerText,r.querySelector('.sug-v').innerText])}})()")
         tot = sum(x["k"] for x in st["days"].get(td.isoformat(), []))
         kn = int(re.sub(r"\D", "", pg.inner_text("#v-kn")))
         print(f"{i+1}. {name}: {tip and tip['t']} | {tip and tip['p']}")
@@ -54,7 +54,7 @@ with sync_playwright() as p:
         for n, v in tip["rows"]:
             k = int(re.sub(r"\D", "", v.split("·")[1]))
             if tot <= kn and k > max(kn - tot, 250): bad.append((name, "порция больше остатка", n, v))
-        if (i == 1 or hh < 18) and tip["rows"]: bad.append((name, "список не должен показываться"))
+        if hh < 18 and tip["rows"]: bad.append((name, "список не должен показываться"))  # новичку на наборе с 2.1.274 можно: набор на ужин из общего списка
         if "англ" in name and "Сладкое" not in tip["t"] and "Sweets" not in tip["t"] and "Shirin" not in tip["t"] and "Тәтті" not in tip["t"]: bad.append((name, "сладкое не найдено", tip["t"]))
         if "батончик не" in name and ("Сладкое" in tip["t"] or "Sweets" in tip["t"]): bad.append((name, "батончик посчитан сладким"))
         if lang != "ru" and re.search(r"[А-Яа-я]", tip["t"] + tip["p"] + "".join(a + c for a, c in tip["rows"] if a not in ("Рисовые хлебцы", "Куриная грудка", "Гречка", "Миндаль", "Кефир", "Творог 5%", "Банан"))): bad.append((name, "не переведено", tip))

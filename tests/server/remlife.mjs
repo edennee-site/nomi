@@ -26,6 +26,13 @@ for (let i = 0; i < NU; i++) {
 }
 const loc = (u, t = NOW) => { const d = new RealDate(t + u.tz * 60000); return { day: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCMinutes(), dow: d.getUTCDay() }; };
 const addD = (day, n) => new RealDate(RealDate.parse(day) + n * 864e5).toISOString().slice(0, 10);
+// как приложение (normPat): последние 7 дней без сегодня, выше 110% нормы / ниже (похудение 80%, набор 90%, иначе 85%)
+function patOf(u, day) {
+  const lowT = u.goal === "lose" ? 0.8 : u.goal === "gain" ? 0.9 : 0.85; let n = 0, o = 0, un = 0, o7 = 0, u7 = 0, st = 0, sn = 0;
+  for (let i = 1; i <= 14; i++) { const x = u.days[addD(day, -i)]; if (!x) continue; n++; st += x.k; sn += u.nk; if (x.k > u.nk * 1.1) { o++; if (i <= 7) o7++; } else if (x.k < u.nk * lowT) { un++; if (i <= 7) u7++; } }
+  const r = sn ? st / sn : 1; if (!(n >= 6 && o >= 5 && o7 >= 2 && r > 1.05)) o = 0; if (!(n >= 6 && un >= 5 && u7 >= 2 && r < (u.goal === "lose" ? 0.87 : 0.93))) un = 0;
+  return { g: u.goal, n, o, u: un };
+}
 function summary(u) {
   const L = loc(u), today = L.day, logged = !!u.days[today];
   const ks = Object.keys(u.days).sort(); const last = ks.length ? ks[ks.length - 1] : null;
@@ -36,7 +43,8 @@ function summary(u) {
   const wks = Object.keys(u.w).sort();
   if (u.kind === "nosetup") return { lang: u.lang, tz: u.tz };
   const t = u.days[today] || { k: 0, p: 0 };
-  return { tz: u.tz, day: today, logged, k: t.k, p: t.p, nk: u.nk, np: u.np, streak, best: streak, goal: u.goal, plan: u.plan ? { type: u.goal } : null, lastWeigh: wks.length ? wks[wks.length - 1] : null,
+  const pat = patOf(u, today);
+  return { pat, tz: u.tz, day: today, logged, k: t.k, p: t.p, nk: u.nk, np: u.np, streak, best: streak, goal: u.goal, plan: u.plan ? { type: u.goal } : null, lastWeigh: wks.length ? wks[wks.length - 1] : null,
     week: { days: wd, avgK: 2000, avgP: 100, inNorm: 2 }, last, name: "u", rh: 21, nb: u.nk, mon: { k: mon, n: cnt(mon) }, pmon: { k: pm, n: cnt(pm) }, sex: u.sex, plat: u.goal === "lose" && R() < .02 ? 1 : 0, lang: u.lang, nEnt: ks.length };
 }
 const open = (u) => { u.opens.push(NOW); sq.prepare("UPDATE users SET summary = ?, updated = ? WHERE uid = ?").run(JSON.stringify(summary(u)), NOW, u.uid); };
@@ -73,7 +81,7 @@ delete env._slot;
 // ---- проверки
 const I = []; const by = {}; msgs.forEach((m) => (by[m.uid] = by[m.uid] || []).push(m));
 const kindOf = (t) => t.replace(/^\p{Extended_Pictographic}️? /u, "");
-let total = 0, weekly = 0; const perKind = {};
+let total = 0, weekly = 0, patN = 0; const perKind = {};
 for (const u of U) {
   const ms = by[u.uid] || []; total += ms.length; perKind[u.kind] = (perKind[u.kind] || 0) + ms.length;
   const perDay = {}, perHour = {};
@@ -95,6 +103,10 @@ for (const u of U) {
     if (u.kind === "nosetup" && !/настройка|setup|баптау|sozlash/i.test(m.text)) I.push(`без настройки получил не то ${u.uid}: ${m.text.slice(0, 50)}`);
   }
   Object.entries(perDay).forEach(([d, n]) => { if (n > 2) I.push(`${n} сообщений за день ${u.uid} ${d}`); });
+  // про норму за неделю: не чаще раза в 7 дней; «это нормально» на похудении только при разовом переборе
+  const pm = ms.filter((m) => /^📊/u.test(m.text)); pm.forEach((m, i) => { if (i && m.t - pm[i - 1].t < 6.9 * 864e5) I.push(`про норму чаще раза в неделю ${u.uid}`); const P = patOf(u, loc(u, m.t).day); if (!(P.n >= 6 && (P.o >= 5 || P.u >= 5))) I.push(`про норму без причины ${u.uid} ${JSON.stringify(P)}`); });
+  ms.filter((m) => /^🤍/u.test(m.text)).forEach((m) => { const P = patOf(u, loc(u, m.t).day); if (P.o >= 2) I.push(`«нормально» при частом переборе ${u.uid} ${JSON.stringify(P)}`); });
+  patN += pm.length;
   Object.entries(perHour).forEach(([h, n]) => { if (n > 1) I.push(`${n} сообщений за час ${u.uid} ${h}`); });
   const once = ms.filter((m) => /Осталась настройка|setup|Начни с одного блюда|Start with one/i.test(m.text)).length; if (once > 2) I.push(`разовые ${once} раз ${u.uid}`);
   const after = ms.filter((m) => m.t >= T0 + u.stopDay * 864e5); const b3 = after.filter((m) => /Три дня без записей|Three days/i.test(m.text)).length, b7 = after.filter((m) => /неделя без записей|week without/i.test(m.text)).length;
@@ -106,4 +118,5 @@ console.log("по типам (на человека в неделю):", Object.f
 const sample = {}; msgs.forEach((m) => { const k = kindOf(m.text).slice(0, 25); sample[k] = (sample[k] || 0) + 1; });
 console.log("виды:", Object.entries(sample).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => `${v}× ${k}`).join(" | "));
 const uniq = [...new Set(I.map((x) => x.replace(/\d{4,}.*/, "")))];
+console.log("сообщений про норму за неделю:", patN);
 console.log("ISSUES", I.length ? I.length + "\n" + I.slice(0, 25).join("\n") + "\nвиды: " + uniq.join(" / ") : "none");

@@ -53,7 +53,7 @@ await runAll(env);
 const to = sent.map((m) => m.chat_id);
 if (to.includes(1)) iss.push("третье сообщение за день ушло"); else console.log("ok третье за день не ушло");
 if (!to.includes(2)) iss.push("второе сообщение за день не ушло"); else console.log("ok второе за день ушло");
-const row = sq.prepare("SELECT sent FROM users WHERE uid = 2").get().sent; if (!row.endsWith(`${today}:2`)) iss.push("счётчик дня " + row); else console.log("ok счётчик", row);
+const row = sq.prepare("SELECT sent FROM users WHERE uid = 2").get().sent; if (row.split("|")[6] !== `${today}:2`) iss.push("счётчик дня " + row); else console.log("ok счётчик", row);
 // кнопка итогов: 1-е число
 sent = []; sq.exec("DELETE FROM users");
 const tzW = Math.round((Date.UTC(2026, 11, 1, 11, 0, 30) - Date.now()) / 60000); // местное время пользователя: 1 декабря 11:00

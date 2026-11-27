@@ -152,11 +152,17 @@ with sync_playwright() as p:
                 if rows:
                     STAT["со списком"] += 1
                     if hh < 18: bad("список до 18:00", who, title)
-                    if len(R["shown"]) != len(rows): bad("показано не то, что подобрано", who)
-                    if not re.search(r"апример:|подойдёт:", text): bad("список без вводных слов", who, text)
+                    if len(R["shown"]) - (1 if R.get("meal") else 0) != len(rows): bad("показано не то, что подобрано", who)
+                    if R.get("meal"):
+                        STAT["набор на ужин"] += 1
+                        if pers["prof"]["goal"] != "gain": bad("набор не на наборе массы", who)
+                        if sum(x["k"] for x in rows) > kL * 1.05 + 10: bad("набор больше остатка", who, sum(x["k"] for x in rows), round(kL))
+                        if sum(x["F"] for x in rows) > max(fL, 0) + 6.5: bad("набор выводит жиры за норму", who, [(x["n"], round(x["F"], 1)) for x in rows], round(fL, 1))
+                        if not R["shown"][-1].startswith("Вместе около"): bad("набор без итога", who)
+                    if not re.search(r"апример:|подойдёт:|на ужин:|добрать:", text): bad("список без вводных слов", who, text)
                     names = [x["n"] for x in rows]
                     if len(set(n.lower() for n in names)) != len(names): bad("повтор в списке", who, names)
-                    if sum(1 for x in rows if x["own"]) < 2: bad("меньше двух своих продуктов", who, names)
+                    if not R.get("meal") and sum(1 for x in rows if x["own"]) < 2: bad("меньше двух своих продуктов", who, names)
                     snack = "перекусить" in text or title.startswith("До нормы ещё") and pers["prof"]["goal"] != "gain" or "лёгкое и белковое" in text
                     for x in rows:
                         n = x["n"]; lab = lab_of(n) if x["own"] else None
@@ -170,12 +176,12 @@ with sync_playwright() as p:
                         if x["g"] < 15 or x["k"] < 30: bad("слишком маленькая порция", who, n, x["g"], x["k"])
                         lim = 250 if snack else max(kL, 0)
                         if x["k"] > lim + 30: bad("порция больше остатка калорий", who, n, x["k"], round(lim), title)
-                        if x["F"] > max(fL, 0) + 6.5: bad("порция выводит жиры за норму", who, n, round(x["F"], 1), round(fL, 1), title)
+                        if not R.get("meal") and x["F"] > max(fL, 0) + 6.5: bad("порция выводит жиры за норму", who, n, round(x["F"], 1), round(fL, 1), title)
                         if snack and (x["k"] > 280 or n in R["mealy"]): bad("для вечернего перекуса слишком тяжело", who, n, x["k"])
                     if title.startswith("Добери") and not any(x["P"] * 4 / max(1, x["k"]) >= 0.3 for x in rows): bad("нужен белок, а в списке нет белкового", who, [(x["n"], round(x["P"])) for x in rows])
-                    if title.startswith("Добери") and sum(1 for x in rows if x["P"] * 4 / max(1, x["k"]) < 0.2) >= 2: bad("нужен белок, а большинство в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])
+                    if title.startswith("Добери") and not R.get("meal") and sum(1 for x in rows if x["P"] * 4 / max(1, x["k"]) < 0.2) >= 2: bad("нужен белок, а большинство в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])
                     if "углеводами почти без жира" in text and "белком и" not in text and any(x["F"] > 6.5 or x["P"] * 4 / max(1, x["k"]) > 0.5 for x in rows): bad("нужны углеводы без жира, а в списке жирное или чистый белок", who, [(x["n"], round(x["P"]), round(x["F"])) for x in rows])
-                    if "нежирным белком" in text and any(x["P"] * 4 / max(1, x["k"]) < 0.3 for x in rows): bad("нужен нежирный белок, а в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])
+                    if "нежирным белком" in text and not R.get("meal") and any(x["P"] * 4 / max(1, x["k"]) < 0.3 for x in rows): bad("нужен нежирный белок, а в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])
                     if len(set(n.lower().split()[0] for n in names)) != len(names): bad("в списке два похожих продукта", who, names)
                     if title.startswith("Жиры выше нормы") and any(x["F"] > 6.5 for x in rows): bad("жиры перебраны, а в списке жирное", who, [(x["n"], round(x["F"], 1)) for x in rows])
                     if title.startswith("Сладкое") and any(re.search("финик|курага|изюм|виноград|хурм|банан", x["n"].lower()) for x in rows): STAT["после сладкого советуем сладкий фрукт"] += 1

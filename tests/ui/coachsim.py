@@ -34,6 +34,11 @@ CHECK = r"""async (d)=>{const P=__porsiya; const out=[]; const tip=P.simTip(d); 
   if(c.key==='weigh'){const lw=Object.keys(S.weights).sort().pop(); const dd=lw?Math.round((new Date(tk)-new Date(lw))/864e5):99; if(!S.plan||dd<7)out.push('взвеситься без причины '+dd);}
   if(c.key==='back'){const lk=Object.keys(S.days).filter(k=>k<tk&&S.days[k].length).sort().pop(); if(!lk)out.push('с возвращением без записей');}
   if(/^pace|^near/.test(c.key)&&!S.plan)out.push('темп без цели');
+  if(c.key==='pato'||c.key==='patu'){const g=man?'man':S.plan?S.plan.type:S.profile.goal,lt=g==='lose'?.8:g==='gain'?.9:.85;let n=0,o=0,u=0;for(let i=1;i<=14;i++){const x=new Date();x.setDate(x.getDate()-i);const k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');const E=S.days[k]||[];if(!E.length)continue;n++;const t=E.reduce((a,e)=>a+(+e.k||0),0),nk=P.dayNorm(k);if(t>nk*1.1)o++;else if(t<nk*lt&&new Set(E.map(e=>e.meal)).size>=2)u++;}
+   const m=(c.t+' '+c.x).match(/^\S+ (\d+) (?:день|дня|дней) из последних 7 (выше|ниже)/)||(c.x.match(/^(\d+) (?:день|дня|дней) из последних 7 (выше|ниже)/)); const cnt=c.key==='pato'?o:u;
+   if(cnt<5||n<6)out.push('про норму без причины '+c.key+' '+JSON.stringify({n,o,u}));
+   if(!c.x.startsWith(cnt+' '))out.push('число дней не совпадает '+c.key+' '+cnt+' '+c.x.slice(0,30));
+   if(g!=='gain'&&/набор/.test(c.t+c.x)&&g!=='man')out.push('про набор не на наборе '+g);}
  });
  if(window.NOMI_I18N&&NOMI_I18N.LANG!=='ru'){for(const c of L){for(const x of [c.t,c.x]){const e=document.createElement('p');e.textContent=x;document.body.appendChild(e);await new Promise(r=>setTimeout(r,30));if(/[а-яё]/i.test(e.textContent)&&NOMI_I18N.LANG!=='kk')out.push('не переведено: '+x.slice(0,100));if(NOMI_I18N.LANG==='kk'&&e.textContent===x)out.push('не переведено: '+x.slice(0,100));e.remove();}}}
  const keys=L.map(c=>c.key); if(new Set(keys).size!==keys.length)out.push('совет дважды');

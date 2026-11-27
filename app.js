@@ -1416,6 +1416,23 @@
   }
   // ---------- тренер: совет дня по данным человека ----------
   // правила по порядку важности; не больше одного совета в день, каждый показывается один раз
+  // как человек держится нормы последние 14 дней (без сегодня). Выше нормы: больше 110%; ниже: на похудении меньше 80%, на наборе 90%, иначе 85%
+  // (только дни, где записано 2+ приёма пищи, иначе это скорее недозапись). О перекосе говорим, только если он повторяется: 5+ таких дней за 2 недели,
+  // хотя бы 2 из них на последней неделе и в среднем за 2 недели заметно выше (больше 105%) или ниже нормы. Одна неудачная неделя или колебания вокруг нормы не в счёт.
+  function normPat() {
+    const g = manualOn() ? "man" : S.plan ? S.plan.type : S.profile.goal, lowT = g === "lose" ? 0.8 : g === "gain" ? 0.9 : 0.85;
+    let n = 0, o = 0, u = 0, o7 = 0, u7 = 0, inN = 0, od = 0, ud = 0, st = 0, sn = 0;
+    for (let i = 1; i <= 14; i++) {
+      const k = dkey(addDays(new Date(), -i)); if (!isLogged(k)) continue;
+      const t = totals(k).k, nk = dayNorm(k); if (!(nk > 0)) continue; n++; st += t; sn += nk;
+      if (t > nk * 1.1) { o++; od += t - nk; if (i <= 7) o7++; } else if (t < nk * lowT && new Set(dayEntries(k).map((e) => e.meal)).size >= 2) { u++; ud += nk - t; if (i <= 7) u7++; }
+      if (i <= 7 && Math.abs(t - nk) <= nk * 0.1) inN++;
+    }
+    const r = sn ? st / sn : 1;
+    if (!(n >= 6 && o >= 5 && o7 >= 2 && r > 1.05)) o = 0;
+    if (!(n >= 6 && u >= 5 && u7 >= 2 && r < (g === "lose" ? 0.87 : 0.93))) u = 0;
+    return { g, n, o, u, in: inN, od: o ? od / o : 0, ud: u ? ud / u : 0 };
+  }
   function recentDays(n) {
     const out = []; for (let i = 1; i <= n; i++) { const k = dkey(addDays(new Date(), -i)); if (isLogged(k)) out.push({ k, t: totals(k), nm: normFor(k) }); }
     return out;
@@ -1431,17 +1448,12 @@
     if (gap >= 3) add({ key: "back", cd: 30, ic: "refresh", col: "cal", t: "С возвращением", x: `Перерыв в ${gap} ${plural(gap, "день", "дня", "дней")} на результат почти не влияет. Начни с одного приёма пищи сегодня, дальше ритм быстро вернётся.` });
     // у самой цели
     if (pi && !pi.reached && Math.abs(S.plan.target - pi.tw) <= 1) add({ key: "near" + pid, cd: 36500, ic: "flag", col: "carb", t: "До цели меньше килограмма", x: `Осталось ${dec(r1(Math.abs(S.plan.target - pi.tw)))} кг. Темп оставь прежним. Когда цель будет достигнута, Nomi предложит перейти на поддержание, чтобы закрепить результат.` });
-    // три дня подряд выше нормы
-    const l3 = [1, 2, 3].map((i) => dkey(addDays(now, -i)));
-    if (!brk && goal !== "gain" && gap < 3 && l3.every((k) => isLogged(k) && totals(k).k > dayNorm(k) * 1.1)) {
-      const ov = l3.reduce((a, k) => a + totals(k).k - dayNorm(k), 0) / 3;
-      add({ key: "over", cd: 14, ic: "flame", col: "pro", t: "Три дня выше нормы", x: `В среднем на ${fmt(Math.round(ov / 10) * 10)} ккал в день. Урезать еду сегодня не нужно, просто вернись к своей норме. На результат влияет средняя неделя, а не отдельные дни.` });
-    }
-    // слишком жёсткий дефицит или недобор на наборе
-    if (!brk && r7.length >= 5 && !manualOn()) { // при ручной норме режим (похудение/набор) не используется: советы про дефицит и набор не к месту
-      const a = avg(r7, (d) => d.t.k), n = avg(r7, (d) => d.nm.k);
-      if (goal === "lose" && a < n * 0.8) add({ key: "low", cd: 14, ic: "cal", col: "cal", t: "Ешь заметно меньше нормы", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Слишком большой дефицит быстрее приводит к срывам и потере мышц. Держись ближе к норме: вес пойдёт так же, а держать режим будет легче.` });
-      if (goal === "gain" && a < n * 0.9) add({ key: "lowg", cd: 14, ic: "cal", col: "cal", t: "Калорий не хватает для набора", x: `За неделю в среднем ${fmt(Math.round(a / 10) * 10)} ккал при норме ${fmt(Math.round(n / 10) * 10)}. Без запаса калорий мышцы растут медленно. Проще всего добрать перекусом: творог, орехи, банан или стакан молока.` });
+    // как человек держится нормы последние 2 недели (normPat): разовые отклонения нормальны, о повторяющихся говорим прямо и коротко
+    const np_ = normPat();
+    if (!brk && np_.n >= 6) {
+      const D = (n) => `${n} ${plural(n, "день", "дня", "дней")}`, X = (v) => fmt(Math.round(v / 10) * 10), gg = np_.g;
+      if (np_.o >= 5 && np_.o >= np_.u) add({ key: "pato", cd: 7, ic: "flame", col: "pro", t: "Часто выше нормы", x: `${D(np_.o)} из последних 14 выше нормы, в среднем на ${X(np_.od)} ккал. ` + (gg === "lose" ? "Из‑за этого вес уходит медленнее. Голодать не нужно, просто старайся держаться нормы." : gg === "gain" ? "Запас для набора уже есть в норме, лишнее чаще уходит в жир. Старайся держаться нормы." : gg === "keep" ? "Так вес начнёт понемногу расти. Старайся держаться нормы." : "Старайся держаться своей нормы.") });
+      else if (np_.u >= 5) add({ key: "patu", cd: 7, ic: "cal", col: "cal", t: gg === "gain" ? "Калорий не хватает для набора" : "Часто ниже нормы", x: `${D(np_.u)} из последних 14 ниже нормы, в среднем на ${X(np_.ud)} ккал. ` + (gg === "lose" ? "Слишком большой дефицит ведёт к срывам и потере мышц. Ешь ближе к норме, вес пойдёт так же." : gg === "gain" ? "Без запаса калорий мышцы растут медленно. Проще всего добрать перекусом: творог, орехи, банан или стакан молока." : gg === "keep" ? "Так ты уходишь в дефицит, и вес начнёт снижаться. Если что-то не записано, добавь." : "Старайся держаться своей нормы. Если что-то не записано, добавь.") });
     }
     // день тренировки: объясняем один раз для выбранных дней, дальше норма видна в карточке калорий
     if (trainSet() && isTrainDay(tk) && h < 18) {
@@ -1478,12 +1490,12 @@
       }
     }
     // хорошая неделя
-    if (r7.length >= 6) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 36500, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
+    if (r7.length >= 6) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 14, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
     // цели нет
     if (!S.plan && !manualOn() && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
   }
-  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
+  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31, pato: 8, patu: 8, week: 15 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
   let coachClose = null;
   function coachPop(force) {
     if (!S.onboarded || cur !== "today" || sheetOpen || stageBusy || coachClose || selDay !== todayKey()) return;
@@ -1954,10 +1966,8 @@
     if (oks.includes(1)) return true;
     return GOOD_RE.test(n);
   }
-  function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
-    pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
-    const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
-    const want = [pL * 4 / tot, fL * 9 / tot, cL * 4 / tot];
+  // кандидаты для подсказки «что съесть»: свои частые продукты за 30 дней (проверенные goodFood) и стандартный список SUG; цифры на 100 г, g = обычная порция
+  function sugCands(snack, ex) {
     const cand = [];
     const seen = new Set();
     // свои частые продукты за 30 дней (с граммами)
@@ -1967,6 +1977,13 @@
       if (!goodFood(n, L, x)) return; // советуем только то, что точно знаем как обычную еду; вредное и непонятное не советуем, даже если человек ест это каждый день
       x.cat = ct; cand.push(x); seen.add(n.toLowerCase()); });
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = sugFood(n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
+    return cand;
+  }
+  function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
+    pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
+    const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
+    const want = [pL * 4 / tot, fL * 9 / tot, cL * 4 / tot];
+    const cand = sugCands(snack, ex);
     const out = [];
     cand.forEach((x) => {
       if (!(x.k > 0)) return;
@@ -2000,15 +2017,79 @@
     if (rest && !rest.own) { const near = pool.filter((x) => !x.own && x.sc <= rest.sc + 0.12).slice(0, 5), d = new Date(); rest = near[(d.getDate() + d.getMonth() * 31) % near.length]; }
     return (rest ? top.concat(rest) : top).sort((a, b) => a.sc - b.sc);
   }
+  // набор на весь остаток (набор массы, вечер, владелец: «800 ккал, а мне советуют 100 г гречки»): 2–3 продукта, вместе примерно на остаток калорий.
+  // Порции считаются под то, чего не хватает: белок (если нужен) + основной гарнир + третий продукт для разнообразия; жиры не выше остатка + 6 г.
+  function suggestMeal(kL, pL, fL, cL, late, ex) {
+    pL = Math.max(0, pL); cL = Math.max(0, cL); if (!(kL >= 250)) return [];
+    let fB = Math.max(0, fL) + 6;
+    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y; };
+    const rd = (g) => (g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5);
+    const heavy = (x) => ["dish", "soup", "dough", "grain", "bread", "veg", "fast"].includes(x.ct) && (x.f * 9) / x.k > 0.4;
+    const C = sugCands(false, ex).map((x) => ({ ...x, ct: catOf(x.n, x.cat) })).filter((x) => x.k > 20 && x.g > 0 && !heavy(x) && !["drink", "shaker", "sweet", "fast", "veg", "soup"].includes(x.ct));
+    C.forEach((x) => { x.ps = (x.p * 4) / x.k; x.cs = (x.c * 4) / x.k; x.fs = (x.f * 9) / x.k; x.pr = (x.own ? 0 : 0.3) + (RARE.includes(x.n) ? 0.25 : 0); });
+    const d = new Date(), day = d.getDate() + d.getMonth() * 31;
+    // среди почти одинаково подходящих берём разное в разные дни
+    const pick = (L, sc) => { const r = L.map((x) => ({ x, v: sc(x) })).filter((y) => isFinite(y.v)).sort((a, b) => a.v - b.v); if (!r.length) return null; const near = r.filter((y) => y.v <= r[0].v + 0.1).slice(0, 4); return near[day % near.length].x; };
+    const out = [], used = (x) => out.some((y) => same(y.n, x.n));
+    const pCap = (x) => (x.ps > 0.3 ? (Math.max(0, pL + 15 - out.reduce((a, y) => a + y.P, 0)) * 100) / Math.max(0.1, x.p) : Infinity); // белка не больше нужного + 15 г
+    const put = (x, g) => { g = rd(g); const it = { n: x.n, g, k: Math.round((x.k * g) / 100), P: (x.p * g) / 100, F: (x.f * g) / 100, C: (x.c * g) / 100, own: x.own, x }; out.push(it); fB -= it.F; return it; };
+    let R = kL * 0.97;
+    // 1) белок, если его заметно не хватает: порция под недостающий белок
+    if (pL >= 15) {
+      const P = pick(C.filter((x) => x.ps >= 0.4 && ["meat", "fish", "egg", "milk"].includes(x.ct)), (x) => { const g = Math.min(Math.max((pL * 100) / x.p, x.g * 0.6), x.g * 2, 300); return (x.f * g) / 100 > fB * 0.6 ? Infinity : x.pr + x.fs; });
+      if (P) { const g = Math.min(Math.max((pL * 100) / P.p, P.g * 0.6), P.g * 2, 300, (R * 0.55 * 100) / P.k); put(P, g); R -= out[out.length - 1].k; }
+    }
+    // 2) основной гарнир: углеводы почти без жира, на него приходится большая часть остатка
+    const baseOk = (x) => x.cs >= 0.6 && ["grain", "bread"].includes(x.ct) && !used(x);
+    const third = kL >= 500 || !out.length;
+    const tight = fB < 20; // жиров почти не осталось: гарнир и третий продукт самые нежирные (рис, гречка, фрукты), иначе порция упрётся в жиры
+    if (cL < 30 && pL < 15) return []; // добирать нечем, кроме жиров: обычный список
+    const B = cL >= 30 ? pick(C.filter(baseOk), (x) => x.pr + x.fs * (tight ? 4 : 1) + (x.ct === "bread" ? 0.15 : 0)) : null; // углеводы закрыты: без гарнира
+    // 3) третий продукт: фрукт, молочное или хлеб (другой основы), обычная порция, не больше трети остатка
+    let X = null;
+    if (third) X = pick(C.filter((x) => x !== B && !used(x) && !(B && same(B.n, x.n)) && (cL >= 30 ? ["fruit", "milk", "bread", "grain", "nut", "egg"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && (x.ct !== "nut" || fB > 12) && (x.ct !== "grain" || !B)), (x) => x.pr + (x.ct === "fruit" ? 0 : x.ct === "milk" ? 0.05 : 0.15) + (pL < 15 && x.ps > 0.4 ? 0.3 : 0) + (tight ? x.fs * 2 : 0));
+    let gX = 0; if (X) { gX = Math.min(X.g, (R * 0.35 * 100) / X.k); if ((X.f * gX) / 100 > fB * 0.5) gX = (fB * 0.5 * 100) / Math.max(0.1, X.f); if (gX < Math.min(X.g * 0.5, 40)) X = null; }
+    if (B) {
+      const rB = R - (X ? (X.k * gX) / 100 : 0);
+      let gB = Math.min(Math.max((rB * 100) / B.k, B.g * 0.5), B.g * (B.ct === "bread" ? 2.5 : 2.2), B.ct === "bread" ? 150 : 400);
+      const fX = X ? (X.f * gX) / 100 : 0; // жиры третьего продукта оставляем ему
+      if ((B.f * gB) / 100 > fB - fX) gB = (Math.max(0, fB - fX) * 100) / Math.max(0.1, B.f);
+      if (gB >= B.g * 0.5) { put(B, gB); R -= out[out.length - 1].k; }
+    }
+    if (X) { // если гарнир упёрся в разумную порцию, третий продукт можно чуть больше (до двух обычных порций)
+      const g = Math.min(Math.max(gX, (R * 100) / X.k), X.g * 2, X.ct === "nut" ? 40 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, X.f), pCap(X));
+      if (g >= Math.min(X.g * 0.5, 40)) put(X, g);
+    }
+    // всё ещё заметно меньше остатка и продуктов меньше трёх: добавляем ещё один нежирный (хлеб, фрукт, молочное другой основы)
+    if (out.length < 3 && R > 120) {
+      const Y = pick(C.filter((x) => !used(x) && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + (x.ct === "grain" ? 0.2 : 0) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0));
+      if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y)); if (g >= Math.min(Y.g * 0.5, 40)) { put(Y, g); R -= out[out.length - 1].k; } }
+    }
+    // не больше остатка: если минимальные порции перебрали, уменьшаем самый калорийный продукт
+    for (let i = 0; i < 3; i++) {
+      const sum = out.reduce((a, x) => a + x.k, 0); if (sum <= kL * 1.03) break;
+      const big = out.reduce((a, x) => (x.k > a.k ? x : a), out[0]), g = rd(Math.max(big.x.g * 0.4, big.g - ((sum - kL) * 100) / big.x.k));
+      Object.assign(big, { g, k: Math.round((big.x.k * g) / 100), P: (big.x.p * g) / 100, F: (big.x.f * g) / 100, C: (big.x.c * g) / 100 });
+    }
+    // жиры после округления порций: не больше остатка + 6 г (уменьшаем самый жирный)
+    const fMax = Math.max(0, fL) + 6;
+    for (let i = 0; i < 3; i++) {
+      const sf = out.reduce((a, x) => a + x.F, 0); if (sf <= fMax) break;
+      const fat = out.reduce((a, x) => (x.F > a.F ? x : a), out[0]), g = Math.floor(Math.max(0, fat.g - ((sf - fMax) * 100) / Math.max(0.1, fat.x.f) - 5) / 5) * 5;
+      Object.assign(fat, { g, k: Math.round((fat.x.k * g) / 100), P: (fat.x.p * g) / 100, F: (fat.x.f * g) / 100, C: (fat.x.c * g) / 100 });
+    }
+    const ok = out.filter((x) => x.g >= 15 && x.k >= 30);
+    return ok.length >= 2 && ok.reduce((a, x) => a + x.k, 0) <= kL * 1.05 && ok.reduce((a, x) => a + x.F, 0) <= fMax + 0.01 ? ok : [];
+  }
   // для тестов: что из стандартного списка подошло бы при таком остатке (те же правила порции и жиров, что в suggestFoods)
   function suggestBase(kL, pL, fL, cL) {
     return SUG.map(sugFood).filter(Boolean).map((x) => { let g = x.g; const cap = (kL * 0.9 * 100) / x.k; if (g > cap) g = cap; g = g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5;
       const F = (x.f * g) / 100, K = (x.k * g) / 100; if (g < 15 || F > fL + 6 || (["dish", "soup", "dough", "grain", "bread", "veg", "fast"].includes(catOf(x.n, x.cat)) && (x.f * 9) / x.k > 0.4)) return null; return { n: x.n, g, F, K }; }).filter(Boolean);
   }
-  const sugHTML = (L) => L.length ? `<div class="sug">${L.map((x) => `<div class="sug-r"><span class="sug-n">${esc(x.n)}</span><span class="sug-v">${fmt(x.g)} г · ${fmt(x.k)} ккал</span></div>`).join("")}</div>` : "";
-  let lastSug = []; // для тестов: что предложено в последней подсказке
+  const sugHTML = (L, meal) => L.length ? `<div class="sug">${L.map((x) => `<div class="sug-r"><span class="sug-n">${esc(x.n)}</span><span class="sug-v">${fmt(x.g)} г · ${fmt(x.k)} ккал</span></div>`).join("")}${meal ? `<div class="sug-r sug-t"><span class="sug-n">Вместе около ${fmt(Math.round(L.reduce((a, x) => a + x.k, 0) / 10) * 10)} ккал</span></div>` : ""}</div>` : "";
+  let lastMeal = false, lastSug = []; // для тестов: что предложено в последней подсказке
   function insightHTML(t, nm, isToday) {
-    lastSug = [];
+    lastSug = []; lastMeal = false;
     const h = new Date().getHours(), kLeft = nm.k - t.k, pLeft = nm.p - t.p, fLeft = nm.f - t.f, cLeft = nm.c - t.c;
     let sug = [];
     const wb = weekBalance(selDay);
@@ -2020,7 +2101,13 @@
     const goal = S.profile.goal, tk = todayKey();
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго"];
-    const sg = (k, p, f, c, late, snack, ex, minK) => (sug = isToday && h >= 18 && k >= 150 ? suggestFoods(k, p, f, c, late, snack, ex, minK) : []).length;
+    let meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
+    const sg = (k, p, f, c, late, snack, ex, minK) => {
+      meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
+      // для набора берём настоящие остатки жиров и углеводов (ветки урезают их ради короткого списка), 0 означает «закрыто» и остаётся 0
+      if (goal === "gain" && !snack && k >= 250 && (sug = suggestMeal(k, p, f > 0 ? Math.max(f, fLeft) : 0, c > 0 ? Math.max(c, cLeft) : 0, late, ex)).length) { meal = true; return sug.length; }
+      return (sug = suggestFoods(k, p, f, c, late, snack, ex, minK)).length;
+    };
     if (!list.length) {
       if (pat()) {}
       else if (isToday && h >= 13) { ic = "cal"; col = "cal"; title = "Сегодня пока нет записей"; text = gx("Добавь то, что уже съел: так подсказки и итоги будут точнее.", "Добавь то, что уже съела: так подсказки и итоги будут точнее."); }
@@ -2078,8 +2165,13 @@
         }
       }
     } else return "";
-    lastSug = sug;
-    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug)}</div>`;
+    if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
+      text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
+      if (kLeft >= 450 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
+      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : " Например, на ужин:";
+    }
+    lastSug = sug; lastMeal = meal;
+    return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug, meal)}</div>`;
   }
 
   // ---------- meals ----------
@@ -3177,7 +3269,7 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(), pat: (() => { try { const x = normPat(); return { g: x.g, n: x.n, o: x.o, u: x.u }; } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
@@ -4633,7 +4725,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
-      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
+  window.__porsiya = { suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();

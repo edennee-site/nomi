@@ -201,6 +201,19 @@ export const R = {
     uz: () => "🏆 Bir hafta uzilishsiz.\nOvqatni 7 kun ketma-ket yozdingiz, shunday davom eting!",
   },
   // похудение, сегодня сильно больше нормы: спокойно, без упрёков
+  // часто выше / ниже нормы за последние 2 недели (g: lose, gain, keep, man = ручная норма)
+  patOver: {
+    ru: (g, n) => `📊 За 2 недели ${n} ${plural(n, "день", "дня", "дней")} выше нормы.\n` + { lose: "Из‑за этого вес уходит медленнее. Голодать не нужно, просто держись нормы.", gain: "Лишнее сверх нормы чаще уходит в жир. Старайся держаться нормы.", keep: "Так вес начнёт понемногу расти. Старайся держаться нормы.", man: "Старайся держаться своей нормы." }[g],
+    en: (g, n) => `📊 ${n} ${n === 1 ? "day" : "days"} above your norm this week.\n` + { lose: "This slows down weight loss. No need to starve, just stick to your norm.", gain: "Extra calories above the norm tend to turn into fat. Try to stick to your norm.", keep: "This way your weight will slowly go up. Try to stick to your norm.", man: "Try to stick to your norm." }[g],
+    kk: (g, n) => `📊 Соңғы 2 аптада ${n} күн нормадан жоғары болды.\n` + { lose: "Осыдан салмақ баяу кетеді. Аш жүрудің қажеті жоқ, нормада болыңыз.", gain: "Нормадан артығы көбіне майға айналады. Нормада болуға тырысыңыз.", keep: "Осылай салмақ біртіндеп өседі. Нормада болуға тырысыңыз.", man: "Өз нормаңызда болуға тырысыңыз." }[g],
+    uz: (g, n) => `📊 So‘nggi 2 haftada ${n} kun me’yordan yuqori bo‘ldi.\n` + { lose: "Shu sababli vazn sekinroq ketadi. Och qolish shart emas, me’yorda qoling.", gain: "Me’yordan ortig‘i ko‘pincha yog‘ga aylanadi. Me’yorda qolishga harakat qiling.", keep: "Shunday davom etsa, vazn asta oshadi. Me’yorda qolishga harakat qiling.", man: "O‘z me’yoringizda qolishga harakat qiling." }[g],
+  },
+  patUnder: {
+    ru: (g, n) => `📊 За 2 недели ${n} ${plural(n, "день", "дня", "дней")} ${g === "lose" ? "сильно " : ""}ниже нормы.\n` + { lose: "Слишком большой дефицит ведёт к срывам. Ешь ближе к норме, вес пойдёт так же.", gain: "Без запаса калорий набор не идёт. Старайся добирать норму.", keep: "Так вес начнёт снижаться. Если что-то не записано, добавь.", man: "Старайся держаться своей нормы. Если что-то не записано, добавь." }[g],
+    en: (g, n) => `📊 ${n} ${n === 1 ? "day" : "days"} ${g === "lose" ? "well " : ""}below your norm in the last 2 weeks.\n` + { lose: "Too big a deficit leads to breakdowns. Eat closer to your norm, the weight will still go down.", gain: "Without a calorie surplus you won't gain. Try to reach your norm.", keep: "This way your weight will start to drop. If something isn't logged, add it.", man: "Try to stick to your norm. If something isn't logged, add it." }[g],
+    kk: (g, n) => `📊 Соңғы 2 аптада ${n} күн нормадан ${g === "lose" ? "едәуір " : ""}төмен болды.\n` + { lose: "Тым үлкен тапшылық үзіліске әкеледі. Нормаға жақынырақ тамақтаныңыз, салмақ бәрібір кетеді.", gain: "Калория қорынсыз салмақ қосылмайды. Нормаңызды толтыруға тырысыңыз.", keep: "Осылай салмақ төмендей бастайды. Бірдеңе жазылмаса, қосыңыз.", man: "Өз нормаңызда болуға тырысыңыз. Бірдеңе жазылмаса, қосыңыз." }[g],
+    uz: (g, n) => `📊 So‘nggi 2 haftada ${n} kun me’yordan ${g === "lose" ? "ancha " : ""}past bo‘ldi.\n` + { lose: "Juda katta defitsit uzilishlarga olib keladi. Me’yorga yaqinroq ovqatlaning, vazn baribir ketadi.", gain: "Kaloriya zaxirasisiz vazn olinmaydi. Me’yorni to‘ldirishga harakat qiling.", keep: "Shunday davom etsa, vazn kamaya boshlaydi. Biror narsa yozilmagan bo‘lsa, qo‘shing.", man: "O‘z me’yoringizda qolishga harakat qiling. Biror narsa yozilmagan bo‘lsa, qo‘shing." }[g],
+  },
   overLose: {
     ru: "🤍 Сегодня вышло больше нормы, и это нормально.\nОдин день не сбивает прогресс, завтра просто продолжай как обычно.",
     en: "🤍 Today you went over your norm, and that’s okay.\nOne day doesn’t undo your progress, just carry on as usual tomorrow.",
