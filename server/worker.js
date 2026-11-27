@@ -833,9 +833,10 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     if (age === 1 || age === 3 || (age === -1 && !s._once)) { s._kind = "once"; return s.day ? R.first[l] : R.setup[l]; }
     return null;
   }
-  // 17:00, половина дня позади: что-то записано, но съедено мало. Для похудения порог ниже: впереди ужин
+  // 17:00, половина дня позади: что-то записано, но съедено мало. Только набор и поддержание (решение владельца 27.11:
+  // на похудении это сообщение приходило почти каждый день). Про белок как раньше, всем
   if (L.h === 17 && logged && nk && !active) {
-    const lowK = k < nk * (s.goal === "lose" ? 0.35 : 0.5), lowP = np && p < np * 0.4;
+    const lowK = s.goal !== "lose" && k < nk * 0.5, lowP = np && p < np * 0.4;
     if (lowK) { s._kind = "half"; return R.halfK[l](Math.round((k / nk) * 100)); }
     if (lowP) { s._kind = "half"; return R.halfP[l](Math.round(p), np); }
   }
