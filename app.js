@@ -83,6 +83,7 @@
   // ссылки: ?demo, ?demo=train в браузере или t.me/бот?startapp=demo, startapp=demo_train в Telegram
   const START = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   const DEMO = /^demo/.test(START) || /[?&]demo/.test(location.search) || (() => { try { return sessionStorage.getItem("nomi-demo") === "1"; } catch (e) { return false; } })();
+  const demoEve = () => { try { return DEMO && sessionStorage.getItem("nomi-eve") === "1"; } catch (e) { return false; } }; // демо набора на ужин видно в любое время
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
   const DEMO_ERR = DEMO && (/[?&]demo=err/.test(location.search) || /^demo_err/.test(START));
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
@@ -2097,7 +2098,7 @@
   let lastMeal = false, lastSug = []; // для тестов: что предложено в последней подсказке
   function insightHTML(t, nm, isToday) {
     lastSug = []; lastMeal = false;
-    const h = new Date().getHours(), kLeft = nm.k - t.k, pLeft = nm.p - t.p, fLeft = nm.f - t.f, cLeft = nm.c - t.c;
+    const h = demoEve() ? 20 : new Date().getHours(), kLeft = nm.k - t.k, pLeft = nm.p - t.p, fLeft = nm.f - t.f, cLeft = nm.c - t.c; // демо «ужин»: всегда как в 20:00
     let sug = [];
     const wb = weekBalance(selDay);
     let ic = "bulb", col = "cal", title = "", text = "";
@@ -4678,6 +4679,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
+  try { if (dsc) sessionStorage.setItem("nomi-eve", dsc === "dinner" ? "1" : ""); } catch (e) {}
   const FS_ON = true; // 2.1.219: включено для всех; отметка ставится только при первой анкете без записей, то есть только новичкам
   if (dsc === "steps") { try { sessionStorage.setItem("nomi-fs", "1"); localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); } catch (e) {} }
   const SCN = {
