@@ -1591,7 +1591,7 @@
     const mon = dkey(monday(new Date())), tk = todayKey();
     if (!S.wk || typeof S.wk !== "object") S.wk = { lv: {}, h: [], st: 0 };
     if (!S.wk.lv) S.wk.lv = {}; if (!Array.isArray(S.wk.h)) S.wk.h = [];
-    if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(7, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
+    if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(6, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
     if (S.wk.w === mon && S.wk.it && S.wk.it.length) return true;
     if (S.wk.w && S.wk.w < mon) wkFinish();
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
