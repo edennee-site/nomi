@@ -20,7 +20,7 @@ add(5, { nk: 2000, goal: "keep", day: day(0, -600), logged: false, last: day(3, 
 add(6, { tz: 300, ob: 2, lang: "kk" }, now - 3600e3, now - 3600e3);
 add(7, { tz: 300, ob: 2, lang: "ru" }, now - 3600e3, now - 3600e3);
 add(8, { nk: 2200, goal: "lose", day: day(0), logged: true, last: day(0), first: day(9), src7: { photo: 5, text: 2, manual: 1 },
-  st: { rec_p: 6, rec_x: 2, rec_ok: 4, rec_edit: 2, rec_re: 1, rec_drop: 1, v_history: 3, v_plus: 1, buy: 1, act: [day(9), day(8), day(1), day(0)] } }, now - 3600e3, now - 9 * D);
+  st: { rec_p: 6, rec_x: 2, rec_ok: 4, rec_edit: 2, rec_re: 1, rec_drop: 1, rt_p_f_ms: 24000, rt_p_f_n: 4, rt_p_f_slow: 1, rt_p_f_err: 1, rt_x_p_ms: 3000, rt_x_p_n: 2, v_history: 3, v_plus: 1, buy: 1, act: [day(9), day(8), day(1), day(0)] } }, now - 3600e3, now - 9 * D);
 add(9, { nk: 2200, goal: "lose", day: day(0), logged: false, first: null, src7: { manual: 2 }, st: { v_profile: 1, act: [day(30), day(2)] } }, now - 3600e3, now - 60 * D);
 sq.prepare("INSERT INTO usage (uid, day, n) VALUES (1, ?, 4), (1, ?, 2), (2, ?, 1), (1, ?, 9)").run(day(0), "t:" + day(0), day(2), day(30));
 const r = await w.fetch(new Request("https://x/pulse"), env); const j = await r.json(); const T = j.totals;
@@ -34,6 +34,7 @@ ok("анкету бросили на шаге 2: двое", A.onboarding_left_at
 ok("с данными 2", A.with_data === 2, A);
 ok("первая запись: есть у 1, нет у 4 (у старых сводок нет поля)", A.first_food.yes === 1 && A.first_food.same_day === 1, A.first_food);
 ok("способы добавления", A.entries_by_method_7d.photo === 5 && A.entries_by_method_7d.manual === 3, A.entries_by_method_7d);
+ok("время распознавания", A.recognition_time.photo_free.avg_s === 6 && A.recognition_time.photo_free.slower_15s === 1 && A.recognition_time.photo_free.failed === 1 && A.recognition_time.text_plus.avg_s === 1.5 && !A.recognition_time.photo_plus, A.recognition_time);
 ok("распознавание", A.recognition.shown_photo === 6 && A.recognition.edited === 2 && A.recognition.closed_without_adding === 1, A.recognition);
 ok("разделы", A.screens_users.history === 1 && A.screens_users.profile === 1, A.screens_users);
 ok("Plus: открыли 1, нажали купить 1", A.plus.opened === 1 && A.plus.tapped_buy === 1, A.plus);

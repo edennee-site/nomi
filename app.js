@@ -181,6 +181,12 @@
   let ST = {}; try { ST = JSON.parse(localStorage.getItem(STK) || "{}") || {}; } catch (e) { ST = {}; }
   const stSave = () => { try { localStorage.setItem(STK, JSON.stringify(ST)); } catch (e) {} };
   function stAdd(k, n = 1) { if (DEMO) return; ST[k] = (ST[k] || 0) + n; stSave(); }
+  // 2.1.280: время распознавания (анонимно, в счётчиках st): rt_<p|x>_<f|p>_ms — сумма мс, _n — сколько, _slow — дольше 15 с, _err — ошибка или нет ответа
+  async function recFetch(kind, url, opts) {
+    const t0 = performance.now(), pl = PREM && PREM.premium ? "p" : "f", k = `rt_${kind}_${pl}_`;
+    const done = (ok) => { if (DEMO) return; const ms = Math.round(performance.now() - t0); ST[k + "ms"] = (ST[k + "ms"] || 0) + ms; ST[k + "n"] = (ST[k + "n"] || 0) + 1; if (ms > 15000) ST[k + "slow"] = (ST[k + "slow"] || 0) + 1; if (!ok) ST[k + "err"] = (ST[k + "err"] || 0) + 1; stSave(); };
+    try { const r = await fetch(url, opts); done(r.ok); return r; } catch (e) { done(false); throw e; }
+  }
   // дни, когда приложение открывали (последние 40): по ним считается, возвращаются ли люди
   function trackDay() { if (DEMO) return; const k = todayKey(), cut = dkey(addDays(new Date(), -40)); ST.act = (ST.act || []).filter((d) => d >= cut); if (!ST.act.includes(k)) { ST.act.push(k); stSave(); } }
   function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
@@ -3525,7 +3531,7 @@
     let r, j;
     try {
       if (API) {
-        r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: I18N.LANG, label: label ? 1 : undefined }), signal: ctrl.signal });
+        r = await recFetch("p", API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ image: b64, hint: hint || "", lang: I18N.LANG, label: label ? 1 : undefined }), signal: ctrl.signal });
       } else {
         const body = {
           contents: [{ parts: [{ text: PROMPT(hint) }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
@@ -3563,7 +3569,7 @@
     if (!API) throw new Error("Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
     let r;
-    try { r = await fetch(API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ text, lang: I18N.LANG }), signal: ctrl.signal }); }
+    try { r = await recFetch("x", API.replace(/\/$/, "") + "/recognize", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": (inTg && tg.initData) || "" }, body: JSON.stringify({ text, lang: I18N.LANG }), signal: ctrl.signal }); }
     catch (e) { throw new Error(e.name === "AbortError" ? "Слишком долго нет ответа. Проверь интернет и попробуй ещё раз." : "Нет соединения. Проверь интернет и попробуй ещё раз."); }
     finally { clearTimeout(to); }
     const j = await r.json().catch(() => ({}));

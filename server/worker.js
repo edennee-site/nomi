@@ -754,6 +754,7 @@ async function pulse(env) {
     photos_7d: 0, text_7d: 0, used_photo_7d: 0, new: { today: 0, last_7_days: 0 }, support: { open: (sup && sup.open_) || 0, total: (sup && sup.all_) || 0 } };
   // данные новых версий приложения (2.1.104+): где бросают анкету, первая запись, способы добавления, качество распознавания,
   // возвращаются ли, какими разделами пользуются, путь к оплате. У старых версий этих полей нет, поэтому есть счётчик «с_данными»
+  const RT = {};
   const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
     return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, plus: { opened: 0, tapped_buy: 0, paid: premPaid ? +premPaid.n : 0 } };
   T.diary_on_server = { set_up_with_copy: 0, set_up_without_copy: 0, without_copy_seen_30d: 0 };
@@ -782,6 +783,7 @@ async function pulse(env) {
     if (x.src7 && typeof x.src7 === "object") for (const [k, v] of Object.entries(x.src7)) A.entries_by_method_7d[k] = (A.entries_by_method_7d[k] || 0) + (+v || 0);
     if (st) {
       A.with_data++;
+      for (const kd of ["p", "x"]) for (const pl of ["f", "p"]) { const k = `rt_${kd}_${pl}_`, n = +st[k + "n"] || 0; if (!(n > 0) || n > 1e5) continue; const T2 = (RT[kd + pl] = RT[kd + pl] || { ms: 0, n: 0, slow: 0, err: 0 }); T2.ms += Math.min(+st[k + "ms"] || 0, n * 120000); T2.n += n; T2.slow += +st[k + "slow"] || 0; T2.err += +st[k + "err"] || 0; }
       const R = A.recognition; R.shown_photo += +st.rec_p || 0; R.shown_text += +st.rec_x || 0; R.added_as_is += +st.rec_ok || 0; R.edited += +st.rec_edit || 0; R.recalculated += +st.rec_re || 0; R.closed_without_adding += +st.rec_drop || 0;
       for (const k of Object.keys(st)) if (k.startsWith("v_") && st[k] > 0) A.screens_users[k.slice(2)] = (A.screens_users[k.slice(2)] || 0) + 1;
       if (st.v_plus > 0) A.plus.opened++; if (st.buy > 0) A.plus.tapped_buy++;
@@ -799,6 +801,8 @@ async function pulse(env) {
       sex: x.sex || null, lang: x.lang || null, logged_today: lt, last_logged: x.last || null, streak: x.streak || 0, best: x.best || 0, photos_7d: u.ph, text_7d: u.tx, plus: prem.has(r.uid) || undefined });
   }
   list.sort((a, b) => (a.seen_h == null) - (b.seen_h == null) || a.seen_h - b.seen_h);
+  // время распознавания (с 2.1.280, накопительно с установки этой версии): среднее в секундах, сколько всего, дольше 15 с, ошибок
+  A.recognition_time = {}; for (const [k, v] of Object.entries(RT)) A.recognition_time[(k[0] === "p" ? "photo_" : "text_") + (k[1] === "p" ? "plus" : "free")] = { avg_s: Math.round(v.ms / v.n / 100) / 10, n: v.n, slower_15s: v.slow, failed: v.err };
   return { at: new Date(now).toISOString(), totals: T, analytics: A, people: list.slice(0, 150).map((p, i) => Object.assign({ n: i + 1 }, p)) };
 }
 // ---------- напоминания ----------

@@ -50,6 +50,7 @@ async def main():
     async def drop(): await ev("(__porsiya.closeSheet||(()=>document.querySelector('#scrim').click()))()"); await W(700)
     await txt(asis); await txt(edit); await txt(drop)
     st1=await ev("JSON.parse(localStorage.getItem('porsiya.v1.st')||'{}')")
+    ok("время распознавания текста записано (3 запроса, без ошибок)", st1.get("rt_x_f_n")==3 and st1.get("rt_x_f_ms",0)>=0 and not st1.get("rt_x_f_err"), {k:v for k,v in st1.items() if k.startswith("rt_")})
     ok("распознавание: 3 показа, 1 как есть, 1 с правкой, 1 закрыли", st1.get("rec_x")==3 and st1.get("rec_ok")==1 and st1.get("rec_edit")==1 and st1.get("rec_drop")==1, st1)
     await W(3500)
     last=[s for s in syncs if "nk" in s][-1]
