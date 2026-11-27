@@ -490,23 +490,44 @@
     if (m[tk] == null || m[wk] == null) return null;
     return { now: m[tk], perWeek: m[tk] - m[wk], at: (k) => m[k] };
   }
-  // ---------- уточнение расхода по данным: что ел и как менялся тренд веса за 3 недели ----------
+  // расход по факту за 28 дней, заканчивая днём «off» дней назад: средняя записанная еда минус изменение сглаженного веса
+  function adaptWin(off) {
+    const N = 28, end = addDays(new Date(), -off), start = addDays(end, -(N - 1)), sk = dkey(start), ek = dkey(end);
+    const keys = []; for (let d = new Date(start); dkey(d) <= ek; d = addDays(d, 1)) { const k = dkey(d); if (isLogged(k)) keys.push(k); }
+    if (keys.length < 20) return null; // нужны почти все дни, иначе недозапись исказит расчёт
+    const wk = Object.keys(S.weights).filter((k) => k >= dkey(addDays(start, -3)) && k <= dkey(addDays(end, 1))).sort();
+    if (wk.length < 4 || (fromKey(wk[wk.length - 1]) - fromKey(wk[0])) / 864e5 < 14) return null;
+    // сглаживанию тренда нужно время разогнаться: окно не раньше чем через 10 дней после первого взвешивания
+    const first = Object.keys(S.weights).sort()[0]; if (!first || sk < dkey(addDays(fromKey(first), 10))) return null;
+    const TS = trendSeries(); if (TS[sk] == null || TS[ek] == null) return null;
+    const dW = TS[ek] - TS[sk], slope = dW / (N - 1), avg = keys.reduce((a, k) => a + totals(k).k, 0) / keys.length;
+    return { dW, slope, avg, real: avg - slope * 7700, days: keys.length };
+  }
+  // ---------- уточнение расхода по данным: что ел и как менялся тренд веса за 4 недели ----------
+  // 27.11 (симуляция похудения tests/ui/losesim.py): за 3 недели колебания воды (±0,5 кг) сопоставимы с самим похудением,
+  // и у людей, которые всё делали правильно, норма «прыгала» туда-обратно. Теперь 4 недели, порог 200 ккал или 10%,
+  // и вывод должен подтвердиться и неделю назад (то же направление), иначе это вода
   function adaptInfo() {
     if (S.profile.manual.on) return null;
-    const N = 21, end = addDays(new Date(), -1), start = addDays(end, -(N - 1)), sk = dkey(start), ek = dkey(end);
-    const keys = []; for (let d = new Date(start); dkey(d) <= ek; d = addDays(d, 1)) { const k = dkey(d); if (isLogged(k)) keys.push(k); }
-    if (keys.length < 15) return null; // нужны почти все дни, иначе недозапись исказит расчёт
-    const wk = Object.keys(S.weights).filter((k) => k >= dkey(addDays(start, -3)) && k <= todayKey()).sort();
-    if (wk.length < 3 || (fromKey(wk[wk.length - 1]) - fromKey(wk[0])) / 864e5 < 12) return null;
-    const TS = trendSeries(); if (TS[sk] == null || TS[ek] == null) return null;
-    const avg = keys.reduce((a, k) => a + totals(k).k, 0) / keys.length, n = calcNorm();
-    if (avg < n.bmr * 0.95) return null; // явно записано не всё
-    const dW = TS[ek] - TS[sk], real = avg - (dW * 7700) / N, base = n.tdee / n.ar;
-    const r = clamp(real / base, 0.8, 1.2), cur = n.tdee, next = base * r;
-    if (Math.abs(next - cur) < Math.max(100, cur * 0.05)) return null;
+    const P = S.plan, goal = P ? P.type : S.profile.goal, w = adaptWin(1), w2 = adaptWin(8); if (!w || !w2) return null;
+    const n = calcNorm();
+    if (w.avg < n.bmr * 0.85) return null; // явно записано не всё (норма на похудении бывает около 0,9 базового обмена)
+    const base = n.tdee / n.ar, cur = n.tdee, lim = Math.max(200, cur * 0.1);
+    const r = clamp(w.real / base, 0.8, 1.2), next = base * r;
+    if (Math.abs(next - cur) < lim) return null; // небольшие расхождения это вода и неточность записей
+    const next2 = base * clamp(w2.real / base, 0.8, 1.2); if (Math.sign(next2 - cur) !== Math.sign(next - cur) || Math.abs(next2 - cur) < lim * 0.75) return null;
+    // с целью по весу уточняем норму, только если темп заметно расходится с планом и в нужную сторону
+    const rate = (goal === "lose" ? -w.slope : w.slope) * 7, planRate = P ? planKgWeekEff(P) : 0;
+    if (P && (goal === "lose" || goal === "gain")) {
+      const spendsLess = next < cur; // тратит меньше расчётного
+      if (goal === "lose" && (spendsLess ? rate > planRate * 0.8 : rate < planRate * 1.1)) return null;
+      if (goal === "gain" && (spendsLess ? rate < planRate * 1.1 : rate > planRate * 0.8)) return null;
+    }
     // за один шаг меняем не больше чем на 10%
     const rr = clamp(r, n.ar * 0.9, n.ar * 1.1);
-    return { avg: Math.round(avg / 10) * 10, dW, real: Math.round(real / 10) * 10, cur: Math.round(cur / 10) * 10, r: rr, days: keys.length };
+    const nk = (() => { const sv = S.profile.adapt; S.profile.adapt = { r: rr }; const k = calcNorm().k; S.profile.adapt = sv; return k; })();
+    if (Math.abs(nk - n.k) < 50) return null; // норма упёрлась в безопасный минимум: предлагать нечего
+    return { avg: Math.round(w.avg / 10) * 10, dW: w.dW, real: Math.round(w.real / 10) * 10, cur: Math.round(cur / 10) * 10, r: rr, days: w.days, nk, rate, planRate };
   }
   // ---------- плато: 3 недели вес не идёт к цели ----------
   function plateauInfo() {
@@ -514,6 +535,7 @@
     const goal = S.plan ? S.plan.type : S.profile.goal; if (goal !== "lose" && goal !== "gain") return null;
     const first = Object.keys(S.weights).sort()[0]; if (!first || (new Date() - fromKey(first)) / 864e5 < 28) return null;
     if (S.plan && (new Date() - fromKey(S.plan.startDate)) / 864e5 < 21) return null;
+    if ((new Date() - fromKey(first)) / 864e5 < 42) return null; // первые 6 недель расхождение с планом решает уточнение нормы, «организм привык к дефициту» рано
     const TS = trendSeries(), a = TS[dkey(addDays(new Date(), -21))], b = TS[todayKey()];
     if (a == null || b == null || Object.keys(S.weights).filter((k) => k >= dkey(addDays(new Date(), -21))).length < 3) return null;
     const dW = b - a, stuck = goal === "lose" ? dW > -0.2 : dW < 0.15;
@@ -1353,9 +1375,9 @@
       const moved = flat ? "а вес не меняется" : `а вес ${ad.dW < 0 ? "снизился" : "вырос"} ${fast || goal === "keep" ? "на" : "всего на"} ${kgs}${goal === "keep" ? "" : fast ? ", быстрее плана" : ", медленнее плана"}`;
       const cause = down ? "Значит, ты тратишь меньше, чем мы рассчитали вначале." : "Значит, ты тратишь больше, чем мы рассчитали вначале.";
       const aim = goal === "lose" ? (down ? (flat ? "Чтобы вес пошёл вниз" : "Чтобы идти по плану") : "Темп сохранится, если") : goal === "gain" ? (down ? "При таком темпе растёт в основном жир. Чтобы набирать по плану" : flat ? "Чтобы вес пошёл вверх" : "Чтобы идти по плану") : "Чтобы вес держался";
-      const nk = (() => { const save = S.profile.adapt; S.profile.adapt = { r: ad.r }; const k = calcNorm().k; S.profile.adapt = save; return k; })();
+      const nk = ad.nk;
       html = `<div class="gap"></div><div class="card tip c-cal smart"><div class="tip-h"><span class="tip-ic">${icon("target")}</span><b>Норму можно уточнить</b></div>
-        <p>Последние 3 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${down && goal === "gain" ? "" : cause + " "}${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${step ? " Меняем плавно, через пару недель проверим снова." : ""}</p>
+        <p>Последние 4 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${down && goal === "gain" ? "" : cause + " "}${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${step ? " Меняем плавно, через пару недель проверим снова." : ""}</p>
         <div class="tip-acts"><button class="btn sm" id="sm-ok">Уточнить норму</button><button class="btn sm ghost" id="sm-no">Не сейчас</button></div></div>`;
     } else if (pl) {
       const lose = pl.goal === "lose", few = pl.logged < 17;
@@ -2106,12 +2128,19 @@
       ic = "info"; tone = "warn";
       const wrong = pi.wrong, eat = recentEat(14), nk = norm().k;
       const over = eat && (lose ? eat.avg > nk * 1.05 : eat.avg < nk * 0.95);
+      // 27.11: на похудении отставание объясняем спокойно и подстраиваемся, а не просим ускориться.
+      // Небольшое отставание (до 1,2 кг) это обычные колебания воды; если норма уже на безопасном минимуме, предлагаем сдвинуть срок
+      const small = !wrong && !over && pi.diff > -1.2, cn = calcNorm(), atFloor = lose && !manualOn() && cn.k <= Math.max(cn.bmr * 0.9, S.profile.sex === "f" ? 1200 : 1500) + 10;
       t = wrong ? "Вес идёт в другую сторону" : `Отстаёшь на ${dec(-pi.diff)} кг`;
       txt = (wrong ? `${lose ? "+" : "−"}${dec(Math.abs(pi.tw - pl.start))} кг от старта, по плану сейчас ${dec(pi.expected)} кг. ` : `По плану сейчас ${dec(pi.expected)} кг. `)
         + (over ? `За последние ${eat.n} ${plural(eat.n, "день", "дня", "дней")} в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}. ${lose ? "Поэтому вес и не снижается. Держись нормы, и он пойдёт вниз." : "Добирай норму каждый день, иначе массе не из чего расти."}`
-          : eat ? `Калории в норме, значит часть еды не попадает в дневник${lose ? ": соусы, масло, напитки, перекусы" : ""}. Пересчитай план от текущего веса, чтобы этапы снова стали реальными.`
+          : small ? "Небольшое отставание нормально: вес колеблется день ото дня из-за воды и соли. Держись нормы, обычно через неделю-две всё выравнивается."
+          : eat && lose && atFloor ? "Калории в норме, а вес идёт медленнее плана. Норма уже на безопасном минимуме, снижать её дальше не стоит. Лучше пересчитать план от текущего веса: срок сдвинется, но вес будет уходить без вреда для здоровья."
+          : eat && lose ? `Калории в норме, а вес идёт медленнее плана. Так бывает: расход у всех разный. Проверь, что записываешь всё, включая масло, соусы и напитки. ${adaptInfo() ? "Nomi уже может уточнить норму по твоим данным: подсказка на главном экране." : "Если отставание сохранится, Nomi предложит уточнить норму по твоим данным."}`
+          : eat ? "Калории в норме, значит часть еды не попадает в дневник. Пересчитай план от текущего веса, чтобы этапы снова стали реальными."
           : "Записывай питание каждый день, тогда станет видно, в чём причина.");
-      acts = `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
+      acts = small ? `<button class="btn" data-pc="ok">Понятно</button>`
+        : `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!lose && !over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
     }
     else if (pi.diff >= 0.6) { ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`; txt = `Темп выше плана. ${lose ? "Если чувствуешь сильный голод или упадок сил, лучше немного замедлиться." : "Если вместе с весом заметно растёт талия, лучше немного замедлиться, чтобы набирать в основном мышцы."}`; acts = `${pl.pace > 0 ? `<button class="btn ghost" data-pc="slower">Замедлить темп</button>` : ""}<button class="btn" data-pc="ok">Продолжить</button>`; }
     else { t = "Всё по плану"; txt = `Сейчас ${dec(pi.cur)} кг, по плану ${dec(pi.expected)} кг. Норма остаётся прежней, продолжай в том же духе.`; acts = `<button class="btn" data-pc="ok">Отлично</button>`; }
@@ -4215,9 +4244,9 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   const FS_ON = true; // 2.1.219: включено для всех; отметка ставится только при первой анкете без записей, то есть только новичкам
   if (dsc === "steps") { try { sessionStorage.setItem("nomi-fs", "1"); localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); } catch (e) {} }
   const SCN = {
-    adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, plan: { type: "lose", target: 78, pace: 1 } },
-    gain: { p: { sex: "m", age: 24, height: 180, goal: "gain", train: { n: 4, min: 60, type: "strength" }, steps: 5000 }, w0: 66, w1: 68.2, plan: { type: "gain", target: 74, pace: 1 } },
-    plateau: { p: { sex: "f", age: 28, height: 165, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 7000 }, w0: 70, w1: 70.1, plan: { type: "lose", target: 64, pace: 1 }, skip: (i) => i % 5 === 2 || i % 5 === 4 },
+    adapt: { p: { sex: "m", age: 30, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 84, days: 50, plan: { type: "lose", target: 78, pace: 1 } }, // 50 дней: уточнению нормы нужны 4 недели данных + проверка неделей раньше
+    gain: { p: { sex: "m", age: 24, height: 180, goal: "gain", train: { n: 4, min: 60, type: "strength" }, steps: 5000 }, w0: 66, w1: 69.6, days: 50, plan: { type: "gain", target: 74, pace: 1 } },
+    plateau: { p: { sex: "f", age: 28, height: 165, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 7000 }, w0: 70, w1: 70.1, days: 50, plan: { type: "lose", target: 64, pace: 1 }, skip: (i) => i % 5 === 2 || i % 5 === 4 },
     train: { p: { sex: "m", age: 27, height: 178, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 5000 }, w0: 70, w1: 71.3, plan: { type: "gain", target: 76, pace: 1 }, trainDays: true },
     behind: { p: { sex: "m", age: 34, height: 180, goal: "lose", train: { n: 0, min: 0, type: "strength" }, steps: 6000 }, w0: 90, w1: 89.7, plan: { type: "lose", target: 82, pace: 1 }, eat: 1.08 },
     pause: { p: { sex: "f", age: 31, height: 167, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 8000 }, w0: 82, w1: 77.3, days: 90, plan: { type: "lose", target: 70, pace: 1 } },
@@ -4279,5 +4308,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
-      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll };
+      return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
 })();
