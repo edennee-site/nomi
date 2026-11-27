@@ -2037,18 +2037,21 @@
     let R = kL * 0.97;
     // 1) белок, если его заметно не хватает: порция под недостающий белок
     if (pL >= 15) {
-      const P = pick(C.filter((x) => x.ps >= 0.4 && ["meat", "fish", "egg", "milk"].includes(x.ct)), (x) => { const g = Math.min(Math.max((pL * 100) / x.p, x.g * 0.6), x.g * 2, 300); return (x.f * g) / 100 > fB * 0.6 ? Infinity : x.pr + x.fs; });
-      if (P) { const g = Math.min(Math.max((pL * 100) / P.p, P.g * 0.6), P.g * 2, 300, (R * 0.55 * 100) / P.k); put(P, g); R -= out[out.length - 1].k; }
+      const P = pick(C.filter((x) => x.ps >= 0.4 && ["meat", "fish", "egg", "milk"].includes(x.ct)), (x) => { const g = Math.min(Math.max((pL * 100) / x.p, x.g * 0.6), x.g * 2, 300); return (x.f * g) / 100 > fB * 0.6 ? Infinity : x.pr + x.fs + (x.ct === "milk" ? 0.4 : 0); }); // на ужин белок лучше из мяса, рыбы, яиц; творог и йогурт, если их нет
+      if (P) { const g = Math.min(Math.max((pL * 100) / P.p, P.g * 0.5), P.g * 2, 300, (R * 0.55 * 100) / P.k, ((pL + 15) * 100) / Math.max(1, P.p)); if (g >= Math.min(P.g * 0.4, 60)) { put(P, g); R -= out[out.length - 1].k; } }
     }
     // 2) основной гарнир: углеводы почти без жира, на него приходится большая часть остатка
     const baseOk = (x) => x.cs >= 0.6 && ["grain", "bread"].includes(x.ct) && !used(x);
     const third = kL >= 500 || !out.length;
     const tight = fB < 20; // жиров почти не осталось: гарнир и третий продукт самые нежирные (рис, гречка, фрукты), иначе порция упрётся в жиры
     if (cL < 30 && pL < 15) return []; // добирать нечем, кроме жиров: обычный список
-    const B = cL >= 30 ? pick(C.filter(baseOk), (x) => x.pr + x.fs * (tight ? 4 : 1) + (x.ct === "bread" ? 0.15 : 0)) : null; // углеводы закрыты: без гарнира
+    // ужин: крупы «для завтрака» (овсянка, каша на молоке, мюсли) и сухофрукты в конце списка
+    const MORN = /овсян|овсяная|геркулес|мюсли|гранол|хлопь|на молоке|oat|muesli|granola|cereal|suli|jo‘xori/i, DRY = /финик|изюм|курага|чернослив|инжир|сухофрукт|date|raisin|prune|mayiz|qurma|turshak/i;
+    const B = cL >= 30 ? pick(C.filter(baseOk), (x) => x.pr + x.fs * (tight ? 4 : 1) + (x.ct === "bread" ? 0.15 : 0) + (MORN.test(x.n) ? 0.5 : 0)) : null; // углеводы закрыты: без гарнира
     // 3) третий продукт: фрукт, молочное или хлеб (другой основы), обычная порция, не больше трети остатка
     let X = null;
-    if (third) X = pick(C.filter((x) => x !== B && !used(x) && !(B && same(B.n, x.n)) && (cL >= 30 ? ["fruit", "milk", "bread", "grain", "nut", "egg"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && (x.ct !== "nut" || fB > 12) && (x.ct !== "grain" || !B)), (x) => x.pr + (x.ct === "fruit" ? 0 : x.ct === "milk" ? 0.05 : 0.15) + (pL < 15 && x.ps > 0.4 ? 0.3 : 0) + (tight ? x.fs * 2 : 0));
+    if (third) X = pick(C.filter((x) => x !== B && !used(x) && !(B && same(B.n, x.n)) && (cL >= 30 ? ["fruit", "milk", "bread", "grain", "nut", "egg"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && (x.ct !== "nut" || fB > 12) && (x.ct !== "grain" || !B)), (x) => x.pr + ({ milk: 0, bread: 0.05, egg: 0.1, fruit: 0.35, nut: 0.45, grain: 0.5 }[x.ct] || 0.3) + (pL < 15 && x.ps > 0.4 ? 0.3 : 0) + (tight ? x.fs * 2 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0) + (out.some((y) => y.x.ct === x.ct) ? 0.6 : 0) + (x.ps >= 0.4 && out.some((y) => y.x.ps >= 0.4) ? 0.6 : 0));
+    const fruitMax = (x) => (x.ct === "fruit" ? Math.min(x.g, 200) : x.fs > 0.5 ? x.g : Infinity); // фрукт и жирное (сыр, орехи) не больше одной обычной порции
     let gX = 0; if (X) { gX = Math.min(X.g, (R * 0.35 * 100) / X.k); if ((X.f * gX) / 100 > fB * 0.5) gX = (fB * 0.5 * 100) / Math.max(0.1, X.f); if (gX < Math.min(X.g * 0.5, 40)) X = null; }
     if (B) {
       const rB = R - (X ? (X.k * gX) / 100 : 0);
@@ -2058,13 +2061,13 @@
       if (gB >= B.g * 0.5) { put(B, gB); R -= out[out.length - 1].k; }
     }
     if (X) { // если гарнир упёрся в разумную порцию, третий продукт можно чуть больше (до двух обычных порций)
-      const g = Math.min(Math.max(gX, (R * 100) / X.k), X.g * 2, X.ct === "nut" ? 40 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, X.f), pCap(X));
-      if (g >= Math.min(X.g * 0.5, 40)) put(X, g);
+      const g = Math.min(Math.max(gX, (R * 100) / X.k), X.g * 2, X.ct === "nut" ? 40 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, X.f), pCap(X), fruitMax(X));
+      if (g >= (X.ct === "nut" ? 15 : X.g * 0.5)) put(X, g); // меньше половины обычной порции не советуем (выглядит странно: «творог 40 г»)
     }
     // всё ещё заметно меньше остатка и продуктов меньше трёх: добавляем ещё один нежирный (хлеб, фрукт, молочное другой основы)
     if (out.length < 3 && R > 120) {
-      const Y = pick(C.filter((x) => !used(x) && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + (x.ct === "grain" ? 0.2 : 0) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0));
-      if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y)); if (g >= Math.min(Y.g * 0.5, 40)) { put(Y, g); R -= out[out.length - 1].k; } }
+      const Y = pick(C.filter((x) => !used(x) && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + ({ bread: 0, milk: 0.05, fruit: 0.35, grain: 0.3 }[x.ct] || 0.3) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0));
+      if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y), fruitMax(Y)); if (g >= Y.g * 0.5) { put(Y, g); R -= out[out.length - 1].k; } }
     }
     // не больше остатка: если минимальные порции перебрали, уменьшаем самый калорийный продукт
     for (let i = 0; i < 3; i++) {
@@ -2079,7 +2082,10 @@
       const fat = out.reduce((a, x) => (x.F > a.F ? x : a), out[0]), g = Math.floor(Math.max(0, fat.g - ((sf - fMax) * 100) / Math.max(0.1, fat.x.f) - 5) / 5) * 5;
       Object.assign(fat, { g, k: Math.round((fat.x.k * g) / 100), P: (fat.x.p * g) / 100, F: (fat.x.f * g) / 100, C: (fat.x.c * g) / 100 });
     }
-    const ok = out.filter((x) => x.g >= 15 && x.k >= 30);
+    // порядок как в обычном ужине: сначала мясо/рыба и гарнир, потом хлеб, молочное, фрукт
+    const RK = { meat: 0, fish: 0, egg: 1, grain: 2, dish: 2, bread: 3, milk: 4, fruit: 5, nut: 6 };
+    const rk = (x) => (x.x.ps >= 0.4 && x.x.ct !== "fruit" ? 0 : RK[x.x.ct] ?? 3); // белковое (мясо, рыба, творог) первым
+    const ok = out.filter((x) => x.g >= 15 && x.k >= 30).sort((a, b) => rk(a) - rk(b));
     return ok.length >= 2 && ok.reduce((a, x) => a + x.k, 0) <= kL * 1.05 && ok.reduce((a, x) => a + x.F, 0) <= fMax + 0.01 ? ok : [];
   }
   // для тестов: что из стандартного списка подошло бы при таком остатке (те же правила порции и жиров, что в suggestFoods)

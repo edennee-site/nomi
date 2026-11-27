@@ -3,7 +3,7 @@ import datetime, json, random, sys
 from playwright.sync_api import sync_playwright
 TG = "window.Telegram={WebApp:{ready(){},expand(){},initData:'',initDataUnsafe:{},themeParams:{},colorScheme:'light',onEvent(){},offEvent(){},MainButton:{hide(){},show(){},setText(){},onClick(){},offClick(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},platform:'ios',version:'7.0',isVersionAtLeast(){return false}}};"
 END = datetime.datetime(2026, 11, 27)
-iss = []; out = []
+iss = []; out = []; SAMPLES = []
 def bad(*a): iss.append(" | ".join(str(x) for x in a))
 FOOD = {  # на 100 г
  "Гречка варёная": (110, 4.2, 1.1, 21.3, 200, "grain"), "Куриная грудка отварная": (137, 29.8, 1.8, 0.5, 150, "meat"), "Хлеб поджаристый": (300, 9, 4, 58, 40, "bread"),
@@ -67,6 +67,15 @@ with sync_playwright() as p:
             if len(set(ws)) != len(ws): bad(name, "одна основа дважды", ws)
             for x in rows:
                 if x["g"] > 450: bad(name, "порция огромная", x)
+            import re as _re
+            FR = _re.compile(r"апельсин|яблок|груш|банан|мандарин|киви|грейпфрут|хурм|виноград|изюм|финик|курага|арбуз|дын|персик|слив|ягод|гранат|ананас", _re.I)
+            fr = [x for x in rows if FR.search(x["n"])]
+            if len(fr) > 1: bad(name, "два фрукта в ужине", [x["n"] for x in rows])
+            for x in fr:
+                if x["g"] > 200: bad(name, "фрукта больше порции", x["n"], x["g"])
+            if fr and rows.index(fr[0]) != len(rows) - 1 and not any(_re.search(r"кефир|творог|молок|йогурт|ряженк|сыр|орех", y["n"], _re.I) for y in rows[rows.index(fr[0]) + 1:]): bad(name, "фрукт не в конце", [x["n"] for x in rows])
+            if _re.search(r"хлеб|лаваш|хлебц", rows[0]["n"], _re.I) and any(_re.search(r"гречк|рис|макарон|картоф|овсян|булгур|кур|говяд|индейк|рыб|тунец|яйц", y["n"], _re.I) for y in rows[1:]): bad(name, "хлеб первым", [x["n"] for x in rows])
+            SAMPLES.append(" + ".join(f"{x['n']} {x['g']}" for x in rows))
         elif goal == "gain" and hh >= 18 and kL >= 250 and hist and len(R["shown"]) and cL >= 60 and fL >= 10: bad(name, "на наборе вечером нет набора", R["title"], R["shown"])
         if goal != "gain" and R["meal"]: bad(name, "набор не на наборе")
         if "undefined" in (R["text"] or "") or "NaN" in (R["text"] or ""): bad(name, "мусор", R["text"])
@@ -79,6 +88,7 @@ with sync_playwright() as p:
         R = run(f"случай {i}", "gain", today, rr.choice([18, 19, 20, 21, 22, 23]), rr.random() < 0.8, rr.choice([55, 65, 72, 85, 100]), show=False)
         nm_ += 1 if R["meal"] else 0
     out.append(f"\nслучайных: 300, с набором {nm_}")
+    import collections; out.append("частые наборы:\n" + "\n".join(f"{v}× {k}" for k, v in collections.Counter(_x.split(" + ")[0].rsplit(" ", 1)[0] + " | " + " + ".join(y.rsplit(" ", 1)[0] for y in _x.split(" + ")) for _x in SAMPLES).most_common(25)))
     if errs: bad("ошибки страницы", errs[:3])
     b.close()
 print("\n".join(out)); print("ISSUES", iss[:15] if iss else "none", len(iss))
