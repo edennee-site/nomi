@@ -1289,8 +1289,8 @@
         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><div class="mid"><span class="num" id="v-f">0</span><span class="u">г</span></div><div class="sub" id="s-f"></div></div>
         ${dotRow(24, "anim")}
       </div>
-      <div id="t-trw"></div>
       <div id="t-wk"></div>
+      <div id="t-trw"></div>
       <div id="t-smart"></div>
       <div id="t-ins"></div>
       <div class="section-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
@@ -1705,7 +1705,7 @@
     const nmOf = (m) => ({ log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[m]);
     const block = (x, bonus) => {
       const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m), nm = nmOf(x.m);
-      return `<div class="wk-hero c-${T.c}"><div class="wk-ht"><span class="ic">${icon(T.ic)}</span><h4>${T.t(x.n)}</h4></div><div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} дней`}</div>${wkCircles(s.marks, "on-grad")}</div>
+      return `<div class="wk-hero c-${T.c}"><div class="wk-ht"><span class="ic">${icon(T.ic)}</span><h4>${T.t(x.n)}</h4></div>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} дней`}</div></div>
         <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
     const blocks = (w.bx ? [block(w.bx, true)] : []).concat(w.it.map((x) => block(x, false))).join('<div class="gap"></div>');
