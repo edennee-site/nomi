@@ -2208,7 +2208,8 @@
     }).join("");
     fresh.clear();
     $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const id = b.dataset.save, was = b.classList.contains("on"); mealStar(id); const nb = $(`[data-save="${id}"]`); if (nb && !was && nb.classList.contains("on")) starPop(nb); }));
-    $$(".item", box).forEach((el) => { el.onclick = () => { if (!el.dataset.sw) editEntry(el.dataset.id); }; bindSwipe(el); });
+    swOpen = null;
+    $$(".item", box).forEach((el) => { el.onclick = () => { if (el.dataset.sw) return; if (el.parentElement.classList.contains("open")) return swClose(el.parentElement); editEntry(el.dataset.id); }; bindSwipe(el); });
   }
   const qTxt = (q) => `${dec(q)} ${q % 1 ? "порции" : plural(q, "порция", "порции", "порций")}`; // 0,5 и 1,5 порции (дробное всегда «порции»)
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
@@ -2218,25 +2219,30 @@
       ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
       <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span></div></div>`;
   }
+  // 2.1.275 (владелец: «очень легко смахнуть случайно»): смахивание влево не удаляет, а открывает красную кнопку с корзиной;
+  // удаляется только нажатием на корзину (и после этого ещё можно «Отменить»). Нажатие на запись, смахивание вправо или касание в другом месте закрывают кнопку.
+  const SW_OPEN = 88; let swOpen = null;
+  function swClose(wrap, now) {
+    if (!wrap) return; const el = $(".item", wrap); if (el) { el.style.transition = now ? "none" : ""; el.style.transform = ""; }
+    wrap.classList.remove("open"); setTimeout(() => wrap.classList.remove("swiping", "armed"), now ? 0 : 300); if (swOpen === wrap) swOpen = null;
+  }
+  document.addEventListener("touchstart", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, { passive: true, capture: true });
+  document.addEventListener("pointerdown", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, true);
   function bindSwipe(el) {
-    const wrap = el.parentElement; let x0, y0, dx = 0, mode = null;
-    el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; delete el.dataset.sw; }, { passive: true });
+    const wrap = el.parentElement, del = $(".item-del", wrap); let x0, y0, dx = 0, base = 0, mode = null;
+    if (del) del.onclick = (ev) => { ev.stopPropagation(); if (!wrap.classList.contains("open")) return; swOpen = null; haptic("light"); collapseDel(el.dataset.id); };
+    el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; base = wrap.classList.contains("open") ? -SW_OPEN : 0; delete el.dataset.sw; }, { passive: true });
     el.addEventListener("touchmove", (e) => {
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
       if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 8) mode = "y"; }
       if (mode !== "x") return;
-      dx = Math.min(0, mx); el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping");
-      el.style.transform = `translateX(${dx < -140 ? -140 + (dx + 140) * 0.3 : dx}px)`;
-      const armed = dx < -90; if (armed !== wrap.classList.contains("armed")) { wrap.classList.toggle("armed", armed); if (armed) haptic("light"); }
+      dx = Math.min(0, base + mx); el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping");
+      el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`;
     }, { passive: true });
     el.addEventListener("touchend", () => {
-      if (mode !== "x") return; el.classList.remove("dragging");
-      if (dx < -90) {
-        el.style.transform = "translateX(-110%)";
-        wrap.style.transition = "height .35s var(--ease), opacity .3s"; wrap.style.height = wrap.offsetHeight + "px";
-        requestAnimationFrame(() => { wrap.style.height = "0px"; wrap.style.opacity = "0"; });
-        setTimeout(() => deleteEntry(el.dataset.id), 330);
-      } else { el.style.transform = ""; setTimeout(() => wrap.classList.remove("swiping", "armed"), 300); }
+      if (mode !== "x") return; el.classList.remove("dragging"); el.style.transition = "";
+      if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
+      else swClose(wrap);
       setTimeout(() => delete el.dataset.sw, 60);
     });
   }

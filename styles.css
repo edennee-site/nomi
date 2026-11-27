@@ -204,9 +204,10 @@ svg.i { width: 20px; height: 20px; flex: none; }
 .mg-save.on { background: color-mix(in srgb, var(--cal-b) 18%, transparent); }
 
 .item-wrap { position: relative; border-radius: 20px; overflow: hidden; }
-.item-del { position: absolute; inset: 1px; background: var(--warn); color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; border-radius: 20px; opacity: 0; transition: opacity .2s; }
+.item-del { position: absolute; inset: 1px; background: var(--warn); color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 34px; border-radius: 20px; opacity: 0; transition: opacity .2s; cursor: pointer; }
 .item-del svg { width: 20px; height: 20px; transition: transform .3s var(--spring); }
-.item-wrap.swiping .item-del { opacity: 1; }
+.item-wrap.swiping .item-del, .item-wrap.open .item-del { opacity: 1; }
+.item-wrap.open .item-del:active svg { transform: scale(.88); }
 .item-wrap.armed .item-del svg { transform: scale(1.22); }
 .item {
   display: flex; align-items: center; gap: 14px; padding: 11px 12px; border-radius: 20px; background: var(--card);
