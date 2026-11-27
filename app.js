@@ -1290,9 +1290,9 @@
         ${dotRow(24, "anim")}
       </div>
       <div id="t-trw"></div>
-      <div id="t-wk"></div>
       <div id="t-smart"></div>
       <div id="t-ins"></div>
+      <div id="t-wk"></div>
       <div class="section-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
       <div id="meals"></div>`;
     $("#t-ava").onclick = () => show("profile");
@@ -1552,8 +1552,11 @@
     let m, it;
     if (!st || st.avg.log < 4) { m = "log"; it = [{ m, n: st ? wkLevel("log", st, left) : Math.max(1, Math.min(3, left)) }]; }
     else {
-      const pool = wkPool(st, except), prevM = last && last.it[0] && last.it[0].m;
-      m = pool.find((x) => x !== prevM) || pool[0] || (wkGoal() === "gain" ? "enough" : "kcal");
+      const pool = wkPool(st, except), prevM = last && last.it[0] && last.it[0].m, L0 = prevM && S.wk.lv[prevM];
+      // не получилось: остаёмся на слабом месте, но на день легче; два раза подряд не вышло даже на 2 днях — другая тема.
+      // получилось: на этой неделе другая тема, чтобы не было однообразно
+      const stay = !except && last && !last.ok && prevM && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2);
+      m = stay ? prevM : pool.find((x) => x !== prevM) || pool[0] || (wkGoal() === "gain" ? "enough" : "kcal");
       if (except && m === except) m = Object.keys(WK_W[wkGoal()]).find((x) => x !== except);
       it = [{ m, n: wkLevel(m, st, left) }];
       // второй пункт: записывает 5+ дней и прошлое задание выполнено; второе слабое место на лёгком уровне
@@ -1568,7 +1571,7 @@
     it.forEach((x) => {
       const L = w.lv[x.m] || (w.lv[x.m] = { n: x.n, w: 0, f: 0 }); L.n = x.n;
       if (x.g >= x.n) { L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
-      else { L.f++; L.w = 0; if (x.n - x.g >= 2 || L.f >= 2) { L.n = Math.max(2, L.n - 1); L.f = 0; } }
+      else { L.f++; L.w = 0; L.n = Math.max(2, L.n - 1); }
     });
     w.st = ok ? (w.st || 0) + 1 : 0;
     w.h.push({ w: w.w, from: w.from || w.w, it, ok }); if (w.h.length > 26) w.h.splice(0, w.h.length - 26);
@@ -1656,11 +1659,7 @@
   }
   const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: орехи, творог или банан",
     pro: "Добавь белок в завтрак: яйца, творог или йогурт", fat: "Меньше масла при жарке, соусов и сыра", sweet: "Сладкое лучше после еды, а не вместо неё" };
-  function wkNext(x) {
-    const L = S.wk.lv[x.m], po = WK[x.m].po;
-    if (x.n >= 6) return "Справишься 2 недели подряд, и тема будет освоена";
-    return L && L.w === 1 ? `Справишься, и следующее задание ${po} будет на ${wkDn(x.n + 1)}` : `Справишься 2 недели подряд, и задание ${po} станет на день больше`;
-  }
+  function wkNext() { return "Получится, и следующее задание будет сложнее или на новую тему. Не получится, станет проще"; }
   function wkSheet() {
     const w = S.wk, mon = dkey(monday(new Date()));
     const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
@@ -1668,7 +1667,7 @@
       const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m);
       const nm = { log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[x.m];
       return `<div class="wk-hero c-${T.c}"><div class="wk-ht"><span class="ic">${icon(T.ic)}</span>${s.done ? "Выполнено" : `До воскресенья · выполнено ${s.g} из ${x.n}`}</div><h4>${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}</div>
-        <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x))}</div>`;
+        <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext())}</div>`;
     }).join('<div class="gap"></div>');
     const canSwap = w.sw !== mon && w.it.length === 1 && w.it[0].m !== "log" && !wkItem(w.it[0]).done;
     openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>${canSwap ? `<button class="wk-sw" id="wk-sw">Поменять задание</button>` : ""}`);
@@ -1688,10 +1687,11 @@
     const p = h.it[0], T = WK[p.m], cur0 = w.it[0], marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
     const L = w.lv[p.m], lowered = L && L.n < p.n;
     let sub = "Новая тема на эту неделю";
-    if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: 2 недели подряд получилось" : cur0.n < p.n ? "На день меньше, чтобы легче вернуться в ритм" : "Закрепляем ту же цель";
+    if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
+    else if (h.ok) sub = "Новая тема, чтобы не было однообразно";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? "Задание выполнено!" : "Неделя не задалась"}</h4>
-      <p>${h.ok ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}.` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
+      <p>${h.ok ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}.` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
       ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
       <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${7 - marks.filter((x) => x === "pre").length} ${plural(7 - marks.filter((x) => x === "pre").length, "дня", "дней", "дней")}</b></h6>${wkCircles(marks)}</div>
       <div class="wk-nh">Задание на новую неделю</div>

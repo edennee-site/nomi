@@ -97,6 +97,8 @@ async def m():
     tt=await pg.evaluate("document.querySelector('#sh-title').textContent"); sh=N(await pg.inner_text("#sh-body"))
     print("4b:",tt,"|",sh[:220].replace("\n"," | "))
     ck(tt=="Итоги недели" and "Неделя не задалась" in sh,"итоги неудачной недели")
+    st45=await pg.evaluate("__porsiya.wk.state()"); pm=st45["h"][-1]["it"][0]
+    if pm["m"]!="log" and st45["it"][0]["m"]!="log": ck(st45["it"][0]["m"]==pm["m"] and st45["it"][0]["n"]==max(2,pm["n"]-1) and "Снизим до" in sh,"не вышло: та же тема на день легче: "+json.dumps(st45["it"],ensure_ascii=False))
     st5=await pg.evaluate("__porsiya.wk.state()"); ck(st5["st"]==0,"серия недель сброшена")
     await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
     # 5. итоги ждут, пока закрыто другое окно
@@ -124,6 +126,17 @@ async def m():
     st8=await pg.evaluate("__porsiya.wk.state()"); ck(st8["it"][0]["m"]!="fat","задание поменялось: "+json.dumps(st8["it"]))
     await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
     ck(not await pg.evaluate("!!document.querySelector('#wk-sw')"),"второй раз поменять нельзя")
+    await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
+    # 9. не получилось при нормальных записях: та же тема на день легче, в итогах «Снизим до»
+    await pg.evaluate("window.__off+=7*864e5")
+    await pg.evaluate(GEN,{"goal":"lose","back":28,"log":[1,1,1,1,1,1,0],"fat":[0,0,0,1,0,0,0],"kc":[1,0,1,0,1,0,0],"pro":[1,1,1,1,1,0,0]})
+    await pg.evaluate("""(()=>{const S=__porsiya.wk.S(); const d=new Date(); const wd=(d.getDay()+6)%7; const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4-(wd+7)*864e5); const pm=z.toISOString().slice(0,10);
+      S.wk={w:pm,from:pm,it:[{m:'fat',n:3}],lv:{fat:{n:3,w:0,f:0}},h:[],st:0}; __porsiya.wk.render();})()"""); await pg.wait_for_timeout(500)
+    await pg.evaluate("document.querySelectorAll('.coach-x').forEach(e=>e.click())"); await pg.evaluate("__porsiya.wk.result()"); await pg.wait_for_timeout(900)
+    st9=await pg.evaluate("__porsiya.wk.state()"); sh=N(await pg.inner_text("#sh-body"))
+    print("9:",json.dumps(st9["it"],ensure_ascii=False),"|",sh[:160].replace("\n"," | "))
+    ck(st9["it"][0]=={"m":"fat","n":2},"не вышло: жиры на 2 дня")
+    ck("Снизим до 2 дней" in sh and "На день меньше" in sh,"текст итогов про снижение")
     await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
     print("errs",errs); ck(not errs,"ошибки JS")
     print("ISSUES", ISSUES or "none"); await b.close()
