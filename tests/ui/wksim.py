@@ -56,6 +56,9 @@ for(let d=0; d<P.days; d++){
       if(h.ok!==h.it.every(x=>x.g>=x.n)) bad('ok не совпадает с днями');
     }
     prevH=w.h.length;
+    { let c=0,mx=0; w.h.forEach(x=>{ c=x.ok?c+1:0; if(c>mx) mx=c; }); if(!((w.best||0)>=w.st)) bad('best<st '+w.best+' '+w.st); if((w.best||0)<mx) bad('best меньше серии в истории '+w.best+' '+mx);
+      const a=__porsiya.fx.achList().find(x=>x.id==='wkser'); if(!a || a.val!==(w.best||0)) bad('достижение wkser '+(a&&a.val)+' best '+w.best);
+      if(w.st>0 && !(w.h.length && w.h[w.h.length-1].ok)) bad('серия без выполненной прошлой недели'); }
     Object.entries(w.lv).forEach(([m,L])=>{ if(!(L.n>=2&&L.n<=6)) bad('лесенка вне 2..6 '+m+' '+L.n); });
     if(/как и нужно было|а нужно было/.test('')){}
     if(w.h.length>26) bad('история длиннее 26');

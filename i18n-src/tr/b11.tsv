@@ -157,3 +157,6 @@
 Сегодня калорий уже хватает.	Calorie norm already reached today.	Бүгін калория жеткілікті.	Bugun kaloriya yetarli.
 Ещё один такой день, и задание выполнено.	One more day like this and the task is done.	Тағы осындай бір күн, және тапсырма орындалады.	Yana shunday bir kun, va vazifa bajariladi.
 Ещё {n} дней, и задание выполнено.	{n} more {day|days} and the task is done.	Тағы {n} күн, және тапсырма орындалады.	Yana {n} kun, va vazifa bajariladi.
+Задания недели	Weekly tasks	Апта тапсырмалары	Hafta vazifalari
+Выполни задание недели	Complete the weekly task	Апта тапсырмасын орындаңыз	Hafta vazifasini bajaring
+Выполняй задание недели: {n} недель подряд	Complete the weekly task: {n} {week|weeks} in a row	Апта тапсырмасын орындаңыз: қатарынан {n} апта	Hafta vazifasini bajaring: ketma-ket {n} hafta
