@@ -329,7 +329,7 @@
     const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
     const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
     const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
-    const g0 = S.game && S.game.seen2 && S.game.v === 3 ? S.game : null; // какие достижения этот телефон уже показал
+    const g0 = S.game && S.game.seen2 && S.game.v === 3 && (+S.ep || 0) === (+d.ep || 0) ? S.game : null; // какие достижения этот телефон уже показал (после «Удалить всё» на другом телефоне не переносим)
     S = migrate(d);
     // копия с сервера или с другого телефона может знать о достижениях меньше: уже показанное здесь не показываем снова
     if (g0 && S.game && S.game.seen2 && S.game.v === 3) { Object.entries(g0.seen2).forEach(([k, v]) => { if (v > (S.game.seen2[k] || 0)) S.game.seen2[k] = v; }); S.game.mode = S.game.mode || g0.mode; }
