@@ -1642,21 +1642,23 @@
     const prog = (g, n, on) => `Выполнено ${on ? `<b class="wk-pg">${g} из ${n} дней</b>` : `${g} из ${n} дней`}`;
     const foot = (a, b) => `<div class="wk-f"><div>${a}</div>${b ? `<div class="wk-f2">${b}</div>` : ""}</div>`;
     let html, offer = null;
+    // 2.1.249: основное выполнено раньше воскресенья (осталось 2+ дня) → дополнительное включается само, основное с карточки уходит
+    if (all && !w.bx) { const b = wkBonus(); if (b) { w.bx = Object.assign(b, { nt: 0 }); save(); } }
     if (all && w.bx) { // взято дополнительное задание
       const s = Object.assign({ x: w.bx }, wkItem(w.bx)), T = WK[w.bx.m];
       html = s.done
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Дополнительное задание", "Всё выполнено")}${wkLine(s.marks)}${foot("Основное и дополнительное задание выполнены.", "Новое задание будет в понедельник.")}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Дополнительное задание", "Всё выполнено")}${wkLine(s.marks)}${foot("Основное и дополнительное задания выполнены, так держать!", "Новое задание будет в понедельник.")}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Дополнительное задание", T.t(w.bx.n))}${wkLine(s.marks)}${foot(prog(s.g, w.bx.n, !s.lost), s.lost ? "Не страшно, оно по желанию." : wkTodayLine(w.bx, s, 1))}</div>`;
     } else if (its.length === 1) {
       const s = its[0], x = s.x, T = WK[x.m];
       if (all) offer = wkBonus();
       html = all
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${wkLine(s.marks)}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} дней</b>`, offer ? "До воскресенья можно взять дополнительное задание." : "Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${wkLine(s.marks)}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} дней</b>`, "Так держать! Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Задание недели", T.t(x.n))}${wkLine(s.marks)}${foot(prog(s.g, x.n, !s.lost), s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s, 1))}</div>`;
     } else {
       if (all) offer = wkBonus();
       const nd = its.filter((s) => s.done).length, rest = its.filter((s) => !s.done);
-      const ft = all ? (offer ? "До воскресенья можно взять дополнительное задание." : "Новое задание будет в понедельник.") : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
+      const ft = all ? "Так держать! Новое задание будет в понедельник." : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
       html = `<div class="card tip wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button">${head(all ? "trophy" : "target", "Задание недели", all ? "Задание выполнено" : "")}
         ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="dot"></span><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="pd">${Array.from({ length: s.x.n }, (_, i) => `<i class="${i < s.g ? "on" : ""}"></i>`).join("")}</span>`}</div>`).join("")}
         ${foot(`Выполнено ${nd} из ${its.length}`, ft)}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`;
@@ -1668,6 +1670,7 @@
       const bb = $("#wk-bx", box); if (bb) bb.onclick = (e) => { e.stopPropagation(); const b = wkBonus(); if (!b) return; S.wk.bx = b; save(); haptic("medium"); renderWeekTask(); setTimeout(wkSheet, 250); };
     }
     if (w.res && w.rs !== w.res) wkResLater();
+    if (w.bx && w.bx.nt === 0) wkBxLater();
   }
   // окно задания
   function wkWhy(m) {
@@ -1716,6 +1719,25 @@
   }
   // итоги прошлой недели: появляются сами, когда нет другого окна (этап цели, достижение, совет, приглашение)
   let wkResT = 0, wkResN = 0;
+  // 2.1.249: окно «Задание недели выполнено» с дополнительным заданием, один раз (bx.nt), ждёт, пока нет других окон
+  let wkBxT = 0, wkBxN = 0;
+  function wkBxLater() { if (wkBxT) return; wkBxT = setTimeout(wkBxNote, 1200); }
+  function wkBxNote() {
+    wkBxT = 0; const w = S.wk; if (!w || !w.bx || w.bx.nt !== 0) return;
+    if (sheetOpen || stageBusy || coachClose || wkResT || (w.res && w.rs !== w.res) || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkBxN < 60) wkBxT = setTimeout(wkBxNote, 1500); return; }
+    w.bx.nt = 1; save();
+    const p = w.it[0], T = WK[p.m], s = wkItem(p), B = WK[w.bx.m];
+    const two = w.it.length > 1;
+    const body = `<div class="wk-res"><div class="wk-badge c-${T.c}">${icon("trophy")}</div>
+      <h4>${two ? "Задания недели выполнены!" : "Задание недели выполнено!"}</h4>
+      <p>${two ? "Так держать!" : `${T.lbl} ${s.g} из ${p.n} дней. Так держать!`}</p></div>
+      ${two ? "" : `<div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${s.g} из ${p.n} дней</b></h6>${wkCircles(s.marks)}</div>`}
+      <div class="wk-nh">Дополнительное задание</div>
+      <div class="wk-nx c-${B.c}"><span class="wk-bd">${icon(B.ic)}</span><div><b>${B.t(w.bx.n)}</b><em>По желанию, до воскресенья</em></div></div>`;
+    openSheet("Задание недели", wkNb(body), `<button class="btn" id="wk-go">Начать</button>`);
+    haptic("ok");
+    $("#wk-go").onclick = () => closeSheet();
+  }
   function wkResLater() { if (wkResT) return; wkResT = setTimeout(wkResult, 2800); }
   function wkResult() {
     wkResT = 0; const w = S.wk; if (!w || !w.res || w.rs === w.res) return;
@@ -1725,7 +1747,6 @@
     const L = w.lv[p.m], lowered = L && L.n < p.n;
     let sub = "Новая тема на эту неделю";
     if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
-    else if (h.ok) sub = "Новая тема, чтобы не было однообразно";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? "Задание выполнено!" : "Неделя не задалась"}</h4>
       <p>${h.ok ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}.${h.bx && h.bx.g >= h.bx.n ? " И дополнительное задание тоже!" : ""}` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
