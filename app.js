@@ -1709,13 +1709,9 @@
         <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
     const blocks = (w.bx ? [block(w.bx, true)] : []).concat(w.it.map((x) => block(x, false))).join('<div class="gap"></div>');
-    const canSwap = !w.bx && w.sw !== mon && w.it.length === 1 && w.it[0].m !== "log" && !wkItem(w.it[0]).done;
-    openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>${canSwap ? `<button class="wk-sw" id="wk-sw">Поменять задание</button>` : ""}`);
+    // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
+    openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
     $("#wk-ok").onclick = () => closeSheet();
-    if ($("#wk-sw")) $("#wk-sw").onclick = () => {
-      const was = w.it[0].m; wkAssign(w.w, w.from || w.w, was); w.sw = mon; save(); haptic("light"); closeSheet();
-      setTimeout(() => { renderWeekTask(); toast("Задание изменено"); }, 350);
-    };
   }
   // итоги прошлой недели: появляются сами, когда нет другого окна (этап цели, достижение, совет, приглашение)
   let wkResT = 0, wkResN = 0;
@@ -1733,7 +1729,7 @@
       <p>${two ? "Так держать!" : `${T.lbl} ${s.g} из ${p.n} дней. Так держать!`}</p></div>
       ${two ? "" : `<div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${s.g} из ${p.n} дней</b></h6>${wkCircles(s.marks)}</div>`}
       <div class="wk-nh">Дополнительное задание</div>
-      <div class="wk-nx c-${B.c}"><span class="wk-bd">${icon(B.ic)}</span><div><b>${B.t(w.bx.n)}</b><em>По желанию, до воскресенья</em></div></div>`;
+      <div class="wk-nx c-${B.c}"><span class="wk-bd">${icon(B.ic)}</span><div><b>${B.t(w.bx.n)}</b><em>Можно успеть до воскресенья</em></div></div>`;
     openSheet("Задание недели", wkNb(body), `<button class="btn" id="wk-go">Начать</button>`);
     haptic("ok");
     $("#wk-go").onclick = () => closeSheet();
@@ -1745,7 +1741,7 @@
     const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
     const p = h.it[0], T = WK[p.m], cur0 = w.it[0], marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
     const L = w.lv[p.m], lowered = L && L.n < p.n;
-    let sub = "Новая тема на эту неделю";
+    const g0 = wkGoalTxt(cur0.m)[0].split(",")[0]; let sub = "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1);
     if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? "Задание выполнено!" : "Неделя не задалась"}</h4>

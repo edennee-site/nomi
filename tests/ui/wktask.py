@@ -48,7 +48,7 @@ async def m():
     # окно задания
     await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
     sh=N(await pg.inner_text("#sh-body")); ck("Почему именно жиры" in sh and "Не больше" in sh and "Голодать не нужно" in sh,"окно задания: "+sh[:200])
-    ck(await pg.evaluate("!!document.querySelector('#wk-sw')"),"есть «Поменять задание»")
+    ck(not await pg.evaluate("!!document.querySelector('#wk-sw')"),"кнопки «Поменять задание» нет")
     await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(500)
     # 2. сегодня (среда) жиры в норме, завтра тоже -> к понедельнику выполнено
     async def eat(fat_ok, kc_ok=True, pro_ok=True):
@@ -66,7 +66,7 @@ async def m():
     stb=await pg.evaluate("__porsiya.wk.state()"); print("bx:",json.dumps(stb.get("bx"),ensure_ascii=False))
     ck(stb.get("bx") and stb["bx"]["m"]!="fat" and 1<=stb["bx"]["n"]<=2,"дополнительное задание другой темы, не больше оставшихся дней минус один")
     await pg.wait_for_timeout(2200)
-    sh=N(await pg.inner_text("#sh-body")); ck("Задание недели выполнено!" in sh and "Так держать" in sh and "Дополнительное задание" in sh and "По желанию, до воскресенья" in sh,"окно «основное выполнено»: "+sh[:220])
+    sh=N(await pg.inner_text("#sh-body")); ck("Задание недели выполнено!" in sh and "Так держать" in sh and "Дополнительное задание" in sh and "Можно успеть до воскресенья" in sh,"окно «основное выполнено»: "+sh[:220])
     await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(600)
     await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(2500)
     ck(not await pg.evaluate("document.querySelector('#sheet').classList.contains('open')"),"окно «основное выполнено» второй раз не появляется")
@@ -132,15 +132,6 @@ async def m():
     await pg.evaluate("""(()=>{const S=__porsiya.wk.S(); Object.values(S.days).forEach((L,i)=>{ if(i%2) L.forEach(e=>{e.k*=0.6}) }); __porsiya.wk.render();})()"""); await pg.wait_for_timeout(500)
     st6=await pg.evaluate("__porsiya.wk.state()"); print("7:",json.dumps(st6["it"],ensure_ascii=False))
     ck(st6["it"][0]["m"] in ("enough","pro"),"набор: тема калорий или белка")
-    # 8. смена задания при одном пункте
-    await pg.evaluate("(()=>{const S=__porsiya.wk.S(); S.wk.it=[{m:'fat',n:2}]; S.wk.sw=null; __porsiya.wk.render();})()"); await pg.wait_for_timeout(500)
-    await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
-    ck(await pg.evaluate("!!document.querySelector('#wk-sw')"),"есть кнопка смены")
-    await pg.evaluate("document.querySelector('#wk-sw').click()"); await pg.wait_for_timeout(900)
-    st8=await pg.evaluate("__porsiya.wk.state()"); ck(st8["it"][0]["m"]!="fat","задание поменялось: "+json.dumps(st8["it"]))
-    await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
-    ck(not await pg.evaluate("!!document.querySelector('#wk-sw')"),"второй раз поменять нельзя")
-    await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
     # 9. не получилось при нормальных записях: та же тема на день легче, в итогах «Снизим до»
     await pg.evaluate("window.__off+=7*864e5")
     await pg.evaluate(GEN,{"goal":"lose","back":28,"log":[1,1,1,1,1,1,0],"fat":[0,0,0,1,0,0,0],"kc":[1,0,1,0,1,0,0],"pro":[1,1,1,1,1,0,0]})
