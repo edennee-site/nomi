@@ -667,8 +667,6 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 }
 
 /* v2 additions */
-.w-now { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
-.w-now .mid { margin: 0; }
 .ins-ic.sm { width: 34px; height: 34px; }
 .ins-ic.sm svg { width: 17px; height: 17px; }
 .prow .pi.pd { font-size: 13px; font-weight: 600; font-feature-settings: "tnum" 1; }
@@ -889,19 +887,6 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .screen.quiet * { transition: none !important; animation: none !important; }
 .screen.active { animation-name: screenFade; animation-duration: .28s; }
 @keyframes screenFade { from { opacity: 0; } }
-/* вода */
-.k-water .mc-i { background: color-mix(in srgb, #3FA7F5 18%, transparent); color: #2486D4; }
-.k-water .mc-bg { color: #3FA7F5; }
-.k-water .drow i.on { background: #3FA7F5; }
-.w-plus { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; color: var(--ink); transition: transform .35s var(--spring); }
-.w-plus svg { width: 15px; height: 15px; }
-.w-plus:active { transform: scale(.85); }
-.w-plus.pop { animation: wpop .5s var(--spring); }
-@keyframes wpop { 40% { transform: scale(1.2); background: color-mix(in srgb, #3FA7F5 25%, var(--card-2)); } }
-.w-dots { margin-top: 22px; }
-.w-dots i.on { background: #3FA7F5 !important; }
-.w-acts { display: flex; gap: 10px; margin-top: 26px; }
-.w-acts .btn:not(.icon-btn) { flex: 1; }
 .hbars .hb i.x { background: transparent; }
 .wbal i.x { background: transparent !important; }
 /* приём пищи: строка и меню */

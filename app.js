@@ -1318,7 +1318,7 @@
       $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : rest < 0 ? `+${-rest} г сверх нормы` : "норма закрыта";
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
-    updWater(); renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); renderSmart();
+    renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); renderSmart();
     const av = $("#t-ava"), ai = avatarInner(); if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
     setDots($("#c-p .drow"), t.p, nm.p, { over: true }); setDots($("#c-c .drow"), t.c, nm.c, { over: true }); setDots($("#c-f .drow"), t.f, nm.f, { over: true });
     if (first) raf2(() => $$("#s-today .drow").forEach((r) => r.classList.add("go")));
@@ -1981,23 +1981,6 @@
   // =====================================================================
   // DETAIL SHEETS
   // =====================================================================
-  // ---------- вода ----------
-  const waterNorm = () => Math.round((S.profile.weight * 30 + (S.profile.train.n ? 300 : 0)) / 50) * 50;
-  const waterOf = (k) => ((S.water || {})[k] || 0);
-  function updWater() {
-    if (!$("#v-w")) return;
-    const ml = waterOf(selDay), wn = waterNorm();
-    countUp($("#v-w"), ml / 1000, { key: "w", dec: true });
-    $("#s-w").textContent = ml >= wn ? "норма выпита" : `из ${dec(wn / 1000)} л`;
-    setDots($("#c-w .drow"), ml, wn);
-  }
-  function addWater(d) {
-    if (!S.water) S.water = {};
-    const v = Math.max(0, waterOf(selDay) + d); S.water[selDay] = v; save(); haptic(d > 0 ? "light" : "sel");
-    updWater();
-    const b = $("#w-plus"); if (b && d > 0) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
-    if (sheetOpen && $("#ws-v")) { $("#ws-v").textContent = dec(v / 1000); setDots($("#ws-dots"), v, waterNorm()); }
-  }
   const fmtD = (d) => d.getDate() + " " + MON[d.getMonth()];
   const fmtDY = (d) => fmtD(d) + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
   let planTop = false;
