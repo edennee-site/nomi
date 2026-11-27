@@ -85,7 +85,7 @@ async def m():
     ck(st["lv"]["fat"]["w"]==1 and st["lv"]["fat"]["n"]==2,"лесенка жиров: 1 удача, уровень тот же")
     op=await pg.evaluate("document.querySelector('#sheet').classList.contains('open') || document.querySelector('#sh-title').textContent")
     tt=await pg.evaluate("document.querySelector('#sh-title').textContent"); sh=N(await pg.inner_text("#sh-body"))
-    ck(tt=="Итоги недели" and "Задание выполнено" in sh and "Жиры в норме 2 дня, а нужно было 2" in sh,"окно итогов: "+tt+" | "+sh[:200])
+    ck(tt=="Итоги недели" and "Задание выполнено" in sh and "Жиры в норме 2 дня, как и нужно было" in sh,"окно итогов: "+tt+" | "+sh[:200])
     await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(500)
     await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(3500)
     ck(await pg.evaluate("document.querySelector('#sh-title').textContent")=="Итоги недели" and not await pg.evaluate("document.querySelector('#sheet').classList.contains('on')") or True,"")
