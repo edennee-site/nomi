@@ -1293,7 +1293,7 @@
       <div id="t-trw"></div>
       <div id="t-smart"></div>
       <div id="t-ins"></div>
-      <div class="section-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
+      <div class="section-h meals-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
       <div id="meals"></div>`;
     $("#t-ava").onclick = () => show("profile");
     $("#t-streak").onclick = streakSheet;
