@@ -2179,3 +2179,23 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wkc.tip .wk-f b.wk-pg { color: var(--wt); font-weight: 600; }
 .wkc.tip .wk-ln:first-of-type { margin-top: 8px; }
 .wkc.tip .wk-ln + .wk-f { margin-top: 8px; }
+
+/* 2.1.245: карточка задания — подпись, название, линия недели */
+.wkc .wk-h .wk-lb { font-size: 14.5px; font-weight: 500; color: var(--g70); }
+.wkc .wk-tt { margin-top: 12px; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
+.wkc .wk-tt + .wk-ln { margin-top: 12px; }
+.wk-tl { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 18px; }
+.wk-tl::before { content: ""; position: absolute; top: 9px; left: calc(100% / 14); right: calc(100% / 14); height: 2.5px; border-radius: 2px; background: var(--card-2); }
+.wk-tl > div { position: relative; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.wk-tl i { width: 20px; height: 20px; display: grid; place-items: center; }
+.wk-tl i::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--card-2); box-shadow: 0 0 0 3px var(--card); }
+.wk-tl .ok i::before, .wk-tl .now i::before { display: none; }
+.wk-tl .ok i { border-radius: 50%; background: var(--wb); color: #fff; box-shadow: 0 0 0 3px var(--card); }
+.wk-tl .ok i svg { width: 11px; height: 11px; }
+.wk-tl .now i { border-radius: 50%; background: var(--card); border: 2.5px dotted var(--wb); box-sizing: border-box; }
+.wk-tl .pre i::before { width: 6px; height: 6px; background: var(--g20); box-shadow: none; }
+.wk-tl em { font-style: normal; font-size: 12px; color: var(--g60); }
+.wk-tl .now em { color: var(--ink); font-weight: 600; }
+.wk-tl .pre em { opacity: .5; }
+.wkc.tip .wk-tl + .wk-f { margin-top: 16px; }
+.wkc.lost .wk-tl .ok i { background: var(--g40); }
