@@ -2217,3 +2217,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-hero h4.wk-h4 { margin: 12px 0 0; font-size: 21px; }
 /* 2.1.263: приёмы пищи отделены от блоков сверху тонкой чертой и воздухом (вариант А) */
 .section-h.meals-h { margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--line); }
+.wk-hero.c-pro .wk-tp .ti svg { transform: translate(-1px, 1px); } /* 2.1.267: ножка курицы на 1px левее и ниже (владелец) */
