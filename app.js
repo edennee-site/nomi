@@ -2199,8 +2199,10 @@
       sg(kLeft, 0, fLeft, 0, h >= 21);
     } else if (isToday && kLeft > nm.k * 0.35 && h >= 19) {
       col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
-      text = goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
-      if (goal === "gain" ? sg(kLeft, pLeft, fLeft, cLeft, h >= 21) : sg(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true)) text += " " + (goal === "gain" ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");
+      // 2.1.285: если идёт задание недели «калории в норме» (±10%), не говорим «доедать не нужно»: иначе день задания не засчитается
+      const wkK = !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
+      text = goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : wkK ? `Чтобы день засчитался в задание недели, добери ещё около ${fmt(wkK)} ккал.${pLeft > 10 ? " Лучше чем-то белковым." : ""}` : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
+      if (goal === "gain" ? sg(kLeft, pLeft, fLeft, cLeft, h >= 21) : sg(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true)) text += " " + (goal === "gain" ? "Подойдёт, например:" : wkK ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
       col = "carb"; ic = "check"; title = "Отличный день"; text = pLeft <= 3 ? "Калории в норме, белок закрыт." : "Калории в норме, белок почти закрыт.";
     } else if (isToday && kLeft > 0) {
