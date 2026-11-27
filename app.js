@@ -1625,8 +1625,8 @@
     const seen = new Set();
     // свои частые продукты за 30 дней (с граммами)
     const agg = {}, end = new Date();
-    for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim().replace(/\s+/g, " "), key = n.toLowerCase(); (agg[key] = agg[key] || []).push(e); }); // «минтай» и «Минтай» это один продукт
-    Object.values(agg).forEach((L) => { const n = L[0].n.trim().replace(/\s+/g, " "), ct = catOf(n, L[0].cat); if (L.length < 2 || (snack && (["grain", "bread", "dish", "soup", "dough"].includes(ct) || MEALY_RE.test(n)))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length, x = { n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") };
+    for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim().replace(/\s+/g, " "), key = nameKey(n); (agg[key] = agg[key] || []).push(e); }); // «минтай»/«Минтай», «Грудка куриная отварная»/«Куриная грудка варёная» это один продукт
+    Object.values(agg).forEach((L) => { const n = nameOf(L), ct = catOf(n, L[0].cat); if (L.length < 2 || (snack && (["grain", "bread", "dish", "soup", "dough"].includes(ct) || MEALY_RE.test(n)))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length, x = { n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") };
       if (!goodFood(n, L, x)) return; // советуем только то, что точно знаем как обычную еду; вредное и непонятное не советуем, даже если человек ест это каждый день
       x.cat = ct; cand.push(x); seen.add(n.toLowerCase()); });
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = sugFood(n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
@@ -2183,9 +2183,9 @@
       const arr = S.days[k], t = totals(k), nk = Object.assign({}, normFor(k), { k: dayNorm(k) });
       entries += arr.length; photos += arr.filter((e) => e.src === "photo").length; kSum += t.k; pctSum += t.k / (nk.k || 1); pSum += t.p / (nk.p || 1);
       if (Math.abs(t.k - nk.k) <= nk.k * 0.1) inNorm++;
-      const seen = new Set(); arr.forEach((e) => { const id = e.n.trim().toLowerCase(); if (seen.has(id)) return; seen.add(id); (dish[id] = dish[id] || { n: e.n.trim(), c: 0, k: 0 }).c++; }); arr.forEach((e) => { const x = dish[e.n.trim().toLowerCase()]; if (x) x.k += e.k; });
+      const seen = new Set(); arr.forEach((e) => { const id = nameKey(e.n); if (!id || seen.has(id)) return; seen.add(id); const x = (dish[id] = dish[id] || { n: e.n.trim(), c: 0, k: 0, L: [] }); x.c++; }); arr.forEach((e) => { const x = dish[nameKey(e.n)]; if (x) { x.k += e.k; x.L.push(e); } }); // как в «Главных источниках»: порядок слов, регистр, отварная/варёная не важны
     });
-    const top = Object.values(dish).sort((a, b) => b.c - a.c || b.k - a.k).slice(0, 5);
+    const top = Object.values(dish).sort((a, b) => b.c - a.c || b.k - a.k).slice(0, 5).map((x) => ({ n: nameOf(x.L) || x.n, c: x.c, k: x.k })); // показываем название, которое записывали чаще
     const ws = Object.entries(S.weights).filter(([k]) => k >= keys[0] && k <= keys[dim - 1]).sort((a, b) => a[0].localeCompare(b[0]));
     const before = weightAt(dkey(new Date(y, m, 0)));
     const wPts = (before != null && ws.length ? [[dkey(new Date(y, m, 0)), before]] : []).concat(ws);
@@ -2430,6 +2430,8 @@
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
   // одно и то же блюдо, записанное по-разному («Куриная грудка отварная» и «грудка куриная варёная»): без регистра, ё, знаков и порядка слов
   const NK_SYN = { "отварная": "вар", "отварной": "вар", "отварное": "вар", "отварные": "вар", "варёная": "вар", "варёный": "вар", "варёное": "вар", "варёные": "вар", "вареная": "вар", "вареный": "вар", "вареное": "вар", "вареные": "вар" };
+  // одно название для группы одинаковых блюд: которое записывали чаще, при равенстве самое свежее (везде одинаково)
+  const nameOf = (L) => { const c = {}, t = {}; L.forEach((e) => { const v = String(e.n || "").trim().replace(/\s+/g, " "); if (!v) return; c[v] = (c[v] || 0) + 1; t[v] = Math.max(t[v] || 0, +e.t || 0); }); return Object.keys(c).sort((p, q) => c[q] - c[p] || t[q] - t[p])[0] || ""; };
   const nameKey = (n) => String(n || "").toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9%ʻ‘'әғқңөұүһі]+/gi, " ").trim().split(/\s+/).map((w) => NK_SYN[w] || NK_SYN[w.replace(/е/g, "ё")] || w).sort().join(" ");
   const hasFood = () => Object.values(S.days || {}).some((l) => l && l.length);
   const fsInfo = () => {
@@ -2613,8 +2615,8 @@
     const rows = 10, unit = (nm[k] * 1.3) / rows, nRow = Math.round(nm[k] / unit);
     // главные источники за 30 дней
     const agg = {};
-    for (let i = 0; i < 30; i++) { const kk = dkey(addDays(end, -i)); dayEntries(kk).forEach((e) => { const n = e.n.trim(), key = nameKey(n); if (!agg[key]) agg[key] = { n, v: 0, times: 0, img: e.img, vars: {} }; const g = agg[key]; g.v += e[k]; g.times++; g.vars[n] = (g.vars[n] || 0) + 1; }); }
-    Object.values(agg).forEach((g) => { g.n = Object.keys(g.vars).sort((a, b) => g.vars[b] - g.vars[a])[0]; }); // показываем название, которое записывали чаще
+    for (let i = 0; i < 30; i++) { const kk = dkey(addDays(end, -i)); dayEntries(kk).forEach((e) => { const n = e.n.trim(), key = nameKey(n); if (!agg[key]) agg[key] = { n, v: 0, times: 0, img: e.img, L: [] }; const g = agg[key]; g.v += e[k]; g.times++; g.L.push(e); }); }
+    Object.values(agg).forEach((g) => { g.n = nameOf(g.L) || g.n; delete g.L; }); // показываем название, которое записывали чаще (nameOf, как в итогах месяца и подсказке)
     const tot30 = Object.values(agg).reduce((a, x) => a + x.v, 0);
     const top = Object.values(agg).filter((x) => x.v > 1).sort((a, b) => b.v - a.v).slice(0, 5);
     const body = `
