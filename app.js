@@ -1659,14 +1659,17 @@
       if (all) offer = wkBonus();
       const nd = its.filter((s) => s.done).length, rest = its.filter((s) => !s.done);
       const ft = all ? "Так держать! Новое задание будет в понедельник." : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
-      html = `<div class="card tip wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button">${head(all ? "trophy" : "target", "Задание недели", all ? "Задание выполнено" : "")}
-        ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="wk-cnt"><b>${s.g}</b> из ${s.x.n}</span>`}</div>`).join("")}
+      html = `<div class="card tip wkc c-${WK[its[0].x.m].c}">${head(all ? "trophy" : "target", "Задание недели", all ? "Задание выполнено" : "")}
+        ${its.map((s, i) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}" data-i="${i}" role="button"><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="wk-cnt"><b>${s.g}</b> из ${s.x.n}</span>`}</div>`).join("")}
         ${foot(`Выполнено ${nd} из ${its.length}`, ft)}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`;
     }
     html = `<div class="gap"></div>${html}`;
     html = wkNb(html);
     if (box._h !== html) {
-      box._h = html; box.innerHTML = html; $("#wk-open", box).onclick = () => { haptic("light"); wkSheet(); };
+      box._h = html; box.innerHTML = html;
+      const op = $("#wk-open", box); if (op) op.onclick = () => { haptic("light"); wkSheet(); };
+      // 2.1.260: два задания — нажимается строка, открывается окно только этого задания
+      $$(".wk-ln[data-i]", box).forEach((l) => (l.onclick = () => { haptic("light"); const x = S.wk.it[+l.dataset.i]; if (x) wkSheet(x); }));
       const bb = $("#wk-bx", box); if (bb) bb.onclick = (e) => { e.stopPropagation(); const b = wkBonus(); if (!b) return; S.wk.bx = b; save(); haptic("medium"); renderWeekTask(); setTimeout(wkSheet, 250); };
     }
     if (w.res && w.rs !== w.res) wkResLater();
@@ -1699,7 +1702,7 @@
     if (wkItem(x).done || left < 3) return "Новое задание будет в понедельник";
     return "Выполнишь раньше воскресенья, и откроется дополнительное задание";
   }
-  function wkSheet() {
+  function wkSheet(only) {
     const w = S.wk, mon = dkey(monday(new Date()));
     const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
     const nmOf = (m) => ({ log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[m]);
@@ -1708,7 +1711,7 @@
       return `<div class="wk-hero c-${T.c}"><div class="wk-ht"><span class="ic">${icon(T.ic)}</span><h4>${T.t(x.n)}</h4></div>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} дней`}</div></div>
         <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
-    const blocks = (w.bx ? [block(w.bx, true)] : []).concat(w.it.map((x) => block(x, false))).join('<div class="gap"></div>');
+    const blocks = only ? block(only, false) : (w.bx ? [block(w.bx, true)] : []).concat(w.it.map((x) => block(x, false))).join('<div class="gap"></div>');
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
     openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
     $("#wk-ok").onclick = () => closeSheet();

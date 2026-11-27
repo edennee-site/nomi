@@ -2210,3 +2210,5 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-hero .wk-hs { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.25); font-size: 13.5px; opacity: .92; }
 .wkc .wk-h .wk-lb { font-size: 13.5px; }
 .p-tr { margin-left: -2px; }
+
+.wk-ln[data-i] { cursor: pointer; transition: opacity .15s; -webkit-tap-highlight-color: transparent; } .wk-ln[data-i]:active { opacity: .55; } /* 2.1.260 */
