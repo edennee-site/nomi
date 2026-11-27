@@ -179,6 +179,7 @@ with sync_playwright() as p:
                         if not R.get("meal") and x["F"] > max(fL, 0) + 6.5: bad("порция выводит жиры за норму", who, n, round(x["F"], 1), round(fL, 1), title)
                         if snack and (x["k"] > 280 or n in R["mealy"]): bad("для вечернего перекуса слишком тяжело", who, n, x["k"])
                     if title.startswith("Добери") and not any(x["P"] * 4 / max(1, x["k"]) >= 0.3 for x in rows): bad("нужен белок, а в списке нет белкового", who, [(x["n"], round(x["P"])) for x in rows])
+                    if title.startswith("Добери") and not R.get("meal") and any(x["P"] * 4 / max(1, x["k"]) < 0.29 for x in rows): bad("нужен белок, а в списке есть не белковое (2.1.284)", who, [(x["n"], round(x["P"]), x["k"]) for x in rows])
                     if title.startswith("Добери") and not R.get("meal") and sum(1 for x in rows if x["P"] * 4 / max(1, x["k"]) < 0.2) >= 2: bad("нужен белок, а большинство в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])
                     if "углеводами почти без жира" in text and "белком и" not in text and any(x["F"] > 6.5 or x["P"] * 4 / max(1, x["k"]) > 0.5 for x in rows): bad("нужны углеводы без жира, а в списке жирное или чистый белок", who, [(x["n"], round(x["P"]), round(x["F"])) for x in rows])
                     if "нежирным белком" in text and not R.get("meal") and any(x["P"] * 4 / max(1, x["k"]) < 0.3 for x in rows): bad("нужен нежирный белок, а в списке не белковое", who, [(x["n"], round(x["P"])) for x in rows])

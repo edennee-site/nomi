@@ -2017,7 +2017,7 @@
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = sugFood(n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
     return cand;
   }
-  function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40) {
+  function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40, mp = 0) {
     pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
     const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
     const want = [pL * 4 / tot, fL * 9 / tot, cL * 4 / tot];
@@ -2028,6 +2028,7 @@
       let g = x.g; const cap = (kL * 0.9 * 100) / x.k; if (g > cap) g = cap;
       g = g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5; if (g < Math.min(x.g * 0.5, 40) || g < 15) return;
       const P = (x.p * g) / 100, F = (x.f * g) / 100, C = (x.c * g) / 100, K = (x.k * g) / 100; if (K < minK) return;
+      if (mp && (P * 4) / K < mp) return; // в подсказке «Добери белка» только то, где белка заметно много (не «овсянка с бананом» и не плов)
       // жирное не советуем (владелец: «жиры никто не любит перебирать»): порция не должна заметно выводить жиры за остаток дня,
       // а блюда, гарниры и супы, где больше 40% калорий из жира (плов, жареное, салат в масле), не советуем вовсе; рыба, яйца, орехи, молочное решаются остатком жиров
       if (F > fL + 6) return;
@@ -2146,11 +2147,11 @@
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
-    const sg = (k, p, f, c, late, snack, ex, minK) => {
+    const sg = (k, p, f, c, late, snack, ex, minK, mp) => {
       meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
       // для набора берём настоящие остатки жиров и углеводов (ветки урезают их ради короткого списка), 0 означает «закрыто» и остаётся 0
       if (goal === "gain" && !snack && k >= 250 && (sug = suggestMeal(k, p, f > 0 ? Math.max(f, fLeft) : 0, c > 0 ? Math.max(c, cLeft) : 0, late, ex)).length) { meal = true; return sug.length; }
-      return (sug = suggestFoods(k, p, f, c, late, snack, ex, minK)).length;
+      return (sug = suggestFoods(k, p, f, c, late, snack, ex, minK, mp)).length;
     };
     if (!list.length) {
       if (pat()) {}
@@ -2180,7 +2181,7 @@
       col = "fat"; ic = "fat"; title = "Жиры выше нормы на " + r0(-fLeft) + " г";
       const lowP = pLeft <= 10, lowC = cLeft <= 15; // если добирать уже нечем (углеводы тоже закрыты), не советуем «углеводами»
       text = lowP && lowC ? "Калории ещё остались, остаток лучше добрать чем-то лёгким и нежирным." : lowP ? "Калории ещё остались, их лучше добрать углеводами почти без жира." : lowC ? "Калории ещё остались, их лучше добрать нежирным белком." : "Калории ещё остались, их лучше добрать белком и углеводами почти без жира.";
-      if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21)) text += " Например:";
+      if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21, false, null, 40, lowC && !lowP ? 0.3 : 0)) text += " Например:";
     } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
       text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
@@ -2188,9 +2189,9 @@
     } else if (isToday && pLeft > 20 && h >= 12) {
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
       const cDone = cLeft <= 10;
-      if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true); }
+      if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true, null, 40, 0.3); }
       else { const fOver = fLeft < -5; // жиры немного выше нормы: белок советуем нежирный
-        text = cDone && fOver ? "Углеводы уже закрыты, а жиры немного выше нормы, поэтому лучше нежирный белок почти без углеводов." : fOver ? "Жиры уже немного выше нормы, поэтому белок лучше нежирный." : cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40); }
+        text = cDone && fOver ? "Углеводы уже закрыты, а жиры немного выше нормы, поэтому лучше нежирный белок почти без углеводов." : fOver ? "Жиры уже немного выше нормы, поэтому белок лучше нежирный." : cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40, 0.3); }
       text += sug.length ? " Например:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : fLeft < -5 ? " Подойдут курица, индейка, рыба или нежирный творог." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
     } else if (isToday && pLeft <= 10 && cLeft <= 15 && fLeft > 8 && kLeft > 100) {
       col = "fat"; ic = "fat"; title = "Не хватает " + r0(fLeft) + " г жиров";
@@ -2217,7 +2218,7 @@
     } else return "";
     if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
       text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
-      if (!swTip && kLeft >= 450 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
+      if (!swTip && kLeft >= 700 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
       text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Например:" : " Например, на\u00a0ужин:"; // «на ужин» уже есть в тексте: не повторяем
     }
     lastSug = sug; lastMeal = meal;
