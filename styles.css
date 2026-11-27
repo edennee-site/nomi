@@ -2169,3 +2169,13 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-nx b { display: block; font-size: 15.5px; font-weight: 600; } .wk-nx em { display: block; font-style: normal; font-size: 12.5px; color: var(--g60); margin-top: 2px; }
 .wk-bx { display: flex; align-items: center; justify-content: center; width: 100%; height: 46px; margin-top: 16px; border-radius: 14px; font-size: 15px; font-weight: 600; background: color-mix(in srgb, var(--wb) 16%, transparent); color: var(--wt); }
 .wk-bx:active { transform: scale(.98); }
+/* 2.1.244: шапка задания как у советов */
+.wkc.tip { padding: 18px 20px 19px; }
+.wkc .wk-ic { background: color-mix(in srgb, var(--wb) 18%, transparent); color: var(--wt); }
+.wkc.lost .wk-ic { background: var(--card-2); color: var(--g60); }
+.wkc.tip .wk-cd { margin-top: 18px; }
+.wkc.tip .wk-f { margin-top: 16px; font-size: 13.5px; color: var(--g70); line-height: 1.5; }
+.wkc.tip .wk-f b { color: var(--ink); font-weight: 500; }
+.wkc.tip .wk-f b.wk-pg { color: var(--wt); font-weight: 600; }
+.wkc.tip .wk-ln:first-of-type { margin-top: 8px; }
+.wkc.tip .wk-ln + .wk-f { margin-top: 8px; }

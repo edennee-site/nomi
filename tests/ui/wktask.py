@@ -101,7 +101,7 @@ async def m():
     await pg.evaluate("window.__off+=5*864e5"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(400)
     tx=N(await pg.inner_text("#t-wk")); st4=await pg.evaluate("__porsiya.wk.state()")
     print("4:",tx[:200].replace("\n"," | "))
-    ck("Неделя не задалась" in tx or "выполнено" in tx,"суббота без записей")
+    ck("Неделя не задалась" in tx or "выполнено" in tx.lower(),"суббота без записей")
     await pg.evaluate("window.__off+=2*864e5"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(3600)
     tt=await pg.evaluate("document.querySelector('#sh-title').textContent"); sh=N(await pg.inner_text("#sh-body"))
     print("4b:",tt,"|",sh[:220].replace("\n"," | "))

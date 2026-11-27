@@ -1615,7 +1615,7 @@
     const m = pool[0]; if (!m) return null;
     return { m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: tk };
   }
-  function wkTodayLine(x, s) {
+  function wkTodayLine(x, s, short) {
     const tk = todayKey(), L = dayEntries(tk), t = totals(tk), nk = dayNorm(tk), nf = normFor(tk);
     const more = s.need === 1 ? "Ещё один такой день, и задание выполнено." : `Ещё ${wkDn(s.need)}, и задание выполнено.`;
     let a = "";
@@ -1626,6 +1626,7 @@
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
     else if (x.m === "pro") a = s.todayOk ? "Сегодня белка уже хватает." : `Сегодня <b>${r0(t.p)} из ${r0(nf.p * 0.9)} г</b> белка.`;
     else if (x.m === "enough") a = s.todayOk ? "Сегодня калорий уже хватает." : `Сегодня <b>${fmt(t.k)} из ${fmt(nk * 0.95)} ккал</b>.`;
+    if (short) return s.done ? "" : a;
     return s.done ? "" : `${a} ${s.todayOk && !WK[x.m].lim && s.need <= 0 ? "" : more}`;
   }
   const wkCircles = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
@@ -1634,26 +1635,28 @@
     const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
     if (!show) { if (box._h) { box._h = ""; box.innerHTML = ""; } return; }
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
-    const head = (ic, t, sub) => `<div class="wk-hd"><span class="wk-bd">${icon(ic)}</span><div><div class="card-t">${t}</div><div class="card-s">${sub}</div></div></div>`;
+    // шапка как у советов: маленькая иконка и заголовок; ход задания и «сегодня» строкой под днями
+    const head = (ic, t) => `<div class="tip-h"><span class="tip-ic wk-ic">${icon(ic)}</span><b>${t}</b></div>`;
+    const prog = (pre, g, n, on) => `${pre} · выполнено ${on ? `<b class="wk-pg">${g} из ${n}</b>` : `${g} из ${n}`}`;
     let html, offer = null;
     if (all && w.bx) { // взято дополнительное задание
       const s = Object.assign({ x: w.bx }, wkItem(w.bx)), T = WK[w.bx.m];
       html = s.done
-        ? `<div class="card wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Всё выполнено", "Основное и дополнительное задание")}${wkCircles(s.marks)}<div class="wk-f">Отличная неделя! Новое задание будет в понедельник.</div></div>`
-        : `<div class="card wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, T.t(w.bx.n), `Дополнительное задание · выполнено ${s.lost ? `${s.g} из ${w.bx.n}` : `<b>${s.g} из ${w.bx.n}</b>`}`)}${wkCircles(s.marks)}<div class="wk-f">${s.lost ? "Не страшно, это дополнительное задание. Новое будет в понедельник." : wkTodayLine(w.bx, s)}</div></div>`;
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Всё выполнено")}${wkCircles(s.marks)}<div class="wk-f">Основное и дополнительное задание выполнены. Новое задание будет в понедельник.</div></div>`
+        : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, T.t(w.bx.n))}${wkCircles(s.marks)}<div class="wk-f">${prog("Дополнительное задание", s.g, w.bx.n, !s.lost)}. ${s.lost ? "Не страшно, оно по желанию." : wkTodayLine(w.bx, s, 1)}</div></div>`;
     } else if (its.length === 1) {
       const s = its[0], x = s.x, T = WK[x.m];
       if (all) offer = wkBonus();
       html = all
-        ? `<div class="card wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание выполнено", `${T.lbl} <b>${wkDn(s.g)} из ${x.n}</b>`)}${wkCircles(s.marks)}<div class="wk-f">${offer ? "Отличная неделя! До воскресенья можно взять дополнительное задание." : "Отличная неделя! Новое задание будет в понедельник."}</div>${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
-        : `<div class="card wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, T.t(x.n), `Задание недели · выполнено ${s.lost ? `${s.g} из ${x.n}` : `<b>${s.g} из ${x.n}</b>`}`)}${wkCircles(s.marks)}<div class="wk-f">${s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s)}</div></div>`;
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание выполнено")}${wkCircles(s.marks)}<div class="wk-f">${T.lbl} <b class="wk-pg">${wkDn(s.g)} из ${x.n}</b>. ${offer ? "До воскресенья можно взять дополнительное задание." : "Новое задание будет в понедельник."}</div>${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
+        : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, T.t(x.n))}${wkCircles(s.marks)}<div class="wk-f">${prog("Задание недели", s.g, x.n, !s.lost)}. ${s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s, 1)}</div></div>`;
     } else {
       if (all) offer = wkBonus();
       const nd = its.filter((s) => s.done).length, rest = its.filter((s) => !s.done);
-      const foot = all ? (offer ? "Отличная неделя! До воскресенья можно взять дополнительное задание." : "Отличная неделя! Новое задание будет в понедельник.") : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
-      html = `<div class="card wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button"><div class="card-t">${all ? "Задание выполнено" : "Задание недели"}</div><div class="card-s">До воскресенья · выполнено ${nd} из ${its.length}</div>
+      const foot = all ? (offer ? "До воскресенья можно взять дополнительное задание." : "Новое задание будет в понедельник.") : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
+      html = `<div class="card tip wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button">${head(all ? "trophy" : "target", all ? "Задание выполнено" : "Задание недели")}
         ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="dot"></span><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="pd">${Array.from({ length: s.x.n }, (_, i) => `<i class="${i < s.g ? "on" : ""}"></i>`).join("")}</span>`}</div>`).join("")}
-        ${foot ? `<div class="wk-f">${foot}</div>` : ""}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`;
+        <div class="wk-f">Выполнено ${nd} из ${its.length}.${foot ? " " + foot : ""}</div>${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`;
     }
     html = `<div class="gap"></div>${html}`;
     html = wkNb(html);
@@ -1971,7 +1974,7 @@
       if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21)) text += " Например:";
     } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
-      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой лучше углеводы для энергии, после неё белок для восстановления.`;
+      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
       if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Например:";
     } else if (isToday && pLeft > 20 && h >= 12) {
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
