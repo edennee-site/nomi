@@ -2212,3 +2212,6 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .p-tr { margin-left: -2px; }
 
 .wk-ln[data-i] { cursor: pointer; transition: opacity .15s; -webkit-tap-highlight-color: transparent; } .wk-ln[data-i]:active { opacity: .55; } /* 2.1.260 */
+/* 2.1.261: шапка окна задания — подпись темы сверху вместо иконки в кружке */
+.wk-hero .wk-tp { display: flex; align-items: center; gap: 7px; font-size: 14px; opacity: .92; } .wk-hero .wk-tp svg { width: 18px; height: 18px; flex: none; }
+.wk-hero h4.wk-h4 { margin: 10px 0 0; font-size: 21px; }
