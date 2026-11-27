@@ -2093,19 +2093,19 @@
     let gX = 0; if (X) { gX = Math.min(X.g, (R * 0.35 * 100) / X.k); if ((X.f * gX) / 100 > fB * 0.5) gX = (fB * 0.5 * 100) / Math.max(0.1, X.f); if (gX < Math.min(X.g * 0.5, 40)) X = null; }
     if (B) {
       const rB = R - (X ? (X.k * gX) / 100 : 0);
-      let gB = Math.min(Math.max((rB * 100) / B.k, B.g * 0.5), B.g * (B.ct === "bread" ? 2.5 : 2.2), B.ct === "bread" ? 150 : 400);
+      let gB = Math.min(Math.max((rB * 100) / B.k, B.g * 0.5), B.g * (B.ct === "bread" ? 2.5 : 1.7), B.ct === "bread" ? 150 : 320); // 2.1.286: гарнир не больше обычной большой тарелки («рис 400 г» выглядел странно)
       const fX = X ? (X.f * gX) / 100 : 0; // жиры третьего продукта оставляем ему
       if ((B.f * gB) / 100 > fB - fX) gB = (Math.max(0, fB - fX) * 100) / Math.max(0.1, B.f);
       if (gB >= B.g * 0.5) { put(B, gB); R -= out[out.length - 1].k; }
     }
     if (X) { // если гарнир упёрся в разумную порцию, третий продукт можно чуть больше (до двух обычных порций)
-      const g = Math.min(Math.max(gX, (R * 100) / X.k), X.g * 2, X.ct === "nut" ? 40 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, X.f), pCap(X), fruitMax(X));
+      const g = Math.min(Math.max(gX, (R * 100) / X.k), X.g * 2, X.ct === "nut" ? 40 : X.ct === "milk" ? 300 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, X.f), pCap(X), fruitMax(X));
       if (g >= (X.ct === "nut" ? 15 : X.g * 0.5)) put(X, g); // меньше половины обычной порции не советуем (выглядит странно: «творог 40 г»)
     }
     // всё ещё заметно меньше остатка и продуктов меньше трёх: добавляем ещё один нежирный (хлеб, фрукт, молочное другой основы)
     for (let yi = 0; yi < 2; yi++) if (out.length < 3 && R > 120) {
       const Y = pick(C.filter((x) => !used(x) && pCap(x) > x.g * 0.5 && (cL >= 30 ? ["bread", "fruit", "milk", "grain"] : ["milk", "egg", "meat", "fish"]).includes(x.ct) && x.fs < 0.35 && (pL >= 15 || x.ps < 0.4)), (x) => x.pr + x.fs * (tight ? 3 : 1) + ({ bread: 0, milk: 0.05, fruit: 0.35, grain: 0.3 }[x.ct] || 0.3) + (out.some((y) => y.x.ct === x.ct) ? 0.5 : 0) + (DRY.test(x.n) || MORN.test(x.n) ? 0.4 : 0));
-      if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y), fruitMax(Y)); if (g >= Y.g * 0.5) { put(Y, g); R -= out[out.length - 1].k; } }
+      if (Y) { const g = Math.min((R * 100) / Y.k, Y.g * 2, Y.ct === "bread" ? 120 : Y.ct === "milk" ? 300 : 400, (Math.max(0, fB) * 100) / Math.max(0.1, Y.f), pCap(Y), fruitMax(Y)); if (g >= Y.g * 0.5) { put(Y, g); R -= out[out.length - 1].k; } }
     }
     // не больше остатка: если минимальные порции перебрали, уменьшаем самый калорийный продукт
     for (let i = 0; i < 3; i++) {
