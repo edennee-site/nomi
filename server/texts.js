@@ -287,7 +287,7 @@ export const R = {
     kk: "😢 Бір апта бойы жазба жоқ.\nБір тағамнан қайта бастаңыз, оралатын уақыт келді.",
     uz: "😢 Bir haftadan beri yozuv yo‘q.\nBitta taomdan qayta boshlang, qaytish vaqti keldi.",
   },
-  week(l, w, pc, st) {
+  week(l, w, pc, st, wk) {
     const W = {
       ru: [`🎉 Итоги недели\n\nДней с записями: ${w.days} из 7\nВ норме калорий: ${w.inNorm}\nВ среднем ${fmt(w.avgK)} ккал и ${fmt(w.avgP)} г белка в день`, "Темп", "по плану", (x) => `впереди плана на ${x} кг`, (x) => `отставание от плана ${x} кг`, (x) => `вес за неделю ${x} кг`, (x, d) => `Текущий этап цели: ${x} кг к ${d}.`, ["Сильная неделя. Так и держать.", "Неплохо. На следующей неделе добавь ещё пару дней в норме.", "Результат даёт регулярность: попробуй держать норму хотя бы 4 дня из 7."]],
       en: [`🎉 Week summary\n\nDays with entries: ${w.days} of 7\nWithin the calorie norm: ${w.inNorm}\nOn average ${fmt(w.avgK, "en")} kcal and ${fmt(w.avgP, "en")} g of protein a day`, "Pace", "on plan", (x) => `ahead of plan by ${x} kg`, (x) => `behind plan by ${x} kg`, (x) => `weight this week ${x} kg`, (x, d) => `Current goal stage: ${x} kg by ${d}.`, ["Strong week. Keep it up.", "Not bad. Next week add a couple more days within the norm.", "Consistency brings results: try to stay within the norm at least 4 days out of 7."]],
@@ -297,7 +297,23 @@ export const R = {
     let t = W[0];
     if (pc && !pc.brk) t += `\n\n${W[1]}: ${Math.abs(pc.diff) <= 0.5 ? W[2] : pc.diff > 0 ? W[3](dec(l, pc.diff)) : W[4](dec(l, -pc.diff))}${pc.pw != null ? `, ${W[5]((pc.pw > 0 ? "+" : pc.pw < 0 ? "−" : "") + dec(l, Math.abs(pc.pw)))}` : ""}.`;
     if (st) t += `\n\n${W[6](dec(l, st.to), date(l, st.d))}`;
+    const tl = wkLine(l, wk);
+    if (tl) t += `\n\n${tl}`;
     return t + `\n\n${w.inNorm >= 5 ? W[7][0] : w.inNorm >= 3 ? W[7][1] : W[7][2]}`;
   },
 };
+// строка о задании недели в воскресных итогах; wk = { it: [{ m, n, g, ok, bx }] } только за текущую неделю (проверяет worker)
+function wkLine(l, wk) {
+  if (!wk || !Array.isArray(wk.it) || !wk.it.length) return "";
+  const it = wk.it.filter((x) => x && Number.isInteger(x.n) && x.n >= 1 && x.n <= 7), main = it.filter((x) => !x.bx), bx = it.find((x) => x.bx);
+  if (!main.length) return "";
+  const D = { ru: (n) => `${n} ${plural(n, "дня", "дней", "дней")}`, en: (n) => `${n} ${n === 1 ? "day" : "days"}`, kk: (n) => `${n} күн`, uz: (n) => `${n} kun` }[l];
+  const allOk = main.every((x) => x.ok) && (!bx || bx.ok);
+  if (allOk && (bx || main.length > 1)) return { ru: "✅ Все задания недели выполнены.", en: "✅ All weekly tasks completed.", kk: "✅ Апта тапсырмаларының бәрі орындалды.", uz: "✅ Hafta vazifalarining barchasi bajarildi." }[l];
+  if (main.every((x) => x.ok)) return { ru: "✅ Задание недели выполнено.", en: "✅ Weekly task completed.", kk: "✅ Апта тапсырмасы орындалды.", uz: "✅ Hafta vazifasi bajarildi." }[l];
+  const x = main.find((y) => !y.ok), g = Math.max(0, Math.min(x.g | 0, x.n | 0)), n = x.n | 0;
+  const a = { ru: `Задание недели: выполнено ${g} из ${D(n)}.`, en: `Weekly task: ${g} of ${D(n)} done.`, kk: `Апта тапсырмасы: ${g} / ${D(n)} орындалды.`, uz: `Hafta vazifasi: ${g} / ${D(n)} bajarildi.` }[l];
+  const last = n - g === 1 && wk.today ? { ru: " Сегодня ещё можно успеть.", en: " You can still make it today.", kk: " Бүгін әлі үлгеруге болады.", uz: " Bugun hali ulgurish mumkin." }[l] : "";
+  return a + last;
+}
 export { cap };

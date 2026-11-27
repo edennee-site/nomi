@@ -815,9 +815,11 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
   // воскресенье 20:00: итоги недели
+  // задание недели: только если сводка про эту неделю (понедельник = сегодня − 6 дней); today — сводка сегодняшняя
+  const wkNow = (s, L) => { try { const mon = new Date(Date.parse(L.day) - 6 * 864e5).toISOString().slice(0, 10); return s.wk && s.wk.w === mon && Array.isArray(s.wk.it) ? { it: s.wk.it.slice(0, 3), today: s.day === L.day } : null; } catch (e) { return null; } };
   // сводка должна быть свежей (приложение открывали не раньше чем вчера): иначе человеку, который ушёл, каждое воскресенье приходили бы одни и те же старые итоги
   const fresh = (n) => s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= n;
-  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3 && fresh(1)) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage); }
+  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3 && fresh(1)) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage, wkNow(s, L)); }
   // 1-е число, 11:00: итоги прошлого месяца, если в нём было хотя бы 3 дня с записями (сводку приложение шлёт про этот и прошлый месяц)
   if (L.day.slice(8) === "01" && L.h === 11) {
     const [yy, mm] = L.day.split("-").map(Number), pk = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;

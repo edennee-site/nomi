@@ -1,0 +1,159 @@
+# Задание недели (2.1.272): ru, en, kk, uz. Генератор /tmp/tr/wkgen.py
+Записывай еду хотя бы {n} дней	Log your food at least {n} {day|days}	Тағамды кемінде {n} күн жазыңыз	Ovqatni kamida {n} kun yozing
+Записывай еду {n} дней	Log your food {n} {day|days}	Тағамды {n} күн жазыңыз	Ovqatni {n} kun yozing
+Укладывайся в норму калорий хотя бы {n} дней	Stay within your calorie norm at least {n} {day|days}	Кемінде {n} күн калория нормасында болыңыз	Kamida {n} kun kaloriya me’yorida qoling
+Укладывайся в норму калорий {n} дней	Stay within your calorie norm {n} {day|days}	{n} күн калория нормасында болыңыз	{n} kun kaloriya me’yorida qoling
+Добирай норму калорий хотя бы {n} дней	Reach your calorie norm at least {n} {day|days}	Кемінде {n} күн калория нормасын толтырыңыз	Kamida {n} kun kaloriya me’yorini to‘ldiring
+Добирай норму калорий {n} дней	Reach your calorie norm {n} {day|days}	{n} күн калория нормасын толтырыңыз	{n} kun kaloriya me’yorini to‘ldiring
+Добирай белок хотя бы {n} дней	Hit your protein target at least {n} {day|days}	Кемінде {n} күн ақуыз нормасын толтырыңыз	Kamida {n} kun oqsil me’yorini to‘ldiring
+Добирай белок {n} дней	Hit your protein target {n} {day|days}	{n} күн ақуыз нормасын толтырыңыз	{n} kun oqsil me’yorini to‘ldiring
+Держи жиры в норме хотя бы {n} дней	Keep fat within the norm at least {n} {day|days}	Кемінде {n} күн майды нормада ұстаңыз	Kamida {n} kun yog‘ni me’yorda saqlang
+Держи жиры в норме {n} дней	Keep fat within the norm {n} {day|days}	{n} күн майды нормада ұстаңыз	{n} kun yog‘ni me’yorda saqlang
+Держи сладкое в меру хотя бы {n} дней	Keep sweets in moderation at least {n} {day|days}	Кемінде {n} күн тәттіні шектеңіз	Kamida {n} kun shirinlikni me’yorda saqlang
+Держи сладкое в меру {n} дней	Keep sweets in moderation {n} {day|days}	{n} күн тәттіні шектеңіз	{n} kun shirinlikni me’yorda saqlang
+Еда записана	Food logged	Тағам жазылды	Ovqat yozildi
+Еда записана {n} дней, а нужно было {n}.	Food logged: {n} {day|days}, the goal was {n}.	Тағам жазылды: {n} күн, ал керегі {n} еді.	Ovqat yozildi: {n} kun, {n} kun kerak edi.
+Еда записана {n} дней, как и нужно было.	Food logged: {n} {day|days}, right on target.	Тағам жазылды: {n} күн, дәл керегіндей.	Ovqat yozildi: {n} kun, aynan kerakli miqdorda.
+Еда записана {n} дней из {n} нужных.	Food logged: {n} {day|days} out of {n} needed.	Тағам жазылды: {n} күн, керегі {n} еді.	Ovqat yozildi: {n} kun, kerak edi {n}.
+Еда записана {n} из {n} дней.	Food logged: {n} of {n} {day|days}.	Тағам жазылды: {n} / {n} күн.	Ovqat yozildi: {n} / {n} kun.
+Калории в норме	Calories within the norm	Калория нормада	Kaloriya me’yorda
+Калории в норме {n} дней, а нужно было {n}.	Calories within the norm: {n} {day|days}, the goal was {n}.	Калория нормада: {n} күн, ал керегі {n} еді.	Kaloriya me’yorda: {n} kun, {n} kun kerak edi.
+Калории в норме {n} дней, как и нужно было.	Calories within the norm: {n} {day|days}, right on target.	Калория нормада: {n} күн, дәл керегіндей.	Kaloriya me’yorda: {n} kun, aynan kerakli miqdorda.
+Калории в норме {n} дней из {n} нужных.	Calories within the norm: {n} {day|days} out of {n} needed.	Калория нормада: {n} күн, керегі {n} еді.	Kaloriya me’yorda: {n} kun, kerak edi {n}.
+Калории в норме {n} из {n} дней.	Calories within the norm: {n} of {n} {day|days}.	Калория нормада: {n} / {n} күн.	Kaloriya me’yorda: {n} / {n} kun.
+Калорий хватило	Calorie norm reached	Калория жеткілікті болды	Kaloriya yetarli bo‘ldi
+Калорий хватило {n} дней, а нужно было {n}.	Calorie norm reached: {n} {day|days}, the goal was {n}.	Калория жеткілікті болды: {n} күн, ал керегі {n} еді.	Kaloriya yetarli bo‘ldi: {n} kun, {n} kun kerak edi.
+Калорий хватило {n} дней, как и нужно было.	Calorie norm reached: {n} {day|days}, right on target.	Калория жеткілікті болды: {n} күн, дәл керегіндей.	Kaloriya yetarli bo‘ldi: {n} kun, aynan kerakli miqdorda.
+Калорий хватило {n} дней из {n} нужных.	Calorie norm reached: {n} {day|days} out of {n} needed.	Калория жеткілікті болды: {n} күн, керегі {n} еді.	Kaloriya yetarli bo‘ldi: {n} kun, kerak edi {n}.
+Калорий хватило {n} из {n} дней.	Calorie norm reached: {n} of {n} {day|days}.	Калория жеткілікті болды: {n} / {n} күн.	Kaloriya yetarli bo‘ldi: {n} / {n} kun.
+Белка хватило	Protein target hit	Ақуыз жеткілікті болды	Oqsil yetarli bo‘ldi
+Белка хватило {n} дней, а нужно было {n}.	Protein target hit: {n} {day|days}, the goal was {n}.	Ақуыз жеткілікті болды: {n} күн, ал керегі {n} еді.	Oqsil yetarli bo‘ldi: {n} kun, {n} kun kerak edi.
+Белка хватило {n} дней, как и нужно было.	Protein target hit: {n} {day|days}, right on target.	Ақуыз жеткілікті болды: {n} күн, дәл керегіндей.	Oqsil yetarli bo‘ldi: {n} kun, aynan kerakli miqdorda.
+Белка хватило {n} дней из {n} нужных.	Protein target hit: {n} {day|days} out of {n} needed.	Ақуыз жеткілікті болды: {n} күн, керегі {n} еді.	Oqsil yetarli bo‘ldi: {n} kun, kerak edi {n}.
+Белка хватило {n} из {n} дней.	Protein target hit: {n} of {n} {day|days}.	Ақуыз жеткілікті болды: {n} / {n} күн.	Oqsil yetarli bo‘ldi: {n} / {n} kun.
+Жиры в норме	Fat within the norm	Май нормада	Yog‘ me’yorda
+Жиры в норме {n} дней, а нужно было {n}.	Fat within the norm: {n} {day|days}, the goal was {n}.	Май нормада: {n} күн, ал керегі {n} еді.	Yog‘ me’yorda: {n} kun, {n} kun kerak edi.
+Жиры в норме {n} дней, как и нужно было.	Fat within the norm: {n} {day|days}, right on target.	Май нормада: {n} күн, дәл керегіндей.	Yog‘ me’yorda: {n} kun, aynan kerakli miqdorda.
+Жиры в норме {n} дней из {n} нужных.	Fat within the norm: {n} {day|days} out of {n} needed.	Май нормада: {n} күн, керегі {n} еді.	Yog‘ me’yorda: {n} kun, kerak edi {n}.
+Жиры в норме {n} из {n} дней.	Fat within the norm: {n} of {n} {day|days}.	Май нормада: {n} / {n} күн.	Yog‘ me’yorda: {n} / {n} kun.
+Сладкое в меру	Sweets in moderation	Тәтті шектеулі	Shirinlik me’yorda
+Сладкое в меру {n} дней, а нужно было {n}.	Sweets in moderation: {n} {day|days}, the goal was {n}.	Тәтті шектеулі: {n} күн, ал керегі {n} еді.	Shirinlik me’yorda: {n} kun, {n} kun kerak edi.
+Сладкое в меру {n} дней, как и нужно было.	Sweets in moderation: {n} {day|days}, right on target.	Тәтті шектеулі: {n} күн, дәл керегіндей.	Shirinlik me’yorda: {n} kun, aynan kerakli miqdorda.
+Сладкое в меру {n} дней из {n} нужных.	Sweets in moderation: {n} {day|days} out of {n} needed.	Тәтті шектеулі: {n} күн, керегі {n} еді.	Shirinlik me’yorda: {n} kun, kerak edi {n}.
+Сладкое в меру {n} из {n} дней.	Sweets in moderation: {n} of {n} {day|days}.	Тәтті шектеулі: {n} / {n} күн.	Shirinlik me’yorda: {n} / {n} kun.
+Следующее задание по записям будет полегче.	The next logging task will be easier.	Келесі жазба тапсырмасы жеңілірек болады.	Keyingi yozuv vazifasi osonroq bo‘ladi.
+Следующее задание по калориям будет полегче.	The next calorie task will be easier.	Келесі калория тапсырмасы жеңілірек болады.	Keyingi kaloriya vazifasi osonroq bo‘ladi.
+Следующее задание по белку будет полегче.	The next protein task will be easier.	Келесі ақуыз тапсырмасы жеңілірек болады.	Keyingi oqsil vazifasi osonroq bo‘ladi.
+Следующее задание по жирам будет полегче.	The next fat task will be easier.	Келесі май тапсырмасы жеңілірек болады.	Keyingi yog‘ vazifasi osonroq bo‘ladi.
+Следующее задание по сладкому будет полегче.	The next sweets task will be easier.	Келесі тәтті тапсырмасы жеңілірек болады.	Keyingi shirinlik vazifasi osonroq bo‘ladi.
+Почему именно записи	Why logging	Неге жазба	Nega aynan yozuv
+Почему именно калории	Why calories	Неге калория	Nega aynan kaloriya
+Почему именно белок	Why protein	Неге ақуыз	Nega aynan oqsil
+Почему именно жиры	Why fat	Неге май	Nega aynan yog‘
+Почему именно сладкое	Why sweets	Неге тәтті	Nega aynan shirinlik
+На прошлой неделе еда записана {n} дней.	Last week food was logged on {n} {day|days}.	Өткен аптада тағам {n} күн жазылды.	O‘tgan hafta ovqat {n} kun yozildi.
+Последние {n} недель еда записана {n} дней в неделю.	Over the last {n} {week|weeks} food was logged {n} {day|days} a week.	Соңғы {n} аптада тағам аптасына {n} күн жазылды.	So‘nggi {n} haftada ovqat haftasiga {n} kun yozildi.
+На прошлой неделе жиры были в норме только {n} дней, а из‑за них проще всего перебрать калории	Last week fat was within the norm only on {n} {day|days}, and it's the easiest way to overshoot calories	Өткен аптада май {n} күн ғана нормада болды, ал калорияны асыруға ең оңай себеп сол	O‘tgan hafta yog‘ faqat {n} kun me’yorda bo‘ldi, kaloriyani oshirib yuborish esa aynan u tufayli eng oson
+Последние {n} недель жиры были в норме только {n} дней в неделю, а из‑за них проще всего перебрать калории	Over the last {n} {week|weeks} fat was within the norm only {n} {day|days} a week, and it's the easiest way to overshoot calories	Соңғы {n} аптада май аптасына {n} күн ғана нормада болды, ал калорияны асыруға ең оңай себеп сол	So‘nggi {n} haftada yog‘ faqat haftasiga {n} kun me’yorda bo‘ldi, kaloriyani oshirib yuborish esa aynan u tufayli eng oson
+На прошлой неделе калории попадали в норму только {n} дней.	Last week calories were within the norm only on {n} {day|days}.	Өткен аптада калория {n} күн ғана нормаға сәйкес болды.	O‘tgan hafta kaloriya faqat {n} kun me’yorga tushdi.
+Последние {n} недель калории попадали в норму только {n} дней в неделю.	Over the last {n} {week|weeks} calories were within the norm only {n} {day|days} a week.	Соңғы {n} аптада калория аптасына {n} күн ғана нормаға сәйкес болды.	So‘nggi {n} haftada kaloriya faqat haftasiga {n} kun me’yorga tushdi.
+На прошлой неделе калорий хватало только {n} дней, а для набора массы важен каждый день	Last week you reached your calorie norm only on {n} {day|days}, and every day matters for gaining	Өткен аптада калория {n} күн ғана жеткілікті болды, ал салмақ қосу үшін әр күн маңызды	O‘tgan hafta kaloriya faqat {n} kun yetarli bo‘ldi, vazn olish uchun esa har bir kun muhim
+Последние {n} недель калорий хватало только {n} дней в неделю, а для набора массы важен каждый день	Over the last {n} {week|weeks} you reached your calorie norm only {n} {day|days} a week, and every day matters for gaining	Соңғы {n} аптада калория аптасына {n} күн ғана жеткілікті болды, ал салмақ қосу үшін әр күн маңызды	So‘nggi {n} haftada kaloriya faqat haftasiga {n} kun yetarli bo‘ldi, vazn olish uchun esa har bir kun muhim
+На прошлой неделе белка хватало только {n} дней.	Last week you hit your protein target only on {n} {day|days}.	Өткен аптада ақуыз {n} күн ғана жеткілікті болды.	O‘tgan hafta oqsil faqat {n} kun yetarli bo‘ldi.
+Последние {n} недель белка хватало только {n} дней в неделю.	Over the last {n} {week|weeks} you hit your protein target only {n} {day|days} a week.	Соңғы {n} аптада ақуыз аптасына {n} күн ғана жеткілікті болды.	So‘nggi {n} haftada oqsil faqat haftasiga {n} kun yetarli bo‘ldi.
+На прошлой неделе жиры почти всегда выше нормы, а из‑за них проще всего перебрать калории	Last week fat was almost always above the norm, and it's the easiest way to overshoot calories	Өткен аптада май әрдайым дерлік нормадан жоғары болды, ал калорияны асыруға ең оңай себеп сол	O‘tgan hafta yog‘ deyarli doim me’yordan yuqori bo‘ldi, kaloriyani oshirib yuborish esa aynan u tufayli eng oson
+На прошлой неделе сладкое часто занимало больше десятой части калорий.	Last week sweets often took more than a tenth of your calories.	Өткен аптада тәтті жиі калорияның оннан бірінен асты.	O‘tgan hafta shirinlik ko‘pincha kaloriyaning o‘ndan biridan oshdi.
+Последние {n} недель жиры почти всегда выше нормы, а из‑за них проще всего перебрать калории	Over the last {n} {week|weeks} fat was almost always above the norm, and it's the easiest way to overshoot calories	Соңғы {n} аптада май әрдайым дерлік нормадан жоғары болды, ал калорияны асыруға ең оңай себеп сол	So‘nggi {n} haftada yog‘ deyarli doim me’yordan yuqori bo‘ldi, kaloriyani oshirib yuborish esa aynan u tufayli eng oson
+Последние {n} недель сладкое часто занимало больше десятой части калорий.	Over the last {n} {week|weeks} sweets often took more than a tenth of your calories.	Соңғы {n} аптада тәтті жиі калорияның оннан бірінен асты.	So‘nggi {n} haftada shirinlik ko‘pincha kaloriyaning o‘ndan biridan oshdi.
+Чем полнее дневник, тем точнее подсказки	The fuller your diary, the more accurate the tips	Күнделік толық болған сайын кеңестер дәлірек болады	Kundalik qanchalik to‘liq bo‘lsa, maslahatlar shunchalik aniq
+Ровные дни дают самый понятный результат	Steady days give the clearest results	Тұрақты күндер ең түсінікті нәтиже береді	Barqaror kunlar eng aniq natija beradi
+Белок сохраняет мышцы и дольше держит сытость	Protein preserves muscle and keeps you full longer	Ақуыз бұлшықетті сақтайды және тоқтықты ұзағырақ ұстайды	Oqsil mushaklarni saqlaydi va to‘qlikni uzoqroq ushlab turadi
+Его проще всего сократить без голода	They are the easiest to cut without going hungry	Оны аш қалмай-ақ азайту ең оңай	Uni och qolmasdan kamaytirish eng oson
+Пока записей мало.	There are few entries so far.	Әзірге жазба аз.	Hozircha yozuvlar kam.
+Начнём с привычки записывать еду	Let's start with the habit of logging food	Тағамды жазу әдетінен бастаймыз	Ovqatni yozib borish odatidan boshlaymiz
+Основное задание уже выполнено, а это следующее слабое место.	The main task is already done, and this is the next weak spot.	Негізгі тапсырма орындалды, ал бұл келесі әлсіз жер.	Asosiy vazifa bajarildi, bu esa keyingi zaif joy.
+Записать хотя бы {n} приёма пищи	Log at least {n} meals	Кемінде {n} рет тамақ жазу	Kamida {n} marta ovqat yozish
+записать хотя бы {n} приёма пищи	log at least {n} meals	кемінде {n} рет тамақ жазу	kamida {n} marta ovqat yozish
+Около {n} ккал, можно на {n}% больше или меньше	About {n} kcal, {n}% more or less is fine	Шамамен {n} ккал, {n}% артық не кем болуы мүмкін	Taxminan {n} kkal, {n}% ko‘p yoki kam bo‘lishi mumkin
+около {n} ккал, можно на {n}% больше или меньше	about {n} kcal, {n}% more or less is fine	шамамен {n} ккал, {n}% артық не кем болуы мүмкін	taxminan {n} kkal, {n}% ko‘p yoki kam bo‘lishi mumkin
+Около {n} ккал	About {n} kcal	Шамамен {n} ккал	Taxminan {n} kkal
+около {n} ккал	about {n} kcal	шамамен {n} ккал	taxminan {n} kkal
+Не меньше {n} ккал	At least {n} kcal	Кемінде {n} ккал	Kamida {n} kkal
+не меньше {n} ккал	at least {n} kcal	кемінде {n} ккал	kamida {n} kkal
+Не меньше {n} г белка	At least {n} g of protein	Кемінде {n} г ақуыз	Kamida {n} g oqsil
+не меньше {n} г белка	at least {n} g of protein	кемінде {n} г ақуыз	kamida {n} g oqsil
+Не больше {n} г жиров	No more than {n} g of fat	Май {n} г-нан аспасын	Yog‘ {n} g dan oshmasin
+не больше {n} г жиров	no more than {n} g of fat	май {n} г-нан аспасын	yog‘ {n} g dan oshmasin
+Сладкого не больше {n} ккал	Sweets: no more than {n} kcal	Тәтті {n} ккал-дан аспасын	Shirinlik {n} kkal dan oshmasin
+сладкого не больше {n} ккал	sweets: no more than {n} kcal	тәтті {n} ккал-дан аспасын	shirinlik {n} kkal dan oshmasin
+Голодать не нужно: полупустой день не засчитается	No need to starve: a half-empty day won't count	Аш жүрудің қажеті жоқ: жартылай бос күн есептелмейді	Och qolish shart emas: yarim bo‘sh kun hisoblanmaydi
+Фотографируй блюдо сразу, пока ешь: так ничего не забудется	Snap your meal while you eat so nothing gets forgotten	Тағамды жеп отырғанда бірден суретке түсіріңіз: осылай ештеңе ұмытылмайды	Taomni yeyayotganda darhol suratga oling: shunda hech narsa unutilmaydi
+Перед ужином загляни, сколько осталось до нормы	Before dinner, check how much is left until your norm	Кешкі ас алдында нормаға дейін қанша қалғанын қараңыз	Kechki ovqatdan oldin me’yorgacha qancha qolganini ko‘ring
+Добавь перекус: орехи, творог или {f}	Add a snack: nuts, cottage cheese or {f}	Жеңіл тағам қосыңыз: жаңғақ, сүзбе немесе {f}	Yengil tamaddi qo‘shing: yong‘oq, tvorog yoki {f}
+Добавь белок в завтрак: яйца, творог или йогурт	Add protein to breakfast: eggs, cottage cheese or yogurt	Таңғы асқа ақуыз қосыңыз: жұмыртқа, сүзбе немесе йогурт	Nonushtaga oqsil qo‘shing: tuxum, tvorog yoki yogurt
+Меньше масла при жарке, соусов и сыра	Less oil when frying, fewer sauces and less cheese	Қуырғанда май, соус пен ірімшікті азайтыңыз	Qovurishda yog‘, sous va pishloqni kamaytiring
+Сладкое лучше после еды, а не вместо неё	Have sweets after a meal, not instead of it	Тәттіні тамақтың орнына емес, тамақтан кейін жеген жөн	Shirinlikni ovqat o‘rniga emas, ovqatdan keyin yegan ma’qul
+Выполнишь раньше воскресенья, и откроется дополнительное задание	Finish before Sunday to unlock a bonus task	Жексенбіге дейін орындасаңыз, қосымша тапсырма ашылады	Yakshanbadan oldin bajarsangiz, qo‘shimcha vazifa ochiladi
+Это по желанию: не получится, ничего не изменится.	This one is optional: if it doesn't work out, nothing changes.	Бұл қалауыңыз бойынша: болмаса, ештеңе өзгермейді.	Bu ixtiyoriy: uddalay olmasangiz, hech narsa o‘zgarmaydi.
+Это по желанию: не получится, ничего не изменится. Новое задание будет в понедельник	This one is optional: if it doesn't work out, nothing changes. A new task will come on Monday	Бұл қалауыңыз бойынша: болмаса, ештеңе өзгермейді. Жаңа тапсырма дүйсенбіде болады	Bu ixtiyoriy: uddalay olmasangiz, hech narsa o‘zgarmaydi. Yangi vazifa dushanba kuni bo‘ladi
+Новое задание будет в понедельник	A new task will come on Monday	Жаңа тапсырма дүйсенбіде болады	Yangi vazifa dushanba kuni bo‘ladi
+Новое задание будет в понедельник.	A new task will come on Monday.	Жаңа тапсырма дүйсенбіде болады.	Yangi vazifa dushanba kuni bo‘ladi.
+Так держать! Новое задание будет в понедельник.	Keep it up! A new task will come on Monday.	Осылай жалғастырыңыз! Жаңа тапсырма дүйсенбіде болады.	Shunday davom eting! Yangi vazifa dushanba kuni bo‘ladi.
+Так держать!	Keep it up!	Осылай жалғастырыңыз!	Shunday davom eting!
+Так держать! В понедельник проверим снова.	Keep it up! We'll check again on Monday.	Осылай жалғастырыңыз! Дүйсенбіде қайта тексереміз.	Shunday davom eting! Dushanba kuni yana tekshiramiz.
+В понедельник проверим снова.	We'll check again on Monday.	Дүйсенбіде қайта тексереміз.	Dushanba kuni yana tekshiramiz.
+Основное и дополнительное задания выполнены, так держать!	Main and bonus tasks completed, keep it up!	Негізгі және қосымша тапсырмалар орындалды, осылай жалғастырыңыз!	Asosiy va qo‘shimcha vazifalar bajarildi, shunday davom eting!
+Неделя не задалась, так бывает.	Not your week, it happens.	Апта сәтсіз болды, бұлай болады.	Hafta omadsiz bo‘ldi, shunday bo‘ladi.
+В понедельник будет задание полегче.	Monday's task will be easier.	Дүйсенбіде тапсырма жеңілірек болады.	Dushanba kuni vazifa osonroq bo‘ladi.
+Неделя не задалась, так бывает. В понедельник будет задание полегче.	Not your week, it happens. Monday's task will be easier.	Апта сәтсіз болды, бұлай болады. Дүйсенбіде тапсырма жеңілірек болады.	Hafta omadsiz bo‘ldi, shunday bo‘ladi. Dushanba kuni vazifa osonroq bo‘ladi.
+Задание недели	Weekly task	Апта тапсырмасы	Hafta vazifasi
+Дополнительное задание	Bonus task	Қосымша тапсырма	Qo‘shimcha vazifa
+Дополнительное	Bonus	Қосымша	Qo‘shimcha
+До воскресенья	Until Sunday	Жексенбіге дейін	Yakshanbagacha
+выполнено {n} из {n} дней	{n} of {n} {day|days} done	{n} / {n} күн орындалды	{n} / {n} kun bajarildi
+Выполнено {n} из {n} дней	Done: {n} of {n} {day|days}	Орындалды: {n} / {n} күн	Bajarildi: {n} / {n} kun
+Выполнено {n} из {n}	Done: {n} of {n}	Орындалды: {n} / {n}	Bajarildi: {n} / {n}
+Выполнено	Done	Орындалды	Bajarildi
+Всё выполнено	All done	Бәрі орындалды	Hammasi bajarildi
+Задание выполнено	Task completed	Тапсырма орындалды	Vazifa bajarildi
+Задание выполнено!	Task completed!	Тапсырма орындалды!	Vazifa bajarildi!
+Задание недели выполнено!	Weekly task completed!	Апта тапсырмасы орындалды!	Hafta vazifasi bajarildi!
+Задания недели выполнены!	Weekly tasks completed!	Апта тапсырмалары орындалды!	Hafta vazifalari bajarildi!
+Отличная неделя!	Great week!	Керемет апта!	Ajoyib hafta!
+Все задания выполнены.	All tasks completed.	Барлық тапсырма орындалды.	Barcha vazifalar bajarildi.
+Все задания выполнены. Так держать!	All tasks completed. Keep it up!	Барлық тапсырма орындалды. Осылай жалғастырыңыз!	Barcha vazifalar bajarildi. Shunday davom eting!
+Неделя не задалась	Not your week	Апта сәтсіз болды	Hafta omadsiz bo‘ldi
+Так бывает.	It happens.	Бұлай болады.	Shunday bo‘ladi.
+Снизим до {n} дней, так будет проще.	We'll lower it to {n} {day|days} to make it easier.	{n} күнге дейін азайтамыз, осылай жеңілірек болады.	{n} kungacha kamaytiramiz, shunda osonroq bo‘ladi.
+В следующий раз попробуем снова.	We'll try again next time.	Келесі жолы қайта байқап көреміз.	Keyingi safar yana urinib ko‘ramiz.
+Итоги недели	Week summary	Апта қорытындысы	Hafta yakunlari
+Задание на новую неделю	Task for the new week	Жаңа аптаға тапсырма	Yangi hafta uchun vazifa
+Можно успеть до воскресенья	You can still make it by Sunday	Жексенбіге дейін үлгеруге болады	Yakshanbagacha ulgurish mumkin
+Цель на день	Daily goal	Күнге мақсат	Kunlik maqsad
+Совет	Tip	Кеңес	Maslahat
+Записи	Logging	Жазбалар	Yozuvlar
+Сладкое	Sweets	Тәтті	Shirinlik
+На этой неделе без задания	No task this week	Бұл аптада тапсырма жоқ	Bu hafta vazifa yo‘q
+Слабых мест нет: всё в норме почти каждый день.	No weak spots: everything is on target almost every day.	Әлсіз жер жоқ: бәрі дерлік күн сайын нормада.	Zaif joy yo‘q: deyarli har kuni hammasi me’yorda.
+Слабых мест нет, так держать	No weak spots, keep it up	Әлсіз жер жоқ, осылай жалғастырыңыз	Zaif joy yo‘q, shunday davom eting
+На день больше: получается всё лучше	One day more: you're getting better	Бір күн көбірек: барған сайын жақсы шығып жатыр	Bir kun ko‘proq: tobora yaxshiroq chiqmoqda
+На день меньше, чтобы было проще	One day less to make it easier	Жеңілірек болу үшін бір күн азырақ	Osonroq bo‘lishi uchun bir kun kamroq
+Попробуем ещё раз	Let's try again	Тағы байқап көрейік	Yana urinib ko‘ramiz
+{n} недель подряд	{n} {week|weeks} in a row	{n} апта қатарынан	{n} hafta ketma-ket
+{n} из {n} дней	{n} of {n} {day|days}	{n} / {n} күн	{n} / {n} kun
+{n} из {n} г	{n} of {n} g	{n} / {n} г	{n} / {n} g
+{n} из {n} ккал	{n} of {n} kcal	{n} / {n} ккал	{n} / {n} kkal
+Сегодня уже засчитано.	Today already counts.	Бүгін есептелді.	Bugun hisoblandi.
+Сегодня записан {n} приём пищи из {n}.	Today {n} of {n} meals logged.	Бүгін {n} / {n} тамақ жазылды.	Bugun {n} / {n} ovqat yozildi.
+Сегодня пока ничего не записано.	Nothing logged today yet.	Бүгін әлі ештеңе жазылмаған.	Bugun hali hech narsa yozilmagan.
+Сегодня пока в норме:	So far today within the norm:	Бүгін әзірге нормада:	Bugun hozircha me’yorda:
+Сегодня жиров уже больше нормы.	Fat is already above the norm today.	Бүгін май нормадан асып кетті.	Bugun yog‘ me’yordan oshib ketdi.
+Сегодня калорий уже больше нормы.	Calories are already above the norm today.	Бүгін калория нормадан асып кетті.	Bugun kaloriya me’yordan oshib ketdi.
+Сладкого сегодня	Sweets today:	Бүгін тәтті:	Bugun shirinlik:
+, это в меру.	, that's fine.	, бұл қалыпты.	, bu me’yorda.
+Сладкого сегодня уже многовато.	A bit too many sweets today already.	Бүгін тәтті көбірек болып кетті.	Bugun shirinlik biroz ko‘p bo‘ldi.
+Сегодня белка уже хватает.	Protein target already hit today.	Бүгін ақуыз жеткілікті.	Bugun oqsil yetarli.
+белка.	protein.	ақуыз.	oqsil.
+Сегодня калорий уже хватает.	Calorie norm already reached today.	Бүгін калория жеткілікті.	Bugun kaloriya yetarli.
+Ещё один такой день, и задание выполнено.	One more day like this and the task is done.	Тағы осындай бір күн, және тапсырма орындалады.	Yana shunday bir kun, va vazifa bajariladi.
+Ещё {n} дней, и задание выполнено.	{n} more {day|days} and the task is done.	Тағы {n} күн, және тапсырма орындалады.	Yana {n} kun, va vazifa bajariladi.

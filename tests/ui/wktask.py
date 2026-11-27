@@ -20,6 +20,7 @@ async def m():
     async def page(url):
       pg=await (await b.new_context(viewport={"width":390,"height":844})).new_page(); pg.on("pageerror",lambda e: errs.append(str(e)))
       await pg.add_init_script(TIME)
+      if "nowk" in url: await pg.add_init_script("window.NOMI_WK=false")
       async def h(r):
         if "telegram.org" in r.request.url: await r.fulfill(status=200,content_type="application/javascript",body=TG); return
         if "workers.dev" in r.request.url or "gstatic" in r.request.url: await r.abort(); return
@@ -27,9 +28,12 @@ async def m():
       await pg.route("**/*",h); await pg.goto(url); await pg.wait_for_timeout(2200)
       await pg.add_style_tag(content='.coach,.coach-wrap{display:none!important}')
       return pg
-    # 1. без включения карточки нет
+    # 1. выключено (NOMI_WK = false) — карточки нет; без флага в обычном демо задание есть (с 2.1.272 для всех)
     pg=await page("http://localhost:8765/?demo=1&lang=ru")
-    ck(await pg.evaluate("!document.querySelector('#wk-open') && !__porsiya.wk.state()"),"без включения задания быть не должно")
+    ck(await pg.evaluate("!!__porsiya.wk.state()"),"в обычном демо задание должно быть")
+    await pg.context.close()
+    pg=await page("http://localhost:8765/?demo=1&lang=ru&nowk")
+    ck(await pg.evaluate("!document.querySelector('#wk-open')"),"при NOMI_WK=false карточки быть не должно")
     await pg.context.close()
     pg=await page("http://localhost:8765/?demo=1&wk=1&lang=ru")
     # ставим среду

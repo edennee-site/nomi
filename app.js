@@ -1524,8 +1524,7 @@
   const WK_W = { lose: { kcal: 1, fat: 0.8, pro: 0.7, sweet: 0.6 }, gain: { enough: 1, pro: 0.9, fat: 0.4, sweet: 0.2 }, keep: { kcal: 1, pro: 0.7, fat: 0.6, sweet: 0.4 } };
   // демо-ссылки на каждую тему: ?demo=1&wk=fat или startapp=demo_wk_fat (fat, kcal, pro, sweet, log, enough, two = два задания)
   const WK_FORCE = (() => { try { const m = (START.match(/^demo_wk_([a-z]+)/) || location.search.match(/[?&]wk=([a-z]+)/) || [])[1]; if (DEMO && m) sessionStorage.setItem("nomi-wkf", m); return DEMO ? sessionStorage.getItem("nomi-wkf") || "" : ""; } catch (e) { return ""; } })();
-  const WK_DEMO = (() => { try { if (DEMO && (/[?&]wk=/.test(location.search) || /^demo_wk/.test(START))) sessionStorage.setItem("nomi-wk", "1"); return DEMO && sessionStorage.getItem("nomi-wk") === "1"; } catch (e) { return false; } })();
-  const wkOn = () => { try { if (window.NOMI_WK) return true; if (DEMO) return WK_DEMO; const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; return String((u && u.id) || "") === "7522707503"; } catch (e) { return false; } };
+  const wkOn = () => window.NOMI_WK !== false; // с 2.1.272 для всех (в тестах NOMI_WK = false выключает)
   const wkGoal = () => (manualOn() ? "keep" : WK_W[S.profile.goal] ? S.profile.goal : "keep");
   const sweetK = (L) => sugarK(L);
   // засчитан ли день по теме (для прошедшего дня окончательно; для сегодня «пока»)
@@ -3154,6 +3153,14 @@
     for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; }
     return { days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN };
   }
+  // задание недели для итогов бота: неделя (понедельник), сколько заданий и сколько выполнено; без задания — пустой список
+  function wkSum() {
+    try {
+      const w = S.wk; if (!wkOn() || !w || !w.w || !Array.isArray(w.it)) return null;
+      const it = w.it.concat(w.bx ? [w.bx] : []).map((x) => { const r = wkItem(x); return { m: x.m, n: x.n, g: Math.min(r.g, 7), ok: r.done ? 1 : 0, bx: x === w.bx ? 1 : 0 }; });
+      return { w: w.w, it };
+    } catch (e) { return null; }
+  }
   // час вечернего напоминания: через час после того, как человек обычно делает последнюю запись (19…22)
   function remindHour() {
     const hs = Object.keys(S.days).filter(isLogged).sort().slice(-14).map((k) => { const d = new Date(Math.max(...S.days[k].map((e) => e.t))); return d.getHours() + d.getMinutes() / 60; }).filter((h) => h >= 12).sort((a, b) => a - b);
@@ -3170,7 +3177,7 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
@@ -4628,5 +4635,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries };
+  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();
