@@ -1974,6 +1974,7 @@
     const agg = {}, end = new Date();
     for (let i = 0; i <= 30; i++) dayEntries(dkey(addDays(end, -i))).forEach((e) => { if (!(e.g > 0) || !(e.k > 0)) return; const n = e.n.trim().replace(/\s+/g, " "), key = nameKey(n); (agg[key] = agg[key] || []).push(e); }); // «минтай»/«Минтай», «Грудка куриная отварная»/«Куриная грудка варёная» это один продукт
     Object.values(agg).forEach((L) => { const n = nameOf(L), ct = catOf(n, L[0].cat); if (L.length < 2 || (snack && (["grain", "bread", "dish", "soup", "dough"].includes(ct) || MEALY_RE.test(n)))) return; const g = L.reduce((a, e) => a + e.g, 0) / L.length, per = (f) => L.reduce((a, e) => a + (e[f] * 100) / e.g, 0) / L.length, x = { n, own: 1, g, k: per("k"), p: per("p"), f: per("f"), c: per("c") };
+      if (ex && /банан|финик|курага|изюм|виноград|хурм|черносли|инжир|манго|сухофрукт|banana|dates?(?![a-z])|raisin|grape|mango|banan|xurmo|uzum|mayiz|qurma/i.test(n)) return; // после сладкого без сладких фруктов
       if (!goodFood(n, L, x)) return; // советуем только то, что точно знаем как обычную еду; вредное и непонятное не советуем, даже если человек ест это каждый день
       x.cat = ct; cand.push(x); seen.add(n.toLowerCase()); });
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = sugFood(n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
@@ -2100,8 +2101,8 @@
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
     const goal = S.profile.goal, tk = todayKey();
     const list = dayEntries(selDay), sweetK = sugarK(list);
-    const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго"];
-    let meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
+    const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
+    let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK) => {
       meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
       // для набора берём настоящие остатки жиров и углеводов (ветки урезают их ради короткого списка), 0 означает «закрыто» и остаётся 0
@@ -2117,9 +2118,15 @@
       col = "pro"; ic = "flame"; title = "Сверх нормы на " + fmt(t.k - nm.k) + " ккал";
       text = !S.settings.carry && wb.days && wb.bal >= t.k - nm.k ? `С учётом недели всё в порядке: за прошлые дни недели недобор ${fmt(wb.bal)} ккал.` : "На результат влияет средний показатель за неделю. Завтра просто держись нормы.";
     } else if (isToday && sweetK >= t.k * 0.12 && sweetK >= 120 && t.k >= nm.k * 0.4 && kLeft > 150) { // сахар: 12% съеденного и от 120 ккал (около 30 г)
-      col = "pro"; ic = "sweet"; title = "Сладкое: " + Math.round((sweetK / t.k) * 100) + "% калорий за день";
-      text = "Ничего страшного, если в остальном день в порядке. Остаток лучше добрать без сахара.";
-      if (h >= 12 && sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), h >= 21, false, SWEETY)) text += " Например:";
+      const sp = Math.round((sweetK / t.k) * 100);
+      // 2.1.276 (владелец: заголовок «Сладкое» над списком еды читался как «вот сладкое, которое ты съел»): если есть чем добрать, карточка про остаток, а сладкое одной фразой
+      if (h >= 12 && sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), h >= 21, false, SWEETY)) {
+        col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
+        text = `Сладкого сегодня уже ${sp}% калорий, поэтому остаток лучше без сахара. Например:`; swTip = true;
+      } else {
+        col = "pro"; ic = "sweet"; title = "Сладкое: " + sp + "% калорий за день";
+        text = "Ничего страшного, если в остальном день в порядке. Остаток лучше добрать без сахара.";
+      }
     } else if (isToday && h >= 22 && kLeft > nm.k * 0.25 && goal !== "gain") {
       col = "carb"; ic = "moon"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       text = "Ложиться голодным не нужно, но и доедать всё необязательно. Лучше что-то лёгкое и белковое.";
@@ -2167,8 +2174,8 @@
     } else return "";
     if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
       text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
-      if (kLeft >= 450 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
-      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : " Например, на ужин:";
+      if (!swTip && kLeft >= 450 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
+      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : " Например, на\u00a0ужин:";
     }
     lastSug = sug; lastMeal = meal;
     return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug, meal)}</div>`;

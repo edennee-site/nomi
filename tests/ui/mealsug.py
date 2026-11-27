@@ -62,7 +62,7 @@ with sync_playwright() as p:
             if sum(x["P"] for x in rows) > max(pL, 0) + 40 and pL >= 15: bad(name, "белка в наборе намного больше нужного", round(sum(x["P"] for x in rows)), round(pL))
             if pL < 15 and any(x["P"] * 4 / max(1, x["k"]) > 0.5 and x["k"] > 120 for x in rows): bad(name, "белок закрыт, а советуем белковое", rows)
             if not R["shown"][-1].startswith("Вместе около"): bad(name, "нет итога", R["shown"])
-            if not (R["text"].endswith("Например, на ужин:") or R["text"].endswith("Чтобы добрать:")): bad(name, "подпись", R["text"])
+            if not (R["text"].replace("\u00a0", " ").endswith("Например, на ужин:") or R["text"].endswith("Чтобы добрать:")): bad(name, "подпись", R["text"])
             ws = [x["n"].lower()[:4] for x in rows]
             if len(set(ws)) != len(ws): bad(name, "одна основа дважды", ws)
             for x in rows:

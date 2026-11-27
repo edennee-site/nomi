@@ -159,11 +159,11 @@ with sync_playwright() as p:
                         if sum(x["k"] for x in rows) > kL * 1.05 + 10: bad("набор больше остатка", who, sum(x["k"] for x in rows), round(kL))
                         if sum(x["F"] for x in rows) > max(fL, 0) + 6.5: bad("набор выводит жиры за норму", who, [(x["n"], round(x["F"], 1)) for x in rows], round(fL, 1))
                         if not R["shown"][-1].startswith("Вместе около"): bad("набор без итога", who)
-                    if not re.search(r"апример:|подойдёт:|на ужин:|добрать:", text): bad("список без вводных слов", who, text)
+                    if not re.search(r"апример:|подойдёт:|на.ужин:|добрать:", text): bad("список без вводных слов", who, text)
                     names = [x["n"] for x in rows]
                     if len(set(n.lower() for n in names)) != len(names): bad("повтор в списке", who, names)
                     if not R.get("meal") and sum(1 for x in rows if x["own"]) < 2: bad("меньше двух своих продуктов", who, names)
-                    snack = "перекусить" in text or title.startswith("До нормы ещё") and pers["prof"]["goal"] != "gain" or "лёгкое и белковое" in text
+                    snack = "перекусить" in text or title.startswith("До нормы ещё") and pers["prof"]["goal"] != "gain" and "Сладкого сегодня" not in text or "лёгкое и белковое" in text
                     for x in rows:
                         n = x["n"]; lab = lab_of(n) if x["own"] else None
                         if x["own"]:
