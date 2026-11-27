@@ -1504,7 +1504,9 @@
     sweet: { ic: "sweet", c: "cal", t: (n) => `Держи сладкое в меру хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Сладкое в меру", po: "по сладкому", ph: "со сладким в меру", lim: 1 },
   };
   const WK_W = { lose: { kcal: 1, fat: 0.8, pro: 0.7, sweet: 0.6 }, gain: { enough: 1, pro: 0.9, fat: 0.4, sweet: 0.2 }, keep: { kcal: 1, pro: 0.7, fat: 0.6, sweet: 0.4 } };
-  const WK_DEMO = (() => { try { if (DEMO && /[?&]wk=1/.test(location.search)) sessionStorage.setItem("nomi-wk", "1"); return DEMO && sessionStorage.getItem("nomi-wk") === "1"; } catch (e) { return false; } })();
+  // демо-ссылки на каждую тему: ?demo=1&wk=fat или startapp=demo_wk_fat (fat, kcal, pro, sweet, log, enough, two = два задания)
+  const WK_FORCE = (() => { try { const m = (START.match(/^demo_wk_([a-z]+)/) || location.search.match(/[?&]wk=([a-z]+)/) || [])[1]; if (DEMO && m) sessionStorage.setItem("nomi-wkf", m); return DEMO ? sessionStorage.getItem("nomi-wkf") || "" : ""; } catch (e) { return ""; } })();
+  const WK_DEMO = (() => { try { if (DEMO && (/[?&]wk=/.test(location.search) || /^demo_wk/.test(START))) sessionStorage.setItem("nomi-wk", "1"); return DEMO && sessionStorage.getItem("nomi-wk") === "1"; } catch (e) { return false; } })();
   const wkOn = () => { try { if (window.NOMI_WK) return true; if (DEMO) return WK_DEMO; const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; return String((u && u.id) || "") === "7522707503"; } catch (e) { return false; } };
   const wkGoal = () => (manualOn() ? "keep" : WK_W[S.profile.goal] ? S.profile.goal : "keep");
   const sweetK = (L) => L.filter((e) => catOf(e.n || "", e.cat) === "sweet").reduce((a, e) => a + (+e.k || 0), 0);
@@ -1589,6 +1591,7 @@
     const mon = dkey(monday(new Date())), tk = todayKey();
     if (!S.wk || typeof S.wk !== "object") S.wk = { lv: {}, h: [], st: 0 };
     if (!S.wk.lv) S.wk.lv = {}; if (!Array.isArray(S.wk.h)) S.wk.h = [];
+    if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(7, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
     if (S.wk.w === mon && S.wk.it && S.wk.it.length) return true;
     if (S.wk.w && S.wk.w < mon) wkFinish();
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
@@ -1643,7 +1646,7 @@
     const foot = (a, b) => `<div class="wk-f"><div>${a}</div>${b ? `<div class="wk-f2">${b}</div>` : ""}</div>`;
     let html, offer = null;
     // 2.1.249: основное выполнено раньше воскресенья (осталось 2+ дня) → дополнительное включается само, основное с карточки уходит
-    if (all && !w.bx) { const b = wkBonus(); if (b) { w.bx = Object.assign(b, { nt: 0 }); save(); } }
+    if (all && !w.bx && !w.fx) { const b = wkBonus(); if (b) { w.bx = Object.assign(b, { nt: 0 }); save(); } }
     if (all && w.bx) { // взято дополнительное задание
       const s = Object.assign({ x: w.bx }, wkItem(w.bx)), T = WK[w.bx.m];
       html = s.done
