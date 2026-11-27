@@ -2182,7 +2182,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 
 /* 2.1.245: карточка задания — подпись, название, линия недели */
 .wkc .wk-h .wk-lb { font-size: 14.5px; font-weight: 500; color: var(--g70); }
-.wkc .wk-tt { margin-top: 14px; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; }
+.wkc .wk-tt { margin-top: 12px; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .wkc .wk-tt + .wk-ln { margin-top: 12px; }
 .wk-tl { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 18px; }
 .wk-tl::before { content: ""; position: absolute; top: 9px; left: calc(100% / 14); right: calc(100% / 14); height: 2.5px; border-radius: 2px; background: var(--card-2); }
