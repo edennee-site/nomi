@@ -1653,9 +1653,11 @@
     // примеры только из своего: нужно хотя бы 2 своих подходящих продукта; третьим может быть продукт из базы
     const ok = out.filter((x) => x.sc < 0.9), mine = ok.filter((x) => x.own);
     if (mine.length < 2) return [];
-    const w1 = (n) => n.toLowerCase().split(/\s+/)[0], m2 = mine.find((x) => x !== mine[0] && w1(x.n) !== w1(mine[0].n)); // «Творог» и «Творог 5%» рядом выглядят как повтор
+    // одна и та же основа рядом выглядит как повтор: «Творог» и «Творог 5%», «Овсянка» и «Овсяная каша на молоке», «Гречка» и «Гречневая каша»
+    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y; };
+    const m2 = mine.find((x) => x !== mine[0] && !same(x.n, mine[0].n));
     if (!m2) return [];
-    const top = [mine[0], m2], pool = ok.filter((x) => !top.includes(x) && !top.some((y) => w1(y.n) === w1(x.n)));
+    const top = [mine[0], m2], pool = ok.filter((x) => !top.includes(x) && !top.some((y) => same(y.n, x.n)));
     // третий продукт: среди почти одинаково подходящих берём разный в разные дни, иначе каждый вечер один и тот же
     let rest = pool[0];
     if (rest && !rest.own) { const near = pool.filter((x) => !x.own && x.sc <= rest.sc + 0.12).slice(0, 5), d = new Date(); rest = near[(d.getDate() + d.getMonth() * 31) % near.length]; }
