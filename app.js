@@ -1779,7 +1779,7 @@
     $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const id = b.dataset.save, was = b.classList.contains("on"); mealStar(id); const nb = $(`[data-save="${id}"]`); if (nb && !was && nb.classList.contains("on")) starPop(nb); }));
     $$(".item", box).forEach((el) => { el.onclick = () => { if (!el.dataset.sw) editEntry(el.dataset.id); }; bindSwipe(el); });
   }
-  const qTxt = (q) => `${dec(q)} ${plural(Math.ceil(q), "порция", "порции", "порций")}`;
+  const qTxt = (q) => `${dec(q)} ${q % 1 ? "порции" : plural(q, "порция", "порции", "порций")}`; // 0,5 и 1,5 порции (дробное всегда «порции»)
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
   function itemHTML(e, isFresh) {
     const tm = new Date(e.t);
@@ -3611,9 +3611,13 @@
       let k = num(m.k); if (!k && (num(m.p) || num(m.f) || num(m.c))) k = num(m.p) * 4 + num(m.f) * 9 + num(m.c) * 4;
       footBtn(k ? `Добавить · ${fmt(k)} ккал` : "Добавить", "m-add", !(m.n.trim() && k));
       if ($("#m-add")) $("#m-add").onclick = () => {
-        const g = num(m.g), it = { n: m.n.trim(), g, q: g ? undefined : 1, k, p: num(m.p), f: num(m.f), c: num(m.c) };
+        const g = num(m.g) >= 1 ? num(m.g) : 0, it = { n: m.n.trim(), g, q: g ? undefined : 1, k, p: num(m.p), f: num(m.f), c: num(m.c) }; // вес меньше 1 г считаем «без веса»
         it.cat = catOf(it.n);
-        if (m.save && !S.my.find((x) => x.n === it.n)) S.my.unshift(g ? { n: it.n, cat: it.cat, g, k: (k / g) * 100, p: (it.p / g) * 100, f: (it.f / g) * 100, c: (it.c / g) * 100, t: [] } : { n: it.n, cat: it.cat, g: 0, k, p: it.p, f: it.f, c: it.c, t: [] });
+        if (m.save) { // то же название уже в «Моих блюдах» → обновляем его цифры, а не молча оставляем старые
+          const nw = g ? { n: it.n, cat: it.cat, g, k: (k / g) * 100, p: (it.p / g) * 100, f: (it.f / g) * 100, c: (it.c / g) * 100, t: [] } : { n: it.n, cat: it.cat, g: 0, k, p: it.p, f: it.f, c: it.c, t: [] };
+          const i = S.my.findIndex((x) => x.n === it.n);
+          if (i > -1) S.my.splice(i, 1, Object.assign({}, S.my[i], nw, { t: S.my[i].t || [] })); else S.my.unshift(nw);
+        }
         it.src = "manual"; addEntries([it], add.meal); add.man = null; afterAdd(k);
       };
     };
