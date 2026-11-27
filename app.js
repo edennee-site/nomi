@@ -1638,7 +1638,7 @@
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
     // шапка как у советов: маленькая иконка и заголовок; ход задания и «сегодня» строкой под днями
     // шапка: иконка и подпись «Задание недели», ниже название задания, линия недели, внизу ход задания
-    const head = (ic, lb, t) => `<div class="tip-h wk-h"><span class="tip-ic wk-ic">${icon(ic)}</span><span class="wk-lb">${lb}</span></div>${t ? `<div class="wk-tt">${t}</div>` : ""}`;
+    const head = (ic, lb, t) => `<div class="tip-h wk-h"><span class="tip-ic wk-ic">${icon("wk")}</span><span class="wk-lb">${lb}</span></div>${t ? `<div class="wk-tt">${t}</div>` : ""}`;
     const prog = (g, n, on) => `Выполнено ${on ? `<b class="wk-pg">${g} из ${n} дней</b>` : `${g} из ${n} дней`}`;
     const foot = (a, b) => `<div class="wk-f"><div>${a}</div>${b ? `<div class="wk-f2">${b}</div>` : ""}</div>`;
     let html, offer = null;
