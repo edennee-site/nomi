@@ -1,2 +1,10 @@
 __pycache__/
 _bct/
+
+# снимки тестов, случайно попадали в корень
+/act-*.png
+/i-dark.png
+/i-light.png
+/sw-*.png
+/ty-*.png
+/tx0.png
