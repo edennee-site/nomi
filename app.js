@@ -1559,9 +1559,9 @@
       m = stay ? prevM : pool.find((x) => x !== prevM) || pool[0] || (wkGoal() === "gain" ? "enough" : "kcal");
       if (except && m === except) m = Object.keys(WK_W[wkGoal()]).find((x) => x !== except);
       it = [{ m, n: wkLevel(m, st, left) }];
-      // второй пункт: записывает 5+ дней и прошлое задание выполнено; второе слабое место на лёгком уровне
-      const m2 = pool.find((x) => x !== m);
-      if (!except && st.avg.log >= 5 && last && last.ok && m2) it.push({ m: m2, n: Math.max(1, Math.min(4, left, Math.max(2, Math.floor(st.avg[m2])))) });
+      // второй пункт (редко, 2.1.254): записывает 5+ дней, две прошлые недели выполнены, прошлая была с одним заданием
+      const m2 = pool.find((x) => x !== m), prev2 = S.wk.h[S.wk.h.length - 2];
+      if (!except && st.avg.log >= 5 && last && last.ok && last.it.length === 1 && prev2 && prev2.ok && m2) it.push({ m: m2, n: Math.max(1, Math.min(4, left, Math.max(2, Math.floor(st.avg[m2])))) });
     }
     S.wk.w = mon; S.wk.from = from; S.wk.it = it; S.wk.bx = null;
   }
@@ -1660,7 +1660,7 @@
       const nd = its.filter((s) => s.done).length, rest = its.filter((s) => !s.done);
       const ft = all ? "Так держать! Новое задание будет в понедельник." : rest.length === 1 && !rest[0].lost ? (rest[0].need === 1 ? `Ещё один день ${WK[rest[0].x.m].ph}, и всё выполнено.` : `Ещё ${wkDn(rest[0].need)} ${WK[rest[0].x.m].ph}, и всё выполнено.`) : rest.every((s) => s.lost) ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : "";
       html = `<div class="card tip wkc c-${WK[its[0].x.m].c}" id="wk-open" role="button">${head(all ? "trophy" : "target", "Задание недели", all ? "Задание выполнено" : "")}
-        ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="dot"></span><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="pd">${Array.from({ length: s.x.n }, (_, i) => `<i class="${i < s.g ? "on" : ""}"></i>`).join("")}</span>`}</div>`).join("")}
+        ${its.map((s) => `<div class="wk-ln c-${WK[s.x.m].c}${s.done ? " done" : ""}"><span class="tx">${WK[s.x.m].t(s.x.n)}</span>${s.done ? `<span class="ck">${icon("check")}</span>` : `<span class="wk-cnt"><b>${s.g}</b> из ${s.x.n}</span>`}</div>`).join("")}
         ${foot(`Выполнено ${nd} из ${its.length}`, ft)}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`;
     }
     html = `<div class="gap"></div>${html}`;

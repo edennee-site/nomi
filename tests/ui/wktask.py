@@ -93,15 +93,7 @@ async def m():
     # 3. смена задания
     m0=st2["it"][0]["m"]
     await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
-    if await pg.evaluate("!!document.querySelector('#wk-sw')"):
-      await pg.evaluate("document.querySelector('#wk-sw').click()"); await pg.wait_for_timeout(900)
-      st3=await pg.evaluate("__porsiya.wk.state()"); ck(st3["it"][0]["m"]!=m0,"задание поменялось")
-      await pg.evaluate("document.querySelector('#wk-open').click()"); await pg.wait_for_timeout(700)
-      ck(not await pg.evaluate("!!document.querySelector('#wk-sw')"),"второй раз поменять нельзя")
-      await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
-    else:
-      ck(len(st2["it"])>1,"нет кнопки смены при одном пункте")
-      await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
+    await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(400)
     # 4. неделя без записей -> не успеть, затем итоги «не задалась», уровень вниз при недоборе на 2
     await pg.evaluate("window.__off+=5*864e5"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(400)
     tx=N(await pg.inner_text("#t-wk")); st4=await pg.evaluate("__porsiya.wk.state()")

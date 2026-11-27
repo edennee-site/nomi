@@ -2202,3 +2202,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wkc .wk-f2 { margin-top: 6px; }
 .wkc .wk-ic svg { width: 18px; height: 18px; } /* 2.1.247: одна иконка-огонёк для всех заданий, цвет по теме */
 .wk-tl { display: flex; justify-content: space-between; } .wk-tl > div { width: 20px; } .wk-tl::before { left: 10px; right: 10px; } /* 2.1.248: линия дней от края до края текста */
+.wk-ln .wk-cnt { font-size: 13.5px; color: var(--g60); white-space: nowrap; flex: none; } .wk-ln .wk-cnt b { color: var(--wt); font-weight: 600; } /* 2.1.254: счёт вместо точек */
