@@ -30,6 +30,11 @@ for fn in files:
             D[l][key] = conv(key, t)
 js = "/* Переводы интерфейса Nomi: ключ — русский текст, {0}… — числа и даты. Генерируется из i18n/tr */\nwindow.NOMI_DICT = " + json.dumps(D, ensure_ascii=False, separators=(",", ":")) + ";\n"
 open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "dict.js"), "w", encoding="utf-8").write(js)
+# 2.1.288: по файлу на язык (dict-en.js, dict-kk.js, dict-uz.js): русскоязычным переводы не грузятся, остальным только свой язык.
+# dict.js со всеми языками остаётся для тех, у кого в памяти старая страница
+for l in L:
+    open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "dict-" + l + ".js"), "w", encoding="utf-8").write(
+        "/* Переводы интерфейса Nomi (" + l + "). Генерируется из i18n/tr */\n(window.NOMI_DICT = window.NOMI_DICT || {})." + l + " = " + json.dumps(D[l], ensure_ascii=False, separators=(",", ":")) + ";\n")
 keys = json.load(open("keys.json"))
 missing = [k for k in keys if k not in D["en"]]
 print("entries", len(D["en"]), "dict.js", len(js.encode()) // 1024, "KB; keys not translated", len(missing))

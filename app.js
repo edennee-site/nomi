@@ -4516,6 +4516,7 @@
     openSheet("Язык", `<div class="list">${opt("auto", "Как в Telegram", `<span data-notr>${LANG_NAMES[I18N.auto()]}</span>`).replace('<b data-notr>Как в Telegram</b>', "<b>Как в Telegram</b>")}${["ru", "en", "kk", "uz"].map((l) => opt(l, LANG_NAMES[l])).join("")}</div>`);
     $$("#sh-body [data-lang]").forEach((b) => (b.onclick = () => {
       const v = b.dataset.lang; if (v === cur) { closeSheet(); return; }
+      const prev = cur; window.NOMI_RELANG_FAIL = () => { I18N.setLang(prev); S.settings.lang = prev; save(); renderProfile(); toast("Не удалось загрузить язык. Проверь интернет и попробуй ещё раз."); };
       haptic("sel"); I18N.setLang(v); S.settings.lang = v; save();
       // переводим всё, что уже на экране, и закрываем окно: без перезагрузки, прокрутка остаётся на месте
       I18N.relang(v === "auto" ? I18N.auto() : v);

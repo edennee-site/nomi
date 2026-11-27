@@ -149,8 +149,22 @@
     if (tg) ["showAlert", "showConfirm"].forEach((f) => { const o = tg[f]; if (o) tg[f] = function (msg, ...r) { return o.call(this, translate(msg) || msg, ...r); }; });
   }
   // смена языка на лету: каждый узел переводится заново из исходного русского текста, без перезагрузки и прыжков
+  // 2.1.288: переводы грузятся по одному языку (dict-<язык>.js); при смене на язык, которого ещё нет на странице, сначала догружаем его
+  let want = null;
+  function need(l, cb) {
+    if (l === "ru" || (window.NOMI_DICT && window.NOMI_DICT[l])) return cb(true);
+    const s = document.createElement("script"); let fin = false;
+    const end = (ok) => { if (fin) return; fin = true; cb(ok && !!(window.NOMI_DICT && window.NOMI_DICT[l])); };
+    s.src = "dict-" + l + ".js?v=" + (window.NOMI_V || ""); s.onload = () => end(true); s.onerror = () => end(false);
+    setTimeout(() => end(false), 15000); document.head.appendChild(s);
+  }
   function relang(next) {
     if (!LANGS.includes(next) || next === LANG) return;
+    want = next;
+    need(next, (ok) => { if (want !== next) return; if (ok) apply(next); else if (window.NOMI_RELANG_FAIL) window.NOMI_RELANG_FAIL(next); });
+  }
+  function apply(next) {
+    if (next === LANG) return;
     LANG = next; document.documentElement.lang = LANG;
     const w = document.createTreeWalker(document.body, 5, null);
     let x;

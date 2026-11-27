@@ -11,7 +11,7 @@ with sync_playwright() as p:
         if "workers.dev" in u or "google" in u or "gstatic" in u: return r.abort()
         r.continue_()
     pg.route("**/*", h); pg.goto("http://localhost:8765/?demo=1&lang=ru"); pg.wait_for_timeout(2000)
-    L = pg.evaluate("__porsiya.sugList()"); D = pg.evaluate("window.NOMI_DICT"); bad = []
+    L = pg.evaluate("__porsiya.sugList()"); pg.add_script_tag(url="http://localhost:8765/dict.js"); D = pg.evaluate("window.NOMI_DICT"); bad = []  # 2.1.288: на русской странице переводы не грузятся, берём общий файл dict.js
     print("продуктов:", len(L))
     if len(L) < 120: bad.append(("мало продуктов", len(L)))
     rare = [x["n"] for x in L if re.search("мошкичири|мастав|димлам|долм|лобио|шурп|катык|сузьм|ачичук|маш |лагман|нарын|курт", x["n"].lower())]
