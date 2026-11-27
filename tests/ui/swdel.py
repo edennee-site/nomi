@@ -17,6 +17,7 @@ async def m():
         async def h(r):
             if "telegram.org" in r.request.url or "workers.dev" in r.request.url or "gstatic" in r.request.url: await r.abort(); return
             await r.continue_()
+        import datetime; await pg.clock.install(time=datetime.datetime.now().replace(hour=15, minute=0)); await pg.clock.resume()  # демо пусто ночью
         await pg.route("**/*", h); await pg.goto("http://localhost:8765/?demo=1&lang=ru"); await pg.wait_for_timeout(2500)
         await pg.add_style_tag(content='.coach,.coach-wrap{display:none!important}')
         n0 = await pg.evaluate("document.querySelectorAll('.item').length")

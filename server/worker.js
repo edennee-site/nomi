@@ -858,7 +858,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
       return pt.o >= 5 && pt.o >= pt.u ? R.patOver[l](g, pt.o | 0) : R.patUnder[l](g, pt.u | 0);
     }
     // похудение, сегодня заметно больше нормы: спокойное сообщение, не чаще раза в 4 дня; только если перебор разовый (за прошлую неделю не больше одного такого дня), иначе «это нормально» было бы неправдой
-    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && !(s.pat && s.pat.o >= 2) && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
+    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && !(s.pat && (s.pat.o >= 2 || s.pat.sw)) && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
     // вчера пропуск, сегодня тоже пусто: зовём начать новую серию
     if (!logged && daysSince === 2) return R.miss[l];
     // дальше подсказки по сегодняшней еде: не дублируем дневную и не мешаем, если человек в приложении

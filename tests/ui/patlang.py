@@ -18,14 +18,15 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     texts = []
     for goal in ("lose", "keep", "gain", "man"):
-        for mult in (1.35, 0.6, 1.0):
+        for mult in (1.35, 0.6, 1.0, -1):
             s = state("keep" if goal == "man" else goal, [("Овсянка", 250, 8, "breakfast")], True)
             if goal == "man": s["profile"]["manual"] = {"on": True, "k": 2200, "p": 140, "f": 70, "c": 250}
             r = pg.evaluate("""([s, mult]) => { const P = __porsiya; P.simTip(s); const S = P.state;
               const keys = Object.keys(S.days).sort().slice(-15, -1);
-              keys.forEach((k) => { const nk = P.dayNorm(k); const L = S.days[k]; const tot = L.reduce((a, e) => a + e.k, 0); const f = nk * mult / tot; L.forEach((e) => { e.k = Math.round(e.k * f); }); });
+              keys.forEach((k, i) => { const nk = P.dayNorm(k), mm = mult < 0 ? (i % 2 ? 0.45 : 1.6) : mult; const L = S.days[k]; const tot = L.reduce((a, e) => a + e.k, 0); const f = nk * mm / tot; L.forEach((e) => { e.k = Math.round(e.k * f); }); });
               const L = P.coachList().filter((m) => /^pat|^week$/.test(m.key)); return L.map((m) => [m.key, m.t, m.x]); }""", [s, mult])
             texts += [x for x in r]
+            if mult == -1 and not any(x[0] == "patsw" for x in r): iss.append(f"нет «скачут» {goal}")
             if mult != 1.0 and not r: iss.append(f"нет совета {goal} {mult}")
     # перевод: вставляем в страницу и ждём переводчик
     tr = pg.evaluate("""async (T) => { const box = document.createElement("div"); document.body.appendChild(box); const out = [];

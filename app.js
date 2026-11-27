@@ -1436,21 +1436,35 @@
   // хотя бы 2 из них на последней неделе и в среднем за 2 недели заметно выше (больше 105%) или ниже нормы. Одна неудачная неделя или колебания вокруг нормы не в счёт.
   function normPat() {
     const g = manualOn() ? "man" : S.plan ? S.plan.type : S.profile.goal, lowT = g === "lose" ? 0.8 : g === "gain" ? 0.9 : 0.85;
-    let n = 0, o = 0, u = 0, o7 = 0, u7 = 0, inN = 0, od = 0, ud = 0, st = 0, sn = 0;
+    let n = 0, o = 0, u = 0, o7 = 0, u7 = 0, inN = 0, od = 0, ud = 0, st = 0, sn = 0, hi = 0, lo = 0;
     for (let i = 1; i <= 14; i++) {
       const k = dkey(addDays(new Date(), -i)); if (!isLogged(k)) continue;
       const t = totals(k).k, nk = dayNorm(k); if (!(nk > 0)) continue; n++; st += t; sn += nk;
       if (t > nk * 1.1) { o++; od += t - nk; if (i <= 7) o7++; } else if (t < nk * lowT && new Set(dayEntries(k).map((e) => e.meal)).size >= 2) { u++; ud += nk - t; if (i <= 7) u7++; }
       if (i <= 7 && Math.abs(t - nk) <= nk * 0.1) inN++;
+      if (t > nk * 1.3) hi++; else if (t < nk * 0.6 && new Set(dayEntries(k).map((e) => e.meal)).size >= 2) lo++; // сильные скачки: то почти не ел, то сильно больше нормы
     }
     const r = sn ? st / sn : 1;
     if (!(n >= 6 && o >= 5 && o7 >= 2 && r > 1.05)) o = 0;
     if (!(n >= 6 && u >= 5 && u7 >= 2 && r < (g === "lose" ? 0.87 : 0.93))) u = 0;
-    return { g, n, o, u, in: inN, od: o ? od / o : 0, ud: u ? ud / u : 0 };
+    const sw = n >= 8 && hi >= 3 && lo >= 3 ? { hi, lo } : null; if (sw) { o = 0; u = 0; } // при сильных скачках «часто выше/ниже» вводит в заблуждение: говорим про скачки
+    return { g, n, o, u, sw, in: inN, od: o ? od / o : 0, ud: u ? ud / u : 0 };
   }
   function recentDays(n) {
     const out = []; for (let i = 1; i <= n; i++) { const k = dkey(addDays(new Date(), -i)); if (isLogged(k)) out.push({ k, t: totals(k), nm: normFor(k) }); }
     return out;
+  }
+  // 2.1.283: темп изменения веса за последние 4 недели (кг в неделю, по наклону прямой), только если взвешиваний 3+ на отрезке 14+ дней
+  // и с первого взвешивания прошло 3 недели (в начале похудения уходит вода, это не опасно)
+  function wRate() {
+    const all = Object.keys(S.weights).sort(); if (all.length < 3) return null;
+    const tk = todayKey(); if (tk < dkey(addDays(fromKey(all[0]), 21))) return null;
+    const since = dkey(addDays(new Date(), -28)), pts = all.filter((k) => k >= since && k <= tk).map((k) => [(fromKey(k) - fromKey(since)) / 864e5, +S.weights[k]]).filter((x) => x[1] > 0);
+    if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 14) return null;
+    const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
+    const sxx = pts.reduce((a, x) => a + (x[0] - mx) ** 2, 0); if (!sxx) return null;
+    const kgw = (pts.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / sxx) * 7;
+    return isFinite(kgw) ? { kgw, pct: (kgw / my) * 100 } : null;
   }
   function coachList() {
     const tk = todayKey(), now = new Date(), h = now.getHours(), L = [];
@@ -1467,8 +1481,16 @@
     const np_ = normPat();
     if (!brk && np_.n >= 6) {
       const D = (n) => `${n} ${plural(n, "день", "дня", "дней")}`, X = (v) => fmt(Math.round(v / 10) * 10), gg = np_.g;
-      if (np_.o >= 5 && np_.o >= np_.u) add({ key: "pato", cd: 7, ic: "flame", col: "pro", t: "Часто выше нормы", x: `${D(np_.o)} из последних 14 выше нормы, в среднем на ${X(np_.od)} ккал. ` + (gg === "lose" ? "Из‑за этого вес уходит медленнее. Голодать не нужно, просто старайся держаться нормы." : gg === "gain" ? "Запас для набора уже есть в норме, лишнее чаще уходит в жир. Старайся держаться нормы." : gg === "keep" ? "Так вес начнёт понемногу расти. Старайся держаться нормы." : "Старайся держаться своей нормы.") });
+      const cdm = S.settings.coach || {}, act = (k) => typeof cdm[k] === "string" && cdm[k] > tk; // недавно показанный совет про норму не сменяется другим тут же
+      if (act("patsw") || ((act("pato") || act("patu")) && np_.sw)) {}
+      else if (np_.o >= 5 && np_.o >= np_.u) add({ key: "pato", cd: 7, ic: "flame", col: "pro", t: "Часто выше нормы", x: `${D(np_.o)} из последних 14 выше нормы, в среднем на ${X(np_.od)} ккал. ` + (gg === "lose" ? "Из‑за этого вес уходит медленнее. Голодать не нужно, просто старайся держаться нормы." : gg === "gain" ? "Запас для набора уже есть в норме, лишнее чаще уходит в жир. Старайся держаться нормы." : gg === "keep" ? "Так вес начнёт понемногу расти. Старайся держаться нормы." : "Старайся держаться своей нормы.") });
       else if (np_.u >= 5) add({ key: "patu", cd: 7, ic: "cal", col: "cal", t: gg === "gain" ? "Калорий не хватает для набора" : "Часто ниже нормы", x: `${D(np_.u)} из последних 14 ниже нормы, в среднем на ${X(np_.ud)} ккал. ` + (gg === "lose" ? "Слишком большой дефицит ведёт к срывам и потере мышц. Ешь ближе к норме, вес пойдёт так же." : gg === "gain" ? "Без запаса калорий мышцы растут медленно. Проще всего добрать перекусом: творог, орехи, банан или стакан молока." : gg === "keep" ? "Так ты уходишь в дефицит, и вес начнёт снижаться. Если что-то не записано, добавь." : "Старайся держаться своей нормы. Если что-то не записано, добавь.") });
+      else if (np_.sw) add({ key: "patsw", cd: 14, ic: "cal", col: "cal", t: "Калории сильно скачут", x: `За 2 недели ${D(np_.sw.lo)} заметно ниже нормы и ${D(np_.sw.hi)} заметно выше. Организму проще, когда еды каждый день примерно поровну: меньше голода и срывов.` });
+    }
+    // слишком быстрое изменение веса (физиологический предел, с целью и без): похудение больше 1% веса в неделю, набор больше 0,5%
+    { const wr = brk ? null : wRate(), kg = wr ? dec(r1(Math.abs(wr.kgw))) : "";
+      if (wr && wr.pct <= -1 && goal !== "gain") add({ key: "fastw", cd: 14, ic: "down-trend", col: "carb", t: "Вес уходит очень быстро", x: `Последние недели вес снижается примерно на ${kg} кг в неделю. Когда вес уходит быстрее 1% в неделю, вместе с жиром уходят мышцы, а вес потом легко возвращается. ${manualOn() ? "Проверь ручную норму, возможно, она слишком низкая." : "Ешь ближе к норме и следи за самочувствием."}` });
+      else if (wr && wr.pct >= 0.5 && goal !== "lose") add({ key: "fastw", cd: 14, ic: "up-trend", col: "carb", t: "Вес растёт очень быстро", x: `Последние недели вес растёт примерно на ${kg} кг в неделю. Мышцы растут медленно, поэтому при прибавке быстрее 0,5% веса в неделю лишнее чаще уходит в жир. ${manualOn() ? "Проверь ручную норму, возможно, она слишком высокая." : "Старайся держаться нормы, без лишнего сверху."}` });
     }
     // день тренировки: объясняем один раз для выбранных дней, дальше норма видна в карточке калорий
     if (trainSet() && isTrainDay(tk) && h < 18) {
@@ -1510,7 +1532,7 @@
     if (!S.plan && !manualOn() && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
   }
-  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31, pato: 8, patu: 8, week: 15 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
+  function coachPick() { const tk = todayKey(), cd = S.settings.coach || {}; { const lim = { weigh: 8, over: 15, low: 15, lowg: 15, prot: 15, back: 31, pato: 8, patu: 8, patsw: 15, fastw: 15, week: 15 }; Object.keys(lim).forEach((k) => { if (cd[k] && cd[k] > dkey(addDays(new Date(), lim[k]))) delete cd[k]; }); } /* повторяющиеся советы раньше показывались один раз навсегда (26.11): теперь снова через 7, 14 или 30 дней, старые отметки «навсегда» снимаются */ return coachList().find((m) => !(cd[m.key] && cd[m.key] > tk)) || null; }
   let coachClose = null;
   function coachPop(force) {
     if (!S.onboarded || cur !== "today" || sheetOpen || stageBusy || coachClose || selDay !== todayKey()) return;
@@ -3303,7 +3325,7 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(), pat: (() => { try { const x = normPat(); return { g: x.g, n: x.n, o: x.o, u: x.u }; } catch (e) { return null; } })(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
