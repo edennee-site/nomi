@@ -140,6 +140,13 @@
   }
   // защита от испорченных данных (старые версии, синхронизация, ручные правки): числа становятся числами в разумных пределах,
   // неизвестные значения заменяются стандартными. Иначе на экранах NaN/Infinity, а при неизвестном типе тренировки приложение падает
+  // 2.1.270: калории из добавленного сахара. У записей с фото, текста и штрихкода есть доля сахара sr (0..1) от Nomi AI или
+  // базы продуктов: сладким считается только сахар (Valio без сахара не сладкое, у творога со сгущёнкой только сгущёнка).
+  // У старых и ручных записей sr нет: сладкое по названию, сахар примерно 40% калорий десерта.
+  function sugarK(L) {
+    return (L || []).reduce((a, e) => { const k = +e.k || 0, r = e.sr == null ? NaN : +e.sr;
+      return a + (isFinite(r) ? k * Math.min(1, Math.max(0, r)) : catOf(e.n || "", e.cat) === "sweet" ? k * 0.4 : 0); }, 0);
+  }
   function clean(o) {
     const D = defaults().profile, n = (v, d, a, b) => { const x = +v; return isFinite(x) && v !== null && v !== "" ? Math.min(b, Math.max(a, x)) : d; };
     const p = o.profile;
@@ -661,7 +668,7 @@
       if (arr.some((e) => e.meal === "breakfast" && new Date(e.t).getHours() < 10)) early++;
       const mk = (m) => arr.filter((e) => e.meal === m).reduce((a, e) => a + e.k, 0), mp = (m) => arr.filter((e) => e.meal === m).reduce((a, e) => a + e.p, 0);
       if (mk("dinner") > 0 && t.k >= nk * 0.6 && mk("dinner") <= t.k * 0.35) lightEve++;
-      if (t.k >= nk * 0.6 && arr.filter((e) => e.cat === "sweet").reduce((a, e) => a + e.k, 0) <= t.k * 0.1) sweetOk++;
+      if (t.k >= nk * 0.6 && sugarK(arr) <= t.k * 0.1) sweetOk++;
       if (["breakfast", "lunch", "dinner"].every((m) => mp(m) >= 20)) proMeals++;
     });
     // выходные в норме: суббота и воскресенье одной недели
@@ -1511,7 +1518,7 @@
   const WK_DEMO = (() => { try { if (DEMO && (/[?&]wk=/.test(location.search) || /^demo_wk/.test(START))) sessionStorage.setItem("nomi-wk", "1"); return DEMO && sessionStorage.getItem("nomi-wk") === "1"; } catch (e) { return false; } })();
   const wkOn = () => { try { if (window.NOMI_WK) return true; if (DEMO) return WK_DEMO; const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user; return String((u && u.id) || "") === "7522707503"; } catch (e) { return false; } };
   const wkGoal = () => (manualOn() ? "keep" : WK_W[S.profile.goal] ? S.profile.goal : "keep");
-  const sweetK = (L) => L.filter((e) => catOf(e.n || "", e.cat) === "sweet").reduce((a, e) => a + (+e.k || 0), 0);
+  const sweetK = (L) => sugarK(L);
   // засчитан ли день по теме (для прошедшего дня окончательно; для сегодня «пока»)
   function wkPass(m, k) {
     const L = dayEntries(k); if (!L.length) return false;
@@ -1983,7 +1990,7 @@
       const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.ic + p.col;
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
     const goal = S.profile.goal, tk = todayKey();
-    const list = dayEntries(selDay), sweetK = list.filter((e) => catOf(e.n, e.cat) === "sweet").reduce((a, e) => a + e.k, 0);
+    const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго"];
     const sg = (k, p, f, c, late, snack, ex, minK) => (sug = isToday && h >= 18 && k >= 150 ? suggestFoods(k, p, f, c, late, snack, ex, minK) : []).length;
     if (!list.length) {
@@ -1994,7 +2001,7 @@
     else if (t.k > nm.k * 1.1) {
       col = "pro"; ic = "flame"; title = "Сверх нормы на " + fmt(t.k - nm.k) + " ккал";
       text = !S.settings.carry && wb.days && wb.bal >= t.k - nm.k ? `С учётом недели всё в порядке: за прошлые дни недели недобор ${fmt(wb.bal)} ккал.` : "На результат влияет средний показатель за неделю. Завтра просто держись нормы.";
-    } else if (isToday && sweetK >= t.k * 0.25 && sweetK >= 250 && t.k >= nm.k * 0.4 && kLeft > 150) {
+    } else if (isToday && sweetK >= t.k * 0.12 && sweetK >= 120 && t.k >= nm.k * 0.4 && kLeft > 150) { // сахар: 12% съеденного и от 120 ккал (около 30 г)
       col = "pro"; ic = "sweet"; title = "Сладкое: " + Math.round((sweetK / t.k) * 100) + "% калорий за день";
       text = "Ничего страшного, если в остальном день в порядке. Остаток лучше добрать без сахара.";
       if (h >= 12 && sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), h >= 21, false, SWEETY)) text += " Например:";
@@ -2066,7 +2073,7 @@
       if ($("#empty-add")) $("#empty-add").onclick = () => { haptic("medium"); openAdd(); };
       if ($("#rep-btn")) $("#rep-btn").onclick = () => {
         const m = mealByTime(), ys = dayEntries(dkey(addDays(new Date(), -1))).filter((e) => e.meal === m);
-        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
+        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
         afterAdd(ys.reduce((a, e) => a + e.k, 0));
       };
       return;
@@ -2123,7 +2130,7 @@
     const base = dayK === todayKey() ? Date.now() : fromKey(dayK).setHours(mealHour(m), 0, 0, 0);
     arr.forEach((x, i) => {
       const id = uid(); fresh.add(id);
-      S.days[dayK].push({ id, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined });
+      S.days[dayK].push({ id, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined, sr: x.sr != null && isFinite(+x.sr) ? Math.round(Math.min(1, Math.max(0, +x.sr)) * 1000) / 1000 : undefined });
       if (x.src !== "photo" && x.src !== "combo") S.recent = [x.n].concat(S.recent.filter((r) => r !== x.n)).slice(0, 12);
     });
     save();
@@ -2182,7 +2189,7 @@
 
   // ---------- мои блюда: звёздочка у приёма пищи и в записи ----------
   const myOf = (e) => S.my.find((x) => x.n === e.n);
-  const asMy = (e) => { const q = e.g ? e.g / 100 : e.q || 1; return { n: e.n, cat: e.cat, ok: e.ok, g: e.g || 0, k: r1(e.k / q), p: r1(e.p / q), f: r1(e.f / q), c: r1(e.c / q), t: [] }; };
+  const asMy = (e) => { const q = e.g ? e.g / 100 : e.q || 1; return { n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g || 0, k: r1(e.k / q), p: r1(e.p / q), f: r1(e.f / q), c: r1(e.c / q), t: [] }; };
   const nameSet = (a) => a.map((x) => x.n).sort().join("\u0001");
   const comboOf = (items) => { const s = nameSet(items); return S.combos.find((c) => c.items.length === items.length && nameSet(c.items) === s); };
   const savedSig = (list) => list.map((e) => (myOf(e) ? 1 : 0)).join("") + S.combos.map((c) => c.id).join(",");
@@ -2226,7 +2233,7 @@
     $("#cb-save").onclick = () => {
       const n = $("#cb-n").value.trim() || def;
       S.combos = S.combos.filter((c) => c.n !== n);
-      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
+      S.combos.unshift({ id: uid(), n, items: items.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.g ? undefined : e.q || 1, k: e.k, p: e.p, f: e.f, c: e.c })) });
       save(); closeSheet(); haptic("ok"); refreshAll(); const a = checkAch(); if (a) celebrate(a); else toast("Набор сохранён");
       setTimeout(() => starPop($(`[data-save="${mealId}"]`)), 300); // звёздочка набора тоже подпрыгивает (2.1.229)
     };
@@ -3397,6 +3404,7 @@
       const it = { n: String(x.name).slice(0, 60), cat: catOf(String(x.name), x.category), g: clamp(Math.round(+x.grams || 100), 1, 3000), k: Math.max(0, +x.kcal || 0), p: Math.max(0, +x.protein || 0), f: Math.max(0, +x.fat || 0), c: Math.max(0, +x.carbs || 0) };
       if (+x.pack > 0) it.pack = +x.pack; if (+x.serving > 0) it.serving = +x.serving;
       if (x.ok === true) it.ok = 1; else if (x.ok === false) it.ok = 0; // отметка Nomi AI: уместно ли советовать эту еду в подсказке
+      if (x.sugar != null && isFinite(+x.sugar) && +x.sugar >= 0) it.sr = it.k > 0 ? Math.min(1, (+x.sugar * 4) / it.k) : 0; // доля калорий из добавленного сахара (у этикетки сахар на 100 г, k тоже)
       it.per = { k: (it.k / it.g) * 100, p: (it.p / it.g) * 100, f: (it.f / it.g) * 100, c: (it.c / it.g) * 100 };
       return it;
     });
@@ -3516,7 +3524,7 @@
     }));
     upd();
   }
-  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
   function afterAdd(k) {
     closeSheet(); haptic("ok"); if (cur !== "today") show("today"); else { renderWeek(); updateToday(); }
     const bump = streakBump; streakBump = 0;
@@ -3768,7 +3776,7 @@
     nf && haptic("err");
   }
   const bcFmt = (c) => (c.length === 13 ? c[0] + " " + c.slice(1, 7) + " " + c.slice(7) : c.length === 8 ? c.slice(0, 4) + " " + c.slice(4) : c);
-  const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), g: (o.gu && o.g) || (o.pk && o.pk <= 350 ? o.pk : 0) || o.sv || 100, k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
+  const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), sr: o.sr, g: (o.gu && o.g) || (o.pk && o.pk <= 350 ? o.pk : 0) || o.sv || 100, k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
   function bcShow(code, o) {
     const back = () => { add.tab = "barcode"; add.bc = { st: "scan", skip: code, until: Date.now() + 2500 }; renderAdd(-1); };
     portion(bcFood(code, o), back);
@@ -3786,7 +3794,7 @@
   }
   async function bcLookup(code) {
     const cached = bcAll()[code];
-    if (cached && cached.k != null && (cached.src !== "off" || cached.v >= 2)) { if (sheetOpen && add.tab === "barcode") bcShow(code, cached); return; }
+    if (cached && cached.k != null && (cached.src !== "off" || cached.v >= 3)) { if (sheetOpen && add.tab === "barcode") bcShow(code, cached); return; }
     add.bc = { st: "load", code }; if (add.tab !== "barcode") return; renderBarcode();
     const my = ++anReq, alive = () => my === anReq && sheetOpen && add.tab === "barcode";
     const L = I18N.LANG || "ru";
@@ -3807,10 +3815,11 @@
           const per = n["energy-kcal_100g"] != null || n["energy-kj_100g"] != null || n.energy_100g != null || !(sv > 0) ? "_100g" : "_serving", m = per === "_100g" ? 1 : 100 / sv;
           const v0 = (key) => { const x = num0(n[key + per]); return x == null ? null : x * m; };
           let k = v0("energy-kcal"); if (k == null && v0("energy-kj") != null) k = v0("energy-kj") / 4.184; if (k == null && v0("energy") != null) k = v0("energy") / 4.184;
-          const pr = v0("proteins"), f = v0("fat"), c = v0("carbohydrates");
+          const pr = v0("proteins"), f = v0("fat"), c = v0("carbohydrates"), sg = v0("sugars");
           if (k == null || k > 950 || (pr == null && f == null && c == null)) st = "nonut";
           else {
-            const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off", v: 2 };
+            const o = { n: name || "Продукт", k: Math.round(k), p: Math.round((pr || 0) * 10) / 10, f: Math.round((f || 0) * 10) / 10, c: Math.round((c || 0) * 10) / 10, pk: pk && pk >= 5 && pk <= 5000 ? Math.round(pk) : 0, sv: sv && sv >= 5 && sv <= 2000 ? Math.round(sv) : 0, src: "off", v: 3 };
+            if (sg != null && k > 0) o.sr = Math.round(Math.min(1, (sg * 4) / k) * 1000) / 1000; // сахар из базы: сладкое по сахару, а не по названию
             bcSave(code, o);
             if (alive()) bcShow(code, o);
             return;
@@ -3834,6 +3843,7 @@
     const k100 = x.g > 0 && Math.abs(x.g - 100) > 1 ? 100 / x.g : 1; // на случай, если модель вернула не на 100 г
     const o = { n: (add.labelName || x.n || "Продукт").slice(0, 60), cat: x.cat, k: Math.round(x.k * k100), p: Math.round(x.p * k100 * 10) / 10, f: Math.round(x.f * k100 * 10) / 10, c: Math.round(x.c * k100 * 10) / 10,
       pk: x.pack >= 5 && x.pack <= 5000 ? Math.round(x.pack) : 0, sv: x.serving >= 5 && x.serving <= 2000 ? Math.round(x.serving) : 0, src: "label" };
+    if (x.sr != null) o.sr = x.sr;
     bcSave(code, o);
     add.label = null; add.photo = null; add.items = []; add.done = false; add.tab = "barcode";
     bcShow(code, o);
@@ -3870,7 +3880,7 @@
     bindMealLine("po-meal", (v) => (add.meal = v));
     // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k); };
     upd();
   }
 
@@ -3902,7 +3912,7 @@
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, g: 0, q: st.q, ...v, src: "manual" }], add.meal); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: "manual" }], add.meal); afterAdd(v.k); };
     upd();
   }
   // ----- manual -----
@@ -4589,5 +4599,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S };
+  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries };
 })();
