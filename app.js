@@ -1709,7 +1709,7 @@
       if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21)) text += " Например:";
     } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
-      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. До тренировки лучше углеводы, после неё белок.`;
+      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой лучше съесть больше углеводов, они дадут энергию. После неё лучше больше белка, он поможет мышцам восстановиться.`;
       if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Например:";
     } else if (isToday && pLeft > 20 && h >= 12) {
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
