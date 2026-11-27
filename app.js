@@ -1495,13 +1495,15 @@
   // ---------- Задание недели (2.1.240): одно небольшое задание по слабому месту, лесенка сложности, темы чередуются ----------
   // Пока только аккаунт владельца «А» (и демо с ?wk=1). Данные в S.wk: w — понедельник недели, from — день выдачи, it — пункты [{m, n}],
   // lv — лесенка каждой темы {n, w (удачных подряд), f (неудачных подряд), ms (освоена, понедельник)}, h — история, st — недель подряд, res — неделя, чьи итоги показать, rs — показанные итоги, sw — неделя, когда меняли задание
+  // 2.1.269 (владелец): «хотя бы» только для 2–3 дней; 4–6 дней без «хотя бы» («Держи жиры в норме 5 дней»)
+  const wkN = (n) => (n <= 3 ? `хотя\u00a0бы\u00a0` : "") + `${n}\u00a0${plural(n, "день", "дня", "дней")}`;
   const WK = {
-    log: { ic: "dish", c: "carb", t: (n) => `Записывай еду хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Еда записана", po: "по записям", ph: "с записями", lim: 0 },
-    kcal: { ic: "flame", c: "cal", t: (n) => `Укладывайся в норму калорий хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Калории в норме", po: "по калориям", ph: "с калориями в норме", lim: 1 },
-    enough: { ic: "flame", c: "cal", t: (n) => `Добирай норму калорий хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Калорий хватило", po: "по калориям", ph: "с нормой калорий", lim: 0 },
-    pro: { ic: "protein", c: "pro", t: (n) => `Добирай белок хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Белка хватило", po: "по белку", ph: "с нормой белка", lim: 0 },
-    fat: { ic: "fat", c: "fat", t: (n) => `Держи жиры в норме хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Жиры в норме", po: "по жирам", ph: "с жирами в норме", lim: 1 },
-    sweet: { ic: "sweet", c: "cal", t: (n) => `Держи сладкое в меру хотя\u00a0бы\u00a0${n}\u00a0${plural(n, "день", "дня", "дней")}`, lbl: "Сладкое в меру", po: "по сладкому", ph: "со сладким в меру", lim: 1 },
+    log: { ic: "dish", c: "carb", t: (n) => `Записывай еду ${wkN(n)}`, lbl: "Еда записана", po: "по записям", ph: "с записями", lim: 0 },
+    kcal: { ic: "flame", c: "cal", t: (n) => `Укладывайся в норму калорий ${wkN(n)}`, lbl: "Калории в норме", po: "по калориям", ph: "с калориями в норме", lim: 1 },
+    enough: { ic: "flame", c: "cal", t: (n) => `Добирай норму калорий ${wkN(n)}`, lbl: "Калорий хватило", po: "по калориям", ph: "с нормой калорий", lim: 0 },
+    pro: { ic: "protein", c: "pro", t: (n) => `Добирай белок ${wkN(n)}`, lbl: "Белка хватило", po: "по белку", ph: "с нормой белка", lim: 0 },
+    fat: { ic: "fat", c: "fat", t: (n) => `Держи жиры в норме ${wkN(n)}`, lbl: "Жиры в норме", po: "по жирам", ph: "с жирами в норме", lim: 1 },
+    sweet: { ic: "sweet", c: "cal", t: (n) => `Держи сладкое в меру ${wkN(n)}`, lbl: "Сладкое в меру", po: "по сладкому", ph: "со сладким в меру", lim: 1 },
   };
   const WK_W = { lose: { kcal: 1, fat: 0.8, pro: 0.7, sweet: 0.6 }, gain: { enough: 1, pro: 0.9, fat: 0.4, sweet: 0.2 }, keep: { kcal: 1, pro: 0.7, fat: 0.6, sweet: 0.4 } };
   // демо-ссылки на каждую тему: ?demo=1&wk=fat или startapp=demo_wk_fat (fat, kcal, pro, sweet, log, enough, two = два задания)
@@ -1558,7 +1560,9 @@
       // не получилось: остаёмся на слабом месте, но на день легче; два раза подряд не вышло даже на 2 днях — другая тема.
       // получилось: на этой неделе другая тема, чтобы не было однообразно
       const stay = !except && last && !last.ok && prevM && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2);
-      m = stay ? prevM : pool.find((x) => x !== prevM) || pool[0] || (wkGoal() === "gain" ? "enough" : "kcal");
+      m = stay ? prevM : pool.find((x) => x !== prevM) || pool[0] || null;
+      // 2.1.269 (владелец): слабых мест нет — неделя без задания, на карточке похвала (раньше выдавалось запасное задание на калории)
+      if (!m) { S.wk.w = mon; S.wk.from = from; S.wk.it = []; S.wk.bx = null; return; }
       if (except && m === except) m = Object.keys(WK_W[wkGoal()]).find((x) => x !== except);
       it = [{ m, n: wkLevel(m, st, left) }];
       // второй пункт (редко, 2.1.254): записывает 5+ дней, две прошлые недели выполнены, прошлая была с одним заданием
@@ -1592,7 +1596,7 @@
     if (!S.wk || typeof S.wk !== "object") S.wk = { lv: {}, h: [], st: 0 };
     if (!S.wk.lv) S.wk.lv = {}; if (!Array.isArray(S.wk.h)) S.wk.h = [];
     if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(6, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
-    if (S.wk.w === mon && S.wk.it && S.wk.it.length) return true;
+    if (S.wk.w === mon && Array.isArray(S.wk.it)) return true;
     if (S.wk.w && S.wk.w < mon) wkFinish();
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
     if (S.wk.res && dkey(addDays(fromKey(S.wk.res), 7)) !== mon) S.wk.res = null; // итоги давно прошедшей недели не показываем
@@ -1638,6 +1642,12 @@
     const box = $("#t-wk"); if (!box) return;
     const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
     if (!show) { if (box._h) { box._h = ""; box.innerHTML = ""; } return; }
+    if (!S.wk.it.length) { // неделя без задания: все темы в норме
+      const h0 = wkNb(`<div class="gap"></div><div class="card tip wkc c-carb"><div class="tip-h wk-h"><span class="tip-ic wk-ic">${icon("wk")}</span><span class="wk-lb">Задание недели</span></div><div class="wk-tt">На этой неделе без задания</div><div class="wk-f"><div>Слабых мест нет: всё в норме почти каждый день.</div><div class="wk-f2">Так держать! В понедельник проверим снова.</div></div></div>`);
+      if (box._h !== h0) { box._h = h0; box.innerHTML = h0; }
+      if (S.wk.res && S.wk.rs !== S.wk.res) wkResLater();
+      return;
+    }
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
     // шапка как у советов: маленькая иконка и заголовок; ход задания и «сегодня» строкой под днями
     // шапка: иконка и подпись «Задание недели», ниже название задания, линия недели, внизу ход задания
@@ -1745,19 +1755,19 @@
     wkResT = 0; const w = S.wk; if (!w || !w.res || w.rs === w.res) return;
     if (sheetOpen || stageBusy || coachClose || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkResN < 60) wkResT = setTimeout(wkResult, 1500); return; }
     const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
-    const p = h.it[0], T = WK[p.m], cur0 = w.it[0], marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
+    const p = h.it[0], T = WK[p.m], cur0 = w.it[0] || null, marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
     const L = w.lv[p.m], lowered = L && L.n < p.n;
     const bxOk = !!(h.ok && ((h.bx && h.bx.g >= h.bx.n) || h.it.length > 1)); // выполнены все задания: основное + дополнительное или два основных
-    const g0 = wkGoalTxt(cur0.m)[0].split(",")[0]; let sub = "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1);
-    if (cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
+    const g0 = cur0 ? wkGoalTxt(cur0.m)[0].split(",")[0] : ""; let sub = cur0 ? "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1) : "";
+    if (cur0 && cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? (bxOk ? "Отличная неделя!" : "Задание выполнено!") : "Неделя не задалась"}</h4>
       <p>${h.ok ? (bxOk ? "Все задания выполнены. Так\u00a0держать!" : `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!`) : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
       ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
       <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${7 - marks.filter((x) => x === "pre").length} ${plural(7 - marks.filter((x) => x === "pre").length, "дня", "дней", "дней")}</b></h6>${wkCircles(marks)}</div>
       <div class="wk-nh">Задание на новую неделю</div>
-      <div class="wk-nx c-${WK[cur0.m].c}"><span class="wk-bd">${icon(WK[cur0.m].ic)}</span><div><b>${WK[cur0.m].t(cur0.n)}</b><em>${sub}</em></div></div>`;
-    openSheet("Итоги недели", wkNb(body), `<button class="btn" id="wk-go">Начать</button>`);
+      ${cur0 ? `<div class="wk-nx c-${WK[cur0.m].c}"><span class="wk-bd">${icon(WK[cur0.m].ic)}</span><div><b>${WK[cur0.m].t(cur0.n)}</b><em>${sub}</em></div></div>` : `<div class="wk-nx c-carb"><span class="wk-bd">${icon("trophy")}</span><div><b>На этой неделе без задания</b><em>Слабых мест нет, так держать</em></div></div>`}`;
+    openSheet("Итоги недели", wkNb(body), `<button class="btn" id="wk-go">${cur0 ? "Начать" : "Понятно"}</button>`);
     if (h.ok) haptic("ok");
     $("#wk-go").onclick = () => closeSheet();
   }
