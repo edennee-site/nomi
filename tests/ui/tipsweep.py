@@ -8,10 +8,10 @@ V = len(sys.argv) > 1
 HOURS = [7, 9, 11, 12, 14, 16, 18, 19, 20, 21, 22, 23]
 MEALS = [[], ["breakfast"], ["lunch"], ["breakfast", "lunch"], ["breakfast", "snack"], ["breakfast", "lunch", "dinner"], ["lunch", "dinner"], ["breakfast", "lunch", "snack"], ["dinner"]]
 # доля нормы на один приём (ккал, белок, жир, углеводы)
-MIX = {"norm": (.3, .3, .3, .3), "lowp": (.3, .08, .3, .35), "fat": (.3, .3, .55, .2), "big": (.5, .5, .5, .5), "small": (.12, .12, .12, .12), "sweet": (.3, .1, .2, .45)}
+MIX = {"norm": (.3, .3, .3, .3), "lowp": (.3, .08, .3, .35), "fat": (.3, .3, .55, .2), "big": (.5, .5, .5, .5), "small": (.12, .12, .12, .12), "sweet": (.3, .1, .2, .45), "carbhi": (.3, .31, .25, .42), "fatlo": (.3, .31, .15, .36), "carblo": (.3, .31, .42, .18)}
 GOALS = ["keep", "lose", "gain", "man"]
 iss = []; seen = {}
-def check(ctx, title, text, rows=(), meal=False):
+def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     h, meals, goal, mix, today = ctx; T = (title or "") + " | " + (text or ""); lunch = "lunch" in meals; din = "dinner" in meals
     bad = lambda why: iss.append(f"{why}: {h}:00 {meals} {goal} {mix} {'сегодня' if today else 'прошлый день'} → {T}")
     if re.search(r"(в|на) обед", T) and (lunch or h >= 16): bad("обед уже был или поздно")
@@ -28,6 +28,9 @@ def check(ctx, title, text, rows=(), meal=False):
     if re.search(r"undefined|NaN|null", T): bad("мусор")
     # 2.1.296: заголовок и список не спорят друг с другом
     sh = lambda r, m: (r[m] * (9 if m == "F" else 4)) / max(1, r["k"])
+    if tt and nm and re.search(r"Отличный день", T):
+        for m, lo, hi in (("k", .9, 1.1), ("p", .9, 9), ("f", .8, 1.15), ("c", .8, 1.15)):
+            if not (lo * nm[m] - 10 <= tt[m] <= hi * nm[m] + 15): bad(f"«Отличный день», а {m} не в норме: {round(tt[m])} из {round(nm[m])}")
     if mix == "fat" and len([m for m in meals if m != "snack"]) >= 2 and re.search(r"Отличный день|Норма почти закрыта", T): bad("жиры сильно выше нормы, а «всё отлично»")
     if meal and not re.match(r"(До нормы ещё|Осталось) ", title or ""): bad("набор на весь остаток под заголовком про другое")
     if rows and re.match(r"Добери", title or "") and any(sh(r, "P") < .3 for r in rows): bad("«Добери белка», а в списке не белковое")
@@ -61,7 +64,7 @@ with sync_playwright() as pw:
           return P.simTip({ v: 1, onboarded: true, profile: prof, days, weights: {}, settings: { carry: false, patSeen: { x: "x" } } }); }""", [meals, goal, MIX[mix], today])
         if r is None: continue
         n += 1; title, text = r.get("title"), r.get("text"); ctx = (h, meals, goal, mix, today)
-        check(ctx, title, text, r.get("rows") or [], r.get("meal"))
+        check(ctx, title, text, r.get("rows") or [], r.get("meal"), r.get("t"), r.get("nm") and dict(r["nm"], k=r.get("kN") or r["nm"]["k"]))
         k = re.sub(r"\d[\d\s⁠ ]*", "N", (title or "—") + " | " + (text or ""))
         seen.setdefault(k, []).append(ctx)
     if errs: iss.append(errs[:3])
