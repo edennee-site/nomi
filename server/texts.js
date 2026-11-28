@@ -214,6 +214,25 @@ export const R = {
     kk: (g, n) => `📊 Соңғы 2 аптада ${n} күн нормадан ${g === "lose" ? "едәуір " : ""}төмен болды.\n` + { lose: "Тым үлкен тапшылық үзіліске әкеледі. Нормаға жақынырақ тамақтаныңыз, салмақ бәрібір кетеді.", gain: "Калория қорынсыз салмақ қосылмайды. Нормаңызды толтыруға тырысыңыз.", keep: "Осылай салмақ төмендей бастайды. Бірдеңе жазылмаса, қосыңыз.", man: "Өз нормаңызда болуға тырысыңыз. Бірдеңе жазылмаса, қосыңыз." }[g],
     uz: (g, n) => `📊 So‘nggi 2 haftada ${n} kun me’yordan ${g === "lose" ? "ancha " : ""}past bo‘ldi.\n` + { lose: "Juda katta defitsit uzilishlarga olib keladi. Me’yorga yaqinroq ovqatlaning, vazn baribir ketadi.", gain: "Kaloriya zaxirasisiz vazn olinmaydi. Me’yorni to‘ldirishga harakat qiling.", keep: "Shunday davom etsa, vazn kamaya boshlaydi. Biror narsa yozilmagan bo‘lsa, qo‘shing.", man: "O‘z me’yoringizda qolishga harakat qiling. Biror narsa yozilmagan bo‘lsa, qo‘shing." }[g],
   },
+  // 2.1.292: короткий итог дня вечером тем, кто сегодня записывал еду (если других вечерних сообщений нет). t: ok — калории в норме ±10%, lo — ниже, hi — выше, hig — выше на наборе (до 125%)
+  dayRes: {
+    ru: (t, k, nk, p, np) => t === "ok" ? (np && p < np * 0.9 ? `✅ Калории сегодня в норме: ${fmt(k)} из ${fmt(nk)} ккал.\nБелка ${fmt(p)} из ${fmt(np)} г, завтра постарайся добрать.` : `✅ Сегодня в норме: ${fmt(k)} из ${fmt(nk)} ккал, белок ${fmt(p)} г.\nТак держать!`)
+      : t === "lo" ? `📊 За сегодня ${fmt(k)} из ${fmt(nk)} ккал, белок ${fmt(p)} г.\nЕсли было что-то ещё, добавь в дневник.`
+      : t === "hig" ? `📊 За сегодня ${fmt(k)} из ${fmt(nk)} ккал, белок ${fmt(p)} г.\nНемного выше нормы, для набора это не страшно.`
+      : `📊 За сегодня ${fmt(k)} из ${fmt(nk)} ккал, это выше нормы.\nЗавтра постарайся держаться нормы.`,
+    en: (t, k, nk, p, np) => t === "ok" ? (np && p < np * 0.9 ? `✅ Calories on track today: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal.\nProtein ${fmt(p, "en")} of ${fmt(np, "en")} g, try to reach it tomorrow.` : `✅ On track today: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal, protein ${fmt(p, "en")} g.\nKeep it up!`)
+      : t === "lo" ? `📊 Today so far: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal, protein ${fmt(p, "en")} g.\nIf you ate anything else, add it to your diary.`
+      : t === "hig" ? `📊 Today so far: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal, protein ${fmt(p, "en")} g.\nA little above your norm, that’s fine for gaining.`
+      : `📊 Today so far: ${fmt(k, "en")} of ${fmt(nk, "en")} kcal, above your norm.\nTry to stay within your norm tomorrow.`,
+    kk: (t, k, nk, p, np) => t === "ok" ? (np && p < np * 0.9 ? `✅ Бүгін калория нормада: ${fmt(nk)} ккал-дың ${fmt(k)} ккал.\nАқуыз ${fmt(np)} г-ның ${fmt(p)} г, ертең толтыруға тырысыңыз.` : `✅ Бүгін нормада: ${fmt(nk)} ккал-дың ${fmt(k)} ккал, ақуыз ${fmt(p)} г.\nОсылай жалғастырыңыз!`)
+      : t === "lo" ? `📊 Бүгін ${fmt(nk)} ккал-дың ${fmt(k)} ккал, ақуыз ${fmt(p)} г.\nТағы бірдеңе жесеңіз, күнделікке қосыңыз.`
+      : t === "hig" ? `📊 Бүгін ${fmt(nk)} ккал-дың ${fmt(k)} ккал, ақуыз ${fmt(p)} г.\nНормадан сәл жоғары, салмақ қосу үшін бұл қорқынышты емес.`
+      : `📊 Бүгін ${fmt(nk)} ккал-дың ${fmt(k)} ккал, бұл нормадан жоғары.\nЕртең нормада болуға тырысыңыз.`,
+    uz: (t, k, nk, p, np) => t === "ok" ? (np && p < np * 0.9 ? `✅ Bugun kaloriya me’yorda: ${fmt(nk)} kkal dan ${fmt(k)} kkal.\nOqsil ${fmt(np)} g dan ${fmt(p)} g, ertaga to‘ldirishga harakat qiling.` : `✅ Bugun me’yorda: ${fmt(nk)} kkal dan ${fmt(k)} kkal, oqsil ${fmt(p)} g.\nShunday davom eting!`)
+      : t === "lo" ? `📊 Bugun ${fmt(nk)} kkal dan ${fmt(k)} kkal, oqsil ${fmt(p)} g.\nYana nimadir yegan bo‘lsangiz, kundalikka qo‘shing.`
+      : t === "hig" ? `📊 Bugun ${fmt(nk)} kkal dan ${fmt(k)} kkal, oqsil ${fmt(p)} g.\nMe’yordan biroz yuqori, vazn to‘plash uchun bu qo‘rqinchli emas.`
+      : `📊 Bugun ${fmt(nk)} kkal dan ${fmt(k)} kkal, bu me’yordan yuqori.\nErtaga me’yorda bo‘lishga harakat qiling.`,
+  },
   overLose: {
     ru: "🤍 Сегодня вышло больше нормы, и это нормально.\nОдин день не сбивает прогресс, завтра просто продолжай как обычно.",
     en: "🤍 Today you went over your norm, and that’s okay.\nOne day doesn’t undo your progress, just carry on as usual tomorrow.",

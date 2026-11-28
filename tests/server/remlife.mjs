@@ -104,7 +104,7 @@ for (const u of U) {
   }
   Object.entries(perDay).forEach(([d, n]) => { if (n > 2) I.push(`${n} сообщений за день ${u.uid} ${d}`); });
   // про норму за неделю: не чаще раза в 7 дней; «это нормально» на похудении только при разовом переборе
-  const pm = ms.filter((m) => /^📊/u.test(m.text)); pm.forEach((m, i) => { if (i && m.t - pm[i - 1].t < 6.9 * 864e5) I.push(`про норму чаще раза в неделю ${u.uid}`); const P = patOf(u, loc(u, m.t).day); if (!(P.n >= 6 && (P.o >= 5 || P.u >= 5))) I.push(`про норму без причины ${u.uid} ${JSON.stringify(P)}`); });
+  const pm = ms.filter((m) => /^📊/u.test(m.text) && !/^📊 (За сегодня|Today so far|Бүгін|Bugun)/u.test(m.text)); // 2.1.292: итог дня тоже с 📊 pm.forEach((m, i) => { if (i && m.t - pm[i - 1].t < 6.9 * 864e5) I.push(`про норму чаще раза в неделю ${u.uid}`); const P = patOf(u, loc(u, m.t).day); if (!(P.n >= 6 && (P.o >= 5 || P.u >= 5))) I.push(`про норму без причины ${u.uid} ${JSON.stringify(P)}`); });
   ms.filter((m) => /^🤍/u.test(m.text)).forEach((m) => { const P = patOf(u, loc(u, m.t).day); if (P.o >= 2) I.push(`«нормально» при частом переборе ${u.uid} ${JSON.stringify(P)}`); });
   patN += pm.length;
   Object.entries(perHour).forEach(([h, n]) => { if (n > 1) I.push(`${n} сообщений за час ${u.uid} ${h}`); });

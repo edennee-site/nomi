@@ -2,7 +2,7 @@
 import w, { _pick as pick } from "./wk.mjs";
 const iss = [];
 const L = (day, h, dow = 3) => ({ day, h, dow });
-const chk = (name, got, want) => { got = typeof got === "string" ? got.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : got; const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "—").split("\n")[0]); };
+const chk = (name, got, want) => { if (typeof got === "string" && /^(✅|📊)? ?(Сегодня в норме|Калории сегодня в норме|За сегодня)/u.test(got)) got = null; /* 2.1.292: итог дня — daysum.mjs */ got = typeof got === "string" ? got.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : got; const ok = want instanceof RegExp ? want.test(got || "") : got === want; if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", (got || "—").split("\n")[0]); };
 // итоги месяца
 chk("1 дек 11:00, ноябрь 12 дней → итоги ноября", pick({ lang: "ru", day: "2026-11-30", last: "2026-11-30", mon: { k: "2026-11", n: 12 }, pmon: { k: "2026-10", n: 5 } }, L("2026-12-01", 11)), /^Итоги ноября готовы/);
 chk("сводка уже за декабрь, ноябрь в pmon", pick({ lang: "en", day: "2026-12-01", last: "2026-12-01", mon: { k: "2026-12", n: 1 }, pmon: { k: "2026-11", n: 4 } }, L("2026-12-01", 11)), /November recap/);

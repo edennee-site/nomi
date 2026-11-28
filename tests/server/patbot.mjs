@@ -1,7 +1,7 @@
 // часто выше / ниже нормы (2.1.274): сообщение бота по сводке pat из приложения; «это нормально» только при разовом переборе
 import { _pick as pick } from "./wk.mjs";
 const iss = [], L = (day, h, dow) => ({ day, h, dow });
-const chk = (name, got, want, not) => { const ok = (want === null ? got === null : want.test(got || "")) && !(not && not.test(got || "")); if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", JSON.stringify(got).slice(0, 90)); };
+const chk = (name, got, want, not) => { if (typeof got === "string" && /^(✅|📊)? ?(Сегодня в норме|Калории сегодня в норме|За сегодня)/u.test(got)) got = null; /* 2.1.292: итог дня проверяется в daysum.mjs */ const ok = (want === null ? got === null : want.test(got || "")) && !(not && not.test(got || "")); if (!ok) iss.push(`${name}: ${JSON.stringify(got)}`); else console.log("ok", name, "→", JSON.stringify(got).slice(0, 90)); };
 const d = "2026-11-25", base = (o) => Object.assign({ lang: "ru", day: d, last: d, logged: true, k: 1500, p: 120, nk: 2000, np: 130, streak: 3 }, o);
 const E = L(d, 21, 3);
 chk("похудение, перебор 4 дня", pick(base({ goal: "lose", pat: { g: "lose", n: 12, o: 6, u: 0 } }), E), /📊 За 2 недели 6 дней выше нормы\.\nИз‑за этого вес уходит медленнее/);

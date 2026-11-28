@@ -199,7 +199,7 @@ async function giftEnded(env) {
     await env.DB.prepare("UPDATE premium SET gnote = ? WHERE uid = ?").bind(r.until, r.uid).run();
     const l = await userLang(env, r.uid, null);
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text: T.giftEnd[l], reply_markup: { inline_keyboard: [[{ text: T.giftBtn[l], web_app: { url: env.APP_URL + "?plus=1" } }]] } }).catch(() => null);
-    if (res && res.status === 403) await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid).run().catch(() => {});
+    if (res && res.status === 403) await env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid).run().catch(() => {});
   }
 }
 // оплата: проверяем, что это наш счёт (payload, звёзды, сумма). Повтор того же платежа (тот же charge id) не продлевает второй раз.
@@ -768,6 +768,7 @@ async function pulse(env) {
     if (setUp && T.goal[x.goal] != null) T.goal[x.goal]++;
     if (x.plan) T.weight_goal++;
     if (r.muted) T.reminders_off++;
+    if (r.muted === 2) T.blocked_bot = (T.blocked_bot || 0) + 1; // с 2.1.292: заблокировали бота (раньше блокировка считалась вместе с выключением)
     if (r.updated && x.day === local) T.seen.today++;
     if (ago < 2 * D) T.seen.last_2_days++;
     if (ago < 7 * D) T.seen.last_7_days++;
@@ -870,6 +871,12 @@ function pick(s, L, created, tz = 300, ctx = {}) {
       if (s.goal === "gain" && k < nk * 0.8) return R.gain[l](nk - Math.round(k));
       if (np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
     }
+    // 2.1.292 (решение владельца: дневник ежедневный, 1–2 сообщения в день): короткий итог дня тем, кто сегодня записывал еду,
+    // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). В воскресенье не шлём: там итоги недели
+    if (logged && today && nk && !active && L.dow !== 0 && k >= nk * 0.5) {
+      const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 ? "hig" : "hi";
+      s._kind = "day"; return R.dayRes[l](t, Math.round(k), Math.round(nk), Math.round(p), Math.round(np));
+    }
   }
   // понедельник 9:00: взвешивание
   if (L.dow === 1 && L.h === 9 && s.plan && fresh(14)) { // 7+ дней без веса: с числом дней и кнопкой «Записать вес»; кто не открывал приложение 2 недели, тому не пишем
@@ -915,7 +922,7 @@ async function remind(env) {
     if (sentN >= cap) { over++; continue; }
     sentN++;
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
-    if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован
+    if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован (2 = заблокировал, 1 = выключил сам)
     if (res.status !== 200) continue;
     mark([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
       s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`, s._kind === "pat" ? L.day : pt || ""].join("|"));
