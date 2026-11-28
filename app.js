@@ -2161,9 +2161,11 @@
       // наблюдение показываем только в тот день, когда оно появилось впервые
       const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.ic + p.col;
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
-    const goal = S.profile.goal, tk = todayKey();
+    const goal = manualOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме режим не используется: без текстов и подбора «для набора»
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
+    const mlT = new Set(dayEntries(tk).map((e) => e.meal)), noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди
+    const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK, mp) => {
       meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
@@ -2178,7 +2180,7 @@
     }
     else if (t.k > nm.k * 1.1) {
       col = "pro"; ic = "flame"; title = "Сверх нормы на " + fmt(t.k - nm.k) + " ккал";
-      text = !S.settings.carry && wb.days && wb.bal >= t.k - nm.k ? `С учётом недели всё в порядке: за прошлые дни недели недобор ${fmt(wb.bal)} ккал.` : "На результат влияет средний показатель за неделю. Завтра просто держись нормы.";
+      text = !S.settings.carry && wb.days && wb.bal >= t.k - nm.k ? `С учётом недели всё в порядке: за прошлые дни недели недобор ${fmt(wb.bal)} ккал.` : "На результат влияет средний показатель за неделю." + (isToday ? " Завтра просто держись нормы." : "");
     } else if (isToday && sweetK >= t.k * 0.12 && sweetK >= 120 && t.k >= nm.k * 0.4 && kLeft > 150) { // сахар: 12% съеденного и от 120 ккал (около 30 г)
       const sp = Math.round((sweetK / t.k) * 100);
       // 2.1.276 (владелец: заголовок «Сладкое» над списком еды читался как «вот сладкое, которое ты съел»): если есть чем добрать, карточка про остаток, а сладкое одной фразой
@@ -2204,7 +2206,7 @@
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
       text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
       if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Например:";
-    } else if (isToday && pLeft > 20 && h >= 12) {
+    } else if (isToday && pLeft > 20 && h >= 12 && !(noLunch && kLeft > nm.k * 0.5)) { // пока обед впереди и осталось больше половины нормы, «добери» рано: ниже общий совет про обед
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
       const cDone = cLeft <= 10;
       if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true, null, 40, 0.3); }
@@ -2215,25 +2217,28 @@
       col = "fat"; ic = "fat"; title = "Не хватает " + r0(fLeft) + " г жиров";
       text = (pLeft <= 3 && cLeft <= 10 ? "Белок и углеводы уже закрыты." : "Белок и углеводы почти закрыты.") + " Остаток закроет немного орехов, сыра или авокадо.";
       sg(kLeft, 0, fLeft, 0, h >= 21);
-    } else if (isToday && kLeft > nm.k * 0.35 && h >= 19) {
+    } else if (isToday && kLeft > nm.k * 0.35 && h >= 19 && (goal === "gain" || !noDin)) { // не на наборе: пока ужин не записан и ещё не поздно, «доедать не нужно» звучит странно, ниже «можно съесть на ужин»
       col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       // 2.1.285: если идёт задание недели «калории в норме» (±10%), не говорим «доедать не нужно»: иначе день задания не засчитается
-      const wkK = !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
+      const wkK = wkKf();
       text = goal === "gain" ? "Для набора массы важно добирать калории каждый день, иначе вес стоит на месте." : wkK ? `Чтобы день засчитался в задание недели, добери ещё около ${fmt(wkK)} ккал.${pLeft > 10 ? " Лучше чем-то белковым." : ""}` : "Если голода нет, доедать через силу не нужно. Главное, чтобы был закрыт белок.";
       if (goal === "gain" ? sg(kLeft, pLeft, fLeft, cLeft, h >= 21) : sg(Math.min(kLeft, 250), pLeft, fLeft, cLeft, true, true)) text += " " + (goal === "gain" ? "Подойдёт, например:" : wkK ? "Подойдёт, например:" : "Если хочется перекусить, подойдёт:");
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
-      col = "carb"; ic = "check"; title = "Отличный день"; text = pLeft <= 3 ? "Калории в норме, белок закрыт." : "Калории в норме, белок почти закрыт.";
+      col = "carb"; ic = "check";
+      // 2.1.294: пока ужин впереди (не записан и ещё не вечер), «Отличный день» говорить рано: день не закончен
+      if (isToday && noDin && h < 18) { title = "Норма почти закрыта"; text = "Калории и белок на сегодня уже почти закрыты. На ужин лучше что-то лёгкое."; }
+      else { title = "Отличный день"; text = pLeft <= 3 ? "Калории в норме, белок закрыт." : "Калории в норме, белок почти закрыт."; }
     } else if (isToday && kLeft > 0) {
       if (h < 12 && pat()) {} else {
         ic = "bulb"; title = "Осталось " + fmt(kLeft) + " ккал";
-        const ml = new Set(dayEntries(tk).map((e) => e.meal)), noLunch = !ml.has("lunch") && h < 16, noDin = !ml.has("dinner") && h < 21;
         // 2.1.293 (скриншот владельца: в 11:17 после завтрака «на ужин и перекус», хотя обеда ещё не было): смотрим не только на часы, но и на то, что уже записано
         const next = noLunch && noDin ? "обед и ужин" : noDin ? (h < 16 ? "ужин и перекус" : "ужин") : "вечер";
         const pDone = pLeft <= 3, fDone = fLeft <= 5; // «закрыт» пишем, только когда осталось не больше 3 г (при 10 г владелец справедливо счёл это ошибкой)
         text = `Примерно столько можно съесть на ${next}.`;
-        if (h < 12 && pLeft > 20 && noLunch) text += " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
+        if (pLeft > 20 && noLunch && (h < 12 || kLeft > nm.k * 0.5)) text += " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
         else {
           text += pDone && fDone && cLeft <= 10 ? " Белок, жиры и углеводы уже закрыты." : pDone && fDone ? " Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира." : pDone ? " Белок уже закрыт." : ` Белка осталось ${r0(pLeft)} г.`;
+          const wkK = h >= 18 ? wkKf() : null; if (wkK) text += ` Чтобы день засчитался в задание недели, добери ещё около ${fmt(wkK)} ккал.`; // 2.1.294: то же, что в вечерней карточке
           if (h >= 12 && !(pDone && fDone && cLeft <= 10) && (pDone && fDone ? sg(kLeft, 0, 0, cLeft, h >= 21) : sg(kLeft, pLeft, fLeft, cLeft, h >= 21))) text += " Подойдёт, например:"; // не просто «Например:»: после фразы про белок оно читалось как пример к белку (владелец)
         }
       }
@@ -2241,7 +2246,7 @@
     if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
       text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
       if (!swTip && kLeft >= 700 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
-      text += dayEntries(tk).some((e) => e.meal === "dinner") ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Например:" : " Например, на\u00a0ужин:"; // «на ужин» уже есть в тексте: не повторяем
+      text += !noDin ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Например:" : " Например, на\u00a0ужин:"; // «на ужин» уже есть в тексте: не повторяем
     }
     lastSug = sug; lastMeal = meal;
     return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug, meal)}</div>`;
@@ -4820,7 +4825,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();
