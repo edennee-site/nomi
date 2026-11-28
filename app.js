@@ -2339,12 +2339,24 @@
     if (dayK === todayKey() && !dayEntries(dayK).length && arr.length) streakBump = 1;
     if (!S.days[dayK]) S.days[dayK] = [];
     const base = dayK === todayKey() ? Date.now() : fromKey(dayK).setHours(mealHour(m), 0, 0, 0);
+    let bid = null; // 2.1.297: всё, что добавлено за один раз (одно фото, один текст, набор), одна запись в счётчике профиля
     arr.forEach((x, i) => {
-      const id = uid(); fresh.add(id);
-      S.days[dayK].push({ id, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined, sr: x.sr != null && isFinite(+x.sr) ? Math.round(Math.min(1, Math.max(0, +x.sr)) * 1000) / 1000 : undefined });
+      const id = uid(); fresh.add(id); if (!bid) bid = id;
+      S.days[dayK].push({ id, b: arr.length > 1 ? bid : undefined, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined, sr: x.sr != null && isFinite(+x.sr) ? Math.round(Math.min(1, Math.max(0, +x.sr)) * 1000) / 1000 : undefined });
       if (x.src !== "photo" && x.src !== "combo") S.recent = [x.n].concat(S.recent.filter((r) => r !== x.n)).slice(0, 12);
     });
     save();
+  }
+  // число записей для профиля: добавленное за один раз считается одной записью (поле b; у старых записей: тот же приём пищи и время подряд, base + i)
+  function recCount(L) {
+    const seen = new Set(); let n = 0;
+    [...L].sort((a, b) => (a.t || 0) - (b.t || 0)).forEach((e, i, A) => {
+      if (e.b) { if (!seen.has(e.b)) { seen.add(e.b); n++; } return; }
+      const pv = A[i - 1];
+      if (pv && !pv.b && pv.meal === e.meal && pv.src === e.src && (e.src === "photo" || e.src === "text" || e.src === "combo" || e.src === "label") && e.t - pv.t >= 1 && e.t - pv.t <= 3) return;
+      n++;
+    });
+    return n;
   }
   function findEntry(id) { for (const k in S.days) { const i = S.days[k].findIndex((e) => e.id === id); if (i > -1) return { k, i, e: S.days[k][i] }; } return null; }
   // 2.1.226: удаление из карточки записи: строка плавно сворачивается, список ниже мягко подъезжает (как при смахивании)
@@ -4364,7 +4376,7 @@
     const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     const trainTxt = t.n ? (t.days && t.days.length ? t.days.map((i) => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]).join(", ") : `${t.n} × ${t.min} мин`) : "Нет";
     const allDays = Object.keys(S.days).filter((k) => S.days[k].length);
-    const nEntries = allDays.reduce((a, k) => a + S.days[k].length, 0);
+    const nEntries = allDays.reduce((a, k) => a + recCount(S.days[k]), 0);
     const sti = streakInfo(), streak = sti.n, pw = wrapOn() ? lastWrap() : null;
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
