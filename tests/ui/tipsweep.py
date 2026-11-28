@@ -28,6 +28,7 @@ def check(ctx, title, text, rows=(), meal=False):
     if re.search(r"undefined|NaN|null", T): bad("мусор")
     # 2.1.296: заголовок и список не спорят друг с другом
     sh = lambda r, m: (r[m] * (9 if m == "F" else 4)) / max(1, r["k"])
+    if mix == "fat" and len([m for m in meals if m != "snack"]) >= 2 and re.search(r"Отличный день|Норма почти закрыта", T): bad("жиры сильно выше нормы, а «всё отлично»")
     if meal and not re.match(r"(До нормы ещё|Осталось) ", title or ""): bad("набор на весь остаток под заголовком про другое")
     if rows and re.match(r"Добери", title or "") and any(sh(r, "P") < .3 for r in rows): bad("«Добери белка», а в списке не белковое")
     if rows and re.search(r"почти без жира|нежирн", T) and any(sh(r, "F") > .35 for r in rows): bad("обещали без жира, а в списке жирное")
