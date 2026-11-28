@@ -52,7 +52,7 @@ with sync_playwright() as pw:
         print(f"{t:11s} раньше {old:2d}  теперь {new:2d}  (дней, когда правда забыл обед: {need}) из {DAYS-14}")
     if res["two"][1] > 2: iss.append(f"two: ест 2 раза в день, а сообщений {res['two'][1]}")
     if res["three"][1]: iss.append("three: лишние сообщения")
-    if res["small"][1] < res["small"][0]: iss.append("small: мало ест, сообщений стало меньше")
+    if res["small"][1] > 2: iss.append(f"small: всегда ест немного (обед не забывает), а днём сообщений {res['small'][1]}")  # 2.1.292: ему пишет вечерний итог, не дневное
     if errs: iss.append(errs[:3])
     print("ISSUES", iss if iss else "none")
     b.close()

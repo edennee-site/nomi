@@ -815,7 +815,8 @@ function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h:
 function pick(s, L, created, tz = 300, ctx = {}) {
   const l = LANGS.includes(s.lang) ? s.lang : "ru";
   const today = s.day === L.day, logged = (today && s.logged) || s.last === L.day;
-  const RH = s.rh >= 19 && s.rh <= 22 ? s.rh : 21;
+  const RH = s.rh >= 19 && s.rh <= 23 ? s.rh : 21;
+  if (s.pat && s.pat.g === "man") s.goal = "keep"; // ручная норма: режим не используется, тексты про набор и похудение не шлём
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
@@ -848,7 +849,8 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     const H = s.h17 && s.h17.n >= 3 ? s.h17 : null, thr = (v, d) => (H && v != null && isFinite(+v) ? Math.min(d, +v * 0.7) : d);
     const lowK = s.goal !== "lose" && k < nk * thr(H && H.k, 0.5), lowP = np && p < np * thr(H && H.p, 0.4);
     if (lowK) { s._kind = "half"; return R.halfK[l](Math.round((k / nk) * 100)); }
-    if (lowP) { s._kind = "half"; return R.halfP[l](Math.round(p), np); }
+    // белок днём не чаще раза в 3 дня (общая отметка с вечерним белком): кому белка не хватает всегда, получал это каждый день
+    if (lowP && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "halfp"; return R.halfP[l](Math.round(p), np); }
   }
   if (L.h === RH) {
     // серия под угрозой, только если еда была вчера (иначе серия уже сгорела, а сводка могла устареть)
@@ -874,7 +876,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     // 2.1.292 (решение владельца: дневник ежедневный, 1–2 сообщения в день): короткий итог дня тем, кто сегодня записывал еду,
     // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). В воскресенье не шлём: там итоги недели
     if (logged && today && nk && !active && L.dow !== 0 && k >= nk * 0.5) {
-      const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 ? "hig" : "hi";
+      const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 && !(s.pat && (s.pat.o >= 2 || s.pat.sw)) ? "hig" : "hi"; // «для набора не страшно» только если перебор не постоянный
       s._kind = "day"; return R.dayRes[l](t, Math.round(k), Math.round(nk), Math.round(p), Math.round(np));
     }
   }
@@ -924,7 +926,7 @@ async function remind(env) {
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
     if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован (2 = заблокировал, 1 = выключил сам)
     if (res.status !== 200) continue;
-    mark([key, s._kind === "prot" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" ? L.day : hd || "",
+    mark([key, s._kind === "prot" || s._kind === "halfp" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" || s._kind === "halfp" ? L.day : hd || "",
       s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`, s._kind === "pat" ? L.day : pt || ""].join("|"));
   }
   if (writes.length) await env.DB.batch(writes);

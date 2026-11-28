@@ -1450,15 +1450,17 @@
     const sw = n >= 8 && hi >= 3 && lo >= 3 ? { hi, lo } : null; if (sw) { o = 0; u = 0; } // при сильных скачках «часто выше/ниже» вводит в заблуждение: говорим про скачки
     return { g, n, o, u, sw, in: inN, od: o ? od / o : 0, ud: u ? ud / u : 0 };
   }
-  // 2.1.291: сколько калорий и белка человек обычно успевает записать к 17:00 (медиана за 14 дней, только дни, которые к вечеру
-  // дошли до нормы: 80%+ калорий и 2+ приёма пищи). Бот по этому решает, слать ли «Половина дня позади»: у того, кто ест 2 раза в день, к 17:00 мало — это нормально
+  // 2.1.291/2.1.292: сколько калорий и белка (в долях нормы дня) человек обычно успевает записать к 17:00: медиана за 14 дней,
+  // только дни с 2+ приёмами пищи (иначе это недозапись). Бот по этому решает, слать ли днём «Половина дня позади» и «Белка пока»:
+  // у того, кто ест 2 раза в день или всегда ест немного, к 17:00 мало — это его обычный день, а не забытый обед.
+  // Для белка берём только дни, где белок к вечеру дошёл до 80% нормы: кому белка не хватает всегда, тому напоминание нужно.
   function h17() {
     const K = [], P = [];
     for (let i = 1; i <= 14; i++) {
-      const k = dkey(addDays(new Date(), -i)), L = dayEntries(k); if (!L.length) continue;
-      const nk = dayNorm(k), t = totals(k); if (!(nk > 0) || t.k < nk * 0.8 || new Set(L.map((e) => e.meal)).size < 2) continue;
+      const k = dkey(addDays(new Date(), -i)), L = dayEntries(k); if (!L.length || new Set(L.map((e) => e.meal)).size < 2) continue;
+      const nk = dayNorm(k), np = normFor(k).p, t = totals(k); if (!(nk > 0)) continue;
       let ek = 0, ep = 0; L.forEach((e) => { if (e.t && new Date(e.t).getHours() < 17) { ek += +e.k || 0; ep += +e.p || 0; } });
-      K.push(ek / t.k); if (t.p > 0) P.push(ep / t.p);
+      K.push(ek / nk); if (np > 0 && t.p >= np * 0.8) P.push(ep / np);
     }
     if (K.length < 3) return null;
     const med = (a) => { a = a.slice().sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }, r2 = (x) => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
@@ -3332,7 +3334,7 @@
   function remindHour() {
     const hs = Object.keys(S.days).filter(isLogged).sort().slice(-14).map((k) => { const d = new Date(Math.max(...S.days[k].map((e) => e.t))); return d.getHours() + d.getMinutes() / 60; }).filter((h) => h >= 12).sort((a, b) => a - b);
     if (hs.length < 5) return 21;
-    return clamp(Math.round(hs[Math.floor(hs.length / 2)] + 1), 19, 22);
+    const md = hs[Math.floor(hs.length / 2)]; return clamp(Math.round(md + 1), 19, md >= 22 ? 23 : 22); // 2.1.292: до 23 (было 22): кто записывает всё после 22:00, каждый вечер получал «серия сгорит»
   }
   // сколько дней с записями в месяце (0 — этот, -1 — прошлый): бот по этому решает, присылать ли итоги месяца 1-го числа
   function monLogged(off) {
@@ -4816,7 +4818,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { h17: () => h17(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();
