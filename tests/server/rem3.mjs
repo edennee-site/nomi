@@ -17,14 +17,14 @@ add("устаревшая серия: ел 2 дня назад → miss (не с
 add("сегодня ел → ничего", 21, (tz) => ({ logged: true, last: dAgo(tz, 0), streak: 5, np: 100, p: 95 }));
 
 
-add("новичок день 1 13:00 → first", 13, { last: null }, 1);
-add("новичок день 2 13:00 → ничего", 13, { last: null }, 2);
-add("новичок день 3 13:00 → first", 13, { last: null }, 3);
+add("новичок день 1 9:00 → first", 9, { last: null }, 1);
+add("новичок день 2 9:00 → ничего", 9, { last: null }, 2);
+add("новичок день 3 9:00 → first", 9, { last: null }, 3);
 add("новичок день 1 в 21:00 → ничего", 21, { last: null }, 1);
 add("3 дня без записей 19:00 → back", 19, (tz) => ({ last: dAgo(tz, 3), day: dAgo(tz, 3) }));
 add("5 дней → ничего", 19, (tz) => ({ last: dAgo(tz, 5), day: dAgo(tz, 5) }));
 add("7 дней → back7", 19, (tz) => ({ last: dAgo(tz, 7), day: dAgo(tz, 7) }));
-add("en first", 13, { last: null }, 1, "en");
+add("en first", 9, { last: null }, 1, "en");
 const T = (tz) => ({ logged: true, last: dAgo(tz, 0), nk: 2500, np: 120 });
 add("17:00 съел 30% (набор) → halfK", 17, (tz) => ({ ...T(tz), goal: "gain", k: 750, p: 60 }));
 add("17:00 похудение 20% → ничего (на похудении не шлём)", 17, (tz) => ({ ...T(tz), goal: "lose", k: 500, p: 60 }));
@@ -38,10 +38,10 @@ add("21:00 набор 1800 из 2500 → gain", 21, (tz) => ({ ...T(tz), goal: "
 add("21:00 норма ок, белок 70 → prot", 21, (tz) => ({ ...T(tz), goal: "keep", k: 2300, p: 70 }));
 add("21:00 всё в норме → ничего", 21, (tz) => ({ ...T(tz), goal: "keep", k: 2400, p: 115 }));
 const addRaw = (name, h, summary, created) => { const tz = want(h); cases.push([id, name]); sq.prepare("INSERT INTO users (uid,name,tz,summary,updated,muted,created) VALUES (?,?,?,?,?,0,?)").run(id++, "x", tz, summary, Date.now(), created); };
-addRaw("без настройки, день 1 13:00 → setup", 13, '{"lang":"ru"}', Date.now() - 864e5);
-addRaw("без настройки, день 2 → ничего", 13, '{"lang":"ru"}', Date.now() - 2 * 864e5);
-addRaw("старый без даты, без настройки → setup один раз", 13, '{}', null);
-add("старый без даты, настроен, без еды → first один раз", 13, { last: null }, 0);
+addRaw("без настройки, день 1 9:00 → setup", 9, '{"lang":"ru"}', Date.now() - 864e5);
+addRaw("без настройки, день 2 → ничего", 9, '{"lang":"ru"}', Date.now() - 2 * 864e5);
+addRaw("старый без даты, без настройки → setup один раз", 9, '{}', null);
+add("старый без даты, настроен, без еды → first один раз", 9, { last: null }, 0);
 add("uz miss", 21, (tz) => ({ logged: false, last: dAgo(tz, 2) }), 30, "uz");
 await runAll(env);
 for (const [i, n] of cases) { const s = sent.find((x) => x.chat_id === i); console.log(n.padEnd(52), "→", s ? s.text.replace(/\n/g, " ⏎ ") : "—"); }

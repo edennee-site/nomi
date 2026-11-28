@@ -260,10 +260,10 @@ export const R = {
     uz: "🌱 Kecha yozuv bo‘lmadi, hech qisi yo‘q.\nBugun ovqatni belgilab, yangi seriya boshlang.",
   },
   first: {
-    ru: "🍽 Начни с одного блюда.\nСфотографируй еду, и Nomi посчитает калории.",
-    en: "🍽 Start with one meal.\nTake a photo of your food and Nomi will count the calories.",
-    kk: "🍽 Бір тағамнан бастаңыз.\nТамақты суретке түсіріңіз, Nomi калорияны есептейді.",
-    uz: "🍽 Bitta taomdan boshlang.\nOvqatni suratga oling, Nomi kaloriyani hisoblaydi.",
+    ru: "🍳 Начни дневник с завтрака.\nСфотографируй его, Nomi посчитает калории за пару секунд.",
+    en: "🍳 Start your diary with breakfast.\nTake a photo of it, Nomi will count the calories in a couple of seconds.",
+    kk: "🍳 Күнделікті таңғы астан бастаңыз.\nОны суретке түсіріңіз, Nomi калорияны бірнеше секундта есептейді.",
+    uz: "🍳 Kundalikni nonushtadan boshlang.\nUni suratga oling, Nomi kaloriyani bir necha soniyada hisoblaydi.",
   },
   setup: {
     ru: "⚙️ Осталась настройка, это минута.\nУкажи цель, и Nomi рассчитает твою норму.",

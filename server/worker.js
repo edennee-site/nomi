@@ -834,9 +834,9 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   }
   // 12:00: вес стоит около трёх недель (приложение само это определяет), не чаще раза в 14 дней, сводка свежая
   if (L.h === 12 && s.plat && s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= 2 && (!s._pl || (Date.parse(L.day) - Date.parse(s._pl)) / 864e5 >= 14)) { s._kind = "plat"; return R.plat[l]; }
-  // новичок без еды (или без настройки): на 1-й и 3-й день в 13:00; у старых записей без даты прихода — один раз
+  // новичок без еды (или без настройки): на 1-й и 3-й день в 9:00 (29.11, владелец: утром, «начни с завтрака»; было 13:00); у старых записей без даты прихода — один раз
   if (!s.last) {
-    if (L.h !== 13) return null;
+    if (L.h !== 9) return null;
     const age = created ? Math.round((Date.parse(L.day) - Date.parse(new Date(created + tz * 60000).toISOString().slice(0, 10))) / 864e5) : -1;
     if (age === 1 || age === 3 || (age === -1 && !s._once)) { s._kind = "once"; return s.day ? R.first[l] : R.setup[l]; }
     return null;

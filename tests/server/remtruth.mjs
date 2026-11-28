@@ -90,7 +90,7 @@ for (let hour = 0; hour < ND * 24; hour++) {
 }
 // ---------- проверка правды
 const I = [], num = (s) => +String(s).replace(/[^\d]/g, ""), by = {}; msgs.forEach((m) => (by[m.uid] = by[m.uid] || []).push(m));
-const KN = [["⚙", "setup"], ["🍽", "first"], ["⏰", "half"], ["📉", "plat"], ["🔥", "streak"], ["🌱", "miss"], ["📝", "forgot"], ["💪", "gain"], ["🏆", "week7"], ["🤍", "over"], ["👋", "back3"], ["😢", "back7"], ["⚖", "weigh"], ["🎉", "week"], ["🤩", "wrap"], ["✅", "dayok"]];
+const KN = [["⚙", "setup"], ["🍳", "first"], ["⏰", "half"], ["📉", "plat"], ["🔥", "streak"], ["🌱", "miss"], ["📝", "forgot"], ["💪", "gain"], ["🏆", "week7"], ["🤍", "over"], ["👋", "back3"], ["😢", "back7"], ["⚖", "weigh"], ["🎉", "week"], ["🤩", "wrap"], ["✅", "dayok"]];
 const kindOf = (t) => { for (const [e, k] of KN) if (t.startsWith(e)) return k; if (t.startsWith("🥩")) return /пока/.test(t) ? "halfP" : "prot"; if (t.startsWith("📊")) return /За сегодня/.test(t) ? (/выше нормы/.test(t) ? "dayhi" : "daylo") : "pat"; return "?"; };
 const stat = {}; const S = (kind) => (stat[kind] = stat[kind] || { people: 0, days: 0, n: 0, kinds: {}, pre: {}, two: 0, run: 0, runK: "" });
 const FOOD = ["half", "halfP", "forgot", "gain", "prot", "daylo", "streak", "dayok", "dayhi"];
