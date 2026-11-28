@@ -11,7 +11,7 @@ MEALS = [[], ["breakfast"], ["lunch"], ["breakfast", "lunch"], ["breakfast", "sn
 MIX = {"norm": (.3, .3, .3, .3), "lowp": (.3, .08, .3, .35), "fat": (.3, .3, .55, .2), "big": (.5, .5, .5, .5), "small": (.12, .12, .12, .12), "sweet": (.3, .1, .2, .45)}
 GOALS = ["keep", "lose", "gain", "man"]
 iss = []; seen = {}
-def check(ctx, title, text):
+def check(ctx, title, text, rows=(), meal=False):
     h, meals, goal, mix, today = ctx; T = (title or "") + " | " + (text or ""); lunch = "lunch" in meals; din = "dinner" in meals
     bad = lambda why: iss.append(f"{why}: {h}:00 {meals} {goal} {mix} {'сегодня' if today else 'прошлый день'} → {T}")
     if re.search(r"(в|на) обед", T) and (lunch or h >= 16): bad("обед уже был или поздно")
@@ -26,6 +26,15 @@ def check(ctx, title, text):
     if re.search(r"на ужин", T) and h >= 21: bad("«на ужин» поздно вечером")
     if not meals and today and not re.search(r"пока нет записей", T) and title: bad("нет записей, а подсказка другая")
     if re.search(r"undefined|NaN|null", T): bad("мусор")
+    # 2.1.296: заголовок и список не спорят друг с другом
+    sh = lambda r, m: (r[m] * (9 if m == "F" else 4)) / max(1, r["k"])
+    if meal and not re.match(r"(До нормы ещё|Осталось) ", title or ""): bad("набор на весь остаток под заголовком про другое")
+    if rows and re.match(r"Добери", title or "") and any(sh(r, "P") < .3 for r in rows): bad("«Добери белка», а в списке не белковое")
+    if rows and re.search(r"почти без жира|нежирн", T) and any(sh(r, "F") > .35 for r in rows): bad("обещали без жира, а в списке жирное")
+    if rows and re.search(r"почти без углеводов", T) and any(sh(r, "C") > .35 for r in rows): bad("обещали без углеводов, а в списке углеводы")
+    if rows and re.search(r"лёгкое|перекусить", T) and not meal and any(r["k"] > 300 for r in rows): bad("обещали лёгкое, а в списке тяжёлое")
+    if rows and re.match(r"Не хватает \d+ г жиров", title or "") and not any(sh(r, "F") > .4 for r in rows): bad("не хватает жиров, а в списке нет жирного")
+    if rows and not re.search(r"Например|Подойд|Чтобы добрать|подойдёт", T): bad("список без подписи")
 with sync_playwright() as pw:
     b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -51,7 +60,7 @@ with sync_playwright() as pw:
           return P.simTip({ v: 1, onboarded: true, profile: prof, days, weights: {}, settings: { carry: false, patSeen: { x: "x" } } }); }""", [meals, goal, MIX[mix], today])
         if r is None: continue
         n += 1; title, text = r.get("title"), r.get("text"); ctx = (h, meals, goal, mix, today)
-        check(ctx, title, text)
+        check(ctx, title, text, r.get("rows") or [], r.get("meal"))
         k = re.sub(r"\d[\d\s⁠ ]*", "N", (title or "—") + " | " + (text or ""))
         seen.setdefault(k, []).append(ctx)
     if errs: iss.append(errs[:3])

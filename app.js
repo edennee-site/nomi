@@ -2244,6 +2244,13 @@
       }
     } else return "";
     if (meal) { // набор на остаток: подпись по тому, был ли ужин; если калорий много, а жиры почти закрыты, честно говорим, что немного выйти за жиры не страшно
+      // 2.1.296 (владелец: «Добери 25 г белка», а ниже рис и хлеб): набор закрывает весь остаток, поэтому заголовок про остаток, а причина одной фразой
+      if (!/^(До нормы ещё|Осталось) /.test(title)) {
+        text = ic === "protein" ? `Белка не хватает ${r0(pLeft)} г` + (fLeft < -5 ? ", а жиры уже немного выше нормы." : cLeft <= 10 ? ", а углеводы уже закрыты." : ".")
+          : ic === "fat" && fLeft < 0 ? `Жиры уже выше нормы на ${r0(-fLeft)} г, поэтому остаток лучше почти без жира.`
+          : ic === "fat" ? `Белок и углеводы уже закрыты, не хватает ${r0(fLeft)} г жиров.` : text;
+        col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
+      }
       text = text.replace(/ (Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, "");
       if (!swTip && kLeft >= 700 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
       text += !noDin ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Например:" : " Например, на\u00a0ужин:"; // «на ужин» уже есть в тексте: не повторяем
@@ -2382,12 +2389,19 @@
     bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd);
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
-    $("#pe-save").onclick = () => { if (byQ) Object.assign(e, roundM(scaleFood(per, st.q * 100)), { q: st.q }); else Object.assign(e, roundM(scaleFood(per, st.g)), { g: st.g }); e.meal = st.meal; const nn = $("#pe-n").value.trim(); if (nn && nn !== e.n) { e.n = nn; e.cat = catOf(nn); } save(); closeSheet(); refreshAll(); toast("Сохранено"); haptic("ok"); };
+    $("#pe-save").onclick = () => { if (byQ) Object.assign(e, roundM(scaleFood(per, st.q * 100)), { q: st.q }); else Object.assign(e, roundM(scaleFood(per, st.g)), { g: st.g }); const nn = $("#pe-n").value.trim();
+      if (nn && nn !== e.n) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
+        const f0 = favCur(), c0 = st.meal === e.meal ? comboOf(dayEntries(f.k).filter((x) => x.meal === e.meal)) : null;
+        if (f0 && !S.my.some((x) => x !== f0 && x.n === nn)) { f0.n = nn; f0.cat = catOf(nn); }
+        if (c0) { const ci = c0.items.find((x) => x.n === e.n); if (ci) { ci.n = nn; ci.cat = catOf(nn); } }
+        e.n = nn; e.cat = catOf(nn); }
+      e.meal = st.meal; save(); closeSheet(); refreshAll(); toast("Сохранено"); haptic("ok"); };
     $("#pe-del").onclick = () => { closeSheet(); setTimeout(() => collapseDel(id), 230); };
     const favE = () => { const n = $("#pe-n").value.trim() || e.n, v = scaleFood(per, byQ ? st.q * 100 : st.g); return Object.assign({ n, cat: catOf(n) }, byQ ? { g: 0, q: st.q } : { g: st.g }, v); };
-    const favUpd = () => { const b = $("#pe-fav"); if (!b) return; const on = !!myOf(favE()); b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»"); b.innerHTML = icon(on ? "starf" : "star"); };
+    const fav0 = myOf(e), favCur = () => (fav0 && S.my.includes(fav0) ? fav0 : myOf(favE())); // пока правят название, звёздочка помнит исходное блюдо
+    const favUpd = () => { const b = $("#pe-fav"); if (!b) return; const on = !!favCur(); b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»"); b.innerHTML = icon(on ? "starf" : "star"); };
     favUpd(); $("#pe-n").addEventListener("input", favUpd);
-    $("#pe-fav").onclick = () => { toggleMy(favE()); favUpd(); const b = $("#pe-fav"); if (b && b.classList.contains("on")) starPop(b); };
+    $("#pe-fav").onclick = () => { toggleMy(favCur() || favE()); favUpd(); const b = $("#pe-fav"); if (b && b.classList.contains("on")) starPop(b); };
   }
   const roundM = (v) => ({ k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c) });
 

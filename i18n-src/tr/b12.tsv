@@ -42,3 +42,8 @@
 Калории и белок на сегодня уже почти закрыты.	Calories and protein for today are almost reached.	Бүгінгі калория мен ақуыз толуға жақын.	Bugungi kaloriya va oqsil deyarli to‘ldi.
 На ужин лучше что-то лёгкое.	Something light is best for dinner.	Кешкі асқа жеңіл тағам дұрыс.	Kechki ovqatga yengil narsa ma’qul.
 На результат влияет средний показатель за неделю.	Results depend on the weekly average.	Нәтижеге апталық орташа көрсеткіш әсер етеді.	Natijaga haftalik o‘rtacha ko‘rsatkich ta’sir qiladi.
+Белка не хватает {n} г.	You are {n} g short on protein.	Ақуыз {n} г жетпейді.	Oqsil {n} g yetishmayapti.
+Белка не хватает {n} г, а жиры уже немного выше нормы.	You are {n} g short on protein, and fat is already slightly over.	Ақуыз {n} г жетпейді, ал май нормадан сәл асып кетті.	Oqsil {n} g yetishmayapti, yog‘ esa me’yordan biroz oshdi.
+Белка не хватает {n} г, а углеводы уже закрыты.	You are {n} g short on protein, and carbs are already reached.	Ақуыз {n} г жетпейді, ал көмірсулар толды.	Oqsil {n} g yetishmayapti, uglevodlar esa to‘ldi.
+Жиры уже выше нормы на {n} г, поэтому остаток лучше почти без жира.	Fat is already {n} g over, so the rest is best almost fat-free.	Май нормадан {n} г асып кетті, сондықтан қалғанын майсыз дерлік толтырған дұрыс.	Yog‘ me’yordan {n} g oshdi, shuning uchun qolganini deyarli yog‘siz to‘ldirgan ma’qul.
+Белок и углеводы уже закрыты, не хватает {n} г жиров.	Protein and carbs are reached, {n} g of fat is still missing.	Ақуыз бен көмірсулар толды, май {n} г жетпейді.	Oqsil va uglevodlar to‘ldi, yog‘ {n} g yetishmayapti.
