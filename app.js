@@ -4725,7 +4725,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   const MVCHK = KEY + ".mvchk";
   const onNew = () => { try { return !!MOVE.to && !DEMO && inTg && !!tg.initData && location.hostname === new URL(MOVE.to).hostname && !/^web/.test(String(tg.platform || "")); } catch (e) { return false; } };
   async function moveBack() {
-    if (!onNew() || S.onboarded || SM.rev > 0) return false;
+    return false; // 28.11: старый адрес edennee-site.github.io отключён (аккаунт GitHub заблокирован), обратный мост выключен навсегда
+    if (!onNew() || S.onboarded || SM.rev > 0) return false; // eslint-disable-line no-unreachable
     let done = false; try { done = !!localStorage.getItem(MVCHK); } catch (e) {}
     const mark = () => { try { localStorage.setItem(MVCHK, "1"); } catch (e) {} };
     if (done || MVDONE) { mark(); return false; }
