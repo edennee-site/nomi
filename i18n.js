@@ -158,10 +158,10 @@
     s.src = "dict-" + l + ".js?v=" + (window.NOMI_V || ""); s.onload = () => end(true); s.onerror = () => end(false);
     setTimeout(() => end(false), 15000); document.head.appendChild(s);
   }
-  function relang(next) {
-    if (!LANGS.includes(next) || next === LANG) return;
+  function relang(next, done) {
+    if (!LANGS.includes(next) || next === LANG) { if (done) done(); return; }
     want = next;
-    need(next, (ok) => { if (want !== next) return; if (ok) apply(next); else if (window.NOMI_RELANG_FAIL) window.NOMI_RELANG_FAIL(next); });
+    need(next, (ok) => { if (want !== next) return; if (ok) { apply(next); if (done) done(); } else if (window.NOMI_RELANG_FAIL) window.NOMI_RELANG_FAIL(next); });
   }
   function apply(next) {
     if (next === LANG) return;

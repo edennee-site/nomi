@@ -4519,7 +4519,8 @@
       const prev = cur; window.NOMI_RELANG_FAIL = () => { I18N.setLang(prev); S.settings.lang = prev; save(); renderProfile(); toast("Не удалось загрузить язык. Проверь интернет и попробуй ещё раз."); };
       haptic("sel"); I18N.setLang(v); S.settings.lang = v; save();
       // переводим всё, что уже на экране, и закрываем окно: без перезагрузки, прокрутка остаётся на месте
-      I18N.relang(v === "auto" ? I18N.auto() : v);
+      // 2.1.289: название языка в строке профиля обновляем, когда язык уже применён (файл перевода мог догружаться)
+      I18N.relang(v === "auto" ? I18N.auto() : v, () => { const e = $("#pr-lang .pv span"); if (e) e.textContent = LANG_NAMES[I18N.LANG]; });
       closeSheet(); renderProfile(); lastSync = ""; serverSync();
     }));
   }

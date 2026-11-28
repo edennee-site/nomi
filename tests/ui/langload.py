@@ -35,6 +35,7 @@ with sync_playwright() as p:
     ok(got == ["dict-en.js"], f"ru→en: догружен только en ({got})")
     t = pg.inner_text("body")
     ok("Profile" in t and "Профиль" not in t, "ru→en: экран переведён")
+    ok(pg.inner_text("#pr-lang .pv").strip() == "English", f"ru→en: в строке «Язык» написано English ({pg.inner_text('#pr-lang .pv').strip()})")
     pg.click('.tab[data-tab="today"]'); pg.wait_for_timeout(800)
     ok("Today" in pg.inner_text("body") or "Calories" in pg.inner_text("body"), "en: главный экран переведён")
     # en→kk→ru→uz
@@ -44,6 +45,7 @@ with sync_playwright() as p:
         pg.click(f'[data-lang="{l}"]'); pg.wait_for_timeout(1500)
         ok(f"dict-{l}.js" in got, f"→{l}: файл загружен")
         ok(word in pg.inner_text("body"), f"→{l}: экран на {l}")
+        nm = {"kk": "Қазақша", "uz": "O‘zbekcha"}[l]; ok(pg.inner_text("#pr-lang .pv").strip() == nm, f"→{l}: в строке «Язык» {nm} ({pg.inner_text('#pr-lang .pv').strip()})")
     ok(not errs, f"ошибок нет {errs[:2]}")
     pg.close()
     # 2) английский при запуске: грузится только свой файл
@@ -62,6 +64,7 @@ with sync_playwright() as p:
     t = pg.inner_text("body")
     ok("Не удалось загрузить язык" in t, "без сети: тост")
     ok("Профиль" in t, "без сети: экран остался русским")
+    ok(pg.inner_text("#pr-lang .pv").strip() == "Русский", "без сети: в строке «Язык» Русский")
     ok(pg.evaluate("NOMI_I18N.pref") == "ru" or pg.evaluate("NOMI_I18N.pref") == "auto", f"без сети: выбор языка вернулся ({pg.evaluate('NOMI_I18N.pref')})")
     ok(not errs, f"без сети: ошибок нет {errs[:2]}")
     pg.close()
