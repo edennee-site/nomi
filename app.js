@@ -3347,6 +3347,13 @@
   // PREM = ответ /me: premium, owner, until, limit, left, stars, free, max. null — неизвестно (демо, браузер, нет связи)
   let PREM = null, premT = 0;
   const premUse = () => DEMO || (!!API && inTg && !!tg.initData);
+  // 2.1.290: последний ответ /me запоминается на телефоне (только для этого аккаунта), чтобы карточка Nomi AI и «Пригласить друга»
+  // в профиле были сразу, а не появлялись через секунду, когда ответит сервер. Свежие данные приходят следом и заменяют их.
+  const ME_KEY = "porsiya.v1.me", meUid = () => { try { return String((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || ""); } catch (e) { return ""; } };
+  try { if (!DEMO && premUse()) { const c = JSON.parse(localStorage.getItem(ME_KEY) || "null"); if (c && c.u && c.u === meUid() && c.p && typeof c.p === "object") {
+    const p = c.p; if (new Date(c.t).toISOString().slice(0, 10) !== new Date().toISOString().slice(0, 10) && isFinite(+p.limit)) p.left = +p.limit; // лимит фото обновляется каждый день
+    if (p.until && p.until < Date.now()) p.premium = !!p.owner;
+    PREM = p; } } } catch (e) {}
   // демо: блок Gemini и тарифы видны с примерными данными; ?demo=plus или startapp=demo_plus показывает активный Nomi Plus
   const DEMO_PLUS = /[?&]demo=plus/.test(location.search) || /^demo_plus/.test(START);
   // демо исчерпанного лимита: ?demo=limit или startapp=demo_limit
@@ -3355,7 +3362,7 @@
     if (DEMO) { PREM = DEMO_PLUS ? { premium: true, owner: false, until: Date.now() + 27 * 864e5, sub: true, limit: 50, left: 46, stars: 100, free: 5, max: 50, ready: true } : { premium: false, owner: false, until: 0, limit: 5, left: DEMO_LIMIT ? 0 : 3, stars: 100, free: 5, max: 50, ready: true };
       PREM.ref = { n: 0, cap: 5, days: 3 }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
-    try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); premRefresh(); refNote(); } } catch (e) {}
+    try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); try { const u = meUid(); if (u) localStorage.setItem(ME_KEY, JSON.stringify({ u, t: Date.now(), p: PREM })); } catch (e) {} premRefresh(); refNote(); } } catch (e) {}
     return PREM;
   }
   function premRefresh() {
