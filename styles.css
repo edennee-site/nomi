@@ -2090,8 +2090,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .sburst i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; transform: rotate(var(--a)) translateY(0); animation: sBurst .55s var(--ease-out) .05s forwards; }
 @keyframes sBurst { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-6px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-19px) scale(1); } }
 .toggle::after { transition: transform .45s cubic-bezier(.34,1.56,.64,1), width .2s var(--ease), left .2s var(--ease); }
-.toggle:active::after, :active > .toggle::after { width: 30px; }
-.toggle.on:active::after, :active > .toggle.on::after { transform: translateX(14px); }
+/* 2.1.302 (владелец): переключатель вытягивается только в момент нажатия, при удержании пальца и прокрутке ничего не тянется */
+.toggle.tap::after { animation: tgOff .42s var(--ease) both; }
+.toggle.on.tap::after { animation-name: tgOn; }
+@keyframes tgOn { 0% { transform: translateX(0); width: 24px; } 45% { transform: translateX(8px); width: 30px; } 100% { transform: translateX(20px); width: 24px; } }
+@keyframes tgOff { 0% { transform: translateX(20px); width: 24px; } 45% { transform: translateX(6px); width: 30px; } 100% { transform: translateX(0); width: 24px; } }
 .ach-ban.on .ab-aa { animation: achStamp .7s cubic-bezier(.22,1,.36,1) .2s both; }
 @keyframes achStamp { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ck path, .mg-save.pop svg, #pe-fav.pop svg, .sburst i, .ach-ban.on .ab-aa { animation: none; } }

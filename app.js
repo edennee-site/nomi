@@ -4668,6 +4668,9 @@
   $("#fab").onclick = () => { haptic("medium"); openAdd(); };
   document.addEventListener("touchstart", () => {}, { passive: true }); // чтобы на iPhone срабатывали стили нажатия (:active)
   // лёгкое «нажатие» кнопки «+»: чуть уменьшается под пальцем (на iPhone :active срабатывает не всегда)
+  // 2.1.302: короткое «вытягивание» переключателя после нажатия (раньше тянулся, пока палец держит строку)
+  document.addEventListener("click", (e) => { if (reduced) return; const r = e.target.closest && e.target.closest(".toggle, button, label"); const t = r && (r.classList.contains("toggle") ? r : r.querySelector(".toggle")); if (!t) return;
+    const was = t.classList.contains("on"); setTimeout(() => { if (!t.isConnected || t.classList.contains("on") === was) return; t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap"); clearTimeout(t._tp); t._tp = setTimeout(() => t.classList.remove("tap"), 450); }, 0); }, true);
   { const f = $("#fab"), up = () => f.classList.remove("prs"); f.addEventListener("pointerdown", () => f.classList.add("prs")); ["pointerup", "pointercancel", "pointerleave"].forEach((e) => f.addEventListener(e, up)); }
   $$(".tab").forEach((b) => (b.onclick = () => {
     const id = b.dataset.tab; haptic("light");
