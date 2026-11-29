@@ -31,7 +31,7 @@ with sync_playwright() as p:
     # перевод: вставляем в страницу и ждём переводчик
     tr = pg.evaluate("""async (T) => { const box = document.createElement("div"); document.body.appendChild(box); const out = [];
       for (const [k, t, x] of T) { box.innerHTML = `<b>${t}</b><p>${x}</p>`; await new Promise((r) => setTimeout(r, 120)); out.push(box.innerText); }
-      box.innerHTML = `<p>На\u00a0ужин можно съесть:</p><p>Чтобы добрать:</p><p>Вместе около 800 ккал</p><p>Примерно столько можно съесть на ужин. Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира. Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом. Например, на ужин:</p>`;
+      box.innerHTML = `<p>Для ужина отлично подойдёт:</p><p>Отлично подойдёт:</p><p>Чтобы добрать:</p><p>Вместе около 800 ккал</p><p>Примерно столько можно съесть на ужин. Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира. Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом. Например, на ужин:</p>`;
       await new Promise((r) => setTimeout(r, 150)); out.push(box.innerText); return out; }""", texts)
     miss = pg.evaluate("Object.keys((window.NOMI_I18N && NOMI_I18N.miss) || {})") if pg.evaluate("!!(window.NOMI_I18N && NOMI_I18N.miss)") else []
     for t in tr:
