@@ -4502,7 +4502,7 @@
   function updNormCard() {
     const p = S.profile, nm = norm(), auto = calcNorm(), adj = GOALS[p.goal].adj;
     if (!$("#pr-k")) return;
-    { const bmi = curWeight() / Math.pow(p.height / 100, 2); $("#pr-chip").textContent = isFinite(bmi) && bmi > 0 ? `ИМТ ${dec(r1(bmi))} · ${bmi < 18.5 ? "ниже нормы" : bmi < 25 ? "норма" : bmi < 30 ? "выше нормы" : "высокий"}` : ""; } // 2.1.310 (владелец): вместо режима (он есть в переключателе ниже) индекс массы тела по текущему весу, границы ВОЗ
+    { const bmi = curWeight() / Math.pow(p.height / 100, 2); $("#pr-chip").textContent = isFinite(bmi) && bmi > 0 ? `ИМТ ${dec(r1(bmi))} · ${bmi < 18.5 ? "низкий" : bmi < 25 ? "оптимальный" : bmi < 30 ? "повышенный" : "высокий"}` : ""; } // 2.1.310 (владелец): вместо режима (он есть в переключателе ниже) индекс массы тела по текущему весу, границы ВОЗ
     // норма на сегодня, ровно как на главном экране (в день тренировки больше, в день отдыха меньше)
     const tk = todayKey(), nd = normFor(tk), trd = trainSet() && isTrainDay(tk);
     countUp($("#pr-k"), dayNorm(tk), { key: "prk" }); countUp($("#pr-p"), nd.p, { key: "prp" }); countUp($("#pr-f"), nd.f, { key: "prf" }); countUp($("#pr-c"), nd.c, { key: "prc" });
