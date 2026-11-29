@@ -15,7 +15,7 @@ def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     h, meals, goal, mix, today = ctx; T = (title or "") + " | " + (text or ""); lunch = "lunch" in meals; din = "dinner" in meals
     bad = lambda why: iss.append(f"{why}: {h}:00 {meals} {goal} {mix} {'сегодня' if today else 'прошлый день'} → {T}")
     if re.search(r"(в|на) обед", T) and (lunch or h >= 16): bad("обед уже был или поздно")
-    if re.search(r"на ужин", T) and not re.search(r"ужин и перекус|обед и ужин", T) and din: bad("ужин уже записан")
+    if re.search(r"[Нн]а\sужин", T) and not re.search(r"ужин и перекус|обед и ужин", T) and din: bad("ужин уже записан")
     if re.search(r"обед и ужин|ужин и перекус|на ужин\.", T) and (din or h >= 21): bad("ужин уже записан или поздно")
     if re.search(r"доедать через силу не нужно", T) and not din and h < 21: bad("«доедать не нужно» до ужина")
     if re.search(r"Добери \d+ г белка", T) and not lunch and h < 16 and mix != "big": pass
@@ -23,7 +23,7 @@ def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     if goal == "man" and re.search(r"набор|похуд|дефицит|профицит", T, re.I): bad("ручная норма, а текст про режим")
     if h < 12 and re.search(r"Отличный день|Добери", T): bad("слишком рано")
     if re.search(r"Отличный день", T) and today and not din and h < 18: bad("«Отличный день» до ужина")
-    if re.search(r"на ужин", T) and h >= 21: bad("«на ужин» поздно вечером")
+    if re.search(r"[Нн]а\sужин", T) and h >= 21: bad("«на ужин» поздно вечером")
     if not meals and today and not re.search(r"пока нет записей", T) and title: bad("нет записей, а подсказка другая")
     if re.search(r"undefined|NaN|null", T): bad("мусор")
     # 2.1.296: заголовок и список не спорят друг с другом
@@ -38,7 +38,7 @@ def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     if rows and re.search(r"почти без углеводов", T) and any(sh(r, "C") > .35 for r in rows): bad("обещали без углеводов, а в списке углеводы")
     if rows and re.search(r"лёгкое|перекусить", T) and not meal and any(r["k"] > 300 for r in rows): bad("обещали лёгкое, а в списке тяжёлое")
     if rows and re.match(r"Не хватает \d+ г жиров", title or "") and not any(sh(r, "F") > .4 for r in rows): bad("не хватает жиров, а в списке нет жирного")
-    if rows and not re.search(r"Например|Подойд|Чтобы добрать|подойдёт", T): bad("список без подписи")
+    if rows and not re.search(r"Например|Подойд|Чтобы добрать|подойдёт|можно съесть", T): bad("список без подписи")
 with sync_playwright() as pw:
     b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
