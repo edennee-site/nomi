@@ -3364,9 +3364,9 @@
   let lastSync = "";
   // итоги последних 7 дней (без сегодня) для недельной сводки бота
   function weekSum() {
-    const nm = norm(); let days = 0, k = 0, p = 0, inN = 0;
-    for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; }
-    return { days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN };
+    const nm = norm(); let days = 0, k = 0, p = 0, inN = 0, ov = 0, un = 0;
+    for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; else if (t.k > nk) ov++; else un++; }
+    return { days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN, o: ov, u: un }; // 2.1.307: o/u = дни выше/ниже нормы, для последней фразы итогов недели в боте
   }
   // задание недели для итогов бота: неделя (понедельник), сколько заданий и сколько выполнено; без задания — пустой список
   function wkSum() {

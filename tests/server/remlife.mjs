@@ -86,7 +86,7 @@ for (const u of U) {
   const ms = by[u.uid] || []; total += ms.length; perKind[u.kind] = (perKind[u.kind] || 0) + ms.length;
   const perDay = {}, perHour = {};
   for (const m of ms) {
-    const L = loc(u, m.t), isWeek = /Итоги недели|Week summary|Апта қорытындысы|Hafta yakuni/.test(m.text);
+    const L = loc(u, m.t), isWeek = /Итоги твоей недели|Your week summary|Аптаңыздың қорытындысы|Haftangiz yakuni/.test(m.text);
     if (isWeek && !(L.dow === 0 && L.h === 20)) I.push(`итоги недели не в воскресенье 20:00 ${u.uid}`);
     if (isWeek) weekly++;
     if (!isWeek) perDay[L.day] = (perDay[L.day] || 0) + 1;
