@@ -1695,6 +1695,9 @@
     const mon = dkey(monday(new Date())), tk = todayKey();
     wkClean();
     if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(6, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
+    // 2.1.305 (владелец: новая анкета, а задание сразу «неделя не задалась»): в самую первую неделю (истории ещё нет) задание,
+    // которое уже не выполнить, выдаётся заново с сегодняшнего дня на оставшиеся дни, без «не задалась»
+    if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
     if (S.wk.w === mon && Array.isArray(S.wk.it)) return true;
     if (S.wk.w && S.wk.w < mon) { const gap = dkey(addDays(fromKey(S.wk.w), 7)) < mon; wkFinish(); if (gap) S.wk.st = 0; } // целую неделю приложение не открывали: серия заданий прерывается (неделя без задания серию не рвёт: у неё своя запись w)
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
@@ -3428,9 +3431,9 @@
     const w = $("#pr-prem-box"); if (w) { w.innerHTML = prBoxHTML(); bindAi("pr"); }
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
-  // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $1.99 при покупке в Telegram)
+  // цена в долларах рядом со звёздами: многие не знают, сколько стоят звёзды (100 ⭐ ≈ $2.29 при покупке в Telegram, по скриншоту владельца 29.11; было $1.99)
   // цена и хвост («в месяц») одним блоком: внутри кнопки иначе flex ставит между ними большой отступ
-  const usd = (st, tail) => `<span class="pm"><span class="usd" data-notr>$${(st * 0.0199).toFixed(2)}</span>${tail ? `<span> ${tail}</span>` : ""}</span>`;
+  const usd = (st, tail) => `<span class="pm"><span class="usd" data-notr>$${(st * 0.0229).toFixed(2)}</span>${tail ? `<span> ${tail}</span>` : ""}</span>`;
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
