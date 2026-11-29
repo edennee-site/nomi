@@ -39,6 +39,7 @@ def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     if rows and re.search(r"лёгкое|перекусить", T) and not meal and any(r["k"] > 300 for r in rows): bad("обещали лёгкое, а в списке тяжёлое")
     if rows and re.match(r"Не хватает \d+ г жиров", title or "") and not any(sh(r, "F") > .4 for r in rows): bad("не хватает жиров, а в списке нет жирного")
     if rows and not re.search(r"Например|Подойд|Чтобы добрать|подойдёт|можно съесть", T): bad("список без подписи")
+    if len(re.findall(r"(?:подойдёт|Подойдёт|Например|Чтобы добрать|можно съесть):", T)) > 1: bad("две подписи перед списком")  # 2.1.306: «Отлично подойдёт: Чтобы добрать:»
 with sync_playwright() as pw:
     b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
