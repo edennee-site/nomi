@@ -16,7 +16,7 @@ for (const l of ["ru", "en", "kk", "uz"]) for (const [n, w] of cases) {
   if (l === "ru") out.push("— " + n + "\n" + t);
 }
 const extra = R.week("ru", { ...base, inNorm: 3, o: 1, u: 1 }, { diff: -1.2, pw: 0.3 }, { to: 72.8, d: "2026-12-24" }, { it: [{ m: "fat", n: 3, g: 2, ok: 0 }], today: 1 });
-if (/undefined|NaN|Темп|этап/.test(extra)) iss.push("extra " + extra);
+if (/undefined|NaN|Темп/.test(extra) || !/Текущий этап цели: 72,8 кг к 24 декабря\./.test(extra)) iss.push("extra " + extra);
 if (!/1 день/.test(R.week("ru", { ...base, inNorm: 1 }, null, null, null))) iss.push("падеж 1 день");
 if (process.argv[2] === "v") console.log(out.join("\n\n") + "\n\n— со всеми строками\n" + extra);
 console.log("ISSUES", iss.length ? iss.join("\n") : "none");
