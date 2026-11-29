@@ -2227,3 +2227,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wk-hero.c-pro .wk-tp .ti svg { transform: translate(-1px, 1px); } /* 2.1.267: ножка курицы на 1px левее и ниже (владелец) */
 .sug-t .sug-n { font-weight: 600; color: var(--ink); }
 .sug-r.sug-t { padding: 13px 0 1px; } /* 2.1.303 (владелец): итог «Вместе около…» чуть ниже от черты, меньше пустоты под ним */
+.ws-bmi { margin-top: 18px; font-size: 15px; font-weight: 500; color: var(--g70); text-align: center; } /* 2.1.313: ИМТ в окне «Вес сегодня» */

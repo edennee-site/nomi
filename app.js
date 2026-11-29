@@ -4306,14 +4306,17 @@
     if ($("#wch")) raf2(() => { $("#wch").classList.add("go"); $("#wch .wline").style.strokeDashoffset = 0; });
     $("#w-add").onclick = weightSheet;
   }
+  // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
+  function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }
   function weightSheet() {
     const ent = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
     const st = { w: ent.length ? ent[ent.length - 1][1] : S.profile.weight };
     openSheet("Вес сегодня", `<div class="portion" style="display:flex;flex-direction:column;align-items:center;padding:30px 22px">
         ${stepperHTML("w", st.w, "кг", 0.1, "big")}
-        <p class="note" style="text-align:center;padding:18px 0 0">Лучше взвешиваться утром натощак. ${S.profile.manual.on ? "" : "Норма калорий пересчитается под новый вес."}</p></div>`,
+        <div class="ws-bmi" id="ws-bmi">${bmiTxt(st.w)}</div>
+        <p class="note" style="text-align:center;padding:14px 0 0">Лучше взвешиваться утром натощак. ${S.profile.manual.on ? "" : "Норма калорий пересчитается под новый вес."}</p></div>`,
       `<button class="btn" id="ws-save">Сохранить</button>`);
-    bindSteppers($("#sh-body"), st, { w: [30, 250] });
+    bindSteppers($("#sh-body"), st, { w: [30, 250] }, () => { const b = $("#ws-bmi"); if (b) b.textContent = bmiTxt(st.w); });
     $("#ws-save").onclick = () => {
       S.weights[todayKey()] = st.w; S.profile.weight = st.w; save(); haptic("ok");
       if (cur === "history") drawWeight(); if (cur === "today") updateToday();
