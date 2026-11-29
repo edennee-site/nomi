@@ -689,7 +689,7 @@
       if (["breakfast", "lunch", "dinner"].every((m) => mp(m) >= 20)) proMeals++;
     });
     // выходные в норме: суббота и воскресенье одной недели
-    let weekends = 0; keys.forEach((k) => { const d = fromKey(k); if (d.getDay() !== 6) return; const sun = dkey(addDays(d, 1)); if (sun >= todayKey()) return; /* 2.1.308: выходные засчитываются, только когда воскресенье закончилось */ const ok = (x) => T[x] && Math.abs(T[x].k - dayNorm(x)) <= dayNorm(x) * 0.1; if (ok(k) && ok(sun)) weekends++; });
+    let weekends = 0; keys.forEach((k) => { const d = fromKey(k); if (d.getDay() !== 6) return; const sun = dkey(addDays(d, 1)); if (sun >= todayKey()) return; /* 2.1.308: выходные засчитываются, только когда воскресенье закончилось */ const ok = (x) => T[x] && Math.abs(T[x].k - dayNorm(x)) <= dayNorm(x) * 0.1 && T[x].f <= normFor(x).f + 25 && T[x].p >= normFor(x).p * 0.9; /* 2.1.309 (владелец): жиры не больше нормы + 25 г, белок не меньше 90% нормы */ if (ok(k) && ok(sun)) weekends++; });
     // разнообразие: разных блюд за 30 дней
     const names = new Set(); for (let i = 0; i < 30; i++) dayEntries(dkey(addDays(new Date(), -i))).forEach((e) => names.add(e.n.trim().toLowerCase()));
     // возвращения: после пропуска снова 3 дня подряд
@@ -760,7 +760,7 @@
       track("photo", "cam", "cal", "Фотограф", g.photos, [1, 5, 15, 40, 100], (x) => `${x} ${plural(x, "блюдо", "блюда", "блюд")} по фото`, "фото"),
       track("own", "bookmark", "pro", "Своя кухня", g.own, [1, 3, 7, 15, 30], (x) => `Сохрани ${x} ${plural(x, "своё блюдо", "своих блюда", "своих блюд")} или набор`, "шт."),
       track("early", "breakfast", "fat", "Ранний старт", g.early, [3, 7, 21, 50, 100], (x) => `${D(x)} с завтраком до 10:00`, "дн."),
-      track("weekend", "sparkles", "cal", "Выходные под контролем", g.weekends, [1, 2, 4, 8, 16], (x) => x === 1 ? "Суббота и воскресенье в норме калорий" : `Выходные в норме ${x} ${plural(x, "раз", "раза", "раз")}: суббота и воскресенье`, "раз"),
+      track("weekend", "sparkles", "cal", "Выходные под контролем", g.weekends, [1, 2, 4, 8, 16], (x) => x === 1 ? "Суббота и воскресенье в норме калорий, белка и жиров" : `Выходные в норме ${x} ${plural(x, "раз", "раза", "раз")}: суббота и воскресенье`, "раз"),
       track("variety", "sprout", "carb", "Разнообразие", g.variety, [5, 10, 15, 20, 30], /* 2.1.306 (владелец: «75 разных блюд за 30 дней — бред»), было [10, 20, 35, 50, 75] */ (x) => `${x} разных блюд за 30 дней`, "блюд", true),
       once(track("comeback", "refresh", "pro", "Возвращение", Math.min(g.comeback, 1), [1], () => gx("Вернулся после пропуска и отметил 3\u00a0дня подряд", "Вернулась после пропуска и отметила 3\u00a0дня подряд"), "раз")),
     ];
