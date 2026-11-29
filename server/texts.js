@@ -329,8 +329,7 @@ export const R = {
       uz: [`🎉 Haftangiz yakuni\n\nYozuvlar: 7 kundan ${w.days} kun\nKaloriya me’yorida: ${dd(w.inNorm)}\nO‘rtacha kuniga ${fmt(w.avgK)} kkal va ${fmt(w.avgP)} g oqsil`, "Sur’at", "reja bo‘yicha", (x) => `rejadan ${x} kg oldinda`, (x) => `rejadan ${x} kg orqada`, (x) => `haftalik vazn ${x} kg`, (x, d) => `Maqsadning joriy bosqichi: ${x} kg, muddati: ${d}.`, ["Kuchli hafta, shunday davom eting!", "Yomon emas! Keyingi haftada kaloriya me’yorida yana bir necha kun qo‘shishga harakat qiling.", "Natijani muntazamlik beradi: 7 kundan kamida 4 kunida kaloriya me’yorida bo‘lishga harakat qiling.", "Ko‘p kunlari kaloriya me’yordan oshdi. Keyingi haftada kamida 4 kun me’yorda bo‘lishga harakat qiling.", "Ko‘p kunlari kaloriya me’yordan kam bo‘ldi. Keyingi haftada kamida 4 kun me’yorni to‘ldirishga harakat qiling."]],
     }[l];
     let t = W[0];
-    if (pc && !pc.brk) t += `\n\n${W[1]}: ${Math.abs(pc.diff) <= 0.5 ? W[2] : pc.diff > 0 ? W[3](dec(l, pc.diff)) : W[4](dec(l, -pc.diff))}${pc.pw != null ? `, ${W[5]((pc.pw > 0 ? "+" : pc.pw < 0 ? "−" : "") + dec(l, Math.abs(pc.pw)))}` : ""}.`;
-    if (st) t += `\n\n${W[6](dec(l, st.to), date(l, st.d))}`;
+    // 2.1.307 (владелец): строки «Темп» и «Текущий этап цели» убраны
     const tl = wkLine(l, wk);
     if (tl) t += `\n\n${tl}`;
     const o = Number.isInteger(w.o) ? w.o : 0, u = Number.isInteger(w.u) ? w.u : 0;
