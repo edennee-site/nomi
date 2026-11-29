@@ -2164,7 +2164,7 @@
     const goal = manualOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме режим не используется: без текстов и подбора «для набора»
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
-    const mlT = new Set(dayEntries(tk).map((e) => e.meal)), noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди
+    const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
     const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK, mp) => {

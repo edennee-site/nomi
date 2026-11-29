@@ -67,6 +67,14 @@ with sync_playwright() as pw:
         check(ctx, title, text, r.get("rows") or [], r.get("meal"), r.get("t"), r.get("nm") and dict(r["nm"], k=r.get("kN") or r["nm"]["k"]))
         k = re.sub(r"\d[\d\s⁠ ]*", "N", (title or "—") + " | " + (text or ""))
         seen.setdefault(k, []).append(ctx)
+    # 2.1.301 (скриншот владельца): завтрак и банан 133 ккал в 11:21 записан «обедом» → не «на ужин и перекус», а «на обед и ужин»
+    pg.clock.set_fixed_time(D + datetime.timedelta(hours=11, minutes=21))
+    r = pg.evaluate("""() => { const d = new Date(), k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const prof = { name: "P", sex: "m", age: 30, height: 180, weight: 75, goal: "keep", steps: 0, train: { n: 0, min: 60, type: "strength" }, manual: { on: false } };
+      const days = {}; days[k] = [{ id: "b1", n: "Омлет", k: 264, p: 18, f: 18, c: 6, meal: "breakfast", t: +d - 3e6 }, { id: "b2", n: "Банан", k: 133, p: 2, f: 1, c: 34, g: 150, meal: "lunch", t: +d }];
+      return __porsiya.simTip({ v: 1, onboarded: true, profile: prof, days, weights: {}, settings: { carry: false, patSeen: { x: "x" } } }); }""")
+    T = (r.get("title") or "") + " | " + (r.get("text") or "")
+    if "обед и ужин" not in T: iss.append("банан записан обедом в 11:21: " + T)
     if errs: iss.append(errs[:3])
     if V:
         for k, L in sorted(seen.items(), key=lambda x: -len(x[1])):
