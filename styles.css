@@ -1642,9 +1642,9 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* плашка на главной */
 .wr-ban { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-xl); background: linear-gradient(140deg, #2E2296, #5847DA 60%, #9A8EF2); color: #fff; text-align: left; }
 .wb-n { font-size: 34px; font-weight: 400; letter-spacing: -.06em; line-height: 1; opacity: .9; width: 46px; flex: none; }
-.wr2 .wr-ban { touch-action: pan-y; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: var(--r-xl); background: linear-gradient(120deg, #2E2296, #5847DA 30%, #8B6CF2 55%, #5A7BEF 78%, #3B2BB0); background-size: 300% 300%; animation: wbFlow 16s ease-in-out infinite alternate; color: #fff; text-align: left; cursor: pointer; transition: opacity .25s var(--ease), transform .25s var(--ease); }
+.wr2 .wr-ban { touch-action: pan-y; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: var(--r-xl); background: linear-gradient(115deg, #3A2CB4 0%, #4E3CCF 22%, #6A55E4 42%, #8268F0 55%, #6A55E4 70%, #4E3CCF 86%, #3A2CB4 100%); background-size: 260% 100%; animation: wbFlow 12s ease-in-out infinite alternate; color: #fff; text-align: left; cursor: pointer; transition: opacity .25s var(--ease), transform .25s var(--ease); }
 .wr2 .wr-ban.out { opacity: 0; transform: scale(.97); }
-@keyframes wbFlow { 0% { background-position: 0% 40%; } 50% { background-position: 100% 60%; } 100% { background-position: 40% 100%; } }
+@keyframes wbFlow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @media (prefers-reduced-motion: reduce) { .wr2 .wr-ban { animation: none; } }
 .wr2 .wb-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
 .wr2 .wb-ic svg { width: 26px; height: 26px; }
