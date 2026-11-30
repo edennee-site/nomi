@@ -2284,3 +2284,13 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .sug-t .sug-n { font-weight: 600; color: var(--ink); }
 .sug-r.sug-t { padding: 13px 0 1px; } /* 2.1.303 (владелец): итог «Вместе около…» чуть ниже от черты, меньше пустоты под ним */
 .ws-bmi { margin-top: 18px; font-size: 15px; font-weight: 500; color: var(--g70); text-align: center; } /* 2.1.313: ИМТ в окне «Вес сегодня» */
+
+/* 2.1.328 кубок на обложке итогов */
+.wr-cup { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; margin: 0 0 26px; }
+.wr-cup svg { width: 40px; height: 40px; }
+.wr-s.t1 .wr-cup { width: 60px; height: 60px; margin-bottom: 18px; } .wr-s.t1 .wr-cup svg { width: 32px; height: 32px; }
+.wr-s.t2 .wr-cup, .wr-s.t3 .wr-cup { display: none; }
+/* 2.1.328 лёгкий блик на кружке с кубком в плашке итогов, как у логотипа (слабее) */
+.wr2 .wb-ic { position: relative; overflow: hidden; }
+.wr2 .wb-ic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.08) 42%, rgba(255,255,255,.32) 50%, rgba(255,255,255,.08) 58%, transparent 70%) 0 0 / 300% 100% no-repeat; animation: nlShine 8s ease-in-out infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .wr2 .wb-ic::after { animation: none; display: none; } }

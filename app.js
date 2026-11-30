@@ -2790,7 +2790,7 @@
       const arr = S.days[k], t = totals(k), wd = fromKey(k).getDay(); wdN[wd]++;
       ["k", "p", "f", "c"].forEach((x) => (tot[x] += t[x]));
       if (wd === 0 || wd === 6) { weK += t.k; weN++; } else { wkK += t.k; wkN++; }
-      arr.forEach((e) => { const h = new Date(e.t).getHours(); hours[h]++; });
+      arr.forEach((e) => { const h = new Date(e.t).getHours(); hours[h] += Math.max(0, +e.k || 0); }); // 2.1.328: по калориям, а не по числу блюд
       const mins = (m) => { const xs = arr.filter((e) => e.meal === m).map((e) => { const x = new Date(e.t); return x.getHours() * 60 + x.getMinutes(); }); return xs.length ? Math.min(...xs) : null; };
       const b = mins("breakfast"), dd = mins("dinner"), ln = mins("lunch"); if (b != null) bf.push(b); if (dd != null) dn.push(dd); if (ln != null) lu.push(ln);
       mealsN += new Set(arr.map((e) => e.meal)).size;
@@ -2918,7 +2918,7 @@
     const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return df > 0 ? `На ${days(df)} больше, чем в прошлом месяце` : df < 0 ? `На ${days(-df)} меньше, чем в прошлом месяце` : "Столько же, сколько в прошлом месяце"; };
     const name = "Твои итоги месяца";
     // 1. обложка
-    const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
+    const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><span class="wr-cup wa">${WB_CUP}</span><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
       ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
     // 2. дневник: календарь, где яркость клетки = насколько полно записан день
     const wdOff = (new Date(d.y, d.m, 1).getDay() + 6) % 7;
