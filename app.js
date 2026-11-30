@@ -3573,14 +3573,11 @@
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame); else requestAnimationFrame(frame);
       };
       frame();
-      // 30.11, ПРОБА только на аккаунтах владельца: кнопка вспышки (фонарик камеры), если камера её поддерживает.
-      // Что умеет камера, один раз пишем в журнал /errors («cam caps»), чтобы понять поддержку на iPhone
+      // 2.1.316: кнопка вспышки (фонарик камеры) для всех, только если телефон её поддерживает (владелец проверил на iPhone и Android).
+      // В тестах window.NOMI_TORCH = 1 показывает кнопку и без поддержки
       try {
-        const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id);
-        const trk = stream.getVideoTracks()[0];
-        if (trk && (window.NOMI_TORCH || (!DEMO && (uid === "7522707503" || uid === "130085913")))) {
-          const caps = (trk.getCapabilities && trk.getCapabilities()) || {};
-          if (!window.NOMI_TORCH && !sessionStorage.getItem("nomi-camcaps")) { sessionStorage.setItem("nomi-camcaps", "1"); reportErr("cam caps: torch=" + !!caps.torch + " focus=" + (caps.focusMode || []).join("/") + " keys=" + Object.keys(caps).join(","), "cam"); }
+        const trk = stream.getVideoTracks()[0], caps = (trk && trk.getCapabilities && trk.getCapabilities()) || {};
+        if (trk && (caps.torch || window.NOMI_TORCH)) {
           const sp = $(".cam-sp", el), b = document.createElement("button");
           b.className = "cam-g cam-fl"; b.setAttribute("aria-label", "Вспышка"); b.innerHTML = icon("bolt");
           let on = false;

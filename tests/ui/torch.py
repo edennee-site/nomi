@@ -1,10 +1,10 @@
-# 30.11 проба вспышки (только владелец; в тесте NOMI_TORCH): кнопка есть, без поддержки — плашка, с подставной поддержкой — включается/выключается; у других кнопки нет
+# 2.1.316 вспышка для всех: кнопка только если телефон поддерживает (в тесте NOMI_TORCH показывает и без поддержки): кнопка есть, без поддержки — плашка, с подставной поддержкой — включается/выключается; у других кнопки нет
 import asyncio
 exec(open("barcode_ui.py").read().split("async def s_found")[0])
 async def s(pg, net, mode):
   await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(700)
   await pg.evaluate("document.querySelector('#h-cam').click()"); await pg.wait_for_function("document.querySelector('.cam.live')", timeout=4000); await pg.wait_for_timeout(300)
-  ok("без пробы кнопки вспышки нет", await pg.locator(".cam-fl").count()==0)
+  ok("камера без вспышки — кнопки нет", await pg.locator(".cam-fl").count()==0)
   await pg.evaluate("document.querySelector('.cam-x').click()"); await pg.wait_for_timeout(600)
   await pg.evaluate("window.NOMI_TORCH=1")
   await pg.evaluate("document.querySelector('#h-cam').click()"); await pg.wait_for_function("document.querySelector('.cam.live')", timeout=4000); await pg.wait_for_timeout(300)
@@ -13,8 +13,9 @@ async def s(pg, net, mode):
   await pg.evaluate("document.querySelector('.cam-fl').click()"); await pg.wait_for_timeout(400)
   ok("без поддержки — плашка", "недоступна" in (await pg.evaluate("document.body.innerText")))
   await pg.evaluate("document.querySelector('.cam-x').click()"); await pg.wait_for_timeout(600)
-  await pg.evaluate("""(()=>{const g=MediaStreamTrack.prototype.getCapabilities;MediaStreamTrack.prototype.getCapabilities=function(){return Object.assign({},g?g.call(this):{}, {torch:true})};window._ac=[];MediaStreamTrack.prototype.applyConstraints=function(c){window._ac.push(JSON.stringify(c));return Promise.resolve()}})()""")
+  await pg.evaluate("""(()=>{const g=MediaStreamTrack.prototype.getCapabilities;MediaStreamTrack.prototype.getCapabilities=function(){return Object.assign({},g?g.call(this):{}, {torch:true})};window._ac=[];window.NOMI_TORCH=0;MediaStreamTrack.prototype.applyConstraints=function(c){window._ac.push(JSON.stringify(c));return Promise.resolve()}})()""")
   await pg.evaluate("document.querySelector('#h-cam').click()"); await pg.wait_for_function("document.querySelector('.cam.live')", timeout=4000); await pg.wait_for_timeout(300)
+  ok("телефон с вспышкой — кнопка есть у всех", await pg.locator(".cam-fl").count()==1)
   await pg.evaluate("document.querySelector('.cam-fl').click()"); await pg.wait_for_timeout(200)
   ok("включилась", await pg.evaluate("document.querySelector('.cam-fl').classList.contains('on') && _ac[0].includes('true')"))
   await pg.screenshot(path="/tmp/torch_on.png")
