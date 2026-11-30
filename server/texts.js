@@ -265,6 +265,12 @@ export const R = {
     kk: "🍳 Күнделікті таңғы астан бастаңыз.\nОны суретке түсіріңіз, Nomi калорияны бірнеше секундта есептейді.",
     uz: "🍳 Kundalikni nonushtadan boshlang.\nUni suratga oling, Nomi kaloriyani bir necha soniyada hisoblaydi.",
   },
+  first2: {
+    ru: "🍽 Твоя норма готова.\nСфотографируй, что ешь, и Nomi посчитает калории за пару секунд.",
+    en: "🍽 Your daily norm is ready.\nTake a photo of what you eat, and Nomi will count the calories in a couple of seconds.",
+    kk: "🍽 Нормаңыз дайын.\nНе жеп отырғаныңызды суретке түсіріңіз, Nomi калорияны бірнеше секундта есептейді.",
+    uz: "🍽 Me’yoringiz tayyor.\nNima yeyotganingizni suratga oling, Nomi kaloriyani bir necha soniyada hisoblaydi.",
+  },
   setup: {
     ru: "⚙️ Осталась настройка, это минута.\nУкажи цель, и Nomi рассчитает твою норму.",
     en: "⚙️ Just the setup left, it takes a minute.\nSet your goal and Nomi will calculate your norm.",

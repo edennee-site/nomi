@@ -836,6 +836,12 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   if (L.h === 12 && s.plat && s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= 2 && (!s._pl || (Date.parse(L.day) - Date.parse(s._pl)) / 864e5 >= 14)) { s._kind = "plat"; return R.plat[l]; }
   // новичок без еды (или без настройки): на 1-й и 3-й день в 9:00 (29.11, владелец: утром, «начни с завтрака»; было 13:00); у старых записей без даты прихода — один раз
   if (!s.last) {
+    // 30.11 (владелец): прошёл настройку и ушёл, еды нет: одно сообщение через 2–3 часа после последнего захода, в тот же день,
+    // только днём (9–21 по его времени), один раз. Раньше первое напоминание было только на следующее утро
+    if (s.day && s.nk && created && ctx.updated && !s._once && L.h >= 9 && L.h <= 21) {
+      const gap = Date.now() - ctx.updated, fresh = Date.now() - created < 26 * 36e5;
+      if (fresh && gap >= 2 * 36e5 && gap < 3 * 36e5) { s._kind = "first2"; return R.first2[l]; }
+    }
     if (L.h !== 9) return null;
     const age = created ? Math.round((Date.parse(L.day) - Date.parse(new Date(created + tz * 60000).toISOString().slice(0, 10))) / 864e5) : -1;
     if (age === 1 || age === 3 || (age === -1 && !s._once)) { s._kind = "once"; return s.day ? R.first[l] : R.setup[l]; }
@@ -926,7 +932,7 @@ async function remind(env) {
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
     if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован (2 = заблокировал, 1 = выключил сам)
     if (res.status !== 200) continue;
-    mark([key, s._kind === "prot" || s._kind === "halfp" ? L.day : lp || "", s._kind === "once" || once === "1" ? "1" : "", s._kind === "half" || s._kind === "halfp" ? L.day : hd || "",
+    mark([key, s._kind === "prot" || s._kind === "halfp" ? L.day : lp || "", s._kind === "once" || s._kind === "first2" || once === "1" ? "1" : "", s._kind === "half" || s._kind === "halfp" ? L.day : hd || "",
       s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`, s._kind === "pat" ? L.day : pt || ""].join("|"));
   }
   if (writes.length) await env.DB.batch(writes);

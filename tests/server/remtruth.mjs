@@ -90,7 +90,7 @@ for (let hour = 0; hour < ND * 24; hour++) {
 }
 // ---------- проверка правды
 const I = [], num = (s) => +String(s).replace(/[^\d]/g, ""), by = {}; msgs.forEach((m) => (by[m.uid] = by[m.uid] || []).push(m));
-const KN = [["⚙", "setup"], ["🍳", "first"], ["⏰", "half"], ["📉", "plat"], ["🔥", "streak"], ["🌱", "miss"], ["📝", "forgot"], ["💪", "gain"], ["🏆", "week7"], ["🤍", "over"], ["👋", "back3"], ["😢", "back7"], ["⚖", "weigh"], ["🎉", "week"], ["🤩", "wrap"], ["✅", "dayok"]];
+const KN = [["⚙", "setup"], ["🍳", "first"], ["🍽", "first2"], ["⏰", "half"], ["📉", "plat"], ["🔥", "streak"], ["🌱", "miss"], ["📝", "forgot"], ["💪", "gain"], ["🏆", "week7"], ["🤍", "over"], ["👋", "back3"], ["😢", "back7"], ["⚖", "weigh"], ["🎉", "week"], ["🤩", "wrap"], ["✅", "dayok"]];
 const kindOf = (t) => { for (const [e, k] of KN) if (t.startsWith(e)) return k; if (t.startsWith("🥩")) return /пока/.test(t) ? "halfP" : "prot"; if (t.startsWith("📊")) return /За сегодня/.test(t) ? (/выше нормы/.test(t) ? "dayhi" : "daylo") : "pat"; return "?"; };
 const stat = {}; const S = (kind) => (stat[kind] = stat[kind] || { people: 0, days: 0, n: 0, kinds: {}, pre: {}, two: 0, run: 0, runK: "" });
 const FOOD = ["half", "halfP", "forgot", "gain", "prot", "daylo", "streak", "dayok", "dayhi"];
@@ -116,6 +116,8 @@ for (const u of U) {
     if (K === "weigh") { if (!(L.dow === 1 && L.h === 9) || !u.plan) bad("условие"); const lw = Object.keys(u.w).filter((k) => k < L.day || (k === L.day && false)).sort().pop(); if (lw && (RealDate.parse(L.day) - RealDate.parse(lw)) / 864e5 < 7) bad("вес был недавно"); }
     if (K === "week7") { if (streakOf(u, L.day, m.t) !== 7 || !t.n) bad("серия не 7"); }
     if (K === "week" && !(L.dow === 0 && L.h === 20)) bad("не вс 20:00");
+    if (K === "first2" && Object.keys(u.days).some((k) => k < L.day || (k === L.day && t.n))) bad("уже есть записи");
+    if (K === "first2" && (L.h < 9 || L.h > 21)) bad("ночью");
     if (K === "first" && Object.keys(u.days).some((k) => k < L.day || (k === L.day && t.n))) bad("уже есть записи");
     if (/undefined|NaN|null|Infinity/.test(m.text)) bad("мусор");
     // польза: «преждевременное» — после сообщения человек сам в этот же день записал ещё (для итога дня — калорий стало заметно больше)
