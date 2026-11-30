@@ -3013,7 +3013,7 @@
     if (WR2() && !DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap";
-    el.innerHTML = `<div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div>`;
+    el.innerHTML = `<div class="wr-frame"><div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div></div>`;
     document.body.appendChild(el);
     const ss = $$(".wr-s", el), bars = $$(".wr-bars-top i", el);
     const pat = document.createElement("canvas"), dpr = Math.min(2, window.devicePixelRatio || 1); pat.className = "wr-pat";
@@ -3045,7 +3045,8 @@
     stage.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; downT = Date.now(); sx = e.clientX; sy = e.clientY; hold = setTimeout(pause, 220); });
     // 2.1.321 (владелец): смахивание вниз как в Instagram: экран едет за пальцем и уменьшается, фон темнеет; отпустил ниже порога, улетает вниз
     let drg = false, lastY = 0, lastT = 0, vy = 0;
-    const drgSet = (dy, anim) => { const p = Math.min(Math.max(dy, 0) / innerHeight, 1); stage.style.transition = anim ? "transform .3s cubic-bezier(.22,1,.36,1), border-radius .3s" : "none"; stage.style.transform = dy > 0 ? `translateY(${dy}px) scale(${1 - p * 0.25})` : ""; stage.style.borderRadius = dy > 0 ? "22px" : ""; el.style.transition = anim ? "background-color .3s" : "none"; el.style.backgroundColor = dy > 0 ? `rgba(14,14,20,${1 - p * 1.6})` : ""; };
+    const frame = $(".wr-frame", el); // шкалы, крестик и экраны едут вместе (2.1.322)
+    const drgSet = (dy, anim) => { const p = Math.min(Math.max(dy, 0) / innerHeight, 1); frame.style.transition = anim ? "transform .3s cubic-bezier(.22,1,.36,1), border-radius .3s, opacity .3s" : "none"; frame.style.transform = dy > 0 ? `translateY(${dy}px) scale(${1 - p * 0.25})` : ""; frame.style.borderRadius = dy > 0 ? "24px" : "";  el.style.transition = anim ? "background-color .3s" : "none"; el.style.backgroundColor = dy > 0 ? `rgba(14,14,20,${1 - p * 1.6})` : ""; };
     if (WR2()) stage.addEventListener("pointermove", (e) => {
       if (!downT) return; const dy = e.clientY - sy, dx = e.clientX - sx;
       if (!drg) { if (dy > 10 && dy > Math.abs(dx) * 1.2) { drg = true; clearTimeout(hold); pause(); try { stage.setPointerCapture(e.pointerId); } catch (er) {} } else return; }
@@ -3053,7 +3054,7 @@
     });
     stage.addEventListener("pointerup", (e) => {
       if (drg) { drg = false; downT = 0; const dy = e.clientY - sy; lastT = 0;
-        if (dy > 110 || (vy > 0.6 && dy > 40)) { stage.style.transition = "transform .32s cubic-bezier(.4,0,1,1), opacity .32s"; stage.style.transform = `translateY(${innerHeight * 0.9}px) scale(.7)`; stage.style.opacity = "0"; el.style.transition = "background-color .32s"; el.style.backgroundColor = "rgba(14,14,20,0)"; setTimeout(close, 260); }
+        if (dy > 110 || (vy > 0.6 && dy > 40)) { frame.style.transition = "transform .34s cubic-bezier(.4,0,1,1), opacity .3s"; frame.style.transform = `translateY(${innerHeight * 0.75}px) scale(.68)`; frame.style.opacity = "0"; el.style.transition = "background-color .32s"; el.style.backgroundColor = "rgba(14,14,20,0)"; setTimeout(close, 260); }
         else { drgSet(0, true); resume(); }
         return; }
       if (!downT || e.target.closest("button")) return; clearTimeout(hold); const long = Date.now() - downT > 220; downT = 0;

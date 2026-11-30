@@ -1524,6 +1524,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* ---------- итоги месяца (сторис) ---------- */
 .wrap { position: fixed; inset: 0; z-index: 97; background: #0E0E14; color: #fff; opacity: 0; transition: opacity .4s var(--ease); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .wrap.on { opacity: 1; }
+.wr-frame { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 50%; will-change: transform; }
 .wr-bars-top { position: absolute; z-index: 3; top: calc(var(--tg-top) + 12px); left: 20px; right: 20px; display: flex; gap: 4px; }
 .wr-bars-top i { flex: 1; height: 2px; border-radius: 1px; background: rgba(255,255,255,.3); overflow: hidden; }
 .wr-bars-top i s { display: block; height: 100%; width: 0; background: #fff; text-decoration: none; }
@@ -1646,6 +1647,8 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .wr2 .wr-ban.out { opacity: 0; transform: scale(.97); }
 @keyframes wbFlow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @media (prefers-reduced-motion: reduce) { .wr2 .wr-ban { animation: none; } }
+/* 2.1.322 светлая тема: тёплый янтарь (не как калории), тёмная остаётся ночной */
+:root:not([data-theme="dark"]).wr2 .wr-ban { background: linear-gradient(115deg, #C9732A 0%, #D9852F 22%, #E59C3E 42%, #EDAE52 55%, #E59C3E 70%, #D9852F 86%, #C9732A 100%); background-size: 260% 100%; }
 .wr2 .wb-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
 .wr2 .wb-ic svg { width: 26px; height: 26px; }
 .wb-t { flex: 1; display: flex; flex-direction: column; min-width: 0; }
