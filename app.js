@@ -2673,7 +2673,33 @@
       acts = small ? `<button class="btn" data-pc="ok">Понятно</button>`
         : `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!lose && !over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
     }
-    else if (pi.diff >= 0.6) { ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`; txt = `Темп выше плана. ${lose ? "Если чувствуешь сильный голод или упадок сил, лучше немного замедлиться." : "Если вместе с весом заметно растёт талия, лучше немного замедлиться, чтобы набирать в основном мышцы."}`; acts = `${pl.pace > 0 ? `<button class="btn ghost" data-pc="slower">Замедлить темп</button>` : ""}<button class="btn" data-pc="ok">Продолжить</button>`; }
+    else if (pi.diff >= 0.6) {
+      // 2.1.314 (владелец): если опережаем план безопасно и калории в норме, можно пересчитать план вперёд.
+      // Безопасно = не быстрее 1% веса в неделю на похудении и 0,5% на наборе (те же пределы, что у совета fastw), 3+ недели с начала цели, тренд по 3+ взвешиваниям за 14+ дней (wRate)
+      ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`;
+      const eat = recentEat(14), nk = norm().k, wr = wRate(), man = manualOn();
+      const offEat = !!eat && !man && (lose ? eat.avg < nk * 0.9 : eat.avg > nk * 1.1);
+      const fast = !!wr && (lose ? wr.pct <= -1 : wr.pct >= 0.5);
+      const kw = wr ? dec(r1(Math.abs(wr.kgw))) : "";
+      const safe = !offEat && !fast && !!eat && !!wr && pi.wk >= 3 && Math.abs(eat.avg - nk) <= nk * 0.1 && (lose ? wr.kgw < 0 : wr.kgw > 0);
+      const slow = pl.pace > 0 ? `<button class="btn ghost" data-pc="slower">Замедлить темп</button>` : "";
+      if (offEat) {
+        txt = lose ? `За последние 2 недели в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}, поэтому вес уходит быстрее плана. Слишком быстрое похудение вредно: вместе с жиром уходят мышцы, может упасть самочувствие, а вес потом легко возвращается. Лучше держаться нормы.`
+          : `За последние 2 недели в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}, поэтому вес растёт быстрее плана. При таком наборе лишнее в основном уходит в жир, а не в мышцы. Лучше держаться нормы.`;
+        acts = `<button class="btn" data-pc="ok">Понятно</button>`;
+      } else if (safe) {
+        txt = lose ? `Калории в норме, а вес уходит быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план от текущего веса, и этапы сдвинутся раньше.`
+          : `Калории в норме, а вес растёт быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план от текущего веса, и этапы сдвинутся раньше.`;
+        acts = `<button class="btn ghost" data-pc="shift">Пересчитать план</button><button class="btn" data-pc="ok">Оставить как есть</button>`;
+      } else if (fast) {
+        txt = lose ? `Вес уходит быстрее безопасного темпа, около ${kw} кг в неделю. Вместе с жиром уходят мышцы, а вес потом легко возвращается. Лучше немного замедлиться.`
+          : `Вес растёт быстрее безопасного темпа, около ${kw} кг в неделю. Лишнее чаще уходит в жир, а не в мышцы. Лучше немного замедлиться.`;
+        acts = slow + `<button class="btn" data-pc="ok">${slow ? "Оставить как есть" : "Понятно"}</button>`;
+      } else {
+        txt = `Темп выше плана. ${lose ? "Если чувствуешь сильный голод или упадок сил, лучше немного замедлиться." : "Если вместе с весом заметно растёт талия, лучше немного замедлиться, чтобы набирать в основном мышцы."}`;
+        acts = slow + `<button class="btn" data-pc="ok">${slow ? "Оставить как есть" : "Понятно"}</button>`;
+      }
+    }
     else { t = "Всё по плану"; txt = `Сейчас ${dec(pi.cur)} кг, по плану ${dec(pi.expected)} кг. Норма остаётся прежней, продолжай в том же духе.`; acts = `<button class="btn" data-pc="ok">Отлично</button>`; }
     setSheet("Сверка с целью", `<div class="pc-hero"><span class="pc-ic ${tone}">${icon(ic)}</span><b>${t}</b><p>${txt}</p></div>
       <div class="card"><div class="ps-row"><span>Сейчас</span><b>${dec(pi.cur)} кг</b></div>${pi.trend ? `<div class="ps-row"><span>Тренд веса</span><b>${dec(r1(pi.tw))} кг</b></div>` : ""}<div class="ps-row"><span>По плану</span><b>${dec(pi.expected)} кг</b></div><div class="ps-row"><span>Цель</span><b>${dec(pl.target)} кг</b></div><div class="ps-row"><span>Пройдено</span><b>${Math.round(pi.done * 100)}%</b></div></div>`, `<div class="btn-row pc-acts" style="margin:0">${acts}</div>`, null, 1);

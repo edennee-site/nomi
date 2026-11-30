@@ -1029,7 +1029,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .pc-ic.warn { background: color-mix(in srgb, var(--pro-b) 16%, transparent); color: var(--pro-t); }
 .pc-hero b { display: block; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin-top: 14px; }
 .pc-hero p { margin: 8px auto 0; max-width: 320px; font-size: 14px; line-height: 1.5; color: var(--g70); }
-.pc-acts .btn { flex: 1; }
+.pc-acts { flex-wrap: wrap; } .pc-acts .btn { flex: 1 1 auto; min-width: fit-content; padding-left: 14px; padding-right: 14px; } /* 2.1.314: длинные кнопки (kk) не влезали, теперь переносятся во вторую строку */
 /* достижения с этапами */
 .lvl { display: flex; align-items: center; gap: 16px; }
 .lv-badge { width: 74px; height: 74px; border-radius: 24px; background: var(--g-cal); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; }
