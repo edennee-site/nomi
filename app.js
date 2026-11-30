@@ -3573,6 +3573,26 @@
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame); else requestAnimationFrame(frame);
       };
       frame();
+      // 30.11, ПРОБА только на аккаунтах владельца: кнопка вспышки (фонарик камеры), если камера её поддерживает.
+      // Что умеет камера, один раз пишем в журнал /errors («cam caps»), чтобы понять поддержку на iPhone
+      try {
+        const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id);
+        const trk = stream.getVideoTracks()[0];
+        if (trk && (window.NOMI_TORCH || (!DEMO && (uid === "7522707503" || uid === "130085913")))) {
+          const caps = (trk.getCapabilities && trk.getCapabilities()) || {};
+          if (!window.NOMI_TORCH && !sessionStorage.getItem("nomi-camcaps")) { sessionStorage.setItem("nomi-camcaps", "1"); reportErr("cam caps: torch=" + !!caps.torch + " focus=" + (caps.focusMode || []).join("/") + " keys=" + Object.keys(caps).join(","), "cam"); }
+          const sp = $(".cam-sp", el), b = document.createElement("button");
+          b.className = "cam-g cam-fl"; b.setAttribute("aria-label", "Вспышка"); b.innerHTML = icon("bolt");
+          let on = false;
+          b.onclick = async () => {
+            haptic("light");
+            if (!caps.torch) { toast("Вспышка на этом телефоне недоступна"); return; }
+            try { await trk.applyConstraints({ advanced: [{ torch: !on }] }); on = !on; b.classList.toggle("on", on); }
+            catch (x) { toast("Не удалось включить вспышку"); }
+          };
+          sp.replaceWith(b);
+        }
+      } catch (x) {}
       // страховка: если холст за 2,5 с не получил ни одного кадра, показываем видео как раньше
       setTimeout(() => { if (drawing && !el.classList.contains("live")) { drawing = false; el.classList.add("raw", "live"); } }, 2500);
     } catch (e) {
