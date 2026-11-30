@@ -157,3 +157,20 @@
 После {n}:{n} ты ела {n} день.	You ate after {n}:{n} on {n} day.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
 После {n}:{n} ты не ел ни разу.	You never ate after {n}:{n}.	{n}:{n} кейін бірде-бір рет тамақтанбадыңыз.	{n}:{n} dan keyin bir marta ham ovqatlanmadingiz.
 После {n}:{n} ты не ела ни разу.	You never ate after {n}:{n}.	{n}:{n} кейін бірде-бір рет тамақтанбадыңыз.	{n}:{n} dan keyin bir marta ham ovqatlanmadingiz.
+В какие часы ты ешь	When you eat during the day	Қай сағаттарда тамақтанасыз	Qaysi soatlarda ovqatlanasiz
+Твой характер месяца	Your character of the month	Айдың сіздің мінезіңіз	Oyning sizdagi xarakteri
+Мастер точности	Master of precision	Дәлдік шебері	Aniqlik ustasi
+Белковый стратег	Protein strategist	Ақуыз стратегі	Oqsil strategi
+Белок закрыт почти каждый день. Мышцы и сытость под контролем.	Protein goal met almost every day. Muscles and fullness under control.	Ақуыз нормасы күн сайын дерлік орындалды. Бұлшықет пен тоқтық бақылауда.	Oqsil deyarli har kuni yopildi. Mushaklar va to‘qlik nazoratda.
+Охотник за целью	Goal hunter	Мақсат аңшысы	Maqsad ovchisi
+Фотограф еды	Food photographer	Тамақ фотографы	Ovqat fotografi
+Больше половины блюд записано по фото. Быстро и без лишних цифр.	More than half of your meals were logged by photo. Quick and easy.	Тағамдардың жартысынан көбі фото арқылы жазылды. Жылдам әрі оңай.	Taomlarning yarmidan ko‘pi foto orqali yozildi. Tez va oson.
+Гурман-исследователь	Explorer gourmet	Зерттеуші гурман	Tadqiqotchi gurman
+За месяц больше {n} разных блюд. Разнообразие помогает получать всё нужное.	More than {n} different dishes this month. Variety helps you get everything you need.	Айына {n}-дан астам түрлі тағам. Әртүрлілік қажеттінің бәрін алуға көмектеседі.	Bir oyda {n} dan ortiq turli taom. Xilma-xillik keraklisini olishga yordam beradi.
+Ранняя пташка	Early bird	Ерте тұратын құс	Erta qush
+Завтрак обычно до {n} утра. Хорошее начало дня.	Breakfast is usually before {n} am. A good start to the day.	Таңғы ас әдетте сағат {n}-ге дейін. Күннің жақсы басталуы.	Nonushta odatda soat {n} gacha. Kunning yaxshi boshlanishi.
+Ночной гурман	Night gourmet	Түнгі гурман	Tungi gurman
+Часто ешь после {n}:{n}. Попробуй сдвигать последний приём пищи пораньше.	You often eat after {n}:{n}. Try moving your last meal earlier.	Сіз жиі {n}:{n} кейін тамақтанасыз. Соңғы тамақты ертерек ауыстырып көріңіз.	Siz ko‘pincha {n}:{n} dan keyin ovqatlanasiz. Oxirgi ovqatni ertaroqqa surib ko‘ring.
+Мастер разгона	Master of momentum	Екпін шебері	Tezlanish ustasi
+Хранитель дневника	Diary keeper	Күнделік сақшысы	Kundalik posboni
+Почти каждый день в пределах нормы. Так и выглядит стабильный результат.	Almost every day within your norm. This is what a steady result looks like.	Күн сайын дерлік норма шегінде. Тұрақты нәтиже осылай көрінеді.	Deyarli har kuni me’yor doirasida. Barqaror natija shunday ko‘rinadi.

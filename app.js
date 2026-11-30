@@ -2806,6 +2806,17 @@
       : h2 >= h1 + 4 ? ["comeback", "Разгон", "Вторая половина месяца заметно сильнее первой.", "fat"]
       : n / base >= 0.8 ? ["diary", "Стабильность", "Дневник почти без пропусков. Привычка уже сложилась.", "carb"]
       : ["streak", "Начало пути", "Каждый записанный день делает картину точнее.", "cal"];
+    // 2.1.321 (владелец): «характер месяца» для нового вида итогов: прозвище и иллюстрация в стиле достижений (ACH_ART по первому полю)
+    d.nick = n / base >= 0.8 && inNorm / n >= 0.6 ? ["precise", "Мастер точности", "Почти каждый день в пределах нормы. Так и выглядит стабильный результат.", "cal"]
+      : d.pro >= 0.95 ? ["protein", "Белковый стратег", "Белок закрыт почти каждый день. Мышцы и сытость под контролем.", "pro"]
+      : toGoal ? [goal === "lose" ? "minus" : "plus", "Охотник за целью", "Вес уверенно идёт в нужную сторону. Темп стоит сохранить.", "carb"]
+      : photos >= 30 && photos / (entries || 1) >= 0.6 ? ["photo", "Фотограф еды", "Больше половины блюд записано по фото. Быстро и без лишних цифр.", "fat"]
+      : d.uniq >= 30 ? ["variety", "Гурман-исследователь", "За месяц больше 30 разных блюд. Разнообразие помогает получать всё нужное.", "pro"]
+      : d.bf != null && d.bf < 8 * 60 ? ["early", "Ранняя пташка", "Завтрак обычно до 8 утра. Хорошее начало дня.", "carb"]
+      : d.late >= 8 ? ["eve", "Ночной гурман", "Часто ешь после 22:00. Попробуй сдвигать последний приём пищи пораньше.", "fat"]
+      : h2 >= h1 + 4 ? ["comeback", "Мастер разгона", "Вторая половина месяца заметно сильнее первой.", "fat"]
+      : n / base >= 0.8 ? ["diary", "Хранитель дневника", "Дневник почти без пропусков. Привычка уже сложилась.", "carb"]
+      : ["streak", "Начало пути", "Каждый записанный день делает картину точнее.", "cal"];
     d.daily = keys.map((k) => (isLogged(k) ? { k: totals(k).k, nk: dayNorm(k) } : null));
     return d;
   }
@@ -2918,7 +2929,7 @@
 </div></div></div>`;
     // 3. ритм дня (2.1.317, владелец: круг был непонятный): столбики по часам суток, чем выше, тем чаще в этот час записана еда
     const hmax = Math.max(1, ...d.hours), peak = d.hours.indexOf(Math.max(...d.hours));
-    const hours = `<div class="wr-hours wa"><div class="hb">${d.hours.map((v, h) => `<i style="--h:${((v / hmax) * 100).toFixed(0)}%;--o:${v ? (0.4 + 0.6 * (v / hmax)).toFixed(2) : 0.18};--d:${(h * 0.025).toFixed(3)}s"></i>`).join("")}</div><div class="ax"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div><p class="cap">Когда ты ешь, по часам</p></div>`;
+    const hours = `<div class="wr-hours wa"><p class="cap">В какие часы ты ешь</p><div class="hb">${d.hours.map((v, h) => `<i style="--h:${((v / hmax) * 100).toFixed(0)}%;--o:${v ? (0.4 + 0.6 * (v / hmax)).toFixed(2) : 0.18};--d:${(h * 0.025).toFixed(3)}s"></i>`).join("")}</div><div class="ax"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>`;
     const S3 = `<div class="wr-s g8"><div class="wr-in">${top("Ритм дня")}<div class="wr-vis">${hours}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dec(r1(d.meals))}</b></div>
       <p class="wr-t wa">${d.meals >= 2 && d.meals < 5 ? "приёма пищи в день." : "приёмов пищи в день."}</p>
       ${stats([d.bf != null ? [hm(d.bf), "завтрак в среднем"] : null, d.lu != null ? [hm(d.lu), "обед в среднем"] : null, d.dn != null ? [hm(d.dn), "ужин в среднем"] : null])}
@@ -2969,7 +2980,7 @@
     const S7 = `<div class="wr-s g5"><div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa${d.avgK >= 9999.5 ? " xs" : ""}"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
       <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p></div></div></div>`;
     const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
-    const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой месяц одной фразой</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
+    const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой характер месяца</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
       <div class="wr-body"><div class="wr-why">${why.slice(0, 3).map(([v, l], i) => `<div style="--d:${(0.45 + i * 0.1).toFixed(2)}s"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div></div></div>`;
     const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
     return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
@@ -2998,6 +3009,7 @@
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
     if (!WR2() && (!S.settings.wrapSeen || S.settings.wrapSeen < d.key)) { S.settings.wrapSeen = d.key; save(); }
+    if (WR2() && d.nick) d.type = d.nick;
     if (WR2() && !DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap";
@@ -3031,13 +3043,25 @@
     let downT = 0, hold = null, sx = 0, sy = 0;
     const stage = $(".wr-stage", el);
     stage.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; downT = Date.now(); sx = e.clientX; sy = e.clientY; hold = setTimeout(pause, 220); });
+    // 2.1.321 (владелец): смахивание вниз как в Instagram: экран едет за пальцем и уменьшается, фон темнеет; отпустил ниже порога, улетает вниз
+    let drg = false, lastY = 0, lastT = 0, vy = 0;
+    const drgSet = (dy, anim) => { const p = Math.min(Math.max(dy, 0) / innerHeight, 1); stage.style.transition = anim ? "transform .3s cubic-bezier(.22,1,.36,1), border-radius .3s" : "none"; stage.style.transform = dy > 0 ? `translateY(${dy}px) scale(${1 - p * 0.25})` : ""; stage.style.borderRadius = dy > 0 ? "22px" : ""; el.style.transition = anim ? "background-color .3s" : "none"; el.style.backgroundColor = dy > 0 ? `rgba(14,14,20,${1 - p * 1.6})` : ""; };
+    if (WR2()) stage.addEventListener("pointermove", (e) => {
+      if (!downT) return; const dy = e.clientY - sy, dx = e.clientX - sx;
+      if (!drg) { if (dy > 10 && dy > Math.abs(dx) * 1.2) { drg = true; clearTimeout(hold); pause(); try { stage.setPointerCapture(e.pointerId); } catch (er) {} } else return; }
+      const t = performance.now(); if (lastT) vy = (e.clientY - lastY) / Math.max(t - lastT, 1); lastY = e.clientY; lastT = t; drgSet(dy, false);
+    });
     stage.addEventListener("pointerup", (e) => {
+      if (drg) { drg = false; downT = 0; const dy = e.clientY - sy; lastT = 0;
+        if (dy > 110 || (vy > 0.6 && dy > 40)) { stage.style.transition = "transform .32s cubic-bezier(.4,0,1,1), opacity .32s"; stage.style.transform = `translateY(${innerHeight * 0.9}px) scale(.7)`; stage.style.opacity = "0"; el.style.transition = "background-color .32s"; el.style.backgroundColor = "rgba(14,14,20,0)"; setTimeout(close, 260); }
+        else { drgSet(0, true); resume(); }
+        return; }
       if (!downT || e.target.closest("button")) return; clearTimeout(hold); const long = Date.now() - downT > 220; downT = 0;
       if (e.clientY - sy > 90 && Math.abs(e.clientX - sx) < 80) { close(); return; }
       if (long) { resume(); return; }
       if (e.clientX < innerWidth * 0.3) go(i - 1); else go(i + 1);
     });
-    stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; resume(); });
+    stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; if (drg) { drg = false; drgSet(0, true); } resume(); });
     $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
     $("#wr-share", el).onclick = () => shareWrap(d);
     fit(); updateBack(); raf2(() => { el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
