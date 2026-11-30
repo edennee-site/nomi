@@ -144,3 +144,16 @@
 Итоги ноября готовы	Your November recap is ready	Қараша айының қорытындысы дайын	Noyabr yakunlari tayyor
 Итоги декабря готовы	Your December recap is ready	Желтоқсан айының қорытындысы дайын	Dekabr yakunlari tayyor
 Для итогов нужно хотя бы {n} дня с записями за прошлый месяц	The recap needs at least {n} days with entries last month	Қорытынды үшін өткен айда кемінде {n} күн жазба керек	Yakunlar uchun o‘tgan oyda kamida {n} kunlik yozuv kerak
+завтрак в среднем	average breakfast	орташа таңғы ас	o‘rtacha nonushta
+Когда ты ешь, по часам	When you eat, by hour	Сіз қай сағатта тамақтанасыз	Qaysi soatlarda ovqatlanasiz
+приёма пищи в день.	meals a day.	рет тамақтану күніне.	marta ovqatlanish kuniga.
+приёмов пищи в день.	meals a day.	рет тамақтану күніне.	marta ovqatlanish kuniga.
+Чаще всего ты ешь около {n}:{n}.	You eat most often around {n}:{n}.	Көбінесе сағат {n}:{n} шамасында тамақтанасыз.	Ko‘pincha soat {n}:{n} atrofida ovqatlanasiz.
+После {n}:{n} ты ел {n} дней.	You ate after {n}:{n} on {n} days.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты ела {n} дней.	You ate after {n}:{n} on {n} days.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты ел {n} дня.	You ate after {n}:{n} on {n} days.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты ела {n} дня.	You ate after {n}:{n} on {n} days.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты ел {n} день.	You ate after {n}:{n} on {n} day.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты ела {n} день.	You ate after {n}:{n} on {n} day.	{n}:{n} кейін {n} күн тамақтандыңыз.	{n}:{n} dan keyin {n} kun ovqatlandingiz.
+После {n}:{n} ты не ел ни разу.	You never ate after {n}:{n}.	{n}:{n} кейін бірде-бір рет тамақтанбадыңыз.	{n}:{n} dan keyin bir marta ham ovqatlanmadingiz.
+После {n}:{n} ты не ела ни разу.	You never ate after {n}:{n}.	{n}:{n} кейін бірде-бір рет тамақтанбадыңыз.	{n}:{n} dan keyin bir marta ham ovqatlanmadingiz.

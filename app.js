@@ -6,6 +6,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  // 2.1.317: новый вид итогов месяца пока только у аккаунтов владельца (проверка перед выпуском для всех); в браузере ?wr2=1, в тестах window.NOMI_WR2
+  try { const u = String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (window.NOMI_WR2 || /[?&]wr2=1/.test(location.search) || u === "7522707503" || u === "130085913") document.documentElement.classList.add("wr2"); } catch (e) {}
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
   const tr = (x) => I18N.t(x);
@@ -2815,7 +2817,9 @@
   const hm = (m) => `${Math.floor(m / 60)}:${pad(m % 60)}`;
   const perDayN = (d) => (d.entries / d.n).toFixed(1).replace(".", ",");
   const gx = (m, f) => (S.profile.sex === "f" ? f : m); // род глагола по полу из профиля
-  function wrapSlides(d) {
+  // 2.1.317: новый вид итогов пока только у владельца (класс wr2 на html), у остальных прежний (wrapSlidesOld, renderWrapBannerOld)
+  const WR2 = () => document.documentElement.classList.contains("wr2");
+  function wrapSlidesOld(d) {
     const mn = MONN[d.m], my = `${cap(mn)} ${d.y}`, pm = d.m ? [d.y, d.m - 1] : [d.y - 1, 11], prev = wrapData(pm[0], pm[1]);
     const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
     const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
@@ -2894,6 +2898,82 @@
     const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
     return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
   }
+  function wrapSlides(d) {
+    if (!WR2()) return wrapSlidesOld(d);
+    const mn = MONN[d.m], my = `${cap(mn)} ${d.y}`, pm = d.m ? [d.y, d.m - 1] : [d.y - 1, 11], prev = wrapData(pm[0], pm[1]);
+    const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
+    const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
+    const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
+    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return df > 0 ? `На ${days(df)} больше, чем в прошлом месяце` : df < 0 ? `На ${days(-df)} меньше, чем в прошлом месяце` : "Столько же, сколько в прошлом месяце"; };
+    const name = "Твои итоги месяца";
+    // 1. обложка
+    const S1 = `<div class="wr-s g1"><div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
+      ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
+    // 2. дневник: календарь, где яркость клетки = насколько полно записан день
+    const wdOff = (new Date(d.y, d.m, 1).getDay() + 6) % 7;
+    const heat = `<div class="wr-heat wa">${["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => `<em>${x}</em>`).join("")}${"<i class='e'></i>".repeat(wdOff)}${d.daily.map((x, i) => { const v = x ? clamp(x.k / (x.nk || 1), 0.25, 1) : 0; return `<i class="${x ? "on" : ""}" style="--a:${v.toFixed(2)};--d:${(i * 0.02).toFixed(2)}s"><span>${i + 1}</span></i>`; }).join("")}</div>`;
+    const miss = d.base - d.n;
+    const S2 = `<div class="wr-s g2"><div class="wr-in">${top("Дневник")}<div class="wr-vis">${heat}</div><div class="wr-body"><div class="wr-num wa"><b class="num" data-cu="${d.n}">0</b><span class="num">из ${d.base}</span></div>
+      <p class="wr-t wa">${miss === 0 ? `Ты ${gx("записывал", "записывала")} еду каждый день. Ни одного пропуска!` : `дней ты ${gx("записывал", "записывала")} еду. ${miss <= 3 ? "Пропущено всего" : "Пропущено"} ${days(miss)}.`}</p>${prev ? `<p class="wr-note wa">${vs(d.n, prev.n)}</p>` : ""}
+</div></div></div>`;
+    // 3. ритм дня (2.1.317, владелец: круг был непонятный): столбики по часам суток, чем выше, тем чаще в этот час записана еда
+    const hmax = Math.max(1, ...d.hours), peak = d.hours.indexOf(Math.max(...d.hours));
+    const hours = `<div class="wr-hours wa"><div class="hb">${d.hours.map((v, h) => `<i style="--h:${((v / hmax) * 100).toFixed(0)}%;--o:${v ? (0.4 + 0.6 * (v / hmax)).toFixed(2) : 0.18};--d:${(h * 0.025).toFixed(3)}s"></i>`).join("")}</div><div class="ax"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div><p class="cap">Когда ты ешь, по часам</p></div>`;
+    const S3 = `<div class="wr-s g8"><div class="wr-in">${top("Ритм дня")}<div class="wr-vis">${hours}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dec(r1(d.meals))}</b></div>
+      <p class="wr-t wa">${d.meals >= 2 && d.meals < 5 ? "приёма пищи в день." : "приёмов пищи в день."}</p>
+      ${stats([d.bf != null ? [hm(d.bf), "завтрак в среднем"] : null, d.lu != null ? [hm(d.lu), "обед в среднем"] : null, d.dn != null ? [hm(d.dn), "ужин в среднем"] : null])}
+</div></div></div>`;
+    // 4. блюдо месяца с рейтингом
+    const t0 = d.top[0], tmax = t0.c, avgP = (x) => r0(x.k / x.c);
+    const S4 = `<div class="wr-s g3"><div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><div class="wr-dish wa${t0.n.length > 26 ? " long" : ""}">${esc(t0.n)}</div>
+      <p class="wr-t wa">Было в меню ${t0.c} ${plural(t0.c, "день", "дня", "дней")} из ${d.base}. Твоё главное блюдо месяца.</p>
+</div>
+      ${d.top.length > 1 ? `<div class="wr-body"><div class="wr-top5">${d.top.slice(0, 3).map((x, i) => `<div style="--d:${(0.45 + i * 0.08).toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(x.n)}<small>в среднем ${fmt(avgP(x))} ккал за день</small></b><em class="num">${days(x.c)}</em><s style="--w:${((x.c / tmax) * 100).toFixed(0)}%"></s></div>`).join("")}</div></div>` : ""}</div></div>`;
+    // 5. БЖУ против нормы
+    const nm = norm(), breasts = Math.round(d.tot.p / 46);
+    const ring = (r, v, op, dl) => { const C = 2 * Math.PI * r, f = clamp(v, 0, 1.5); return `<circle r="${r}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="16"/><circle class="rg" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${(C * f).toFixed(1)} ${(C * 2).toFixed(1)}" style="--c:${(C * f).toFixed(1)};--d:${dl}s"/>`; };
+    const mv = { p: d.tot.p / d.n, f: d.tot.f / d.n, c: d.tot.c / d.n };
+    const rings = `<div class="wr-rings"><svg class="wa" viewBox="-110 -110 220 220">${ring(94, mv.p / nm.p, 1, 0.3)}${ring(72, mv.f / nm.f, 0.75, 0.45)}${ring(50, mv.c / nm.c, 0.5, 0.6)}</svg>
+      </div>`;
+    const rleg = `<div class="wr-rleg wa">${[["p", "Белки", 1], ["f", "Жиры", 0.75], ["c", "Углеводы", 0.5]].map(([k, l, o]) => `<div style="--o:${o}"><span>${l}</span><b class="num">${r0(mv[k])} г</b><em>${r0((mv[k] / (nm[k] || 1)) * 100)}% нормы</em></div>`).join("")}</div>`;
+    const S5 = `<div class="wr-s g9"><div class="wr-in">${top("БЖУ")}<div class="wr-vis">${rings}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dec(r1(d.tot.p / 1000))}</b><span>кг белка</span></div>
+      <p class="wr-t wa">съедено за месяц. Это как ${breasts} ${plural(breasts, "куриная грудка", "куриные грудки", "куриных грудок")}.</p>${rleg}</div></div></div>`;
+    // 6. вес
+    let S6 = "";
+    if (d.w) {
+      const dw = r1(d.w.to - d.w.from), pts = d.w.pts, mn0 = Math.min(...pts), mx0 = Math.max(...pts), rg = mx0 - mn0 || 1;
+      const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 300, 150 - ((v - mn0) / rg) * 120]);
+      const path = "M" + xy.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+      const pi = S.plan && !manualOn() ? planInfo() : null, left = pi ? r1(Math.abs(S.plan.target - d.w.to)) : null;
+      const area = path + ` L300 160 L0 160 Z`;
+      const chart = `<svg class="wr-wch wa" viewBox="-6 -24 312 200"><defs><linearGradient id="wrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
+        <text x="0" y="22">${dec(mx0)} кг</text><text x="0" y="172">${dec(mn0)} кг</text>
+        <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
+      const verb = dw > 0 ? gx("Ты набрал", "Ты набрала") : gx("Ты сбросил", "Ты сбросила");
+      S6 = `<div class="wr-s g4"><div class="wr-in">${top("Вес")}<div class="wr-vis">${chart}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dw > 0 ? "+" : dw < 0 ? "−" : ""}${dec(Math.abs(dw))}</b><span>кг</span></div>
+        <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за месяц.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
+        </div></div></div>`;
+    }
+    // 7. норма: столбик на каждый день и линия нормы
+    const ks = d.daily.filter(Boolean), under = ks.filter((x) => x.k < x.nk * 0.9).length, over = ks.filter((x) => x.k > x.nk * 1.1).length;
+    // спидометр: зелёная зона нормы 90–110%, стрелка на среднем дне
+    const G0 = 0.6, G1 = 1.4, ga = (v) => Math.PI + ((clamp(v, G0, G1) - G0) / (G1 - G0)) * Math.PI, gp = (v, r) => [Math.cos(ga(v)) * r, Math.sin(ga(v)) * r];
+    const garc = (v0, v1, r) => { const [x0, y0] = gp(v0, r), [x1, y1] = gp(v1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    const needle = ((clamp(d.pct, G0, G1) - G0) / (G1 - G0)) * 180 - 90;
+    const dbars = `<svg class="wr-gauge wa" viewBox="-152 -166 304 210"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" pathLength="1" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
+      <text x="-104" y="38" text-anchor="middle">мало</text><text x="0" y="-142" text-anchor="middle">норма</text><text x="104" y="38" text-anchor="middle">много</text>
+      <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg>`;
+    const pctT = Math.abs(d.pct - 1) <= 0.05 ? "почти ровно по норме" : d.pct > 1 ? `на ${r0((d.pct - 1) * 100)}% больше нормы` : `на ${r0((1 - d.pct) * 100)}% меньше нормы`;
+    const we = d.weDiff == null ? "" : Math.abs(d.weDiff) < 3 ? "В выходные и будни ты ешь одинаково." : d.weDiff > 0 ? `В выходные ты ешь на ${d.weDiff}% больше, чем в будни.` : `В выходные ты ешь на ${-d.weDiff}% меньше, чем в будни.`;
+    const S7 = `<div class="wr-s g5"><div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa${d.avgK >= 9999.5 ? " xs" : ""}"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
+      <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p></div></div></div>`;
+    const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
+    const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой месяц одной фразой</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
+      <div class="wr-body"><div class="wr-why">${why.slice(0, 3).map(([v, l], i) => `<div style="--d:${(0.45 + i * 0.1).toFixed(2)}s"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div></div></div>`;
+    const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
+    return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
+  }
   const mn0 = (d) => MONN[d.m];
   function wrapCardHTML(d) {
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
@@ -2916,7 +2996,9 @@
   function openWrap(d) {
     stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
-    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
+    // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
+    if (!WR2() && (!S.settings.wrapSeen || S.settings.wrapSeen < d.key)) { S.settings.wrapSeen = d.key; save(); }
+    if (WR2() && !DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap";
     el.innerHTML = `<div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div>`;
@@ -3008,12 +3090,48 @@
     } catch (e) { if (!(e && e.name === "AbortError")) { toast("Не получилось поделиться. Попробуй ещё раз"); reportErr(e, "wrap share"); } }
     b.disabled = false; b.innerHTML = lbl;
   }
-  function renderWrapBanner() {
+  // кубок для плашки итогов месяца: белый с полупрозрачными слоями, как иллюстрации достижений
+  const WB_CUP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 5.6H4.6c0 3.4 1.7 5.3 4 5.6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/><path d="M16.8 5.6h2.6c0 3.4-1.7 5.3-4 5.6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/><path d="M7 3.8h10v5.4a5 5 0 0 1-10 0z" fill="#fff"/><path d="M9 5.2v3.6a3 3 0 0 0 1.4 2.5" fill="none" stroke="#5847DA" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><rect x="10.9" y="14" width="2.2" height="3.4" rx=".6" fill="#fff" fill-opacity=".75"/><rect x="8" y="17.4" width="8" height="2.8" rx="1.2" fill="#fff" fill-opacity=".9"/></svg>`;
+  function renderWrapBannerOld() {
     const box = $("#t-wrap"); if (!box) return;
     const now = new Date(), d = wrapOn() && now.getDate() <= 7 ? lastWrap() : null, show = d && (!S.settings.wrapSeen || S.settings.wrapSeen < d.key);
     const html = show ? `<button class="wr-ban tap" id="wr-ban"><span class="wb-n num" data-notr>${pad(d.m + 1)}</span><span class="wb-t"><b>Итоги ${MONG[d.m]} готовы</b><span>Твой месяц в цифрах</span></span>${icon("right", "wb-ch")}</button><div class="gap"></div>` : "";
     if (box._h === html) return; box._h = html; box.innerHTML = html;
     if (show) $("#wr-ban").onclick = () => openWrap(lastWrap());
+  }
+  function renderWrapBanner() {
+    if (!WR2()) return renderWrapBannerOld();
+    const box = $("#t-wrap"); if (!box) return;
+    // 2.1.317 (владелец): плашка висит 3 дня с первого показа (не дольше 7-го числа), после просмотра итогов ещё час; смахивается пальцем
+    const now = new Date(), d = wrapOn() && now.getDate() <= 7 ? lastWrap() : null;
+    let show = d && (!S.settings.wrapSeen || S.settings.wrapSeen < d.key);
+    if (show && !DEMO) {
+      const f = S.settings.wrapFirst;
+      if (!f || f.k !== d.key) { S.settings.wrapFirst = { k: d.key, day: todayKey() }; save(); }
+      else if ((Date.parse(todayKey()) - Date.parse(f.day)) / 864e5 >= 3) show = false;
+      const v = S.settings.wrapViewed; if (v && v.k === d.key && Date.now() - v.t > 36e5) show = false;
+    }
+    const html = show ? `<div class="wr-ban tap" id="wr-ban" role="button"><span class="wb-ic">${WB_CUP}</span><span class="wb-t"><b>Итоги ${MONG[d.m]} готовы</b><span>Твой месяц в цифрах</span></span>${icon("right", "wb-ch")}</div><div class="gap"></div>` : "";
+    if (box._h === html) return; box._h = html; box.innerHTML = html;
+    if (!show) return;
+    const ban = $("#wr-ban"); let x0 = null, y0 = 0, dx = 0, drag = false;
+    ban.onclick = () => { if (drag) return; openWrap(lastWrap()); };
+    // смахнуть влево или вправо: плашка уезжает и больше не показывается в этом месяце
+    ban.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; ban.style.transition = "none"; }, { passive: true });
+    ban.addEventListener("touchmove", (e) => {
+      if (x0 == null) return; const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!drag && Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) drag = true;
+      if (!drag) { if (Math.abs(my) > 10) x0 = null; return; }
+      dx = mx; ban.style.transform = `translateX(${dx}px)`; ban.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 320));
+    }, { passive: true });
+    ban.addEventListener("touchend", () => {
+      if (x0 == null) return; x0 = null; ban.style.transition = "";
+      if (drag && Math.abs(dx) > 90) {
+        haptic("light"); ban.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; ban.style.opacity = "0";
+        S.settings.wrapSeen = d.key; save(); setTimeout(() => renderWrapBanner(), 280);
+      } else { ban.style.transform = ""; ban.style.opacity = ""; }
+      setTimeout(() => (drag = false), 50);
+    });
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
   // одно и то же блюдо, записанное по-разному («Куриная грудка отварная» и «грудка куриная варёная»): без регистра, ё, знаков и порядка слов
@@ -4822,7 +4940,8 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
       // ВРЕМЕННО: цель владельца сбросилась от случайного переключения режима (26.11), возвращаем один раз, если цели нет. Убрать через несколько дней (поиск rstGoal)
-      try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
+      try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id); if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.wrapBack1) { S.settings.wrapBack1 = 1; delete S.settings.wrapSeen; delete S.settings.wrapFirst; save(); setTimeout(() => { try { renderWrapBanner(); } catch (x) {} }, 300); } // ВРЕМЕННО 01.12: владелец случайно закрыл итоги ноября, вернуть плашку один раз
+      if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
       // ссылка из сообщения бота «Подарочные дни закончились» («Продлить»): ?plus=1 или startapp=plus, окно Nomi AI
