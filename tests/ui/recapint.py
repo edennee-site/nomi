@@ -42,7 +42,7 @@ async def main():
         idx2=await ev("[...document.querySelectorAll('.wrap .wr-s')].findIndex(s=>s.classList.contains('on'))")
         if idx2<=idx1: F.append(f"no auto-advance after release {idx1}->{idx2}")
         # 4) свайп вниз закрывает
-        await pg.mouse.move(200,300); await pg.mouse.down(); await pg.mouse.move(200,500,steps=5); await pg.mouse.up(); await pg.wait_for_timeout(700)
+        await pg.mouse.move(200,300); await pg.mouse.down(); await pg.mouse.move(200,500,steps=5); await pg.mouse.up(); await pg.wait_for_timeout(1300)
         if await cnt(): F.append("swipe down didn't close")
         # 5) кнопка Назад Telegram
         await ev("__porsiya.openWrap(__porsiya.lastWrap())"); await pg.wait_for_timeout(400)

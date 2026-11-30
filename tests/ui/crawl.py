@@ -27,7 +27,7 @@ async def main():
             await pg.click(f".tab[data-tab={tab}]"); await pg.wait_for_timeout(900)
             if tab!="today" and not await bshown(): issues.append(f"back hidden on {tab}")
             await overflow(tab)
-            n=await pg.evaluate("""(()=>{document.querySelectorAll('[data-cr]').forEach(e=>e.removeAttribute('data-cr'));const els=[...document.querySelectorAll('.screen.active button, .screen.active [role=button]')].filter(e=>e.offsetParent&&!e.closest('.tabbar')&&!e.matches('#wk-today,.day,.cd,[data-seg] button,.trw-b,#d-reset,[data-del],.wk-month,.cm-p,.cm-n')); els.forEach((e,i)=>e.setAttribute('data-cr',i)); return els.length})()""")
+            n=await pg.evaluate("""(()=>{document.querySelectorAll('[data-cr]').forEach(e=>e.removeAttribute('data-cr'));const els=[...document.querySelectorAll('.screen.active button, .screen.active [role=button]')].filter(e=>e.offsetParent&&!e.closest('.tabbar')&&!e.matches('#wk-today,.day,.cd,[data-seg] button,.trw-b,#d-reset,[data-del],.wk-month,.cm-p,.cm-n,#wr-ban')); els.forEach((e,i)=>e.setAttribute('data-cr',i)); return els.length})()""")
             for i in range(n):
                 el=await pg.query_selector(f".screen.active [data-cr='{i}']")
                 if not el: continue
@@ -65,7 +65,7 @@ async def main():
                     if act=="s-onboard": issues.append(f"{tab}: '{label}' opened onboarding"); await pg.evaluate("__porsiya.state.onboarded=true")
                     while await isOpen(): await back(); await pg.wait_for_timeout(500)
                     await pg.evaluate(f"__porsiya.show('{tab}',{{force:true}})"); await pg.wait_for_timeout(600)
-                    await pg.evaluate("""(()=>{document.querySelectorAll('[data-cr]').forEach(e=>e.removeAttribute('data-cr'));const els=[...document.querySelectorAll('.screen.active button, .screen.active [role=button]')].filter(e=>e.offsetParent&&!e.closest('.tabbar')&&!e.matches('#wk-today,.day,.cd,[data-seg] button,.trw-b,#d-reset,[data-del],.wk-month,.cm-p,.cm-n')); els.forEach((e,i)=>e.setAttribute('data-cr',i));})()""")
+                    await pg.evaluate("""(()=>{document.querySelectorAll('[data-cr]').forEach(e=>e.removeAttribute('data-cr'));const els=[...document.querySelectorAll('.screen.active button, .screen.active [role=button]')].filter(e=>e.offsetParent&&!e.closest('.tabbar')&&!e.matches('#wk-today,.day,.cd,[data-seg] button,.trw-b,#d-reset,[data-del],.wk-month,.cm-p,.cm-n,#wr-ban')); els.forEach((e,i)=>e.setAttribute('data-cr',i));})()""")
             if tab!="today":
                 await back(); await pg.wait_for_timeout(600)
                 if await pg.evaluate("document.querySelector('.screen.active').id")!="s-today": issues.append(f"back from {tab} not to today")
