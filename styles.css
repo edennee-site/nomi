@@ -1647,9 +1647,15 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* 2.1.324 золотая плашка: медленный блик проходит по карточке */
 .wr2 .wr-ban::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: -60%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,250,230,.55), transparent); transform: skewX(-18deg); animation: wbGold 5.5s ease-in-out infinite; }
 @keyframes wbGold { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+/* 2.1.325 (владелец): в светлой теме фон как у карточки «Белки», медленно переливается; золото только в тёмной */
+:root:not([data-theme="dark"]).wr2 .wr-ban { background: linear-gradient(115deg, var(--pro-a) 0%, var(--pro-b) 30%, var(--pro-c) 50%, var(--pro-b) 70%, var(--pro-a) 100%); background-size: 260% 100%; animation: wbFlow 10s ease-in-out infinite alternate; color: #fff; box-shadow: none; }
+:root:not([data-theme="dark"]).wr2 .wr-ban::before { display: none; }
+:root:not([data-theme="dark"]).wr2 .wb-ic { background: rgba(255,255,255,.24); color: #fff; }
+:root:not([data-theme="dark"]).wr2 .wb-t span { color: rgba(255,255,255,.85); }
+:root:not([data-theme="dark"]).wr2 .wb-ch { color: rgba(255,255,255,.8); }
 .wr2 .wr-ban.out { opacity: 0; transform: scale(.97); }
 @keyframes wbFlow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-@media (prefers-reduced-motion: reduce) { .wr2 .wr-ban, .wr2 .wr-ban::before { animation: none; } .wr2 .wr-ban::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wr2 .wr-ban, .wr2 .wr-ban::before, :root:not([data-theme="dark"]).wr2 .wr-ban { animation: none; } .wr2 .wr-ban::before { display: none; } }
 /* 2.1.322 светлая тема: тёплый янтарь (не как калории), тёмная остаётся ночной */
 /* 2.1.323 (владелец): плашка как обычная карточка, без цвета */
 .wr2 .wb-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(255,255,255,.38); color: #5A3F12; display: grid; place-items: center; }
