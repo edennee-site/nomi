@@ -1643,14 +1643,15 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* плашка на главной */
 .wr-ban { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-xl); background: linear-gradient(140deg, #2E2296, #5847DA 60%, #9A8EF2); color: #fff; text-align: left; }
 .wb-n { font-size: 34px; font-weight: 400; letter-spacing: -.06em; line-height: 1; opacity: .9; width: 46px; flex: none; }
-.wr2 .wr-ban { touch-action: pan-y; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: var(--r-xl); background: linear-gradient(115deg, #15172B 0%, #222545 22%, #33305E 42%, #44396E 55%, #33305E 70%, #222545 86%, #15172B 100%); background-size: 260% 100%; animation: wbFlow 12s ease-in-out infinite alternate; color: #fff; text-align: left; cursor: pointer; transition: opacity .25s var(--ease), transform .25s var(--ease); }
+.wr2 .wr-ban { touch-action: pan-y; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: var(--r-xl); background: var(--card); color: var(--ink); text-align: left; cursor: pointer; transition: opacity .25s var(--ease), transform .25s var(--ease); }
 .wr2 .wr-ban.out { opacity: 0; transform: scale(.97); }
 @keyframes wbFlow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @media (prefers-reduced-motion: reduce) { .wr2 .wr-ban { animation: none; } }
 /* 2.1.322 светлая тема: тёплый янтарь (не как калории), тёмная остаётся ночной */
-:root:not([data-theme="dark"]).wr2 .wr-ban { background: linear-gradient(115deg, #C9732A 0%, #D9852F 22%, #E59C3E 42%, #EDAE52 55%, #E59C3E 70%, #D9852F 86%, #C9732A 100%); background-size: 260% 100%; }
-.wr2 .wb-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+/* 2.1.323 (владелец): плашка как обычная карточка, без цвета */
+.wr2 .wb-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--g10); color: var(--ink); display: grid; place-items: center; }
 .wr2 .wb-ic svg { width: 26px; height: 26px; }
+.wr2 .wb-t span { color: var(--g60); opacity: 1; } .wr2 .wb-ch { color: var(--g40); opacity: 1; }
 .wb-t { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .wb-t b { font-size: 16px; font-weight: 500; }
 .wb-t span { font-size: 13px; opacity: .8; }
