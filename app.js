@@ -1834,7 +1834,7 @@
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
         <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
-    const blocks = only ? block(only, false) : (w.bx ? [block(w.bx, true)] : []).concat(w.it.map((x) => block(x, false))).join('<div class="gap"></div>');
+    const blocks = only ? block(only, false) : w.bx ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
     openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
     $("#wk-ok").onclick = () => closeSheet();
@@ -2320,7 +2320,7 @@
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
   function itemHTML(e, isFresh) {
     const tm = new Date(e.t);
-    return `<div class="item-wrap"><div class="item-del">${icon("trash")}</div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}">
+    return `<div class="item-wrap"><div class="item-del"><span class="dc">${icon("trash")}</span><span class="dl">Удалить</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}">
       ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
       <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span></div></div>`;
   }
@@ -2329,7 +2329,7 @@
   const SW_OPEN = 88; let swOpen = null;
   function swClose(wrap, now) {
     if (!wrap) return; const el = $(".item", wrap); if (el) { el.style.transition = now ? "none" : ""; el.style.transform = ""; }
-    wrap.classList.remove("open"); setTimeout(() => wrap.classList.remove("swiping", "armed"), now ? 0 : 300); if (swOpen === wrap) swOpen = null;
+    wrap.style.removeProperty("--sp"); wrap.classList.remove("open"); setTimeout(() => wrap.classList.remove("swiping", "armed"), now ? 0 : 300); if (swOpen === wrap) swOpen = null;
   }
   document.addEventListener("touchstart", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, { passive: true, capture: true });
   document.addEventListener("pointerdown", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, true);
@@ -2342,11 +2342,11 @@
       if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 8) mode = "y"; }
       if (mode !== "x") return;
       dx = Math.min(0, base + mx); el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping");
-      el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`;
+      el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`; wrap.style.setProperty("--sp", Math.min(1, -dx / SW_OPEN).toFixed(3));
     }, { passive: true });
     el.addEventListener("touchend", () => {
-      if (mode !== "x") return; el.classList.remove("dragging"); el.style.transition = "";
-      if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
+      if (mode !== "x") return; el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
+      if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.style.removeProperty("--sp"); wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
       else swClose(wrap);
       setTimeout(() => delete el.dataset.sw, 60);
     });
@@ -4072,6 +4072,21 @@
       frame();
       setTimeout(() => { if (!me.stop && bcCam === me && !box.classList.contains("live")) box.classList.add("raw", "live"); }, 2500);
     }
+    // 2.1.352 (владелец): вспышка и в сканере штрихкода, как в основной камере: только если телефон её поддерживает
+    try {
+      const trk = me.stream.getVideoTracks()[0], caps = (trk && trk.getCapabilities && trk.getCapabilities()) || {};
+      if (trk && (caps.torch || window.NOMI_TORCH)) {
+        const fb = document.createElement("button"); let on = false;
+        fb.className = "cam-g cam-fl bc-fl"; fb.setAttribute("aria-label", "Вспышка"); fb.innerHTML = icon("bolt");
+        fb.onclick = async (ev) => {
+          ev.stopPropagation(); haptic("light");
+          if (!caps.torch) { toast("Вспышка на этом телефоне недоступна"); return; }
+          try { await trk.applyConstraints({ advanced: [{ torch: !on }] }); on = !on; fb.classList.toggle("on", on); }
+          catch (x) { toast("Не удалось включить вспышку"); }
+        };
+        box.appendChild(fb);
+      }
+    } catch (x) {}
     // Android умеет читать штрихкоды сам (BarcodeDetector), iPhone нет: там работает наш разбор кадра
     let det = null; try { if ("BarcodeDetector" in window) det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch (e) {}
     const c = document.createElement("canvas"), cx = c.getContext("2d", { willReadFrequently: true });

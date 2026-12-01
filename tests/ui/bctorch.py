@@ -1,0 +1,20 @@
+# 2.1.352 вспышка в сканере штрихкода
+import asyncio
+exec(open("barcode_ui.py").read().split("async def s_found")[0])
+async def s(pg, net, mode):
+  await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(700)
+  await pg.evaluate("document.querySelector('#h-bar').click()"); await pg.wait_for_function("document.querySelector('.bc-cam.live')", timeout=5000); await pg.wait_for_timeout(300)
+  ok("без вспышки кнопки нет", await pg.locator(".bc-fl").count()==0)
+  await pg.evaluate("""(()=>{const g=MediaStreamTrack.prototype.getCapabilities;MediaStreamTrack.prototype.getCapabilities=function(){return Object.assign({},g?g.call(this):{}, {torch:true})};window._ac=[];MediaStreamTrack.prototype.applyConstraints=function(c){window._ac.push(JSON.stringify(c));return Promise.resolve()}})()""")
+  await pg.evaluate("__porsiya.closeSheet()"); await pg.wait_for_timeout(700)
+  await pg.evaluate("__porsiya.openAdd()"); await pg.wait_for_timeout(700)
+  await pg.evaluate("document.querySelector('#h-bar').click()"); await pg.wait_for_function("document.querySelector('.bc-cam.live')", timeout=5000); await pg.wait_for_timeout(400)
+  ok("кнопка есть", await pg.locator(".bc-fl").count()==1)
+  await pg.evaluate("document.querySelector('.bc-fl').click()"); await pg.wait_for_timeout(200)
+  ok("включилась", await pg.evaluate("document.querySelector('.bc-fl').classList.contains('on') && _ac[0].includes('true')"))
+  await pg.screenshot(path="/tmp/bctorch.png")
+  await pg.evaluate("document.querySelector('#bc-mb').click()"); await pg.wait_for_timeout(600)
+  await pg.screenshot(path="/tmp/bctorch_mini.png")
+  ok("сканер жив", await pg.locator("#bc-cam").count()==1)
+asyncio.run(run("/tmp/bct/cam_gray.y4m", s))
+print("ISSUES", I or "none")
