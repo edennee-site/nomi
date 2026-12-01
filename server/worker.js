@@ -767,6 +767,7 @@ async function pulse(env) {
     if (setUp) { if (dia.has(r.uid)) T.diary_on_server.set_up_with_copy++; else { T.diary_on_server.set_up_without_copy++; if (r.updated && now - r.updated < 30 * D) T.diary_on_server.without_copy_seen_30d++; } }
     if (setUp && T.goal[x.goal] != null) T.goal[x.goal]++;
     if (x.plan) T.weight_goal++;
+    if (x.tr && typeof x.tr === "object") T.with_training = (T.with_training || 0) + 1; // указаны тренировки (норма в дни зала выше)
     if (r.muted) T.reminders_off++;
     if (r.muted === 2) T.blocked_bot = (T.blocked_bot || 0) + 1; // с 2.1.292: заблокировали бота (раньше блокировка считалась вместе с выключением)
     if (r.updated && x.day === local) T.seen.today++;
