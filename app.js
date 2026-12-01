@@ -4796,7 +4796,9 @@
   // лёгкое «нажатие» кнопки «+»: чуть уменьшается под пальцем (на iPhone :active срабатывает не всегда)
   // 2.1.302: короткое «вытягивание» переключателя после нажатия (раньше тянулся, пока палец держит строку)
   document.addEventListener("click", (e) => { if (reduced) return; const r = e.target.closest && e.target.closest(".toggle, button, label"); const t = r && (r.classList.contains("toggle") ? r : r.querySelector(".toggle")); if (!t) return;
-    const was = t.classList.contains("on"); setTimeout(() => { if (!t.isConnected || t.classList.contains("on") === was) return; t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap"); clearTimeout(t._tp); t._tp = setTimeout(() => t.classList.remove("tap"), 450); }, 0); }, true);
+    // 2.1.350: класс ставим сразу, в том же кадре, что и смену положения (на iPhone setTimeout срабатывал на кадр-два позже, и шарик сначала уезжал, а потом прыгал назад и ехал заново); если положение не сменилось, снимаем до отрисовки
+    const was = t.classList.contains("on"); t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap"); clearTimeout(t._tp);
+    requestAnimationFrame(() => { if (t.classList.contains("on") === was) { t.classList.remove("tap"); return; } t._tp = setTimeout(() => t.classList.remove("tap"), 450); }); }, true);
   { const f = $("#fab"), up = () => f.classList.remove("prs"); f.addEventListener("pointerdown", () => f.classList.add("prs")); ["pointerup", "pointercancel", "pointerleave"].forEach((e) => f.addEventListener(e, up)); }
   $$(".tab").forEach((b) => (b.onclick = () => {
     const id = b.dataset.tab; haptic("light");
