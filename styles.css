@@ -2145,12 +2145,12 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .sburst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 .sburst i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; transform: rotate(var(--a)) translateY(0); animation: sBurst .55s var(--ease-out) .05s forwards; }
 @keyframes sBurst { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-6px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-19px) scale(1); } }
-.toggle::after { transition: transform .45s cubic-bezier(.34,1.56,.64,1), width .2s var(--ease), left .2s var(--ease); }
-/* 2.1.302 (владелец): переключатель вытягивается только в момент нажатия, при удержании пальца и прокрутке ничего не тянется */
-.toggle.tap::after { animation: tgOff .42s var(--ease) both; }
+.toggle::after { transition: transform .32s cubic-bezier(.4,0,.2,1); }
+/* 2.1.349 (владелец: шарик «застревал» посередине): одно плавное движение без остановки в середине, лёгкое растяжение по ходу; только после нажатия (класс tap) */
+.toggle.tap::after { animation: tgOff .38s linear both; }
 .toggle.on.tap::after { animation-name: tgOn; }
-@keyframes tgOn { 0% { transform: translateX(0); width: 24px; } 45% { transform: translateX(8px); width: 30px; } 100% { transform: translateX(20px); width: 24px; } }
-@keyframes tgOff { 0% { transform: translateX(20px); width: 24px; } 45% { transform: translateX(6px); width: 30px; } 100% { transform: translateX(0); width: 24px; } }
+@keyframes tgOn { 0% { transform: translateX(0.00px); width: 24.00px; } 10% { transform: translateX(5.42px); width: 25.55px; } 20% { transform: translateX(9.76px); width: 26.94px; } 30% { transform: translateX(13.14px); width: 28.05px; } 40% { transform: translateX(15.68px); width: 28.32px; } 50% { transform: translateX(17.50px); width: 26.50px; } 60% { transform: translateX(18.72px); width: 25.28px; } 70% { transform: translateX(19.46px); width: 24.54px; } 80% { transform: translateX(19.84px); width: 24.16px; } 90% { transform: translateX(19.98px); width: 24.02px; } 100% { transform: translateX(20.00px); width: 24.00px; } }
+@keyframes tgOff { 0% { transform: translateX(20.00px); width: 24.00px; } 10% { transform: translateX(13.03px); width: 25.55px; } 20% { transform: translateX(7.30px); width: 26.94px; } 30% { transform: translateX(2.81px); width: 28.05px; } 40% { transform: translateX(0.00px); width: 28.32px; } 50% { transform: translateX(0.00px); width: 26.50px; } 60% { transform: translateX(0.00px); width: 25.28px; } 70% { transform: translateX(0.00px); width: 24.54px; } 80% { transform: translateX(0.00px); width: 24.16px; } 90% { transform: translateX(0.00px); width: 24.02px; } 100% { transform: translateX(0.00px); width: 24.00px; } }
 .ach-ban.on .ab-aa { animation: achStamp .7s cubic-bezier(.22,1,.36,1) .2s both; }
 @keyframes achStamp { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ck path, .mg-save.pop svg, #pe-fav.pop svg, .sburst i, .ach-ban.on .ab-aa { animation: none; } }
