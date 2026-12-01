@@ -1,0 +1,10 @@
+# Профиль: постоянная норма и окно «Норма» (2.1.345)
+В день тренировки +{n} ккал	On training days +{n} kcal	Жаттығу күні +{n} ккал	Mashg‘ulot kuni +{n} kkal
+Норма задана вручную.	Your norm is set manually.	Норма қолмен белгіленген.	Me’yor qo‘lda belgilangan.
+По анкете получилось бы {n} ккал.	Based on your profile it would be {n} kcal.	Сауалнама бойынша {n} ккал болар еді.	So‘rovnoma bo‘yicha {n} kkal bo‘lardi.
+В обычный день тело тратит около {n} ккал.	On a regular day your body burns about {n} kcal.	Кәдімгі күні дене шамамен {n} ккал жұмсайды.	Oddiy kunda tana taxminan {n} kkal sarflaydi.
+Норма равна этому расходу, поэтому вес держится.	Your norm equals this, so your weight stays stable.	Норма осы шығынға тең, сондықтан салмақ сақталады.	Me’yor shu sarfga teng, shuning uchun vazn saqlanadi.
+Для набора массы норма на {n} ккал больше, поэтому вес понемногу растёт.	To gain weight, your norm is {n} kcal higher, so your weight slowly goes up.	Салмақ қосу үшін норма {n} ккал көбірек, сондықтан салмақ біртіндеп артады.	Vazn olish uchun me’yor {n} kkal ko‘proq, shuning uchun vazn asta-sekin oshadi.
+Для похудения норма на {n} ккал меньше, недостающее тело берёт из запасов.	To lose weight, your norm is {n} kcal lower, and your body takes the rest from its reserves.	Арықтау үшін норма {n} ккал аз, жетпейтінін дене қорынан алады.	Ozish uchun me’yor {n} kkal kamroq, yetishmaganini tana zaxiradan oladi.
+В день тренировки тело тратит больше, поэтому норма на {n} ккал выше.	On training days your body burns more, so your norm is {n} kcal higher.	Жаттығу күні дене көбірек жұмсайды, сондықтан норма {n} ккал жоғары.	Mashg‘ulot kuni tana ko‘proq sarflaydi, shuning uchun me’yor {n} kkal yuqori.
+Расход уточнён по твоим записям и весу.	Your burn is adjusted using your logs and weight.	Шығын сіздің жазбаларыңыз бен салмағыңыз бойынша нақтыланған.	Sarf yozuvlaringiz va vazningiz bo‘yicha aniqlangan.

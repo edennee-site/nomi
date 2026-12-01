@@ -4502,12 +4502,11 @@
         </div>
       </div>
       <div class="gap"></div>
-      <div class="grad g-cal">
+      <div class="grad g-cal tap" id="pr-norm" role="button">
         <div class="c-head"><span class="c-title"><span class="ic">${icon("flame")}</span>Норма</span><span class="chip" id="pr-chip"></span></div>
         <div class="big"><span class="num" id="pr-k">0</span><span class="of">ккал</span></div>
-        <div class="p-tr" id="pr-tr" hidden>${icon("dumbbell")}<span>С учётом тренировки</span></div>
+        <div class="p-tr" id="pr-tr" hidden>${icon("dumbbell")}<span id="pr-trt"></span></div>
         <div class="stats3"><div><span>Белки</span><b class="num"><span id="pr-p">0</span> г</b></div><div><span>Жиры</span><b class="num"><span id="pr-f">0</span> г</b></div><div><span>Углеводы</span><b class="num"><span id="pr-c">0</span> г</b></div></div>
-        <div class="p-tdee" id="pr-tdee"></div>
       </div>
       ${premUse() ? `<div id="pr-prem-box">${prBoxHTML()}</div>` : ""}
       <div class="ptitle">Цель</div>
@@ -4598,12 +4597,36 @@
     const p = S.profile, nm = norm(), auto = calcNorm(), adj = GOALS[p.goal].adj;
     if (!$("#pr-k")) return;
     $("#pr-chip").textContent = p.manual.on ? "Задана вручную" : { gain: "Набор массы", lose: "Похудение", keep: "Поддержание" }[p.goal];
-    // норма на сегодня, ровно как на главном экране (в день тренировки больше, в день отдыха меньше)
-    const tk = todayKey(), nd = normFor(tk), trd = trainSet() && isTrainDay(tk);
-    countUp($("#pr-k"), dayNorm(tk), { key: "prk" }); countUp($("#pr-p"), nd.p, { key: "prp" }); countUp($("#pr-f"), nd.f, { key: "prf" }); countUp($("#pr-c"), nd.c, { key: "prc" });
-    $("#pr-tr").hidden = !trd;
-    $("#pr-tdee").innerHTML = p.manual.on ? "Расчётная норма " + fmt(auto.k) + " ккал" : "Расход около " + fmt(Math.round((auto.tdee + trainDelta(tk)) / 10) * 10) + "\u00a0ккал" + (p.adapt && p.adapt.r ? ", уточнён по твоим данным" : "") + (adj ? (adj > 0 ? ". Профицит " : ". Дефицит ") + fmt(Math.abs(auto.k - auto.tdee)) + "\u00a0ккал" : "") + (p.adapt && p.adapt.r && !p.manual.on ? ` <button class="lnk" id="pr-unadapt">Сбросить уточнение</button>` : "");
-    const ua = $("#pr-unadapt"); if (ua) ua.onclick = (e) => { e.stopPropagation(); haptic("light"); delete p.adapt; save(); renderProfile(); toast(`Норма по формуле: ${fmt(norm().k)} ккал`); };
+    // 2.1.345 (владелец): в профиле постоянная норма обычного дня (без тренировки и без переноса недели); что меняется по дням, видно на главной
+    const tr = trainRest(), nb = norm(), rk = nb.k + tr.rest;
+    countUp($("#pr-k"), rk, { key: "prk" }); countUp($("#pr-p"), nb.p, { key: "prp" }); countUp($("#pr-f"), nb.f, { key: "prf" }); countUp($("#pr-c"), Math.max(0, Math.round(nb.c + tr.rest / 4)), { key: "prc" });
+    $("#pr-tr").hidden = !tr.on;
+    if (tr.on) $("#pr-trt").textContent = `В день тренировки +${fmt(tr.plus)}\u00a0ккал`;
+    $("#pr-norm").onclick = () => { haptic("light"); normSheet(); };
+  }
+  // норма обычного дня и добавка в день тренировки (та же арифметика, что в trainDelta)
+  function trainRest() {
+    if (!trainSet()) return { on: false, rest: 0, plus: 0 };
+    const avg = calcNorm().train, sess = (avg * 7) / S.profile.train.n, r10 = (x) => Math.round(x / 10) * 10;
+    const rest = r10(-avg); return { on: true, rest, plus: r10(sess - avg) - rest };
+  }
+  // окно «Норма»: откуда цифра, простыми словами
+  function normSheet() {
+    const p = S.profile, auto = calcNorm(), tr = trainRest(), P = (t) => `<p class="qa-t">${t}</p>`;
+    let body;
+    if (p.manual.on) body = P("Норма задана вручную.") + P(`По анкете получилось бы ${fmt(auto.k)}\u00a0ккал.`);
+    else {
+      const burn = Math.round((auto.tdee + tr.rest) / 10) * 10, d = Math.round(Math.abs(auto.k - auto.tdee) / 10) * 10;
+      body = P(`В обычный день тело тратит около ${fmt(burn)}\u00a0ккал.`);
+      if (d < 10) body += P("Норма равна этому расходу, поэтому вес держится.");
+      else if (auto.k > auto.tdee) body += P(`Для набора массы норма на ${fmt(d)}\u00a0ккал больше, поэтому вес понемногу растёт.`);
+      else body += P(`Для похудения норма на ${fmt(d)}\u00a0ккал меньше, недостающее тело берёт из запасов.`);
+      if (tr.on) body += P(`В день тренировки тело тратит больше, поэтому норма на ${fmt(tr.plus)}\u00a0ккал выше.`);
+      if (p.adapt && p.adapt.r) body += P("Расход уточнён по твоим записям и весу.") + `<button class="lnk" id="pr-unadapt">Сбросить уточнение</button>`;
+    }
+    openSheet("Норма", body, `<button class="btn" id="qa-ok">Понятно</button>`);
+    $("#qa-ok").onclick = closeSheet;
+    const ua = $("#pr-unadapt"); if (ua) ua.onclick = () => { haptic("light"); delete p.adapt; save(); closeSheet(); renderProfile(); toast(`Норма по формуле: ${fmt(norm().k)} ккал`); };
   }
   const prow = (ed, ic, l, v) => `<button class="prow" data-ed="${ed}"><span class="pi">${icon(ic)}</span><span class="pl"><b>${l}</b></span><span class="pv">${esc(v)}${icon("right")}</span></button>`;
   $("#f-ava").addEventListener("change", async (e) => {
