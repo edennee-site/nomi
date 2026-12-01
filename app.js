@@ -448,12 +448,13 @@
     lose: { n: "Похудеть", s: "Мягкий дефицит, мышцы сохраняются", i: "down-trend", adj: -0.15, pk: 2.0 },
     keep: { n: "Держать форму", s: "Поддерживать вес и рельеф", i: "equal", adj: 0, pk: 1.8 },
   };
-  const TTYPES = { strength: { n: "Силовые", met: 5 }, cardio: { n: "Кардио", met: 7.5 }, mixed: { n: "Смешанные", met: 6 } };
+  // 2.1.346: средняя нагрузка за всё время занятия вместе с отдыхом между подходами (силовая 4, смешанная 5,5, кардио 7)
+  const TTYPES = { strength: { n: "Силовые", met: 4 }, cardio: { n: "Кардио", met: 7 }, mixed: { n: "Смешанные", met: 5.5 } };
   function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null) {
     const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
     const base = bmr * 1.2;
     const t = p.train || { n: 0, min: 0, type: "strength" };
-    const train = (t.n * t.min * (TTYPES[t.type] || TTYPES.strength).met * 3.5 * p.weight) / 200 / 7;
+    const train = (t.n * t.min * ((TTYPES[t.type] || TTYPES.strength).met - 1) * 3.5 * p.weight) / 200 / 7; // минус 1: покой за это время уже входит в обычный расход (иначе считался дважды)
     const steps = p.steps > 0 ? Math.max(0, p.steps - 4000) * 0.0005 * p.weight : 0;
     // расход, уточнённый по реальным данным человека (см. adaptInfo)
     const ar = p === S.profile && p.adapt && p.adapt.r ? clamp(p.adapt.r, 0.8, 1.2) : 1;
@@ -1882,7 +1883,7 @@
     if (!trainSet()) { if (box.innerHTML) { box.innerHTML = ""; box._h = ""; } return; }
     const mon = monday(weekAnchor || fromKey(selDay)), tk = todayKey();
     const days = Array.from({ length: 7 }, (_, i) => { const k = dkey(addDays(mon, i)); return { k, on: isTrainDay(k), plan: planTrain(k), today: k === tk }; });
-    const n = days.filter((x) => x.on).length, up = Math.abs(trainDelta(days.find((x) => x.on) ? days.find((x) => x.on).k : tk));
+    const n = days.filter((x) => x.on).length, up = trainRest().plus; // 2.1.346: на сколько день тренировки больше дня отдыха, как в профиле
     const moved = days.some((x) => x.on !== x.plan);
     const sub = `${n} ${plural(n, "тренировка", "тренировки", "тренировок")}${n ? ` · +${fmt(up)} ккал в эти дни` : ""}`;
     // 2.1.225: та же неделя уже на экране: меняем на месте, чтобы цвет кнопок менялся плавно, а кнопка сброса появлялась и исчезала мягко
