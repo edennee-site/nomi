@@ -2923,6 +2923,14 @@
     }
     c.globalAlpha = 1;
   }
+  // 2.1.332 (владелец): посмотрел итоги — плашка на главной сразу уходит, один раз подсказка, где их найти
+  function wrapDone(d) {
+    if (DEMO || !d) return;
+    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) S.settings.wrapSeen = d.key;
+    const hint = !S.settings.wrapHint && new Date().getDate() <= 7; if (hint) S.settings.wrapHint = 1;
+    save();
+    setTimeout(() => { try { renderWrapBanner(); } catch (e) {} if (hint) toast("Итоги можно снова открыть в Профиле"); }, 480);
+  }
   function openWrap(d) {
     stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
@@ -2956,7 +2964,7 @@
     };
     const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
     const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
-    const close = () => { if (!stageClose) return; stageClose = null; clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
+    const close = () => { if (!stageClose) return; stageClose = null; clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); wrapDone(d); };
     stageClose = close;
     let downT = 0, hold = null, sx = 0, sy = 0;
     const stage = $(".wr-stage", el);
@@ -4876,6 +4884,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
       // ВРЕМЕННО: цель владельца сбросилась от случайного переключения режима (26.11), возвращаем один раз, если цели нет. Убрать через несколько дней (поиск rstGoal)
       try { const uid = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id);
+      if (!DEMO && S.onboarded && uid === "7522707503" && !S.settings.wrapBack2) { S.settings.wrapBack2 = 1; delete S.settings.wrapSeen; delete S.settings.wrapFirst; delete S.settings.wrapViewed; delete S.settings.wrapHint; save(); setTimeout(() => { try { renderWrapBanner(); } catch (x) {} }, 300); } // ВРЕМЕННО 01.12: вернуть владельцу плашку итогов для проверки
       if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
