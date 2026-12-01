@@ -4510,7 +4510,7 @@
       </div>
       ${premUse() ? `<div id="pr-prem-box">${prBoxHTML()}</div>` : ""}
       <div class="ptitle">Цель</div>
-      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("sparkles")}</span><span class="pl"><b>Итоги прошлого месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
+      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${WB_CUP}</span><span class="pl"><b>Итоги прошлого месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
       <p class="seg-note" id="pr-gnote"${p.manual.on ? "" : " hidden"}>При ручной норме не используется. Чтобы выбрать режим, выключи «Задать вручную».</p>
       <div class="ptitle">Параметры</div>
