@@ -830,7 +830,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   if (L.day.slice(8) === "01" && L.h === 11) {
     const [yy, mm] = L.day.split("-").map(Number), pk = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;
     const mo = [s.mon, s.pmon].find((x) => x && x.k === pk);
-    if (mo && mo.n >= 3) { s._kind = "wrap"; return R.wrap[l](Number(pk.slice(5)) - 1); }
+    if (mo && mo.n >= 3 && !mo.seen) { s._kind = "wrap"; return R.wrap[l](Number(pk.slice(5)) - 1); }
   }
   // 12:00: вес стоит около трёх недель (приложение само это определяет), не чаще раза в 14 дней, сводка свежая
   if (L.h === 12 && s.plat && s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= 2 && (!s._pl || (Date.parse(L.day) - Date.parse(s._pl)) / 864e5 >= 14)) { s._kind = "plat"; return R.plat[l]; }
