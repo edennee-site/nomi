@@ -4490,7 +4490,7 @@
     const trainTxt = t.n ? (t.days && t.days.length ? t.days.map((i) => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]).join(", ") : `${t.n} × ${t.min} мин`) : "Нет";
     const allDays = Object.keys(S.days).filter((k) => S.days[k].length);
     const nEntries = allDays.reduce((a, k) => a + recCount(S.days[k]), 0);
-    const sti = streakInfo(), streak = sti.n, pw = wrapOn() ? lastWrap() : null;
+    const sti = streakInfo(), streak = sti.n, pw = wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
       <div class="card p-card">
