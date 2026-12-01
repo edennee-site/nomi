@@ -663,7 +663,8 @@
     // заморозка спасает пропущенные дни, если серия была
     const st0 = streakInfo();
     let y = addDays(new Date(), -1), used = 0;
-    if (!isLogged(dkey(y)) && !isFrozen(dkey(y))) {
+    // 2.1.354 (владелец: «не надо такое»): заморозки больше не выдаются и не тратятся; уже замороженные прошлые дни серию не рвут
+    if (false && !isLogged(dkey(y)) && !isFrozen(dkey(y))) {
       let back = y, miss = [];
       while (!isLogged(dkey(back)) && !isFrozen(dkey(back)) && miss.length < 3) { miss.push(dkey(back)); back = addDays(back, -1); }
       if ((isLogged(dkey(back)) || isFrozen(dkey(back))) && miss.length <= S.game.fz) { S.game.frozen.push(...miss); S.game.fz -= miss.length; used = miss.length; }
@@ -673,6 +674,7 @@
     return used;
   }
   function awardFreeze() {
+    return false; // 2.1.354: заморозки убраны
     const st = streakInfo();
     if (st.n && st.n % 7 === 0 && S.game.fzAward !== st.start + ":" + st.n && S.game.fz < 2) { S.game.fz++; S.game.fzAward = st.start + ":" + st.n; save(); return true; }
     return false;
@@ -3152,7 +3154,7 @@
     haptic("light"); if (S.game && S.game.unread) { S.game.unread = 0; save(); updBadge(); }
     const scrollNew = !!(S.game && S.game.fresh && S.game.fresh.length);
     const st = streakInfo(), A = achList(), now = new Date(), LV = gameLevel(A);
-    const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(now, i - 6), k = dkey(d); return { d, k, on: isLogged(k), fz: isFrozen(k), today: i === 6 }; });
+    const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(now, i - 6), k = dkey(d); return { d, k, on: isLogged(k), fz: false, today: i === 6 }; });
     const msg = st.today ? `Сегодня отмечено. Завтра будет ${st.n + 1}.` : st.risk ? "Добавь еду сегодня, иначе серия сгорит в полночь." : "Добавь еду сегодня, чтобы начать серию.";
     const fr = (S.game && S.game.fresh) || [];
     const card = (t, i) => `<div class="tr ${t.st ? "got" : ""} ${fr.includes(t.id) ? "fresh" : ""} c-${t.col}" style="animation-delay:${0.08 + i * 0.03}s">
@@ -3164,7 +3166,7 @@
     const modeT = A.mode === "lose" ? "Для похудения" : A.mode === "gain" ? "Для набора массы" : "Для формы";
     const body = `
       <div class="d-hero g-pro st-hero">
-        <div class="c-head"><span class="st-ic">${icon("bolt")}</span>${st.freezes ? `<span class="chip st-fz">${icon("snow")}${st.freezes}</span>` : ""}</div>
+        <div class="c-head"><span class="st-ic">${icon("bolt")}</span></div>
         <div class="big"><span class="num" id="st-n">0</span><span class="of">${plural(st.n, "день", "дня", "дней")} подряд</span></div>
         <p class="st-msg">${msg}</p>
         <div class="st-week">${days.map((x, i) => `<div class="${x.on ? "on" : x.fz ? "fz" : ""} ${x.today ? "today" : ""}" style="animation-delay:${0.15 + i * 0.05}s"><span>${x.on ? icon("bolt") : x.fz ? icon("snow") : ""}</span><em>${WD[x.d.getDay()]}</em></div>`).join("")}</div>
@@ -3179,7 +3181,7 @@
       <div class="trs">${A.common.filter((t) => !t.hide).map(card).join("")}</div>
       <div class="subh">${modeT}</div>
       <div class="trs">${A.goal.map((t, i) => card(t, i + A.common.length)).join("")}</div>
-      <p class="note">Каждое достижение открывает следующую ступень, чуть сложнее. Каждые 3 достижения поднимают уровень. Неделя без пропусков даёт заморозку: она сохранит серию, если однажды забудешь отметиться.</p>`;
+      <p class="note">Каждое достижение открывает следующую ступень, чуть сложнее. Каждые 3 достижения поднимают уровень.</p>`;
     openSheet("Прогресс и награды", body);
     if (scrollNew) { setTimeout(() => { const n = $("#sh-body .tr.fresh"); if (n) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, 450); onSheetClose = () => { S.game.fresh = []; save(); }; }
     countUp($("#st-n"), st.n, { from: 0, dur: 900, force: true });
