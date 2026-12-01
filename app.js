@@ -450,11 +450,14 @@
   };
   // 2.1.346: средняя нагрузка за всё время занятия вместе с отдыхом между подходами (силовая 4, смешанная 5,5, кардио 7)
   const TTYPES = { strength: { n: "Силовые", met: 4 }, cardio: { n: "Кардио", met: 7 }, mixed: { n: "Смешанные", met: 5.5 } };
-  function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null) {
+  // 2.1.347 (владелец): прошлые дни считаются по старому расчёту тренировок (до 2.1.346), чтобы зелёные дни не стали жёлтыми задним числом; новый расчёт с этого дня
+  const TR_CUT = "2026-12-02", TR_OLD = { strength: 5, cardio: 7.5, mixed: 6 };
+  function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null, day) {
     const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
     const base = bmr * 1.2;
     const t = p.train || { n: 0, min: 0, type: "strength" };
-    const train = (t.n * t.min * ((TTYPES[t.type] || TTYPES.strength).met - 1) * 3.5 * p.weight) / 200 / 7; // минус 1: покой за это время уже входит в обычный расход (иначе считался дважды)
+    const old = (day || todayKey()) < TR_CUT, met = old ? TR_OLD[t.type] || TR_OLD.strength : (TTYPES[t.type] || TTYPES.strength).met - 1;
+    const train = (t.n * t.min * met * 3.5 * p.weight) / 200 / 7; // минус 1: покой за это время уже входит в обычный расход (иначе считался дважды)
     const steps = p.steps > 0 ? Math.max(0, p.steps - 4000) * 0.0005 * p.weight : 0;
     // расход, уточнённый по реальным данным человека (см. adaptInfo)
     const ar = p === S.profile && p.adapt && p.adapt.r ? clamp(p.adapt.r, 0.8, 1.2) : 1;
@@ -616,7 +619,7 @@
     return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms, reached: done >= 1, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
   // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
-  function norm() { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(); }
+  function norm(day) { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(S.profile, S.plan, day); }
   // тренировочные дни: норма выше в день тренировки и ниже в день отдыха, недельная сумма та же. Разница идёт в углеводы
   const wdIdx = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = понедельник
   function trainSet() { const t = S.profile.train || {}; return !S.profile.manual.on && t.n > 0 && Array.isArray(t.days) && t.days.length > 0; }
@@ -624,10 +627,10 @@
   function isTrainDay(k) { const ov = (S.trainOv || {})[k]; return ov != null ? ov : planTrain(k); }
   function trainDelta(k) {
     if (!trainSet()) return 0;
-    const avg = calcNorm().train, sess = (avg * 7) / S.profile.train.n;
+    const avg = calcNorm(S.profile, S.plan, k).train, sess = (avg * 7) / S.profile.train.n;
     return Math.round((isTrainDay(k) ? sess - avg : -avg) / 10) * 10;
   }
-  function normFor(k) { const b = norm(), d = trainDelta(k); return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b; }
+  function normFor(k) { const b = norm(k), d = trainDelta(k); return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b; }
   const dayEntries = (k) => S.days[k] || [];
   const totals = (k) => dayEntries(k).reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
   const scaleFood = (f, g) => ({ k: (f.k * g) / 100, p: (f.p * g) / 100, f: (f.f * g) / 100, c: (f.c * g) / 100 });
