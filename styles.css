@@ -645,9 +645,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .toast {
   position: fixed; left: 50%; top: calc(12px + var(--safe-t) + var(--tg-top)); transform: translate(-50%, -160%); z-index: 60;
   background: var(--card); color: var(--ink); border: 1px solid var(--hair); height: 46px; padding: 0 8px 0 12px; border-radius: 99px; font-size: 14px; font-weight: 500;
-  display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-lg); transition: transform .55s var(--ease-out); white-space: nowrap; max-width: calc(100vw - 32px);
+  display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-lg); opacity: 0; transition: transform .6s cubic-bezier(.45,0,.25,1), opacity .45s ease .1s; white-space: nowrap; max-width: calc(100vw - 32px);
 }
-.toast.show { transform: translate(-50%, 0); }
+.toast.show { transform: translate(-50%, 0); opacity: 1; transition: transform .55s var(--ease-out), opacity .2s ease; } /* 2.1.340: уходит так же плавно, как появляется */
 .toast .tic { width: 24px; height: 24px; border-radius: 50%; background: var(--ok); display: grid; place-items: center; color: #fff; flex: none; }
 .toast .tic svg { width: 13px; height: 13px; }
 .toast .tx { padding-right: 8px; overflow: hidden; text-overflow: ellipsis; }
