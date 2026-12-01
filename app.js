@@ -2929,11 +2929,11 @@
     if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
     try { renderWrapBanner(); } catch (e) {}
   }
-  function wrapDone(d) {
-    if (DEMO || !d || S.settings.wrapHint || new Date().getDate() > 7) return;
+  function wrapDone(d, src) {
+    if (DEMO || !d || src !== "ban" || S.settings.wrapHint || new Date().getDate() > 7) return;
     S.settings.wrapHint = 1; save(); toast("Итоги можно снова открыть в Профиле");
   }
-  function openWrap(d) {
+  function openWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
     stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
@@ -2967,7 +2967,7 @@
     };
     const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
     const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
-    const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
+    const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d, src); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
     stageClose = close;
     let downT = 0, hold = null, sx = 0, sy = 0;
     const stage = $(".wr-stage", el);
@@ -3061,7 +3061,7 @@
     if (box._h === html) return; box._h = html; box.innerHTML = html;
     if (!show) return;
     // 2.1.336 (владелец): смахивание убрано, плашка уходит после просмотра итогов или через 3 дня
-    $("#wr-ban").onclick = () => openWrap(lastWrap());
+    $("#wr-ban").onclick = () => openWrap(lastWrap(), "ban");
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
   // одно и то же блюдо, записанное по-разному («Куриная грудка отварная» и «грудка куриная варёная»): без регистра, ё, знаков и порядка слов
