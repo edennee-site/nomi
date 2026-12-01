@@ -2320,7 +2320,7 @@
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
   function itemHTML(e, isFresh) {
     const tm = new Date(e.t);
-    return `<div class="item-wrap"><div class="item-del"><span class="dc">${icon("trash")}</span><span class="dl">Удалить</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}">
+    return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}">
       ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
       <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span></div></div>`;
   }
