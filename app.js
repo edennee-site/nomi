@@ -451,7 +451,7 @@
   // 2.1.346: средняя нагрузка за всё время занятия вместе с отдыхом между подходами (силовая 4, смешанная 5,5, кардио 7)
   const TTYPES = { strength: { n: "Силовые", met: 4 }, cardio: { n: "Кардио", met: 7 }, mixed: { n: "Смешанные", met: 5.5 } };
   // 2.1.347 (владелец): прошлые дни считаются по старому расчёту тренировок (до 2.1.346), чтобы зелёные дни не стали жёлтыми задним числом; новый расчёт с этого дня
-  const TR_CUT = "2026-12-02", TR_OLD = { strength: 5, cardio: 7.5, mixed: 6 };
+  const TR_CUT = "2026-12-01", TR_OLD = { strength: 5, cardio: 7.5, mixed: 6 };
   function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null, day) {
     const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
     const base = bmr * 1.2;
