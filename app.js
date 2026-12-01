@@ -2923,19 +2923,22 @@
     }
     c.globalAlpha = 1;
   }
-  // 2.1.332 (владелец): посмотрел итоги — плашка на главной сразу уходит, один раз подсказка, где их найти
-  function wrapDone(d) {
+  // 2.1.333 (владелец): плашку убираем, пока открыты итоги (её не видно под ними), подсказку показываем сразу при закрытии
+  function wrapSeenNow(d) {
     if (DEMO || !d) return;
-    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) S.settings.wrapSeen = d.key;
-    const hint = !S.settings.wrapHint && new Date().getDate() <= 7; if (hint) S.settings.wrapHint = 1;
-    save();
-    setTimeout(() => { try { renderWrapBanner(); } catch (e) {} if (hint) toast("Итоги можно снова открыть в Профиле"); }, 480);
+    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
+    try { renderWrapBanner(); } catch (e) {}
+  }
+  function wrapDone(d) {
+    if (DEMO || !d || S.settings.wrapHint || new Date().getDate() > 7) return;
+    S.settings.wrapHint = 1; save(); toast("Итоги можно снова открыть в Профиле");
   }
   function openWrap(d) {
     stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
     if (d.nick) d.type = d.nick;
+    setTimeout(() => wrapSeenNow(d), 450); // итоги уже на экране и закрывают главную
     if (!DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap";
@@ -2964,7 +2967,7 @@
     };
     const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
     const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
-    const close = () => { if (!stageClose) return; stageClose = null; clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); wrapDone(d); };
+    const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
     stageClose = close;
     let downT = 0, hold = null, sx = 0, sy = 0;
     const stage = $(".wr-stage", el);
