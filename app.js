@@ -2176,7 +2176,7 @@
     const goal = manualOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме режим не используется: без текстов и подбора «для набора»
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
-    const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
+    const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noBf = isToday && !mlT.has("breakfast") && h < 12, noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
     const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK, mp) => {
@@ -2254,10 +2254,11 @@
       if (h < 12 && pat()) {} else {
         ic = "bulb"; title = "Осталось " + fmt(kLeft) + " ккал";
         // 2.1.293 (скриншот владельца: в 11:17 после завтрака «на ужин и перекус», хотя обеда ещё не было): смотрим не только на часы, но и на то, что уже записано
-        const next = noLunch && noDin ? "обед и ужин" : noDin ? (h < 16 ? "ужин и перекус" : "ужин") : "вечер";
+        // 2.1.355 (владелец: перекус в час ночи, а подсказка пропускает завтрак): до 12:00 без записанного завтрака он тоже впереди
+        const next = noBf && noLunch && noDin ? "завтрак, обед и ужин" : noLunch && noDin ? "обед и ужин" : noDin ? (h < 16 ? "ужин и перекус" : "ужин") : "вечер";
         const pDone = pLeft <= 3, fDone = fLeft <= 5; // «закрыт» пишем, только когда осталось не больше 3 г (при 10 г владелец справедливо счёл это ошибкой)
         text = `Примерно столько можно съесть на ${next}.`;
-        if (pLeft > 20 && noLunch && (h < 12 || kLeft > nm.k * 0.5)) text += " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
+        if (pLeft > 20 && noLunch && (h < 12 || kLeft > nm.k * 0.5)) text += noBf ? " Чтобы закрыть белок, добавь в завтрак или обед что-то белковое: мясо, рыбу, яйца или творог." : " Чтобы закрыть белок, добавь в обед что-то белковое: мясо, рыбу, яйца или творог.";
         else {
           text += pDone && fDone && cLeft <= 10 ? " Белок, жиры и углеводы уже закрыты." : pDone && fDone ? " Белок и жиры уже закрыты, остаток лучше добрать углеводами почти без жира." : pDone ? " Белок уже закрыт." : ` Белка осталось ${r0(pLeft)} г.`;
           const wkK = h >= 18 ? wkKf() : null; if (wkK) text += ` Чтобы день засчитался в задание недели, добери ещё около ${fmt(wkK)} ккал.`; // 2.1.294: то же, что в вечерней карточке
