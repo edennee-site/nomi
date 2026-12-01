@@ -3060,24 +3060,8 @@
     const html = show ? `<div class="wr-ban tap" id="wr-ban" role="button"><span class="wb-ic">${WB_CUP}</span><span class="wb-t"><b>Итоги ${MONG[d.m]} готовы</b><span>Твой месяц в цифрах</span></span>${icon("right", "wb-ch")}</div><div class="gap"></div>` : "";
     if (box._h === html) return; box._h = html; box.innerHTML = html;
     if (!show) return;
-    const ban = $("#wr-ban"); let x0 = null, y0 = 0, dx = 0, drag = false;
-    ban.onclick = () => { if (drag) return; openWrap(lastWrap()); };
-    // смахнуть влево или вправо: плашка уезжает и больше не показывается в этом месяце
-    ban.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; ban.style.transition = "none"; }, { passive: true });
-    ban.addEventListener("touchmove", (e) => {
-      if (x0 == null) return; const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-      if (!drag && Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) drag = true;
-      if (!drag) { if (Math.abs(my) > 10) x0 = null; return; }
-      dx = mx; ban.style.transform = `translateX(${dx}px)`; ban.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 320));
-    }, { passive: true });
-    ban.addEventListener("touchend", () => {
-      if (x0 == null) return; x0 = null; ban.style.transition = "";
-      if (drag && Math.abs(dx) > 90) {
-        haptic("light"); ban.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; ban.style.opacity = "0";
-        S.settings.wrapSeen = d.key; save(); setTimeout(() => renderWrapBanner(), 280);
-      } else { ban.style.transform = ""; ban.style.opacity = ""; }
-      setTimeout(() => (drag = false), 50);
-    });
+    // 2.1.336 (владелец): смахивание убрано, плашка уходит после просмотра итогов или через 3 дня
+    $("#wr-ban").onclick = () => openWrap(lastWrap());
   }
   // ---------- «Первые шаги» для новичков (2.1.215): цель по весу и первый приём пищи; при поддержании одна карточка ----------
   // одно и то же блюдо, записанное по-разному («Куриная грудка отварная» и «грудка куриная варёная»): без регистра, ё, знаков и порядка слов
