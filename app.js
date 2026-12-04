@@ -239,10 +239,10 @@
     const k1 = dkey(addDays(new Date(), -1)), k2 = dkey(addDays(new Date(), -2)), Y2 = D.filter((d) => d.k === k1 || d.k === k2);
     if (Y2.length === 2 && !P.some((x) => x[0] === "rare" || x[0] === "part")) {
       const RP = [];
-      if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5) RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы.", "Ближайшие дни не перебирай жиры", "Выбирай блюда понежирнее, и всё выровняется"]);
-      if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы.", "Ближайшие дни держись нормы", "Пара спокойных дней, и всё выровняется"]);
-      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы.", "Ближайшие дни добавляй белок", "Так он быстро вернётся в норму"]);
-      if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы.", "Ближайшие дни добирай норму", "Для набора это самое важное"]);
+      if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5) RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы. Ближайшие дни лучше не\u00a0перебирать.", "Выбирай блюда понежирнее", "Так жиры быстро вернутся в норму"]);
+      if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы. Ближайшие дни лучше не\u00a0перебирать.", "Держись ближе к норме", "Пара спокойных дней, и всё выровняется"]);
+      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы. Ближайшие дни лучше добрать.", "Добавляй больше белка в приёмы пищи", "Так белок быстро вернётся в норму"]);
+      if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы. Ближайшие дни лучше добрать.", "Добирай норму каждый день", "Для набора это самое важное"]);
       P.unshift(...RP.slice(0, 1));
     }
     const pr = mode === "swing" ? P.find((x) => x[0] === "rare" || x[0] === "part") : P[0]; // при скачках главное — скачки, остальное не путаем
@@ -310,10 +310,10 @@
       <div class="nr-h">${R.head.t}</div><div class="nr-s">${R.head.s}</div></div>
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
       ${R.prob ? card(R.prob) : ""}
-      ${R.act ? `<div class="d-hero g-pro nr-act"><span class="nr-lab">На эту неделю</span><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
+      ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
       ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
-      <div class="nr-end"></div>`;
+      <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => nmPlay(m, "smile"), 450);
