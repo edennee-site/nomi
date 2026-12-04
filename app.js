@@ -61,6 +61,9 @@
   }
   const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
+  const NM_WOW = { t: 1.18, b: 1.12 }, NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «в шоке» и «зажмурился»
+  // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
+  function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: 0.42, b: 0.42, s: 0.9, look: 0.2, ly: 2.5 } };
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
@@ -130,7 +133,11 @@
   const nmLerp = (a, b, t) => a + (b - a) * t;
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
-    if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0; tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx: (dx / m.size) * 40, ly: (dy / m.size) * 30 }; m.act = null; }
+    if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
+      // 2.1.368 проба (только владелец): тянешь — глаза округляются «в шоке», а не щурятся
+      tg = nmLab() ? (m.drag ? { L: NM_WOW, R: NM_WOW, s: 1.22, lx, ly } : { s: 1.06, lx, ly }) : { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
+    else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
+    else if (m.annoy) { m.annoy = 0; nmPlay(m, Math.random() < 0.5 ? "brr" : "giggle", true); }
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
     // глаза на пружинах: чуть проскакивают и мягко встают, поэтому эмоции не «плоские»
@@ -333,7 +340,13 @@
     el.addEventListener("pointermove", (e) => { if (!p0 || e.pointerId !== p0.id) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) haptic("light"); moved = true; m.drag = { x: soft(dx), y: soft(dy) }; });
     const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null; m.press = false;
       if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic("light"); setTimeout(() => nmPlay(m, r > 0.1 ? ["wow", "giggle", "brr"][(Math.random() * 3) | 0] : "giggle", true), 60); }
-      else { haptic("light"); nmPlay(m, nmPick(m), true); } };
+      else { haptic("light");
+        if (nmLab()) { // 2.1.368 проба: частые тапы не перебирают эмоции, а Nomi зажмуривается; одна эмоция не прерывается следующей сразу
+          const t = performance.now(); m.tapN = t - (m.tapT || 0) < 650 ? (m.tapN || 0) + 1 : 1; m.tapT = t;
+          if (m.tapN >= 3 || m.annoy) { m.annoy = t + 1100; m.V.Y -= 2.2; m.V.X += 2.2; return; }
+          if (m.act && t - m.actT < 700) { m.V.Y -= 2; m.V.X += 2; return; }
+        }
+        nmPlay(m, nmPick(m), true); } };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("lostpointercapture", () => { if (p0) up(); });
   }
   const raf2 = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
