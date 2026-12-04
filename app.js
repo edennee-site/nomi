@@ -150,9 +150,9 @@
       // резина: тело тянется за пальцем и упруго возвращается
       const dX = m.drag ? m.drag.x : 0, dY = m.drag ? m.drag.y : 0;
       m.VD.x += ((dX - m.D.x) * 260 - m.VD.x * 12) * dt; m.VD.y += ((dY - m.D.y) * 260 - m.VD.y * 12) * dt; m.D.x += m.VD.x * dt; m.D.y += m.VD.y * dt;
-      const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = Math.min(0.07, (len / m.size) * 0.45);
+      const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = 0.075 * (1 - Math.exp(-len / (m.size * 0.3)));
       m.P = (m.P || 0) + (((m.press ? 1 : 0) - (m.P || 0)) * (m.press ? 18 : 9)) * dt; // нажатие: тело чуть сжимается под пальцем
-      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.3).toFixed(1)}px,${(m.D.y * 0.3).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
+      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
       if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag) m.blinkT = now;
       if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
@@ -295,8 +295,9 @@
     const y1 = isLogged(dkey(addDays(new Date(), -1))), y2 = isLogged(dkey(addDays(new Date(), -2))), y3 = isLogged(dkey(addDays(new Date(), -3)));
     if (!y1 && !y2 && !y3 && !isLogged(todayKey())) return `${hi} С возвращением.`;
     const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
-    const good = !R.prob && (R.mode === "great" || R.mode === "good");
-    const ph = good ? ["Всё идёт хорошо.", "Есть чем порадоваться.", "Хорошие две недели."] : R.prob ? ["Вот что я заметил.", "Есть одна вещь, на которую стоит посмотреть.", "Посмотрим, что можно улучшить."] : ["Свежий разбор готов.", "Посмотрим, как идут дела.", "Вот как прошли две недели."];
+    // фраза в облачке по общему итогу, а не по мелочам: при «на верном пути» не звучит тревожно
+    const ok = R.mode === "great" || R.mode === "good";
+    const ph = ok ? ["Всё идёт хорошо.", "Есть чем порадоваться.", "Хорошие две недели."] : ["Посмотрим, что можно улучшить.", "Вот как прошли две недели.", "Свежий разбор готов."];
     return `${hi} ${ph[doy % 3]}`;
   }
   function nomiSheet() {
@@ -318,7 +319,7 @@
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => nmPlay(m, "smile"), 450);
     // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
     let p0 = null, moved = false;
-    const soft = (v) => { const L = m.size * 0.14; return Math.sign(v) * L * (1 - Math.exp(-Math.abs(v) / L)); }; // тянется совсем чуть-чуть, как будто щипаешь
+    const soft = (v) => { const d = m.size * 0.5, x = Math.abs(v); return Math.sign(v) * (1 - 1 / ((x * 0.5) / d + 1)) * d; }; // как резинка в iOS: чем дальше, тем туже, но без упора
     el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; m.press = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
     el.addEventListener("pointermove", (e) => { if (!p0 || e.pointerId !== p0.id) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) haptic("light"); moved = true; m.drag = { x: soft(dx), y: soft(dy) }; });
     const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null; m.press = false;
