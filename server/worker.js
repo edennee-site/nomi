@@ -98,11 +98,12 @@ async function premiumOf(env, uid) {
 const limits = (env, prem) => (prem.on ? +(env.DAILY_LIMIT || 50) : +(env.FREE_LIMIT || 5));
 async function usedToday(env, uid) { const r = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, new Date().toISOString().slice(0, 10)).first(); return r ? r.n : 0; }
 async function me(req, env, user) {
+  const swap = await swapOf(env, user.id).catch(() => null);
   const prem = await premiumOf(env, user.id), lim = limits(env, prem), used = await usedToday(env, user.id);
   const ref = await refCount(env, user.id).catch(() => 0);
   const got = await env.DB.prepare("SELECT done, at, dat FROM refs WHERE uid = ?").bind(user.id).first().catch(() => null); // сам пришёл по приглашению и получил подарок
   const last = await env.DB.prepare("SELECT MAX(COALESCE(dat, at)) AS t FROM refs WHERE by = ? AND rw = 1").bind(user.id).first().catch(() => null); // когда засчитан последний друг
-  return json(env, { premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0, wait: got && !got.done ? +got.at || 1 : 0, last: last && last.t ? +last.t : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
+  return json(env, { swap, premium: prem.on, owner: prem.owner, until: prem.until, sub: !!prem.sub, gift: !!prem.gift, ref: { n: ref, cap: REF_CAP, days: REF_DAYS, got: got && got.done ? +got.at || 1 : 0, wait: got && !got.done ? +got.at || 1 : 0, last: last && last.t ? +last.t : 0 }, limit: lim, left: Math.max(0, lim - used), stars: +(env.PREMIUM_STARS || 100), free: +(env.FREE_LIMIT || 5), max: +(env.DAILY_LIMIT || 50), ready: !!env.OPENROUTER_KEY || String(env.PREVIEW_IDS || "").split(",").includes(String(user.id)) }); // PREVIEW_IDS: кнопка оплаты видна до подключения OpenRouter, для проверки вида
 }
 async function invoice(req, env, user) {
   const stars = +(env.PREMIUM_STARS || 100), max = env.DAILY_LIMIT || 50;
@@ -240,7 +241,7 @@ async function refunded(env, m) {
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
-async function openrouter(env, hint, image, lang, prompt, ms = 30000) {
+async function openrouter(env, hint, image, lang, prompt, ms = 30000, schema = SCHEMA) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
   const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
   const t0 = Date.now();
@@ -248,7 +249,7 @@ async function openrouter(env, hint, image, lang, prompt, ms = 30000) {
     method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
     body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
-      response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(SCHEMA) } } }),
+      response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(schema) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
   console.log("openrouter", r.status, Date.now() - t0 + "ms");
@@ -817,6 +818,59 @@ async function pulse(env) {
 }
 // ---------- напоминания ----------
 function localNow(tz) { const d = new Date(Date.now() + tz * 60000); return { h: d.getUTCHours(), dow: d.getUTCDay(), day: d.toISOString().slice(0, 10) }; }
+// ---------- «Простая замена» для разбора от Nomi (2.1.366) ----------
+// Ночью (3–5 утра по времени человека) один раз в сутки: частые блюда за 2 недели из сводки → Gemini предлагает одну замену
+// (или «не нужно»). Ответ проверяем и храним на сутки; приложение берёт его из /me, утром разбор уже готов. Набор массы не трогаем.
+const SWAP_SCHEMA = { type: "OBJECT", properties: { none: { type: "BOOLEAN" }, from: { type: "STRING" }, title: { type: "STRING" }, sub: { type: "STRING" }, save: { type: "INTEGER" } }, required: ["none"] };
+const SWAP_LANG = { ru: "Russian, informal «ты»", en: "English", kk: "Kazakh (Cyrillic), polite «сіз»", uz: "Uzbek (Latin script), polite «siz»" };
+const SWAP_PROMPT = (ff, g, lang) => `You help a person eat a bit lighter without changing habits. Goal: ${g === "lose" ? "lose weight" : "keep weight"}.
+Foods they ate most often in the last 2 weeks (name — times — typical kcal per portion):
+${ff.map((x) => `- ${x.n} — ${x.c} — ${x.k}`).join("\n")}
+Suggest ONE simple swap for one of these foods: a common, easy-to-find alternative or a small change in cooking/topping that keeps the taste close and saves at least 60 kcal per portion (e.g. mayonnaise → sour cream, fried → baked, sweet soda → sugar-free, juice → whole fruit, white bread → wholegrain, creamy sauce → tomato sauce).
+Rules: no "eat less", no skipping meals, no diets, no supplements, no medical advice, no exotic products. If the food is already a healthy choice (buckwheat, chicken breast, vegetables, fruit, eggs, cottage cheese, plain yogurt, fish), do not swap it. If nothing is worth swapping, return {"none": true}.
+Otherwise return: none=false, from = the food name exactly as in the list, title = short imperative in ${SWAP_LANG[lang] || SWAP_LANG.ru} (max 40 chars, like «Замени майонез сметаной»), sub = one short sentence in the same language with the saving per portion (max 70 chars, like «В салате выйдет примерно на 160 ккал меньше»), save = kcal saved per portion (integer).`;
+let swapReady = false;
+async function swapTable(env) { if (swapReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS swaps (uid INTEGER PRIMARY KEY, day TEXT, data TEXT, at INTEGER)").run(); swapReady = true; }
+async function swapOf(env, uid) {
+  await swapTable(env);
+  const r = await env.DB.prepare("SELECT day, data, at FROM swaps WHERE uid = ?").bind(uid).first();
+  if (!r || r.at < Date.now() - 3 * 864e5) return null; // старше трёх дней не показываем
+  let d = null; try { d = JSON.parse(r.data); } catch (e) {}
+  return d && !d.none ? { t: d.t, s: d.s, from: d.from, day: r.day } : d && d.none ? { none: 1, day: r.day } : null;
+}
+// проверка ответа: замена из его же блюд, разумная экономия, короткие строки без лишнего
+function swapCheck(x, ff) {
+  if (!x || typeof x !== "object") return null;
+  if (x.none) return { none: 1 };
+  const t = String(x.title || "").trim(), sub = String(x.sub || "").trim(), from = String(x.from || "").trim(), save = Math.round(+x.save);
+  if (!t || !sub || t.length > 48 || sub.length > 90 || !(save >= 40 && save <= 700)) return null;
+  const low = (v) => v.toLowerCase().replace(/ё/g, "е");
+  const own = ff.find((f) => low(f.n) === low(from)); if (!own || save > own.k * 0.8) return null;
+  if (/таблет|добавк|диет|голод|врач|лекарств|pill|supplement|diet|doctor|fast(ing)?\b|starv/i.test(t + " " + sub)) return null;
+  return { t, s: sub, from: own.n, save };
+}
+async function swapNight(env, q) {
+  await swapTable(env);
+  let calls = 0;
+  for (const it of q) {
+    if (calls >= 8) break; // за один запуск не больше 8 запросов: остальные успеют в следующие запуски ночи
+    const old = await env.DB.prepare("SELECT day FROM swaps WHERE uid = ?").bind(it.uid).first();
+    if (old && old.day === it.day) continue;
+    const ff = it.s.ff.filter((x) => x && typeof x.n === "string" && x.n.length <= 60 && +x.c >= 2 && +x.k > 0).slice(0, 10).map((x) => ({ n: x.n.trim(), c: Math.round(+x.c), k: Math.round(+x.k) }));
+    let res = { none: 1 };
+    if (ff.length) {
+      calls++;
+      const lang = LANGS.includes(it.s.lang) ? it.s.lang : "ru", prompt = SWAP_PROMPT(ff, it.s.g, lang);
+      let g = await gemini(env, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, responseMimeType: "application/json", responseSchema: SWAP_SCHEMA } }, 20000, 10000);
+      let data = null;
+      if (g.ok) { try { data = JSON.parse(g.data.candidates[0].content.parts.map((p) => p.text || "").join("")); } catch (e) {} }
+      if (!data && env.OPENROUTER_KEY) { const o = await openrouter(env, "", null, lang, prompt, 20000, SWAP_SCHEMA); if (o.ok) data = o.data; }
+      if (!data) continue; // нейросеть не ответила: попробуем в следующий запуск этой ночи
+      res = swapCheck(data, ff) || { none: 1 };
+    }
+    await env.DB.prepare("INSERT INTO swaps (uid, day, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET day = excluded.day, data = excluded.data, at = excluded.at").bind(it.uid, it.day, JSON.stringify(res), Date.now()).run();
+  }
+}
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
 // • не больше одного сообщения в слот и не больше двух за день (днём и вечером), итоги недели отдельно;
 // • дневные подсказки не шлём, если человек сидел в приложении последние 45 минут;
@@ -918,10 +972,11 @@ async function remind(env) {
   const slot = env._slot != null ? env._slot : Math.floor(new Date().getUTCMinutes() / 2) % REMIND_SLOTS, cap = Math.max(1, Math.min(45, +(env.REMIND_CAP || 45)));
   const { results } = await env.DB.prepare("SELECT uid, name, tz, summary, sent, created, updated FROM users WHERE muted = 0 AND updated > ? AND uid % ? = ?")
     .bind(Date.now() - 14 * 864e5, REMIND_SLOTS, slot).all();
-  const writes = []; let sentN = 0, over = 0;
+  const writes = [], swapQ = []; let sentN = 0, over = 0;
   for (const r of results) {
     const mark = (sent) => { if (sent != null) writes.push(env.DB.prepare("UPDATE users SET sent = ? WHERE uid = ?").bind(sent, r.uid)); };
     let s; try { s = JSON.parse(r.summary); } catch (e) { continue; }
+    try { const L0 = localNow(r.tz); if (s.nm && Array.isArray(s.ff) && s.ff.length && s.g !== "gain" && L0.h >= 3 && L0.h <= 5 && r.updated > Date.now() - 30 * 36e5) swapQ.push({ uid: r.uid, day: L0.day, s }); } catch (e) {}
     if (!s.day) { s = { lang: s.lang }; } // нажал /start, но не прошёл настройку: только напоминание про настройку
     // sent = ключ_часа | день_белка | разовое | день_дневного | день_перебора | день_плато | день:сколько_сегодня | день_про_норму
     const L = localNow(r.tz), key = L.day + ":" + L.h, [last, lp, once, hd, ol, pl, dc, pt] = String(r.sent || "").split("|");
@@ -945,6 +1000,7 @@ async function remind(env) {
       s._kind === "over" ? L.day : ol || "", s._kind === "plat" ? L.day : pl || "", s._kind === "week" ? (dc || "") : `${L.day}:${nToday + 1}`, s._kind === "pat" ? L.day : pt || ""].join("|"));
   }
   if (writes.length) await env.DB.batch(writes);
+  if (swapQ.length) await swapNight(env, swapQ).catch((e) => logErr(env, "swap: " + String(e && e.message || e), "cron"));
   if (over) { console.log("remind overflow", over); await alertAdmin(env, "remind-overflow", `⚠️ Напоминания: за один запуск нужно было отправить больше ${cap} сообщений, ${over} пропущено.\nПользователей стало много, пора перейти на платный Cloudflare Workers ($5 в месяц).`); }
   return { checked: results.length, sent: sentN, over };
 }

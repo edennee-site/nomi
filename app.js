@@ -270,7 +270,9 @@
     if (F >= 5 && fHi === 0 && pkb !== "fat") C.push(["fat", "fat", "Жиры в норме"]);
     if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing && pk !== "rkcal") C.push(["check", "carb", "Без переборов"]);
     R.chips = C.slice(0, 3).map((x) => ({ ic: x[0], c: x[1], t: x[2] }));
-    if (g !== "gain") {
+    const ai = typeof PREM !== "undefined" && PREM && PREM.swap; // ночная замена от Nomi AI (сервер), иначе запасные правила
+    if (g !== "gain" && ai && (ai.none || ai.t)) { if (!ai.none) R.swap = { t: ai.t, s: ai.s }; }
+    else if (g !== "gain") {
       let best = null;
       NR_SWAP.forEach((s) => { const n = Object.keys(names).filter((x) => s[0].test(x)).reduce((a, x) => a + names[x], 0); if (n >= 3 && (!best || n > best.n)) best = { n, t: s[1], s: s[2] }; });
       if (best) R.swap = { t: best.t, s: best.s };
@@ -288,6 +290,14 @@
     const st = pi.reached ? null : pi.stage;
     return { t, s, frac: st ? st.frac : 1, l: `${dec(st ? st.from : cur)} кг`, r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
     void tk;
+  }
+  // режим для разбора и ночной замены: ручная норма считается поддержанием
+  const nrGoalType = () => (manualOn() ? "keep" : S.plan ? S.plan.type : S.profile.goal === "lose" || S.profile.goal === "gain" ? S.profile.goal : "keep");
+  // частые блюда за 14 дней: название, сколько раз, средние ккал за порцию (для ночной замены на сервере)
+  function nrFreq() {
+    const M = {};
+    for (let i = 0; i <= 13; i++) dayEntries(dkey(addDays(new Date(), -i))).forEach((e) => { const n = String(e.n || "").trim(); if (!n || n.length > 60) return; const k = n.toLowerCase().replace(/ё/g, "е"); const o = M[k] || (M[k] = { n, c: 0, k: 0 }); o.c++; o.k += +e.k || 0; });
+    return Object.values(M).filter((x) => x.c >= 2).sort((a, b) => b.c - a.c).slice(0, 10).map((x) => ({ n: x.n, c: x.c, k: Math.round(x.k / x.c) }));
   }
   function nrGreet(R) {
     const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
@@ -3759,7 +3769,8 @@
       first: Object.keys(S.days).filter(isLogged).sort()[0] || null, nEnt: Object.values(S.days).reduce((a, d) => a + d.length, 0),
       mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() && !(S.settings.platSkip && S.settings.platSkip > todayKey()) ? 1 : 0, // бот пишет «в приложении есть подсказка», только если она правда показана (не скрыта человеком)
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
-      stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })() });
+      stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })(),
+      ...(nmOn() ? { nm: 1, g: nrGoalType(), ff: nrFreq() } : {}) }); // 2.1.366: частые блюда для ночной «простой замены» от Nomi AI
     if (body === lastSync) return;
     lastSync = body;
     fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).then((r) => r.json()).then((j) => { if (j && j.ref) loadMe(); }).catch(() => { lastSync = ""; }); // ref: только что начислен подарок за приглашение
@@ -5286,6 +5297,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.nomi = { review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn() };
+  window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn() };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();

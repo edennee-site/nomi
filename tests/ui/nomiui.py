@@ -33,3 +33,17 @@ with sync_playwright() as p:
     if a != b2: issues.append("при reduced motion двигается")
     if errs: issues.append("ошибки reduced: " + "; ".join(errs[:3]))
 print("ISSUES", "none" if not issues else issues)
+# 2.1.366: замена от Nomi AI из /me важнее запасных правил; «не нужно» убирает карточку; на наборе замены нет
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(); pg.goto("http://localhost:8765/?demo=1&lang=ru&nomi=1"); pg.wait_for_timeout(1800)
+    GEN = open(__file__.replace("nomiui.py", "nomirev.py")).read().split('GEN = r"""')[1].split('"""')[0]
+    R = pg.evaluate(GEN, ["ideal", "keep", "m", 3, True])
+    if not R.get("swap") or "майонез" not in R["swap"]["t"]: issues.append("запасное правило не сработало")
+    pg.evaluate("window.__porsiya.nomi.swap({t:'Замени сок на целый фрукт', s:'Так выйдет на 90 ккал меньше'})")
+    R = pg.evaluate("window.__porsiya.nomi.review()")
+    if not R.get("swap") or R["swap"]["t"] != "Замени сок на целый фрукт": issues.append("замена от ИИ не показана " + str(R.get("swap")))
+    pg.evaluate("window.__porsiya.nomi.swap({none:1})"); R = pg.evaluate("window.__porsiya.nomi.review()")
+    if R.get("swap"): issues.append("при «не нужно» карточка осталась")
+    pg.evaluate("window.__porsiya.nomi.swap({t:'X', s:'Y'})"); R = pg.evaluate(GEN, ["ideal", "gain", "m", 3, True])
+    if R.get("swap"): issues.append("замена на наборе")
+print("ISSUES2", "none" if not issues else issues)
