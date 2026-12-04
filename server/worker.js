@@ -547,7 +547,7 @@ async function supTables(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_t (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, open INTEGER, at INTEGER, last INTEGER, msgs INTEGER DEFAULT 0)").run();
   supReady = true;
 }
-const SUP_BURST = 30 * 60000, SUP_HOUR_MAX = 20, SUP_IDLE = 7 * 864e5;
+const SUP_BURST = 30 * 60000, SUP_HOUR_MAX = 20, SUP_IDLE = 7 * 864e5, SUP_QUIET = 10 * 36e5; // SUP_IDLE: сколько ещё пересылаем ответы человека; SUP_QUIET: после стольких часов тишины в статистике обращение не считается открытым
 const supBtn = (l, id) => ({ inline_keyboard: [[{ text: T.supCloseBtn[l], callback_data: "sc:" + id }]] });
 // открытое обращение человека (неделя без сообщений = закрыто)
 async function supCur(env, uid) {
@@ -755,7 +755,7 @@ async function pulse(env) {
   const d7 = new Date(now - 7 * D).toISOString().slice(0, 10);
   const use = {}; for (const r of await q("SELECT uid, day, n FROM usage WHERE day >= ? OR day >= ?", d7, "t:" + d7)) {
     const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
-  const sup = (await q("SELECT SUM(open = 1) AS open_, COUNT(*) AS all_ FROM sup_t"))[0] || null;
+  const sup = (await q("SELECT SUM(open = 1 AND last > ?) AS open_, COUNT(*) AS all_ FROM sup_t", Date.now() - SUP_QUIET))[0] || null; // «открыто» = переписка за последние 10 часов
   const dia = new Set((await q("SELECT uid FROM diary")).map((r) => r.uid)); // у кого дневник уже есть на сервере
   const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, plus_paid: premPaid ? +premPaid.n : 0, invites: { came: +refs.n || 0, logged_food: +refs.d || 0, rewarded: +refs.w || 0 }, reminders_off: 0,
     seen: { today: 0, last_2_days: 0, last_7_days: 0 }, logged_today: 0, logged_yesterday_or_today: 0, streak_2plus: 0, best_streak_7plus: 0,
