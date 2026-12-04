@@ -3,10 +3,11 @@ from playwright.sync_api import sync_playwright
 issues = []
 with sync_playwright() as p:
     b = p.chromium.launch()
-    def page(q, **kw):
+    def page(q, off=False, **kw):
         pg = b.new_page(viewport={"width": 390, "height": 844}, **kw); errs = []
+        if off: pg.add_init_script("window.NOMI_MASCOT = false")
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto("http://localhost:8765/?demo=1&lang=ru" + q); pg.wait_for_timeout(2200); return pg, errs
-    pg, errs = page("")
+    pg, errs = page("", off=True)  # с 2.1.367 Nomi у всех; выключенный — для проверки, что без него всё как раньше
     if pg.evaluate("!!document.querySelector('#t-ava.nmi')"): issues.append("без флага Nomi в шапке")
     pg.click("#t-ava"); pg.wait_for_timeout(600)
     if pg.evaluate("document.querySelector('#sh-title') && document.querySelector('#sh-title').textContent === 'Разбор от Nomi'"): issues.append("без флага открылся разбор")

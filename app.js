@@ -57,8 +57,7 @@
   // Включение: аккаунт 7522707503; в браузере ?nomi=1; в тестах window.NOMI_MASCOT = 1 / 0.
   function nmOn() {
     if (window.NOMI_MASCOT != null) return !!window.NOMI_MASCOT;
-    if (NM_Q) return true;
-    try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; }
+    return true; // 2.1.367: для всех (решение владельца 05.12)
   }
   const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
@@ -311,7 +310,7 @@
     return `${hi} ${ph[doy % 3]}`;
   }
   function nomiSheet() {
-    haptic("light");
+    haptic("light"); stAdd("v_nomi");
     const R = nomiReview(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
     const card = (x) => `<div class="card nr-card"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
     const gl = R.goal;
@@ -330,7 +329,7 @@
     // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
     let p0 = null, moved = false;
     const soft = (v) => { const d = m.size * 0.5, x = Math.abs(v); return Math.sign(v) * (1 - 1 / ((x * 0.5) / d + 1)) * d; }; // как резинка в iOS: чем дальше, тем туже, но без упора
-    el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; m.press = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
+    el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; m.press = true; stAdd("nm_poke"); try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
     el.addEventListener("pointermove", (e) => { if (!p0 || e.pointerId !== p0.id) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) haptic("light"); moved = true; m.drag = { x: soft(dx), y: soft(dy) }; });
     const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null; m.press = false;
       if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic("light"); setTimeout(() => nmPlay(m, r > 0.1 ? ["wow", "giggle", "brr"][(Math.random() * 3) | 0] : "giggle", true), 60); }
