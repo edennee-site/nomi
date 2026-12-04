@@ -52,6 +52,251 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NM_Q = /[?&]nomi=1/.test(location.search); // 2.1.360: Nomi в браузере для проверки
+  // ── 2.1.360 Nomi: живой маскот вместо аватарки и окно «Разбор от Nomi» (пока только аккаунт владельца) ──
+  // Включение: аккаунт 7522707503; в браузере ?nomi=1; в тестах window.NOMI_MASCOT = 1 / 0.
+  function nmOn() {
+    if (window.NOMI_MASCOT != null) return !!window.NOMI_MASCOT;
+    if (NM_Q) return true;
+    try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; }
+  }
+  const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
+  const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
+  const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: 0.42, b: 0.42, s: 0.9, look: 0.2, ly: 2.5 } };
+  // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
+  // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
+  const NM_EMO = {
+    smile: [[1400, { L: NM_H, R: NM_H, X: 1.04, Y: 0.97 }]],
+    wink: [[160, { R: NM_C, A: -4 }], [650, { R: NM_C, L: NM_H, A: -5, X: 1.03 }], [200, {}]],
+    wow: [[140, { s: 1.2, X: 0.95, Y: 1.07, U: -3 }], [900, { s: 1.18, Y: 1.04 }], [300, {}]],
+    sus: [[300, { L: NM_SQ, R: NM_SQ, lx: -10 }], [700, { L: NM_SQ, R: NM_SQ, lx: 10 }], [400, { L: NM_SQ, R: NM_SQ, lx: 0 }]],
+    think: [[400, { lx: 8, ly: -8, L: { t: 1, b: 0.75 }, R: { t: 0.8, b: 1 }, A: 4 }], [1300, { lx: 8, ly: -8, L: { t: 1, b: 0.75 }, R: { t: 0.8, b: 1 }, A: 4 }]],
+    yawn: [[500, { L: NM_C, R: NM_C, Y: 1.1, X: 0.94, U: -2 }], [700, { L: NM_C, R: NM_C, Y: 1.12, X: 0.93, U: -3 }], [300, { L: { t: 0.5, b: 0.5 }, R: { t: 0.5, b: 0.5 } }], [300, {}]],
+    look: [[250, { lx: -11, A: -3 }], [350, { lx: -11, A: -3 }], [250, { lx: 11, A: 3 }], [400, { lx: 11, A: 3 }], [300, {}]],
+    shy: [[400, { L: NM_H, R: NM_H, ly: 6, lx: -5, A: -6, s: 0.95 }], [1000, { L: NM_H, R: NM_H, ly: 6, lx: -5, A: -6, s: 0.95 }]],
+    brr: [[90, { A: -7, X: 1.04 }], [90, { A: 7 }], [90, { A: -6 }], [90, { A: 5 }], [90, { A: -3 }], [200, { L: NM_C, R: NM_C }], [200, {}]],
+    cross: [[250, { g: 0.74, s: 0.92 }], [900, { g: 0.74, s: 0.92 }], [250, {}]],
+    bliss: [[300, { L: NM_SL, R: NM_SL, X: 1.05, Y: 0.95 }], [1100, { L: NM_SL, R: NM_SL, X: 1.05, Y: 0.95 }]],
+    love: [[400, { s: 1.1, lx: 0, ly: 0 }], [350, { s: 1.1, L: NM_C, R: NM_C }], [500, { s: 1.1 }], [400, { s: 1.1, L: NM_H, R: NM_H }]],
+    sway: [[350, { A: -6, U: -1 }], [350, { A: 6, U: -1 }], [350, { A: -4 }], [350, { A: 3 }], [300, {}]],
+    peek: [[300, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [900, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [300, {}]],
+    giggle: [[120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.97 }], [500, { L: NM_H, R: NM_H }]],
+    puff: [[250, { L: NM_H, R: NM_H, Y: 0.97, X: 1.02 }], [1300, { L: NM_H, R: NM_H }]],
+  };
+  const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff");
+  function nmMake(el, size) {
+    if (!el) return null;
+    const u = ++NM.uid;
+    el.classList.add("nmi"); el.style.fontSize = size / 10 + "px";
+    el.innerHTML = `<div class="nm-sq"><svg viewBox="0 0 100 100"><defs>
+      <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
+      <radialGradient id="nmr${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
+      <mask id="nmk${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="url(#nmr${u})"/></mask>
+      <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/></linearGradient>
+      </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>
+      ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="#15131f"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/></g>`).join("")}</svg></div>
+      <div class="nm-gl"></div><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span>`;
+    const now = performance.now();
+    const m = { el, sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
+      e: [{ t: 1, b: 1 }, { t: 1, b: 1 }], s: 1, g: 1, lx: 0, ly: 0, vx: 0, vy: 0, tlx: 0, tly: 0, nextLook: now + 2500,
+      B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [] };
+    NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
+    nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
+    if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
+    return m;
+  }
+  const nmMood = () => (dayEntries(todayKey()).length ? "neutral" : "sleepy");
+  function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
+  function nmPlay(m, k) {
+    if (!m || reduced) return;
+    m.act = k; m.actT = performance.now(); m.blinkT = -1; m.blink = 0;
+    if (k === "puff") { m.el.classList.remove("glow"); void m.el.offsetWidth; m.el.classList.add("glow"); clearTimeout(m._g); m._g = setTimeout(() => m.el.classList.remove("glow"), 2100); }
+  }
+  // глаз: верх и низ как половинки эллипса, точки ставятся равномерно по контуру и сглаживаются соседями, поэтому углы мягкие
+  function nmEye(cx, cy, rx, ht, hb) {
+    const N = 24, p = [];
+    for (let i = 0; i <= N; i++) { const a = Math.PI - (i / N) * Math.PI; p.push([cx + rx * Math.cos(a), cy - ht * Math.sin(a)]); }
+    for (let i = 1; i < N; i++) { const a = (i / N) * Math.PI; p.push([cx + rx * Math.cos(a), cy + hb * Math.sin(a)]); }
+    const L = [0]; for (let i = 1; i <= p.length; i++) { const A = p[i - 1], B = p[i % p.length]; L.push(L[i - 1] + Math.hypot(B[0] - A[0], B[1] - A[1])); }
+    const M = 64, T = L[p.length]; let q = [], j = 0;
+    for (let k = 0; k < M; k++) { const d = (k / M) * T; while (L[j + 1] < d) j++; const t = (d - L[j]) / (L[j + 1] - L[j] || 1), A = p[j], B = p[(j + 1) % p.length]; q.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+    for (let pass = 0; pass < 3; pass++) q = q.map((_, i) => { let x = 0, y = 0; for (let w = -2; w <= 2; w++) { const v = q[(i + w + M) % M]; x += v[0]; y += v[1]; } return [x / 5, y / 5]; });
+    return "M" + q.map((v) => v[0].toFixed(2) + "," + v[1].toFixed(2)).join("L") + "Z";
+  }
+  function nmBlob(t, sy) {
+    const N = 40, pts = [];
+    for (let i = 0; i < N; i++) { const q = (i / N) * Math.PI * 2, r = 46 * (1 + 0.014 * Math.sin(3 * q + t * 0.5) + 0.008 * Math.sin(4 * q - t * 0.7 + 1.3) + 0.012 * Math.sin(2 * q + t * 0.35 + 2.1)); pts.push([50 + r * Math.cos(q) * (2 - sy), 51 + r * Math.sin(q) * sy]); }
+    let d = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
+    for (let i = 0; i < N; i++) { const p0 = pts[(i - 1 + N) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N]; d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`; }
+    return d + "Z";
+  }
+  const nmLerp = (a, b, t) => a + (b - a) * t;
+  function nmFrame(m, now, dt) {
+    const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
+    if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
+    if (!reduced && !m.act && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
+    const a = dt ? 1 - Math.exp(-dt * (m.act ? 14 : 7)) : 1;
+    [tg.L, tg.R].forEach((q, i) => { q = q || base; m.e[i].t = nmLerp(m.e[i].t, q.t, a); m.e[i].b = nmLerp(m.e[i].b, q.b, a); });
+    m.s = nmLerp(m.s, tg.s || base.s, a); m.g = nmLerp(m.g, tg.g || 1, a);
+    if (dt) {
+      // взгляд: чаще прямо, изредка в сторону и обратно
+      if (now > m.nextLook) { const away = m.tlx || m.tly, ox = m.tlx, oy = m.tly; m.nextLook = now + (away ? 900 + Math.random() * 1400 : 3000 + Math.random() * 4000);
+        if (!away && Math.random() < 0.5) { m.tlx = (Math.random() * 2 - 1) * 9 * base.look; m.tly = (Math.random() * 2 - 1) * 5 * base.look; } else { m.tlx = 0; m.tly = 0; }
+        if (!m.act && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
+      const tx = tg.lx != null ? tg.lx : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : m.tly);
+      m.vx += ((tx - m.lx) * 70 - m.vx * 12) * dt; m.vy += ((ty - m.ly) * 70 - m.vy * 12) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
+      for (const k of ["X", "Y", "A", "U"]) { const T = tg[k] != null ? tg[k] : k === "X" || k === "Y" ? 1 : 0; m.V[k] += ((T - m.B[k]) * 220 - m.V[k] * 15) * dt; m.B[k] += m.V[k] * dt; }
+      m.sq.style.transform = `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
+      if (m.blinkT < 0 && now > m.nextBlink && !m.act) m.blinkT = now;
+      if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : 220);
+        m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
+        if (p >= 1) { m.blinkT = -1; m.blink = 0; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
+    }
+    const bt = now / 1000 + m.ph, bd = nmBlob(reduced ? 0 : bt * (mood === "sleepy" ? 0.5 : 1), reduced ? 1 : 1 + 0.018 * Math.sin(bt * 1.6));
+    m.bd.forEach((p) => p.setAttribute("d", bd));
+    m.el.classList.toggle("zz", mood === "sleepy" && !m.act && !reduced);
+    const o = 1 - m.blink * 0.92, f = Math.min(1, Math.abs(m.lx) / 22), rx = 12.2 * m.s * (1 - 0.2 * f), ry = 16 * m.s, gap = 15 * m.s * m.g * (1 - 0.18 * f);
+    m.eyes.forEach((g, i) => {
+      const cx = 50 + (i ? gap : -gap) + m.lx, cy = 47 + m.ly, near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
+      let ht = ry * e.t * near * o, hb = ry * e.b * near * o; if (ht + hb < 3) ht = 3 - hb;
+      const d = nmEye(cx, cy, rx * near, ht, hb); g.querySelector(".nm-ey").setAttribute("d", d); g.querySelector("clipPath path").setAttribute("d", d);
+      const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); hl.setAttribute("opacity", Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)).toFixed(2));
+    });
+  }
+  function nmTick(now) {
+    NM.list = NM.list.filter((m) => m.el.isConnected);
+    if (!NM.list.length || document.hidden) { NM.run = false; return; }
+    const dt = Math.min(0.05, (now - NM.last) / 1000); NM.last = now;
+    if (NM.fed && !sheetOpen) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
+    NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} });
+    requestAnimationFrame(nmTick);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && NM.list.length && !NM.run && !reduced) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); } });
+  function nmHeader() {
+    const av = $("#t-ava"); if (!av) return;
+    if (!av.classList.contains("nmi")) { av.classList.add("nm-ava"); av.setAttribute("aria-label", "Nomi"); av._ai = "nomi"; nmMake(av, 46); }
+  }
+
+  // ── Разбор от Nomi: итоги последних 14 дней (без сегодняшнего, поэтому весь день один и тот же), всё считается в приложении ──
+  const NR_SWAP = [
+    [/майонез|mayonnaise|mayonez/i, "Замени майонез сметаной", "Так салаты и блюда станут легче"],
+    [/(^|[^а-яё])(кола|газировк|лимонад)|coca|cola|soda|lemonade|gazli/i, "Попробуй напитки без сахара", "Сладкие напитки дают калории, но не сытость"],
+    [/(^|[^а-яё])сок([^а-яё]|$)|juice|sharbat|шырын/i, "Вместо сока лучше целый фрукт", "В нём меньше сахара и больше клетчатки"],
+    [/жарен|жарен|fried|qovurilgan|қуырылған/i, "Чаще запекай, чем жарь", "Меньше масла, а вкус почти тот же"],
+    [/с сахаром|with sugar|shakar bilan|қант қосылған/i, "Попробуй класть меньше сахара", "Вкус привыкает за пару недель"],
+  ];
+  function nomiReview() {
+    const g = manualOn() ? "keep" : S.plan ? S.plan.type : S.profile.goal === "lose" || S.profile.goal === "gain" ? S.profile.goal : "keep";
+    const lowT = g === "lose" ? 0.8 : g === "gain" ? 0.9 : 0.85;
+    const D = []; let logged = 0, part = 0, bf = 0; const names = {};
+    for (let i = 1; i <= 14; i++) {
+      const k = dkey(addDays(new Date(), -i)), L = dayEntries(k); if (!L.length) continue; logged++;
+      L.forEach((e) => { const n = String(e.n || "").toLowerCase(); if (n) names[n] = (names[n] || 0) + 1; });
+      if (L.some((e) => e.meal === "breakfast")) bf++;
+      const nk = dayNorm(k), nm = normFor(k), t = totals(k); if (!(nk > 0)) continue;
+      if (new Set(L.map((e) => e.meal)).size < 2 || t.k < nk * 0.35) { part++; continue; }
+      const dn = L.filter((e) => e.meal === "dinner").reduce((a, e) => a + (+e.k || 0), 0), wd = fromKey(k).getDay();
+      D.push({ k, r: t.k / nk, p: nm.p > 0 ? t.p / nm.p : 1, f: nm.f > 0 ? t.f / nm.f : 1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
+    }
+    const F = D.length, cnt = (fn) => D.filter(fn).length, avg = (a) => (a.length ? a.reduce((s, d) => s + d.r, 0) / a.length : 0);
+    const kin = cnt((d) => Math.abs(d.r - 1) <= 0.1), ov = cnt((d) => d.r > 1.1), un = cnt((d) => d.r < lowT);
+    const pOk = cnt((d) => d.p >= 0.9), pLow = cnt((d) => d.p < 0.75), fHi = cnt((d) => d.f > 1.2), din = cnt((d) => d.dn >= 0.5);
+    const hi = cnt((d) => d.r > 1.3), lo = cnt((d) => d.r < 0.65);
+    const W = D.filter((d) => d.we), Wd = D.filter((d) => !d.we), weX = W.length >= 2 && Wd.length >= 4 && avg(Wd) > 0 ? avg(W) / avg(Wd) : 0;
+    const wdIn = Wd.length >= 4 && Wd.filter((d) => Math.abs(d.r - 1) <= 0.1).length / Wd.length >= 0.6;
+    const st = streakInfo().n, ofN = (a, b) => `${a} из ${b} дней`;
+    const R = { g, F, logged, chips: [], prob: null, act: null, goal: nrGoal(), swap: null, empty: false };
+    if (F < 3) {
+      R.empty = true;
+      R.head = { t: "Пока мало данных", s: "Записывай еду каждый день, и через несколько дней здесь появится разбор." };
+      R.act = { t: "Начни с простого", s: "Записывай всё, что ешь, даже примерно" };
+      return R;
+    }
+    const rIn = kin / F, rOv = ov / F, rUn = un / F, rP = pOk / F, swing = F >= 8 && hi >= 3 && lo >= 3;
+    let mode;
+    if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
+    else if (rIn >= 0.7 && rP >= 0.7) { mode = "great"; R.head = { t: "Отличные две недели", s: "Калории и белок в норме почти каждый день." }; }
+    else if (rOv >= 0.5) { mode = "over"; R.head = { t: "Калорий чаще больше нормы", s: `Выше нормы ${ofN(ov, F)}.` }; }
+    else if (rUn >= 0.5) { mode = "under";
+      R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: `Ниже нормы ${ofN(un, F)}.` } : g === "lose" ? { t: "Часто намного меньше нормы", s: `Так было ${ofN(un, F)}. Слишком мало еды мешает результату.` } : { t: "Калорий часто меньше нормы", s: `Ниже нормы ${ofN(un, F)}.` }; }
+    else if (rIn >= 0.5) { mode = "good"; R.head = { t: "Ты на верном пути", s: `Калории в норме ${ofN(kin, F)}.` }; }
+    else { mode = "mixed"; R.head = { t: "Есть над чем поработать", s: `Калории в норме ${ofN(kin, F)}.` }; }
+    // слабые места по важности: сначала полнота записей, потом причины перебора, белок, жиры
+    const P = [];
+    if (logged < 7) P.push(["rare", "cal", "cal", "Записей пока немного", `Записи есть ${ofN(logged, 14)}.`, "Записывай еду каждый день", "Даже примерно: так разбор будет точнее"]);
+    if (logged >= 5 && part / logged >= 0.4) P.push(["part", "dish", "cal", "Похоже, записано не всё", `Неполные записи ${ofN(part, logged)}.`, "Записывай всё, даже перекусы", "Тогда разбор и советы будут точнее"]);
+    if (weX >= 1.2 && g !== "gain") P.push(["we", "cal", "cal", "В выходные калорий больше", `Примерно на ${Math.round((weX - 1) * 100)}% больше, чем в будни.`, "Держи выходные ближе к будням", "Тогда вся неделя будет в норме"]);
+    if (din / F >= 0.6 && g !== "gain" && (mode === "over" || mode === "mixed" || mode === "swing")) P.push(["din", "dinner", "cal", "Ужин самый плотный", `Больше половины калорий на ужин ${ofN(din, F)}.`, "Распределяй еду ровнее по дню", "Так вечером будет меньше голода"]);
+    if (pLow / F >= 0.5) P.push(["pro", "protein", "pro", "Белка часто не хватает", pOk ? `В норме ${ofN(pOk, F)}.` : "Ниже нормы почти каждый день.", "Добавляй больше белка в приёмы пищи", "Так белок будет в норме чаще"]);
+    if (fHi / F >= 0.5) P.push(["fat", "fat", "fat", "Жиры часто выше нормы", `Выше нормы ${ofN(fHi, F)}.`, "Выбирай блюда понежирнее", "Так жиры придут в норму"]);
+    const pr = mode === "swing" ? P.find((x) => x[0] === "rare" || x[0] === "part") : P[0]; // при скачках главное — скачки, остальное не путаем
+    if (pr) { R.prob = { k: pr[0], ic: pr[1], c: pr[2], t: pr[3], s: pr[4] }; R.act = { t: pr[5], s: pr[6] }; }
+    // «отличные две недели» только без слабых мест; иначе «на верном пути» и одно слабое место
+    if (mode === "great" && pr) { mode = "good"; R.head = { t: "Ты на верном пути", s: `Калории в норме ${ofN(kin, F)}.` }; }
+    const WEAK = { pro: "белок", fat: "жиры", we: "выходные" };
+    if (mode === "good" && pr && WEAK[pr[0]]) R.head.s += ` Слабое место одно: ${WEAK[pr[0]]}.`;
+    // если отдельной причины нет, совет на неделю по общему состоянию
+    if (!R.act || mode === "swing" || (mode === "under" && (!pr || pr[0] !== "rare"))) {
+      const A = { swing: ["Старайся есть примерно поровну каждый день", "Так меньше голода и срывов"],
+        over: ["Держись ближе к норме", "Небольшие порции работают лучше запретов"],
+        under: g === "gain" ? ["Ешь немного больше обычного", "Для набора важно добирать норму каждый день"] : g === "lose" ? ["Не урезай еду слишком сильно", "Так вес уходит стабильнее и без срывов"] : ["Старайся добирать норму", "Так проще держать вес и силы"] };
+      if (A[mode]) R.act = { t: A[mode][0], s: A[mode][1] };
+    }
+    if (!R.act) R.act = mode === "great" || mode === "good" ? { t: "Продолжай в том же ритме", s: "Всё получается, так держать" } : { t: "Старайся держаться ближе к норме", s: "Чем ровнее дни, тем лучше результат" };
+    // успехи: только то, что не спорит с выводом и слабым местом
+    const C = [], pk = pr ? pr[0] : "";
+    if (rIn >= 0.6 && mode !== "good" && mode !== "great") C.push(["flame", "cal", "Калории в норме"]);
+    if (rP >= 0.7 && mode !== "great" && pk !== "pro") C.push(["protein", "pro", "Белок в норме"]);
+    if (st >= 5) C.push(["bolt", "cal", `${st} ${plural(st, "день", "дня", "дней")} подряд с записями`]);
+    if (logged >= 7 && bf / logged >= 0.85) C.push(["breakfast", "fat", "Завтрак каждый день"]);
+    if (pk === "we" && wdIn) C.push(["check", "carb", "Будни в норме"]);
+    if (F >= 5 && fHi === 0 && pk !== "fat") C.push(["fat", "fat", "Жиры в норме"]);
+    if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing) C.push(["check", "carb", "Без переборов"]);
+    R.chips = C.slice(0, 3).map((x) => ({ ic: x[0], c: x[1], t: x[2] }));
+    if (g !== "gain") {
+      let best = null;
+      NR_SWAP.forEach((s) => { const n = Object.keys(names).filter((x) => s[0].test(x)).reduce((a, x) => a + names[x], 0); if (n >= 3 && (!best || n > best.n)) best = { n, t: s[1], s: s[2] }; });
+      if (best) R.swap = { t: best.t, s: best.s };
+    }
+    return R;
+  }
+  function nrGoal() {
+    if (!S.plan || manualOn()) return null;
+    const pi = planInfo(); if (!pi) return null;
+    const ws = Object.keys(S.weights).sort(), tk = todayKey(); if (!ws.length || ws[ws.length - 1] < dkey(addDays(new Date(), -10))) return null;
+    const cur = +S.weights[ws[ws.length - 1]], old = ws.filter((k) => k <= dkey(addDays(new Date(), -12)) && k >= dkey(addDays(new Date(), -21))).pop();
+    const dec = (x) => String(r1(Math.abs(x))).replace(".", ",");
+    let s; if (old) { const dlt = r1(cur - S.weights[old]); s = Math.abs(dlt) < 0.1 ? "Вес почти не изменился за 2 недели" : `${dlt > 0 ? "+" : "−"}${dec(dlt)} кг за 2 недели`; } else s = `Сейчас ${dec(cur)} кг`;
+    const t = pi.reached ? "Цель достигнута" : Math.abs(pi.diff) <= 0.5 || pi.wk < 2 ? "Вес идёт по плану" : pi.diff > 0 ? "Вес идёт быстрее плана" : "Вес идёт медленнее плана";
+    const st = pi.reached ? null : pi.stage;
+    return { t, s, frac: st ? st.frac : 1, l: `${dec(st ? st.from : cur)} кг`, r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
+    void tk;
+  }
+  function nrGreet(R) {
+    const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
+    if (R.empty) return `${hi} Я Nomi, буду разбирать твои записи.`;
+    const y1 = isLogged(dkey(addDays(new Date(), -1))), y2 = isLogged(dkey(addDays(new Date(), -2))), y3 = isLogged(dkey(addDays(new Date(), -3)));
+    if (!y1 && !y2 && !y3 && !isLogged(todayKey())) return `${hi} С возвращением.`;
+    const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+    return `${hi} ${["Вот что я заметил.", "Свежий разбор готов.", "Посмотрим, как идут дела."][doy % 3]}`;
+  }
+  function nomiSheet() {
+    haptic("light");
+    const R = nomiReview(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
+    const card = (x) => `<div class="card nr-card"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
+    const gl = R.goal;
+    const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
+    const body = `<div class="nr-top"><div class="nr-glow"></div><div class="nr-bub">${nrGreet(R)}</div><div id="nr-m" class="nr-m"></div>
+      <div class="nr-h">${R.head.t}</div><div class="nr-s">${R.head.s}</div></div>
+      ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
+      ${R.prob ? card(R.prob) : ""}
+      ${R.act ? `<div class="d-hero g-pro nr-act"><span class="nr-lab">На эту неделю</span><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
+      ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
+      ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
+      <div class="nr-end"></div>`;
+    openSheet("Разбор от Nomi", body);
+    const m = nmMake($("#nr-m"), 96); setTimeout(() => nmPlay(m, "smile"), 450);
+  }
   const raf2 = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
   const haptic = (t = "light") => { try { if (!inTg) return; if (t === "ok") tg.HapticFeedback.notificationOccurred("success"); else if (t === "err") tg.HapticFeedback.notificationOccurred("error"); else if (t === "sel") tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(t); } catch (e) {} };
   const dayLabel = (k) => { const tk = todayKey(); if (k === tk) return "Сегодня"; if (k === dkey(addDays(new Date(), -1))) return "Вчера"; const d = fromKey(k); return d.getDate() + " " + MON[d.getMonth()]; };
@@ -1335,7 +1580,7 @@
       <div id="t-ins"></div>
       <div class="section-h meals-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
       <div id="meals"></div>`;
-    $("#t-ava").onclick = () => show("profile");
+    $("#t-ava").onclick = () => (nmOn() ? nomiSheet() : show("profile"));
     $("#t-streak").onclick = streakSheet;
     $("#wk-month").onclick = () => { haptic("light"); const d = weekAnchor || fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calSel = selDay; show("calendar"); };
     $("#wk-today").onclick = () => { haptic("light"); const tk = todayKey(); if (selDay === tk) { weekAnchor = fromKey(tk); renderWeek(); updateToday(); } else selectDay(tk); };
@@ -1382,7 +1627,7 @@
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
     renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); try { renderWeekTask(); } catch (e) { reportErr(e, "week task"); } renderSmart();
-    const av = $("#t-ava"), ai = avatarInner(); if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
+    const av = $("#t-ava"), ai = avatarInner(); if (nmOn()) nmHeader(); else if (av && av._ai !== ai) { av.innerHTML = ai; av._ai = ai; }
     setDots($("#c-p .drow"), t.p, nm.p, { over: true }); setDots($("#c-c .drow"), t.c, nm.c, { over: true }); setDots($("#c-f .drow"), t.f, nm.f, { over: true });
     if (first) raf2(() => $$("#s-today .drow").forEach((r) => r.classList.add("go")));
     $("#t-ins").innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), isToday);
@@ -2368,6 +2613,7 @@
       S.days[dayK].push({ id, b: arr.length > 1 ? bid : undefined, n: x.n, cat: catOf(x.n, x.cat), q: x.g ? undefined : (x.q || 1), g: r0(x.g), k: r0(x.k), p: r1(x.p), f: r1(x.f), c: r1(x.c), meal: m, t: base + i, img: x.img || undefined, src: x.src || "db", ok: x.ok === 1 || x.ok === 0 ? x.ok : undefined, sr: x.sr != null && isFinite(+x.sr) ? Math.round(Math.min(1, Math.max(0, +x.sr)) * 1000) / 1000 : undefined });
       if (x.src !== "photo" && x.src !== "combo") S.recent = [x.n].concat(S.recent.filter((r) => r !== x.n)).slice(0, 12);
     });
+    if (dayK === todayKey() && arr.length) NM.fed = true;
     save();
   }
   // число записей для профиля: добавленное за один раз считается одной записью (поле b; у старых записей: тот же приём пищи и время подряд, base + i)
@@ -5010,5 +5256,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
+  window.__porsiya.nomi = { review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn() };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();

@@ -2301,3 +2301,50 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* 2.1.357: карточка задания недели при нажатии слегка уменьшается, как остальные нажимаемые карточки */
 .wkc[role="button"] { cursor: pointer; transition: transform .3s var(--spring); -webkit-tap-highlight-color: transparent; }
 .wkc[role="button"]:active { transform: scale(.98); }
+
+/* 2.1.360 Nomi: живой маскот вместо аватарки и окно «Разбор от Nomi» */
+.nmi { position: relative; display: block; }
+.nmi .nm-sq { position: absolute; inset: 0; transform-origin: 50% 85%; }
+.nmi svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.avatar.nm-ava { background: none; overflow: visible; }
+.nm-z { position: absolute; right: 4%; top: 6%; font-size: 1.7em; font-weight: 800; color: #8A6CF3; opacity: 0; pointer-events: none; line-height: 1; }
+.nmi.zz .nm-z { animation: nmZ 3.6s cubic-bezier(.4,0,.6,1) infinite; }
+.nmi.zz .nm-z:nth-of-type(2) { animation-delay: 1.2s; } .nmi.zz .nm-z:nth-of-type(3) { animation-delay: 2.4s; }
+@keyframes nmZ { 0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); } 25% { opacity: 1; } 75% { opacity: .8; } 100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); } }
+.nm-gl { position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  background: conic-gradient(from 0deg, rgba(160,140,255,0) 0deg, rgba(160,140,255,.12) 40deg, rgba(160,140,255,.45) 90deg, rgba(175,158,255,.95) 125deg, rgba(160,140,255,.25) 145deg, rgba(160,140,255,0) 165deg, rgba(160,140,255,0) 360deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 90%, #000 96%, transparent 100%); mask: radial-gradient(closest-side, transparent 78%, #000 90%, #000 96%, transparent 100%); filter: blur(.2em); }
+.nmi.glow .nm-gl { animation: nmGr 2s cubic-bezier(.65,0,.35,1) forwards, nmGo 2s linear forwards; }
+@keyframes nmGr { from { transform: rotate(-140deg); } to { transform: rotate(300deg); } }
+@keyframes nmGo { 0% { opacity: 0; } 25% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; } }
+.nr-top { text-align: center; padding: 6px 0 2px; position: relative; }
+.nr-glow { position: absolute; left: 50%; top: 34px; width: 240px; height: 170px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(154,142,242,.18), transparent); pointer-events: none; }
+.nr-bub { position: relative; display: inline-block; background: var(--card); border-radius: 16px; padding: 8px 14px; font-size: 13.5px; color: var(--g70); margin: 0 12px 12px; line-height: 1.35; }
+.nr-bub::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 11px; height: 11px; background: var(--card); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.nr-m { width: 96px; height: 96px; margin: 0 auto; }
+.nr-h { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; margin: 18px 10px 0; }
+.nr-s { font-size: 15px; color: var(--g70); margin: 6px 16px 0; line-height: 1.4; }
+.nr-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 20px 0 22px; }
+.nr-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--card); border-radius: 20px; padding: 9px 14px 9px 11px; font-size: 13.5px; }
+.nr-i { width: 15px; height: 15px; flex: none; }
+.nr-i.c-cal { color: var(--cal-a); } .nr-i.c-pro { color: var(--pro-a); } .nr-i.c-carb { color: var(--carb-a); } .nr-i.c-fat { color: var(--fat-a); }
+.nr-top + .nr-card, .nr-top + .nr-act { margin-top: 22px; }
+.nr-card { padding: 18px 20px; margin-top: 10px; display: flex; gap: 12px; align-items: center; }
+.nr-card.nr-goal { display: block; }
+.nr-row { display: flex; gap: 12px; align-items: center; }
+.nr-card b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.nr-card span:not(.nr-ic) { display: block; font-size: 13.5px; color: var(--g70); margin-top: 2px; line-height: 1.4; }
+.nr-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; }
+.nr-ic svg { width: 16px; height: 16px; }
+.nr-ic.g-cal { background: linear-gradient(135deg, var(--cal-a), var(--cal-c)); } .nr-ic.g-pro { background: linear-gradient(135deg, var(--pro-a), var(--pro-c)); }
+.nr-ic.g-carb { background: linear-gradient(135deg, var(--carb-a), var(--carb-c)); } .nr-ic.g-fat { background: linear-gradient(135deg, var(--fat-a), var(--fat-c)); }
+.nr-act { margin-top: 10px; padding: 20px 20px 22px; }
+.nr-lab { display: inline-block; background: rgba(255,255,255,.22); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 500; }
+.nr-at { font-size: 20px; font-weight: 600; line-height: 1.25; margin-top: 14px; letter-spacing: -.02em; }
+.nr-as { font-size: 14px; opacity: .82; margin-top: 4px; line-height: 1.4; }
+.nr-dots { display: flex; justify-content: space-between; margin-top: 18px; }
+.nr-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--g20); }
+.nr-dots i.on { background: var(--cal-a); }
+.nr-dl { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--g60); margin-top: 12px; }
+.nr-card .nr-dl span { display: inline; margin: 0; font-size: 12px; color: var(--g60); }
+.nr-end { height: 14px; }

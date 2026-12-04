@@ -1,0 +1,104 @@
+# Разбор от Nomi (2.1.360)
+Разбор от Nomi	Nomi review	Nomi талдауы	Nomi tahlili
+На эту неделю	This week	Осы аптаға	Shu haftaga
+Пока мало данных	Not enough data yet	Әзірге дерек аз	Hozircha ma’lumot kam
+Записывай еду каждый день, и через несколько дней здесь появится разбор.	Log your food every day, and in a few days your review will appear here.	Тамақты күн сайын жазып отырыңыз, бірнеше күннен кейін мұнда талдау пайда болады.	Ovqatni har kuni yozib boring, bir necha kundan keyin bu yerda tahlil paydo bo‘ladi.
+Начни с простого	Start simple	Қарапайымнан бастаңыз	Oddiydan boshlang
+Записывай всё, что ешь, даже примерно	Log everything you eat, even roughly	Жегеніңіздің бәрін жазыңыз, шамамен болса да	Yegan hamma narsangizni yozing, taxminan bo‘lsa ham
+Калории сильно скачут	Calories jump a lot	Калория қатты ауытқиды	Kaloriya juda o‘zgarib turadi
+То заметно меньше нормы, то заметно больше.	Sometimes well below the norm, sometimes well above.	Бірде нормадан айтарлықтай аз, бірде айтарлықтай көп.	Goh me’yordan ancha kam, goh ancha ko‘p.
+Отличные две недели	Two great weeks	Тамаша екі апта	Ajoyib ikki hafta
+Калории и белок в норме почти каждый день.	Calories and protein on target almost every day.	Калория мен ақуыз күн сайын дерлік нормада.	Kaloriya va oqsil deyarli har kuni me’yorda.
+Калорий чаще больше нормы	Calories are often above the norm	Калория жиі нормадан көп	Kaloriya ko‘pincha me’yordan ko‘p
+Выше нормы {n} из {n} дней.	Above the norm {n} of {n} days.	{1} күннің {0}-інде нормадан жоғары.	{1} kundan {0} kunida me’yordan yuqori.
+Калорий не хватает для набора	Not enough calories to gain	Салмақ қосуға калория жетпейді	Vazn olish uchun kaloriya yetmayapti
+Ниже нормы {n} из {n} дней.	Below the norm {n} of {n} days.	{1} күннің {0}-інде нормадан төмен.	{1} kundan {0} kunida me’yordan past.
+Часто намного меньше нормы	Often far below the norm	Жиі нормадан әлдеқайда аз	Ko‘pincha me’yordan ancha kam
+Так было {n} из {n} дней.	This happened {n} of {n} days.	Бұл {1} күннің {0}-інде болды.	Bu {1} kundan {0} kunida bo‘ldi.
+Слишком мало еды мешает результату.	Eating too little gets in the way of results.	Тым аз тамақ нәтижеге кедергі келтіреді.	Juda kam ovqat natijaga xalaqit beradi.
+Калорий часто меньше нормы	Calories are often below the norm	Калория жиі нормадан аз	Kaloriya ko‘pincha me’yordan kam
+Ты на верном пути	You are on the right track	Сіз дұрыс жолдасыз	Siz to‘g‘ri yo‘ldasiz
+Калории в норме {n} из {n} дней.	Calories on target {n} of {n} days.	{1} күннің {0}-інде калория нормада.	{1} kundan {0} kunida kaloriya me’yorda.
+Есть над чем поработать	There is room to improve	Жақсартатын нәрсе бар	Ustida ishlash kerak bo‘lgan joylar bor
+Слабое место одно: белок.	One weak spot: protein.	Бір ғана әлсіз жер: ақуыз.	Bitta zaif joy: oqsil.
+Записей пока немного	Not many entries yet	Әзірге жазба аз	Hozircha yozuvlar kam
+Записи есть {n} из {n} дней.	Entries on {n} of {n} days.	{1} күннің {0}-інде жазба бар.	{1} kundan {0} kunida yozuv bor.
+Записывай еду каждый день	Log your food every day	Тамақты күн сайын жазыңыз	Ovqatni har kuni yozing
+Даже примерно: так разбор будет точнее	Even roughly: it makes the review more accurate	Шамамен болса да: талдау дәлірек болады	Taxminan bo‘lsa ham: tahlil aniqroq bo‘ladi
+Похоже, записано не всё	It looks like not everything is logged	Бәрі жазылмаған сияқты	Hammasi yozilmaganga o‘xshaydi
+Неполные записи {n} из {n} дней.	Incomplete entries on {n} of {n} days.	{1} күннің {0}-інде жазба толық емес.	{1} kundan {0} kunida yozuvlar to‘liq emas.
+Записывай всё, даже перекусы	Log everything, even snacks	Бәрін жазыңыз, тіпті тағамдарды да	Hammasini yozing, hatto yengil tamaddini ham
+Тогда разбор и советы будут точнее	Then the review and tips will be more accurate	Сонда талдау мен кеңестер дәлірек болады	Shunda tahlil va maslahatlar aniqroq bo‘ladi
+В выходные калорий больше	More calories on weekends	Демалыс күндері калория көбірек	Dam olish kunlari kaloriya ko‘proq
+Примерно на {n}% больше, чем в будни.	About {n}% more than on weekdays.	Жұмыс күндеріне қарағанда шамамен {n}% көп.	Ish kunlariga qaraganda taxminan {n}% ko‘p.
+Держи выходные ближе к будням	Keep weekends closer to weekdays	Демалысты жұмыс күндеріне жақындатыңыз	Dam olish kunlarini ish kunlariga yaqinroq tuting
+Тогда вся неделя будет в норме	Then the whole week will be on target	Сонда бүкіл апта нормада болады	Shunda butun hafta me’yorda bo‘ladi
+Ужин самый плотный	Dinner is the heaviest meal	Кешкі ас ең тығыз	Kechki ovqat eng to‘yimli
+Больше половины калорий на ужин {n} из {n} дней.	More than half of calories at dinner on {n} of {n} days.	{1} күннің {0}-інде калорияның жартысынан көбі кешкі асқа.	{1} kundan {0} kunida kaloriyaning yarmidan ko‘pi kechki ovqatda.
+Распределяй еду ровнее по дню	Spread your food more evenly over the day	Тамақты күн бойы біркелкі бөліңіз	Ovqatni kun bo‘yi tekisroq taqsimlang
+Так вечером будет меньше голода	You will be less hungry in the evening	Сонда кешке аштық азаяды	Shunda kechqurun ochlik kamroq bo‘ladi
+Белка часто не хватает	Protein is often short	Ақуыз жиі жетпейді	Oqsil ko‘pincha yetmaydi
+В норме {n} из {n} дней.	On target {n} of {n} days.	{1} күннің {0}-інде нормада.	{1} kundan {0} kunida me’yorda.
+Добавляй больше белка в приёмы пищи	Add more protein to your meals	Тамақтануға көбірек ақуыз қосыңыз	Ovqatlarga ko‘proq oqsil qo‘shing
+Так белок будет в норме чаще	Then protein will be on target more often	Сонда ақуыз жиірек нормада болады	Shunda oqsil tez-tez me’yorda bo‘ladi
+Жиры часто выше нормы	Fat is often above the norm	Май жиі нормадан жоғары	Yog‘ ko‘pincha me’yordan yuqori
+Выбирай блюда понежирнее	Choose less fatty dishes	Майы азырақ тағамдарды таңдаңыз	Yog‘i kamroq taomlarni tanlang
+Так жиры придут в норму	Then fat will get back on target	Сонда май нормаға келеді	Shunda yog‘ me’yorga keladi
+Старайся есть примерно поровну каждый день	Try to eat about the same amount every day	Күн сайын шамамен бірдей жеуге тырысыңыз	Har kuni taxminan bir xil yeyishga harakat qiling
+Так меньше голода и срывов	It means less hunger and fewer slip-ups	Сонда аштық пен үзілістер азаяды	Shunda ochlik va buzilishlar kamroq bo‘ladi
+Держись ближе к норме	Stay closer to your norm	Нормаға жақынырақ болыңыз	Me’yorga yaqinroq turing
+Небольшие порции работают лучше запретов	Smaller portions work better than bans	Шағын порциялар тыйымдардан жақсы әсер етеді	Kichik porsiyalar taqiqlardan yaxshiroq ishlaydi
+Ешь немного больше обычного	Eat a little more than usual	Әдеттегіден сәл көбірек жеңіз	Odatdagidan biroz ko‘proq yeng
+Для набора важно добирать норму каждый день	To gain, it matters to reach the norm every day	Салмақ қосу үшін нормаға күн сайын жеткен маңызды	Vazn olish uchun har kuni me’yorga yetish muhim
+Не урезай еду слишком сильно	Do not cut food too much	Тамақты тым қатты азайтпаңыз	Ovqatni haddan tashqari kamaytirmang
+Так вес уходит стабильнее и без срывов	Weight then goes down steadily, without slip-ups	Сонда салмақ тұрақты әрі үзіліссіз кетеді	Shunda vazn barqaror va buzilishlarsiz ketadi
+Старайся добирать норму	Try to reach your norm	Нормаға жетуге тырысыңыз	Me’yorga yetishga harakat qiling
+Так проще держать вес и силы	It makes it easier to keep your weight and energy	Сонда салмақ пен күшті сақтау оңай	Shunda vazn va kuchni saqlash osonroq
+Продолжай в том же ритме	Keep up the same rhythm	Осы ырғақпен жалғастырыңыз	Shu ritmda davom eting
+Всё получается, так держать	It is working, keep it up	Бәрі жақсы, осылай жалғастырыңыз	Hammasi chiqyapti, shunday davom eting
+Калории в норме	Calories on target	Калория нормада	Kaloriya me’yorda
+Белок в норме	Protein on target	Ақуыз нормада	Oqsil me’yorda
+{n} день подряд с записями	{n} day in a row with entries	Қатарынан {n} күн жазбамен	Ketma-ket {n} kun yozuvlar bilan
+{n} дня подряд с записями	{n} days in a row with entries	Қатарынан {n} күн жазбамен	Ketma-ket {n} kun yozuvlar bilan
+{n} дней подряд с записями	{n} days in a row with entries	Қатарынан {n} күн жазбамен	Ketma-ket {n} kun yozuvlar bilan
+Завтрак каждый день	Breakfast every day	Күн сайын таңғы ас	Har kuni nonushta
+Будни в норме	Weekdays on target	Жұмыс күндері нормада	Ish kunlari me’yorda
+Жиры в норме	Fat on target	Май нормада	Yog‘ me’yorda
+Без переборов	No overeating	Артық жеусіз	Ortiqcha yeyishsiz
+Замени майонез сметаной	Swap mayonnaise for sour cream	Майонезді қаймақпен алмастырыңыз	Mayonezni smetana bilan almashtiring
+Так салаты и блюда станут легче	Salads and dishes will be lighter	Сонда салаттар мен тағамдар жеңілірек болады	Shunda salat va taomlar yengilroq bo‘ladi
+Попробуй напитки без сахара	Try sugar-free drinks	Қантсыз сусындарды байқап көріңіз	Shakarsiz ichimliklarni sinab ko‘ring
+Сладкие напитки дают калории, но не сытость	Sweet drinks add calories but not fullness	Тәтті сусындар калория береді, бірақ тоқ қылмайды	Shirin ichimliklar kaloriya beradi, lekin to‘yg‘azmaydi
+Вместо сока лучше целый фрукт	A whole fruit is better than juice	Шырынның орнына тұтас жеміс жақсырақ	Sharbat o‘rniga butun meva yaxshiroq
+В нём меньше сахара и больше клетчатки	It has less sugar and more fiber	Онда қант аз, ал талшық көп	Unda shakar kamroq, kletchatka ko‘proq
+Чаще запекай, чем жарь	Bake more often than you fry	Қуырудан гөрі жиі пісіріңіз	Qovurishdan ko‘ra tez-tez pishiring
+Меньше масла, а вкус почти тот же	Less oil, almost the same taste	Майы аз, дәмі дерлік сондай	Yog‘i kam, ta’mi deyarli o‘sha
+Попробуй класть меньше сахара	Try adding less sugar	Қантты азырақ салып көріңіз	Shakarni kamroq solib ko‘ring
+Вкус привыкает за пару недель	Your taste adjusts in a couple of weeks	Дәм екі аптада үйренеді	Ta’m bir-ikki haftada o‘rganadi
+Цель достигнута	Goal reached	Мақсатқа жетілді	Maqsadga erishildi
+Вес идёт по плану	Weight is on plan	Салмақ жоспар бойынша	Vazn reja bo‘yicha
+Вес идёт быстрее плана	Weight is ahead of plan	Салмақ жоспардан жылдам	Vazn rejadan tezroq
+Вес идёт медленнее плана	Weight is behind plan	Салмақ жоспардан баяу	Vazn rejadan sekinroq
+Вес почти не изменился за {n} недели	Weight barely changed in {n} weeks	{n} аптада салмақ дерлік өзгермеді	{n} haftada vazn deyarli o‘zgarmadi
++{n} кг за {n} недели	+{n} kg in {n} weeks	{1} аптада +{0} кг	{1} haftada +{0} kg
+−{n} кг за {n} недели	−{n} kg in {n} weeks	{1} аптада −{0} кг	{1} haftada −{0} kg
+Сейчас {n} кг	Now {n} kg	Қазір {n} кг	Hozir {n} kg
+{n} кг	{n} kg	{n} кг	{n} kg
+Этап {n}: {n} кг к {d}	Stage {n}: {n} kg by {d}	{0}-кезең: {1} кг, мерзімі {2}	{0}-bosqich: {1} kg, muddati {2}
+Доброй ночи!	Good night!	Қайырлы түн!	Xayrli tun!
+Доброе утро!	Good morning!	Қайырлы таң!	Xayrli tong!
+Привет!	Hi!	Сәлем!	Salom!
+Добрый вечер!	Good evening!	Қайырлы кеш!	Xayrli kech!
+Я Nomi, буду разбирать твои записи.	I am Nomi, I will review your entries.	Мен Nomi, жазбаларыңызды талдаймын.	Men Nomi, yozuvlaringizni tahlil qilaman.
+С возвращением.	Welcome back.	Қайта оралуыңызбен.	Qaytganingiz bilan.
+Вот что я заметил.	Here is what I noticed.	Міне, не байқадым.	Mana, nimani payqadim.
+Свежий разбор готов.	A fresh review is ready.	Жаңа талдау дайын.	Yangi tahlil tayyor.
+Посмотрим, как идут дела.	Let’s see how things are going.	Істер қалай екенін көрейік.	Ishlar qanday ketayotganini ko‘raylik.
++{n} кг за {n} недель	+{n} kg in {n} weeks	{1} аптада +{0} кг	{1} haftada +{0} kg
+−{n} кг за {n} недель	−{n} kg in {n} weeks	{1} аптада −{0} кг	{1} haftada −{0} kg
+Вес почти не изменился за {n} недель	Weight barely changed in {n} weeks	{n} аптада салмақ дерлік өзгермеді	{n} haftada vazn deyarli o‘zgarmadi
+Слабое место одно: жиры.	One weak spot: fat.	Бір ғана әлсіз жер: май.	Bitta zaif joy: yog‘.
+Слабое место одно: выходные.	One weak spot: weekends.	Бір ғана әлсіз жер: демалыс күндері.	Bitta zaif joy: dam olish kunlari.
+Старайся держаться ближе к норме	Try to stay closer to your norm	Нормаға жақынырақ болуға тырысыңыз	Me’yorga yaqinroq turishga harakat qiling
+Чем ровнее дни, тем лучше результат	The steadier your days, the better the result	Күндер біркелкі болған сайын нәтиже жақсырақ	Kunlar qanchalik bir tekis bo‘lsa, natija shunchalik yaxshi
+Ниже нормы почти каждый день.	Below the norm almost every day.	Күн сайын дерлік нормадан төмен.	Deyarli har kuni me’yordan past.
