@@ -343,7 +343,7 @@
     const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null; m.press = false;
       if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic("light"); setTimeout(() => nmPlay(m, r > 0.1 ? ["wow", "giggle", "brr"][(Math.random() * 3) | 0] : "giggle", true), 60); }
       else { haptic("light");
-        if (nmLab()) { // 2.1.368 проба: частые тапы не перебирают эмоции, а Nomi зажмуривается; одна эмоция не прерывается следующей сразу
+        { // 2.1.370 у всех: частые тапы не перебирают эмоции, а Nomi зажмуривается; одна эмоция не прерывается следующей сразу
           const t = performance.now(); m.tapN = t - (m.tapT || 0) < 650 ? (m.tapN || 0) + 1 : 1; m.tapT = t;
           if (m.tapN >= 2 || m.annoy) { m.annoy = t + 900; m.V.Y -= 2.2; m.V.X += 2.2; return; }
           if (m.act && t - m.actT < 700) { m.V.Y -= 2; m.V.X += 2; return; }
