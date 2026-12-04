@@ -283,6 +283,7 @@ async function recognize(req, env, user) {
   const t0 = Date.now(), BUDGET = +(env.RECOG_BUDGET || 58000), left = () => BUDGET - (Date.now() - t0);
   // сначала платный OpenRouter (если ключ добавлен), при сбое бесплатный Gemini
   const or = prem.on ? await openrouter(env, hint, body.image, lang, prompt, Math.min(25000, left() - 15000)) : { ok: false }; // платный путь только для Premium
+  if (prem.on && !or.ok) await logErr(env, `or plus фото: ${or.status || 0} ${shortWhy(or.err)}`, "or"); // платный канал у Plus молча не сработал (дальше бесплатный Gemini)
   if (or.ok) {
     console.log("recognized", or.model, (or.data.items || []).length, "items");
     return json(env, { items: or.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: true });
@@ -321,6 +322,7 @@ async function recognizeText(env, user, body) {
   const lang = langOf(user.language_code, body.lang), prompt = PROMPT_TEXT(text, lang);
   const t0 = Date.now(), BUDGET = +(env.RECOG_BUDGET || 58000), left = () => BUDGET - (Date.now() - t0);
   const or = prem.on ? await openrouter(env, "", null, lang, prompt, Math.min(20000, left() - 15000)) : { ok: false };
+  if (prem.on && !or.ok) await logErr(env, `or plus текст: ${or.status || 0} ${shortWhy(or.err)}`, "or");
   if (or.ok) return json(env, { items: or.data.items || [] });
   const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
   const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(15000, BUDGET * 0.3) : 0;

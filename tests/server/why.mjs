@@ -36,6 +36,7 @@ if (s2 !== 200 || j2.items[0].name !== "Гречка" || used(31) !== 1) I.push(
 // 3) Plus, всё упало → ошибка и фото не списано
 gem = "busy"; let [s3] = await call(31, { image: "AAAA" }); if (s3 === 200 || used(31) !== 1) I.push(`plus total fail ${s3} used=${used(31)}`);
 { const w = sq.prepare("SELECT m FROM errs WHERE w = 'why'").all(); console.log("WHY", JSON.stringify(w)); if (!w.length || !/фото plus \| gem 429/.test(w[0].m) || !/or /.test(w[0].m)) I.push("нет причины в журнале " + JSON.stringify(w)); }
+{ const o = sq.prepare("SELECT m FROM errs WHERE w = 'or'").all(); console.log('OR', JSON.stringify(o)); if (!o.length || !/or plus фото: 500/.test(o[0].m)) I.push('нет записи о сбое OpenRouter у Plus'); }
 gem = "ok"; orOk = true;
 // 4) остаток после каждого фото в ответе = /me
 prem(32, 10); for (let i = 0; i < 7; i++) { const [, j] = await call(32, { image: "AAAA" }); const mm = await me(32); if (j.left !== mm.left || mm.left !== 50 - (i + 1)) { I.push(`left mismatch ${j.left} ${mm.left}`); break; } }
