@@ -2358,3 +2358,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 :root[data-theme="dark"] .nr-halo { background: radial-gradient(closest-side, rgba(190,175,255,.3), rgba(160,140,255,.1) 55%, rgba(160,140,255,0)); }
 @keyframes nrHalo { 0%, 100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .nr-halo { animation: none; } }
+.top-r .avatar.nm-ava { order: -1; } /* 2.1.362: Nomi слева от серии (владелец) */

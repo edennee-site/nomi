@@ -131,12 +131,14 @@
   const nmLerp = (a, b, t) => a + (b - a) * t;
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
-    if (m.drag) { const r = Math.hypot(m.drag.x, m.drag.y) / m.size; tg = r > 0.22 ? { s: 1.2, lx: (m.drag.x / m.size) * 26, ly: (m.drag.y / m.size) * 18 } : { L: NM_SQ, R: NM_SQ, s: 1.05, lx: (m.drag.x / m.size) * 26, ly: (m.drag.y / m.size) * 18 }; m.act = null; }
+    if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0; tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx: (dx / m.size) * 40, ly: (dy / m.size) * 30 }; m.act = null; }
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
-    const a = dt ? 1 - Math.exp(-dt * (m.act ? 14 : 7)) : 1;
-    [tg.L, tg.R].forEach((q, i) => { q = q || base; m.e[i].t = nmLerp(m.e[i].t, q.t, a); m.e[i].b = nmLerp(m.e[i].b, q.b, a); });
-    m.s = nmLerp(m.s, tg.s || base.s, a); m.g = nmLerp(m.g, tg.g || 1, a);
+    // глаза на пружинах: чуть проскакивают и мягко встают, поэтому эмоции не «плоские»
+    const K = m.act || m.drag || m.press ? 240 : 140, Dm = m.act || m.drag || m.press ? 17 : 15;
+    const spr = (o, k, T) => { if (!dt) { o[k] = T; return; } const vk = "v" + k; o[vk] = (o[vk] || 0) + ((T - o[k]) * K - (o[vk] || 0) * Dm) * dt; o[k] += o[vk] * dt; };
+    [tg.L, tg.R].forEach((q, i) => { q = q || base; spr(m.e[i], "t", q.t); spr(m.e[i], "b", q.b); });
+    spr(m, "s", tg.s || base.s); spr(m, "g", tg.g || 1);
     if (dt) {
       // взгляд: чаще прямо, изредка в сторону и обратно
       if (now > m.nextLook) { const away = m.tlx || m.tly, ox = m.tlx, oy = m.tly; m.nextLook = now + (away ? 900 + Math.random() * 1400 : 3000 + Math.random() * 4000);
@@ -148,8 +150,9 @@
       // резина: тело тянется за пальцем и упруго возвращается
       const dX = m.drag ? m.drag.x : 0, dY = m.drag ? m.drag.y : 0;
       m.VD.x += ((dX - m.D.x) * 260 - m.VD.x * 12) * dt; m.VD.y += ((dY - m.D.y) * 260 - m.VD.y * 12) * dt; m.D.x += m.VD.x * dt; m.D.y += m.VD.y * dt;
-      const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = Math.min(0.32, (len / m.size) * 0.75);
-      m.sq.style.transform = (len > 0.3 ? `translate(${(m.D.x * 0.42).toFixed(1)}px,${(m.D.y * 0.42).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 - st * 0.45).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : "") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
+      const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = Math.min(0.07, (len / m.size) * 0.45);
+      m.P = (m.P || 0) + (((m.press ? 1 : 0) - (m.P || 0)) * (m.press ? 18 : 9)) * dt; // нажатие: тело чуть сжимается под пальцем
+      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.3).toFixed(1)}px,${(m.D.y * 0.3).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
       if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag) m.blinkT = now;
       if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
@@ -236,10 +239,10 @@
     const k1 = dkey(addDays(new Date(), -1)), k2 = dkey(addDays(new Date(), -2)), Y2 = D.filter((d) => d.k === k1 || d.k === k2);
     if (Y2.length === 2 && !P.some((x) => x[0] === "rare" || x[0] === "part")) {
       const RP = [];
-      if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5) RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы.", "Выбирай блюда понежирнее", "Пара таких дней, и жиры вернутся в норму"]);
-      if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы.", "Держись ближе к норме", "Пара спокойных дней, и всё выровняется"]);
-      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы.", "Добавляй больше белка в приёмы пищи", "Так белок быстро вернётся в норму"]);
-      if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы.", "Добирай норму каждый день", "Для набора это самое важное"]);
+      if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5) RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы.", "Ближайшие дни не перебирай жиры", "Выбирай блюда понежирнее, и всё выровняется"]);
+      if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы.", "Ближайшие дни держись нормы", "Пара спокойных дней, и всё выровняется"]);
+      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы.", "Ближайшие дни добавляй белок", "Так он быстро вернётся в норму"]);
+      if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы.", "Ближайшие дни добирай норму", "Для набора это самое важное"]);
       P.unshift(...RP.slice(0, 1));
     }
     const pr = mode === "swing" ? P.find((x) => x[0] === "rare" || x[0] === "part") : P[0]; // при скачках главное — скачки, остальное не путаем
@@ -315,12 +318,12 @@
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => nmPlay(m, "smile"), 450);
     // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
     let p0 = null, moved = false;
-    const soft = (v) => { const L = m.size * 0.55; return Math.sign(v) * L * (1 - Math.exp(-Math.abs(v) / L)); };
-    el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
+    const soft = (v) => { const L = m.size * 0.14; return Math.sign(v) * L * (1 - Math.exp(-Math.abs(v) / L)); }; // тянется совсем чуть-чуть, как будто щипаешь
+    el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; m.press = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
     el.addEventListener("pointermove", (e) => { if (!p0 || e.pointerId !== p0.id) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) haptic("light"); moved = true; m.drag = { x: soft(dx), y: soft(dy) }; });
-    const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null;
-      if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic(r > 0.3 ? "ok" : "light"); setTimeout(() => nmPlay(m, r > 0.3 ? ["brr", "wow", "giggle"][(Math.random() * 3) | 0] : "giggle", true), 120); }
-      else { haptic("light"); nmPlay(m, nmPick(m), true); m.V.Y -= 3; m.V.X += 3; } };
+    const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null; m.press = false;
+      if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic("light"); setTimeout(() => nmPlay(m, r > 0.1 ? ["wow", "giggle", "brr"][(Math.random() * 3) | 0] : "giggle", true), 60); }
+      else { haptic("light"); nmPlay(m, nmPick(m), true); } };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("lostpointercapture", () => { if (p0) up(); });
   }
   const raf2 = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
