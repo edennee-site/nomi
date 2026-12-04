@@ -134,10 +134,9 @@
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
     if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
-      // 2.1.368 проба (только владелец): тянешь — глаза округляются «в шоке», а не щурятся
-      tg = nmLab() ? (m.drag ? { L: NM_WOW, R: NM_WOW, s: 1.22, lx, ly } : { s: 1.06, lx, ly }) : { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
+      tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
-    else if (m.annoy) { m.annoy = 0; nmPlay(m, Math.random() < 0.5 ? "brr" : "giggle", true); }
+    else if (m.annoy) m.annoy = 0;
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
     // глаза на пружинах: чуть проскакивают и мягко встают, поэтому эмоции не «плоские»
@@ -333,6 +332,9 @@
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => nmPlay(m, "smile"), 450);
+    // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
+    const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
+    raf2(fitBub); setTimeout(fitBub, 200);
     // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
     let p0 = null, moved = false;
     const soft = (v) => { const d = m.size * 0.5, x = Math.abs(v); return Math.sign(v) * (1 - 1 / ((x * 0.5) / d + 1)) * d; }; // как резинка в iOS: чем дальше, тем туже, но без упора
@@ -343,7 +345,7 @@
       else { haptic("light");
         if (nmLab()) { // 2.1.368 проба: частые тапы не перебирают эмоции, а Nomi зажмуривается; одна эмоция не прерывается следующей сразу
           const t = performance.now(); m.tapN = t - (m.tapT || 0) < 650 ? (m.tapN || 0) + 1 : 1; m.tapT = t;
-          if (m.tapN >= 3 || m.annoy) { m.annoy = t + 1100; m.V.Y -= 2.2; m.V.X += 2.2; return; }
+          if (m.tapN >= 2 || m.annoy) { m.annoy = t + 900; m.V.Y -= 2.2; m.V.X += 2.2; return; }
           if (m.act && t - m.actT < 700) { m.V.Y -= 2; m.V.X += 2; return; }
         }
         nmPlay(m, nmPick(m), true); } };
