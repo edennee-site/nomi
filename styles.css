@@ -2298,3 +2298,6 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .bc-fl svg { width: 18px; height: 18px; }
 .bc-cam.mini .bc-fl { display: none; }
 .bc-cam.off .bc-fl { display: none; }
+/* 2.1.357: карточка задания недели при нажатии слегка уменьшается, как остальные нажимаемые карточки */
+.wkc[role="button"] { cursor: pointer; transition: transform .3s var(--spring); -webkit-tap-highlight-color: transparent; }
+.wkc[role="button"]:active { transform: scale(.98); }

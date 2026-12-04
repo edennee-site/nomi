@@ -2216,7 +2216,7 @@
       if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21, false, null, 40, lowC && !lowP ? 0.3 : 0)) text += " Отлично подойдёт:";
     } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
-      text = `Норма сегодня выше на ${fmt(Math.max(0, trainDelta(tk)))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
+      text = `Норма сегодня выше на ${fmt(Math.max(0, trainRest().plus))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
       if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Отлично подойдёт:";
     } else if (isToday && pLeft > 20 && h >= 12 && !(noLunch && kLeft > nm.k * 0.5)) { // пока обед впереди и осталось больше половины нормы, «добери» рано: ниже общий совет про обед
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
@@ -2578,7 +2578,7 @@
     b.onclick = (e) => { if (e.target.closest("[data-weigh]")) { weightSheet(); return; } if (!back) { openGoal(); return; } haptic("light"); if (S.plan) planDetail(back); else planEdit(back); };
   }
   function planDetail(back) {
-    const pi = planInfo(), pl = S.plan, st = goalStatus(pi), nm = norm();
+    const pi = planInfo(), pl = S.plan, st = goalStatus(pi), nm = { k: norm().k + trainRest().rest }; // 2.1.357: как в профиле, норма обычного дня
     const body = `
       <div class="d-hero g-carb">
         <div class="c-head"><span class="c-title"><span class="ic">${aIcon(pi.reached ? "trophy" : pl.type === "lose" ? "down-trend" : "muscle")}</span>${pl.type === "lose" ? "Похудение" : "Набор массы"}</span><span class="chip">${st.t}</span></div>
