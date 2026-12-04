@@ -75,15 +75,13 @@
     look: [[250, { lx: -11, A: -3 }], [350, { lx: -11, A: -3 }], [250, { lx: 11, A: 3 }], [400, { lx: 11, A: 3 }], [300, {}]],
     shy: [[400, { L: NM_H, R: NM_H, ly: 6, lx: -5, A: -6, s: 0.95 }], [1000, { L: NM_H, R: NM_H, ly: 6, lx: -5, A: -6, s: 0.95 }]],
     brr: [[90, { A: -7, X: 1.04 }], [90, { A: 7 }], [90, { A: -6 }], [90, { A: 5 }], [90, { A: -3 }], [200, { L: NM_C, R: NM_C }], [200, {}]],
-    cross: [[250, { g: 0.74, s: 0.92 }], [900, { g: 0.74, s: 0.92 }], [250, {}]],
     bliss: [[300, { L: NM_SL, R: NM_SL, X: 1.05, Y: 0.95 }], [1100, { L: NM_SL, R: NM_SL, X: 1.05, Y: 0.95 }]],
     love: [[400, { s: 1.1, lx: 0, ly: 0 }], [350, { s: 1.1, L: NM_C, R: NM_C }], [500, { s: 1.1 }], [400, { s: 1.1, L: NM_H, R: NM_H }]],
-    sway: [[350, { A: -6, U: -1 }], [350, { A: 6, U: -1 }], [350, { A: -4 }], [350, { A: 3 }], [300, {}]],
     peek: [[300, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [900, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [300, {}]],
     giggle: [[120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.97 }], [500, { L: NM_H, R: NM_H }]],
     puff: [[250, { L: NM_H, R: NM_H, Y: 0.97, X: 1.02 }], [1300, { L: NM_H, R: NM_H }]],
   };
-  const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff");
+  const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   function nmMake(el, size) {
     if (!el) return null;
     const u = ++NM.uid;
@@ -99,7 +97,7 @@
     const now = performance.now();
     const m = { el, sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
       e: [{ t: 1, b: 1 }, { t: 1, b: 1 }], s: 1, g: 1, lx: 0, ly: 0, vx: 0, vy: 0, tlx: 0, tly: 0, nextLook: now + 2500,
-      B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [] };
+      B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [] };
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
@@ -107,9 +105,9 @@
   }
   const nmMood = () => (dayEntries(todayKey()).length ? "neutral" : "sleepy");
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
-  function nmPlay(m, k) {
+  function nmPlay(m, k, body) {
     if (!m || reduced) return;
-    m.act = k; m.actT = performance.now(); m.blinkT = -1; m.blink = 0;
+    m.act = k; m.actBody = !!body || k === "puff"; m.actT = performance.now(); m.blinkT = -1; m.blink = 0;
     if (k === "puff") { m.el.classList.remove("glow"); void m.el.offsetWidth; m.el.classList.add("glow"); clearTimeout(m._g); m._g = setTimeout(() => m.el.classList.remove("glow"), 2100); }
   }
   // глаз: верх и низ как половинки эллипса, точки ставятся равномерно по контуру и сглаживаются соседями, поэтому углы мягкие
@@ -133,8 +131,9 @@
   const nmLerp = (a, b, t) => a + (b - a) * t;
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
-    if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
-    if (!reduced && !m.act && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
+    if (m.drag) { const r = Math.hypot(m.drag.x, m.drag.y) / m.size; tg = r > 0.22 ? { s: 1.2, lx: (m.drag.x / m.size) * 26, ly: (m.drag.y / m.size) * 18 } : { L: NM_SQ, R: NM_SQ, s: 1.05, lx: (m.drag.x / m.size) * 26, ly: (m.drag.y / m.size) * 18 }; m.act = null; }
+    else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
+    if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
     const a = dt ? 1 - Math.exp(-dt * (m.act ? 14 : 7)) : 1;
     [tg.L, tg.R].forEach((q, i) => { q = q || base; m.e[i].t = nmLerp(m.e[i].t, q.t, a); m.e[i].b = nmLerp(m.e[i].b, q.b, a); });
     m.s = nmLerp(m.s, tg.s || base.s, a); m.g = nmLerp(m.g, tg.g || 1, a);
@@ -142,12 +141,16 @@
       // взгляд: чаще прямо, изредка в сторону и обратно
       if (now > m.nextLook) { const away = m.tlx || m.tly, ox = m.tlx, oy = m.tly; m.nextLook = now + (away ? 900 + Math.random() * 1400 : 3000 + Math.random() * 4000);
         if (!away && Math.random() < 0.5) { m.tlx = (Math.random() * 2 - 1) * 9 * base.look; m.tly = (Math.random() * 2 - 1) * 5 * base.look; } else { m.tlx = 0; m.tly = 0; }
-        if (!m.act && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
+        if (!m.act && !m.drag && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
       const tx = tg.lx != null ? tg.lx : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : m.tly);
       m.vx += ((tx - m.lx) * 70 - m.vx * 12) * dt; m.vy += ((ty - m.ly) * 70 - m.vy * 12) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
-      for (const k of ["X", "Y", "A", "U"]) { const T = tg[k] != null ? tg[k] : k === "X" || k === "Y" ? 1 : 0; m.V[k] += ((T - m.B[k]) * 220 - m.V[k] * 15) * dt; m.B[k] += m.V[k] * dt; }
-      m.sq.style.transform = `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
-      if (m.blinkT < 0 && now > m.nextBlink && !m.act) m.blinkT = now;
+      for (const k of ["X", "Y", "A", "U"]) { const T = tg[k] != null && (m.actBody || m.drag) ? tg[k] : k === "X" || k === "Y" ? 1 : 0; m.V[k] += ((T - m.B[k]) * 220 - m.V[k] * 15) * dt; m.B[k] += m.V[k] * dt; }
+      // резина: тело тянется за пальцем и упруго возвращается
+      const dX = m.drag ? m.drag.x : 0, dY = m.drag ? m.drag.y : 0;
+      m.VD.x += ((dX - m.D.x) * 260 - m.VD.x * 12) * dt; m.VD.y += ((dY - m.D.y) * 260 - m.VD.y * 12) * dt; m.D.x += m.VD.x * dt; m.D.y += m.VD.y * dt;
+      const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = Math.min(0.32, (len / m.size) * 0.75);
+      m.sq.style.transform = (len > 0.3 ? `translate(${(m.D.x * 0.42).toFixed(1)}px,${(m.D.y * 0.42).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 - st * 0.45).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : "") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
+      if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag) m.blinkT = now;
       if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
         if (p >= 1) { m.blinkT = -1; m.blink = 0; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
@@ -205,7 +208,7 @@
     const W = D.filter((d) => d.we), Wd = D.filter((d) => !d.we), weX = W.length >= 2 && Wd.length >= 4 && avg(Wd) > 0 ? avg(W) / avg(Wd) : 0;
     const wdIn = Wd.length >= 4 && Wd.filter((d) => Math.abs(d.r - 1) <= 0.1).length / Wd.length >= 0.6;
     const st = streakInfo().n, ofN = (a, b) => `${a} из ${b} дней`;
-    const R = { g, F, logged, chips: [], prob: null, act: null, goal: nrGoal(), swap: null, empty: false };
+    const R = { mode: "", g, F, logged, chips: [], prob: null, act: null, goal: nrGoal(), swap: null, empty: false };
     if (F < 3) {
       R.empty = true;
       R.head = { t: "Пока мало данных", s: "Записывай еду каждый день, и через несколько дней здесь появится разбор." };
@@ -229,7 +232,18 @@
     if (din / F >= 0.6 && g !== "gain" && (mode === "over" || mode === "mixed" || mode === "swing")) P.push(["din", "dinner", "cal", "Ужин самый плотный", `Больше половины калорий на ужин ${ofN(din, F)}.`, "Распределяй еду ровнее по дню", "Так вечером будет меньше голода"]);
     if (pLow / F >= 0.5) P.push(["pro", "protein", "pro", "Белка часто не хватает", pOk ? `В норме ${ofN(pOk, F)}.` : "Ниже нормы почти каждый день.", "Добавляй больше белка в приёмы пищи", "Так белок будет в норме чаще"]);
     if (fHi / F >= 0.5) P.push(["fat", "fat", "fat", "Жиры часто выше нормы", `Выше нормы ${ofN(fHi, F)}.`, "Выбирай блюда понежирнее", "Так жиры придут в норму"]);
+    // последние 2 дня: если вчера и позавчера заметно выше/ниже, говорим об этом, даже когда за 2 недели всё ровно
+    const k1 = dkey(addDays(new Date(), -1)), k2 = dkey(addDays(new Date(), -2)), Y2 = D.filter((d) => d.k === k1 || d.k === k2);
+    if (Y2.length === 2 && !P.some((x) => x[0] === "rare" || x[0] === "part")) {
+      const RP = [];
+      if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5) RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы.", "Выбирай блюда понежирнее", "Пара таких дней, и жиры вернутся в норму"]);
+      if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы.", "Держись ближе к норме", "Пара спокойных дней, и всё выровняется"]);
+      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы.", "Добавляй больше белка в приёмы пищи", "Так белок быстро вернётся в норму"]);
+      if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы.", "Добирай норму каждый день", "Для набора это самое важное"]);
+      P.unshift(...RP.slice(0, 1));
+    }
     const pr = mode === "swing" ? P.find((x) => x[0] === "rare" || x[0] === "part") : P[0]; // при скачках главное — скачки, остальное не путаем
+    R.mode = mode;
     if (pr) { R.prob = { k: pr[0], ic: pr[1], c: pr[2], t: pr[3], s: pr[4] }; R.act = { t: pr[5], s: pr[6] }; }
     // «отличные две недели» только без слабых мест; иначе «на верном пути» и одно слабое место
     if (mode === "great" && pr) { mode = "good"; R.head = { t: "Ты на верном пути", s: `Калории в норме ${ofN(kin, F)}.` }; }
@@ -244,14 +258,14 @@
     }
     if (!R.act) R.act = mode === "great" || mode === "good" ? { t: "Продолжай в том же ритме", s: "Всё получается, так держать" } : { t: "Старайся держаться ближе к норме", s: "Чем ровнее дни, тем лучше результат" };
     // успехи: только то, что не спорит с выводом и слабым местом
-    const C = [], pk = pr ? pr[0] : "";
+    const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, "");
     if (rIn >= 0.6 && mode !== "good" && mode !== "great") C.push(["flame", "cal", "Калории в норме"]);
-    if (rP >= 0.7 && mode !== "great" && pk !== "pro") C.push(["protein", "pro", "Белок в норме"]);
-    if (st >= 5) C.push(["bolt", "cal", `${st} ${plural(st, "день", "дня", "дней")} подряд с записями`]);
+    if (rP >= 0.7 && mode !== "great" && pkb !== "pro") C.push(["protein", "pro", "Белок в норме"]);
+    if (st >= 5) C.push(["bolt", "cal", `Серия ${st} ${plural(st, "день", "дня", "дней")}`]);
     if (logged >= 7 && bf / logged >= 0.85) C.push(["breakfast", "fat", "Завтрак каждый день"]);
     if (pk === "we" && wdIn) C.push(["check", "carb", "Будни в норме"]);
-    if (F >= 5 && fHi === 0 && pk !== "fat") C.push(["fat", "fat", "Жиры в норме"]);
-    if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing) C.push(["check", "carb", "Без переборов"]);
+    if (F >= 5 && fHi === 0 && pkb !== "fat") C.push(["fat", "fat", "Жиры в норме"]);
+    if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing && pk !== "rkcal") C.push(["check", "carb", "Без переборов"]);
     R.chips = C.slice(0, 3).map((x) => ({ ic: x[0], c: x[1], t: x[2] }));
     if (g !== "gain") {
       let best = null;
@@ -278,7 +292,9 @@
     const y1 = isLogged(dkey(addDays(new Date(), -1))), y2 = isLogged(dkey(addDays(new Date(), -2))), y3 = isLogged(dkey(addDays(new Date(), -3)));
     if (!y1 && !y2 && !y3 && !isLogged(todayKey())) return `${hi} С возвращением.`;
     const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
-    return `${hi} ${["Вот что я заметил.", "Свежий разбор готов.", "Посмотрим, как идут дела."][doy % 3]}`;
+    const good = !R.prob && (R.mode === "great" || R.mode === "good");
+    const ph = good ? ["Всё идёт хорошо.", "Есть чем порадоваться.", "Хорошие две недели."] : R.prob ? ["Вот что я заметил.", "Есть одна вещь, на которую стоит посмотреть.", "Посмотрим, что можно улучшить."] : ["Свежий разбор готов.", "Посмотрим, как идут дела.", "Вот как прошли две недели."];
+    return `${hi} ${ph[doy % 3]}`;
   }
   function nomiSheet() {
     haptic("light");
@@ -286,7 +302,7 @@
     const card = (x) => `<div class="card nr-card"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
     const gl = R.goal;
     const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
-    const body = `<div class="nr-top"><div class="nr-glow"></div><div class="nr-bub">${nrGreet(R)}</div><div id="nr-m" class="nr-m"></div>
+    const body = `<div class="nr-top"><div class="nr-bub">${nrGreet(R)}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
       <div class="nr-h">${R.head.t}</div><div class="nr-s">${R.head.s}</div></div>
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
       ${R.prob ? card(R.prob) : ""}
@@ -294,8 +310,18 @@
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
       ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
       <div class="nr-end"></div>`;
-    openSheet("Разбор от Nomi", body);
-    const m = nmMake($("#nr-m"), 96); setTimeout(() => nmPlay(m, "smile"), 450);
+    const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
+    openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
+    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => nmPlay(m, "smile"), 450);
+    // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
+    let p0 = null, moved = false;
+    const soft = (v) => { const L = m.size * 0.55; return Math.sign(v) * L * (1 - Math.exp(-Math.abs(v) / L)); };
+    el.addEventListener("pointerdown", (e) => { p0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; try { el.setPointerCapture(e.pointerId); } catch (x) {} e.stopPropagation(); });
+    el.addEventListener("pointermove", (e) => { if (!p0 || e.pointerId !== p0.id) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; if (!moved) haptic("light"); moved = true; m.drag = { x: soft(dx), y: soft(dy) }; });
+    const up = (e) => { if (!p0 || (e && e.pointerId !== p0.id)) return; p0 = null;
+      if (moved) { const r = m.drag ? Math.hypot(m.drag.x, m.drag.y) / m.size : 0; m.drag = null; haptic(r > 0.3 ? "ok" : "light"); setTimeout(() => nmPlay(m, r > 0.3 ? ["brr", "wow", "giggle"][(Math.random() * 3) | 0] : "giggle", true), 120); }
+      else { haptic("light"); nmPlay(m, nmPick(m), true); m.V.Y -= 3; m.V.X += 3; } };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("lostpointercapture", () => { if (p0) up(); });
   }
   const raf2 = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
   const haptic = (t = "light") => { try { if (!inTg) return; if (t === "ok") tg.HapticFeedback.notificationOccurred("success"); else if (t === "err") tg.HapticFeedback.notificationOccurred("error"); else if (t === "sel") tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(t); } catch (e) {} };
@@ -1314,7 +1340,7 @@
     const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
       if (y0 != null || !sheetOpen) return; // второй палец не перехватывает жест; закрывающееся окно не тянем
-      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week")) { y0 = null; return; }
+      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m")) { y0 = null; return; }
       tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {

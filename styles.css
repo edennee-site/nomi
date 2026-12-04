@@ -2318,7 +2318,6 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @keyframes nmGr { from { transform: rotate(-140deg); } to { transform: rotate(300deg); } }
 @keyframes nmGo { 0% { opacity: 0; } 25% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; } }
 .nr-top { text-align: center; padding: 6px 0 2px; position: relative; }
-.nr-glow { position: absolute; left: 50%; top: 34px; width: 240px; height: 170px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(154,142,242,.18), transparent); pointer-events: none; }
 .nr-bub { position: relative; display: inline-block; background: var(--card); border-radius: 16px; padding: 8px 14px; font-size: 13.5px; color: var(--g70); margin: 0 12px 12px; line-height: 1.35; }
 .nr-bub::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 11px; height: 11px; background: var(--card); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
 .nr-m { width: 96px; height: 96px; margin: 0 auto; }
@@ -2348,3 +2347,14 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nr-dl { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--g60); margin-top: 12px; }
 .nr-card .nr-dl span { display: inline; margin: 0; font-size: 12px; color: var(--g60); }
 .nr-end { height: 14px; }
+.avatar.nm-ava { transition: transform .35s var(--spring), opacity .3s ease; }
+.avatar.nm-ava.nm-away { opacity: 0; transform: scale(.6); }
+.nr-m { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.nr-chip { padding: 8px 12px 8px 10px; font-size: 13px; gap: 6px; }
+.nr-mw { position: relative; width: 96px; height: 96px; margin: 0 auto; }
+.nr-mw .nr-m { position: relative; }
+.nr-halo { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(176,160,255,.34), rgba(176,160,255,.12) 55%, rgba(176,160,255,0)); animation: nrHalo 5s ease-in-out infinite; }
+:root[data-theme="dark"] .nr-halo { background: radial-gradient(closest-side, rgba(190,175,255,.3), rgba(160,140,255,.1) 55%, rgba(160,140,255,0)); }
+@keyframes nrHalo { 0%, 100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .nr-halo { animation: none; } }

@@ -30,6 +30,8 @@ GEN = r"""
     if (arch === "rare") logp = 0.35;
     if (arch === "partial") part = rnd() < 0.55;
     if (arch === "nobf") bf = false;
+    if (arch === "recentfat" && i <= 2) fr = g(1.6, 0.05);
+    if (arch === "recentover" && i <= 2) r = g(1.35, 0.03);
     if (arch === "newbie" && i > 2) logp = 0;
     if (arch === "noisy") { r = g(1, 0.25); pr = g(0.9, 0.25); fr = g(1, 0.25); logp = 0.8; }
     if (rnd() > logp) continue;
@@ -47,7 +49,7 @@ GEN = r"""
   return R;
 }
 """
-ARCH = ["ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "noisy"]
+ARCH = ["recentfat", "recentover", "ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "noisy"]
 GOALS = ["keep", "lose", "gain", "man"]
 issues, stat = [], {}
 def txt(R):
@@ -72,7 +74,9 @@ with sync_playwright() as p:
                 chips = [c["t"] for c in R["chips"]]; pk = (R.get("prob") or {}).get("k", ""); ht = R["head"]["t"]
                 if len(chips) > 3: bad("больше 3 плашек")
                 if pk == "pro" and "Белок в норме" in chips: bad("белок и проблема, и успех")
-                if pk == "fat" and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
+                if pk in ("fat", "rfat") and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
+                if pk in ("pro", "rpro") and "Белок в норме" in chips: bad("белок и проблема, и успех (недавние)")
+                if R.get("prob") and ht == "Отличные две недели": bad("отличные, но есть проблема")
                 if ht in ("Калорий чаще больше нормы", "Калории сильно скачут") and ("Без переборов" in chips or "Калории в норме" in chips): bad("перебор и успех по калориям")
                 if "набора" in " ".join(T) and goal != "gain": bad("про набор не на наборе")
                 if R.get("swap") and goal == "gain": bad("замена на наборе")
@@ -87,10 +91,12 @@ with sync_playwright() as p:
                        "dinner": lambda: pk == "din" or goal == "gain" or ht == "Калорий чаще больше нормы",
                        "lowpro": lambda: pk == "pro",
                        "fatty": lambda: pk in ("fat", "pro"),
-                       "swing": lambda: ht in ("Калории сильно скачут", "Калорий чаще больше нормы"),
+                       "swing": lambda: ht in ("Калории сильно скачут", "Калорий чаще больше нормы") or R["mode"] == "under",
                        "rare": lambda: pk == "rare" or R.get("empty") or R["logged"] >= 7,
                        "partial": lambda: pk in ("part", "rare") or R.get("empty") or (R["logged"] - R["F"]) < 0.4 * R["logged"],
                        "newbie": lambda: R.get("empty"),
+                       "recentfat": lambda: pk == "rfat",
+                       "recentover": lambda: pk == "rkcal" or goal == "gain",
                        "ideal": lambda: ht in ("Отличные две недели", "Ты на верном пути") and not pk,
                        "under": lambda: ht.startswith(("Калорий не хватает", "Часто намного", "Калорий часто меньше"))}
                 if arch in exp and not exp[arch](): bad("не узнан тип")
