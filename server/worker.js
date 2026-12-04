@@ -293,12 +293,13 @@ async function recognize(req, env, user) {
   // короткий всплеск перегрузки: ещё один круг, если есть время
   if (!r.ok && r.status !== 429 && left() - orRes > 9000) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, Math.min(25000, left() - orRes - 1000)); }
   // бесплатный Gemini не ответил (кончилась общая квота или перегрузка): запасной платный канал с дневным потолком
+  let fbR = !prem.on && env.OPENROUTER_KEY && !r.ok ? "skip" : null;
   if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day))) {
-    const fb = await openrouter(env, hint, body.image, lang, prompt, left() - 1000);
+    const fb = fbR = await openrouter(env, hint, body.image, lang, prompt, left() - 1000);
     if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
   }
-  if (!r.ok) { console.log("recognize failed", r.err); await refund();
+  if (!r.ok) { console.log("recognize failed", r.err); await refund(); await logErr(env, failTrace("фото", prem, r, or, fbR), "why");
     await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}${!prem.on && env.OPENROUTER_KEY ? "\nЗапасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
@@ -326,13 +327,15 @@ async function recognizeText(env, user, body) {
   let r = await gemini(env, payload, Math.max(3000, Math.min(20000, left() - orRes - 2000)), 6000);
   // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска (если есть время)
   for (let i = 0; i < 2 && !r.ok && Date.now() >= gemBusyUntil && left() - orRes > 8000; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, Math.min(12000, left() - orRes - 1000), 6000); }
+  let fbR = !prem.on && env.OPENROUTER_KEY && !r.ok ? "skip" : null;
   if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day.slice(2)))) {
-    const fb = await openrouter(env, "", null, lang, prompt, left() - 1000);
+    const fb = fbR = await openrouter(env, "", null, lang, prompt, left() - 1000);
     if (fb.ok) return json(env, { items: fb.data.items || [] });
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day.slice(2)).run().catch(() => {});
   }
   if (!r.ok) {
     await refund();
+    await logErr(env, failTrace("текст", prem, r, or, fbR), "why");
     await alertAdmin(env, "x:" + (r.status === 429 ? "busy" : "upstream"), `⚠️ Текст не распознался\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}\n\n${String(r.err || "").slice(0, 300)}`);
     return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502);
   }
@@ -670,6 +673,9 @@ async function cached(env, key, ttl, fn) {
 }
 // Журнал ошибок без личных данных: текст ошибки, где, версия, устройство, сколько раз. Смотреть: GET /errors
 let errsReady = false;
+const shortWhy = (e) => { const m = String(e || "").match(/"message"\s*:\s*"([^"]{0,90})/); return (m ? m[1] : String(e || "").replace(/\s+/g, " ")).slice(0, 80); };
+// причина сбоя распознавания в журнал /errors: что ответили бесплатный Gemini, платный OpenRouter (для Plus) и запасной канал (для бесплатных)
+const failTrace = (kind, prem, r, or, fb) => `${kind} ${prem.on ? "plus" : "free"} | gem ${r.status || 0} ${shortWhy(r.err)} | or ${prem.on && or && or.status != null ? or.status + " " + shortWhy(or.err) : "-"} | fb ${fb === "skip" ? "нет слота или времени" : fb ? fb.status + " " + shortWhy(fb.err) : "-"}`;
 const scrub = (t) => String(t || "").replace(/[A-Za-z0-9+/_=-]{24,}/g, "…").replace(/\b\d{6,}\b/g, "#").slice(0, 300);
 async function logErr(env, m, w = "", v = "", p = "") {
   try {
