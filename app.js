@@ -63,6 +63,8 @@
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
   const NM_WOW = { t: 1.18, b: 1.12 }, NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «в шоке» и «зажмурился»
   // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
+  // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
+  function nm3d() { if (window.NOMI_3D != null) return !!window.NOMI_3D; if (/[?&]nm3d=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: 0.42, b: 0.42, s: 0.9, look: 0.2, ly: 2.5 } };
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
@@ -88,15 +90,18 @@
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   function nmMake(el, size) {
     if (!el) return null;
-    const u = ++NM.uid, LAB = window.NOMI_LAB !== false; // 2.1.381 «живее», с 2.1.384 у всех
+    const u = ++NM.uid, LAB = window.NOMI_LAB !== false, V3 = nm3d(); // 2.1.381 «живее», с 2.1.384 у всех; V3 — проба объёма 2.1.393
     el.classList.add("nmi"); el.style.fontSize = size / 10 + "px";
     el.innerHTML = `<div class="nm-sq"><svg viewBox="0 0 100 100"><defs>
       <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
       <radialGradient id="nmr${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
       <mask id="nmk${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="url(#nmr${u})"/></mask>
       <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1">${LAB ? `<stop offset="0" stop-color="#a7aefc" stop-opacity=".55"/><stop offset=".55" stop-color="#d4c6ff" stop-opacity=".18"/><stop offset="1" stop-color="#ffbccb" stop-opacity=".55"/>` : `<stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/>`}</linearGradient>
+      ${V3 ? `<radialGradient id="nms${u}" cx="36%" cy="30%" r="80%"><stop offset=".5" stop-color="#6a55d8" stop-opacity="0"/><stop offset=".82" stop-color="#6a55d8" stop-opacity=".17"/><stop offset="1" stop-color="#5440c4" stop-opacity=".38"/></radialGradient>
+      <radialGradient id="nmf${u}" cx="50%" cy="104%" r="42%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".6" stop-color="#f3eeff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="nmp${u}" cx="32%" cy="22%" r="20%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` : ""}
       ${LAB ? `<radialGradient id="nme${u}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3b3456"/><stop offset=".5" stop-color="#17142a"/><stop offset="1" stop-color="#0a0912"/></radialGradient>` : ""}
-      </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>
+      </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>${V3 ? `<path class="nm-bd" fill="url(#nms${u})"/><path class="nm-bd" fill="url(#nmf${u})"/><path class="nm-bd" fill="url(#nmp${u})"/>` : ""}
       ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
       <div class="nm-gl"></div><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span>`;
     const now = performance.now();
