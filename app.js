@@ -2119,7 +2119,7 @@
     const head = (ic, lb, t) => `<div class="tip-h wk-h"><span class="tip-ic wk-ic${ic === "trophy" ? " dn" : ""}">${icon(ic === "trophy" ? "check" : "wk")}</span><span class="wk-lb">${lb}</span></div>${t ? `<div class="wk-tt">${t}</div>` : ""}`;
     const prog = (g, n, on) => `Выполнено ${on ? `<b class="wk-pg">${g} из ${n} ${wkOf(n)}</b>` : `${g} из ${n} ${wkOf(n)}`}`;
     // 2.1.405: выполнено — компактная плашка как у «Тренировок на неделе»: маленькая галочка, заголовок и строка
-    const doneC = (c, t, b = "") => `<div class="card wkc wk-dn c-${c}" id="wk-open" role="button"><div class="wk-dh"><span class="wk-ic dn">${icon("check")}</span><span class="wk-dl">Задание недели</span></div><div class="card-t">${t}</div><div class="card-s">Так держать! Новое задание будет в понедельник.</div>${b}</div>`; // 2.1.406: вариант 4 владельца
+    const doneC = (c, t, b = "") => `<div class="card wkc wk-dn c-${c}"><div class="wk-dh"><span class="wk-ic dn">${icon("check")}</span><span class="wk-dl">Задание недели</span></div><div class="card-t">${t}</div><div class="card-s">Так держать! Новое задание будет в понедельник.</div>${b}</div>`; // 2.1.406: вариант 4 владельца
     const foot = (a, b) => `<div class="wk-f"><div>${a}</div>${b ? `<div class="wk-f2">${b}</div>` : ""}</div>`;
     let html, offer = null;
     // 2.1.249: основное выполнено раньше воскресенья (осталось 2+ дня) → дополнительное включается само, основное с карточки уходит
