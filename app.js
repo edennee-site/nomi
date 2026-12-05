@@ -3474,7 +3474,14 @@
     if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();
     if ($("#stp-food")) $("#stp-food").onclick = () => { haptic("medium"); openAdd(); };
     if ($("#stp-add")) $("#stp-add").onclick = () => { haptic("medium"); openAdd(); };
-    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); }, 260); };
+    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => {
+      // 2.1.392: всё ниже карточки плавно поднимается сдвигом (transform), высота не анимируется: так не теряются кадры
+      const sib = reduced ? [] : [...box.parentNode.children].filter((e) => e !== box && (box.compareDocumentPosition(e) & 4)), y0 = sib.map((e) => e.getBoundingClientRect().top);
+      box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal();
+      sib.forEach((e, i) => { const d = y0[i] - e.getBoundingClientRect().top; if (!e.isConnected || d < 1) return; e.style.transition = "none"; e.style.transform = `translateY(${d}px)`; });
+      void box.offsetHeight;
+      sib.forEach((e) => { if (!e.style.transform) return; e.style.transition = "transform .45s cubic-bezier(.22,.8,.3,1)"; e.style.transform = ""; setTimeout(() => { e.style.transition = ""; }, 480); });
+    }, 260); };
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
