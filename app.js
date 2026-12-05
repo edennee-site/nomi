@@ -66,9 +66,12 @@
   // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
   function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
   function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
-  const NM_DZ = { t: 0.26, b: 0.3 }, NM_DZT = 2500;
-  const nmDzShut = (ph, n) => (ph > 950 && ph < 1300) || (n > 1 && ph > 1700 && ph < 2050); // перед тем как уснуть, сонное моргание: обычно одно, изредка два (2.1.402)
-  const nmDzStart = (m, t) => { m.dzN = Math.random() < 0.25 ? 2 : 1; m.dzS = t; m.dz = t + (m.dzN > 1 ? NM_DZT : 1750); }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
+  const NM_DZ = { t: 0.26, b: 0.3 };
+  // 2.1.403: сонное приоткрывание по кривой (0 закрыт, 1 приоткрыт): тяжело открыл, веки чуть опускаются; моргание вниз быстро, вверх медленнее и ниже; в конце медленно засыпает
+  const NM_DZK1 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1600, 0.6], [2300, 0]];
+  const NM_DZK2 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1500, 0.64], [1660, 0.04], [1760, 0.04], [2060, 0.5], [2400, 0.42], [3100, 0]];
+  const nmDzK = (ph, n) => { const K = n > 1 ? NM_DZK2 : NM_DZK1; for (let i = 1; i < K.length; i++) if (ph <= K[i][0]) { const [a, va] = K[i - 1], [b, vb] = K[i], u = (ph - a) / (b - a), e = u * u * (3 - 2 * u); return va + (vb - va) * e; } return 0; };
+  const nmDzStart = (m, t) => { m.dzN = Math.random() < 0.25 ? 2 : 1; m.dzS = t; m.dz = t + (m.dzN > 1 ? NM_DZK2 : NM_DZK1).slice(-1)[0][0]; }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
@@ -146,7 +149,7 @@
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
     const zzz = mood === "sleepy", dz = zzz && m.dz > now; // 2.1.399: спит — на касания глазами не реагирует; после нескольких тапов еле приоткрывает глаза (dz) и снова засыпает
-    if (zzz && (m.drag || m.press || dz)) { const ph = now - (m.dzS || 0), sh = dz && !nmDzShut(ph, m.dzN); tg = sh ? { L: NM_DZ, R: NM_DZ, s: 0.95 } : {}; m.act = null; m.annoy = 0; }
+    if (zzz && (m.drag || m.press || dz)) { tg = dz ? { s: 0.95 } : {}; m.act = null; m.annoy = 0; }
     else if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
       tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
@@ -157,6 +160,7 @@
     const K = m.act || m.drag || m.press ? 240 : 140, Dm = m.act || m.drag || m.press ? 17 : 15;
     const spr = (o, k, T) => { if (!dt) { o[k] = T; return; } const vk = "v" + k; o[vk] = (o[vk] || 0) + ((T - o[k]) * K - (o[vk] || 0) * Dm) * dt; o[k] += o[vk] * dt; };
     [tg.L, tg.R].forEach((q, i) => { q = q || base; spr(m.e[i], "t", q.t); spr(m.e[i], "b", q.b); });
+    if (zzz && dz) { const k = nmDzK(now - m.dzS, m.dzN); m.e.forEach((e) => { e.t = nmLerp(base.t, NM_DZ.t, k); e.b = nmLerp(base.b, NM_DZ.b, k); e.vt = 0; e.vb = 0; }); }
     spr(m, "s", tg.s || base.s); spr(m, "g", tg.g || 1);
     if (dt) {
       // взгляд: чаще прямо, изредка в сторону и обратно
@@ -2099,6 +2103,7 @@
   }
   const wkCircles = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   const wkLine = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
+  const wkDoneMarks = (mk) => mk.map((x) => (x === "now" ? "fut" : x)); // 2.1.403: задание выполнено — сегодня больше не «в процессе»
   function renderWeekTask() {
     const box = $("#t-wk"); if (!box) return;
     const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
@@ -2112,7 +2117,7 @@
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
     // шапка как у советов: маленькая иконка и заголовок; ход задания и «сегодня» строкой под днями
     // шапка: иконка и подпись «Задание недели», ниже название задания, линия недели, внизу ход задания
-    const head = (ic, lb, t) => `<div class="tip-h wk-h"><span class="tip-ic wk-ic">${icon("wk")}</span><span class="wk-lb">${lb}</span></div>${t ? `<div class="wk-tt">${t}</div>` : ""}`;
+    const head = (ic, lb, t) => `<div class="tip-h wk-h"><span class="tip-ic wk-ic${ic === "trophy" ? " dn" : ""}">${icon(ic === "trophy" ? "check" : "wk")}</span><span class="wk-lb">${lb}</span></div>${t ? `<div class="wk-tt">${t}</div>` : ""}`;
     const prog = (g, n, on) => `Выполнено ${on ? `<b class="wk-pg">${g} из ${n} ${wkOf(n)}</b>` : `${g} из ${n} ${wkOf(n)}`}`;
     const foot = (a, b) => `<div class="wk-f"><div>${a}</div>${b ? `<div class="wk-f2">${b}</div>` : ""}</div>`;
     let html, offer = null;
@@ -2121,13 +2126,13 @@
     if (all && w.bx) { // взято дополнительное задание
       const s = Object.assign({ x: w.bx }, wkItem(w.bx)), T = WK[w.bx.m];
       html = s.done
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Дополнительное задание", "Всё выполнено")}${wkLine(s.marks)}${foot("Основное и дополнительное задания выполнены, так держать!", "Новое задание будет в понедельник.")}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Дополнительное задание", "Всё выполнено")}${wkLine(wkDoneMarks(s.marks))}${foot("Основное и дополнительное задания выполнены, так держать!", "Новое задание будет в понедельник.")}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Дополнительное задание", T.t(w.bx.n))}${wkLine(s.marks)}${foot(prog(s.g, w.bx.n, !s.lost), s.lost ? "Не страшно, оно по желанию." : wkTodayLine(w.bx, s, 1))}</div>`;
     } else if (its.length === 1) {
       const s = its[0], x = s.x, T = WK[x.m];
       if (all) offer = wkBonus();
       html = all
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${wkLine(s.marks)}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} ${wkOf(x.n)}</b>`, "Так держать! Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${wkLine(wkDoneMarks(s.marks))}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} ${wkOf(x.n)}</b>`, "Так держать! Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Задание недели", T.t(x.n))}${wkLine(s.marks)}${foot(prog(s.g, x.n, !s.lost), s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s, 1))}</div>`;
     } else {
       if (all) offer = wkBonus();
