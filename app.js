@@ -184,7 +184,7 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && NM.list.length && !NM.run && !reduced) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); } });
   // 2.1.371: реплика от Nomi (маленький живой Nomi + облачко), как вариант D из макетов
-  const nmSay = (t) => `<div class="nm-say"><span class="nm-say-m"></span><div class="nm-say-b">${t}</div></div>`;
+  const nmSay = (t) => `<div class="nm-say"><span class="nm-say-m"></span><div class="nm-say-b"><svg class="nm-tl" viewBox="0 0 16 17" aria-hidden="true"><path d="M16,0 L8,0 C8,7 6.5,12 2,15 C1,15.7 1.3,17 2.8,17 L16,17 Z"/></svg>${t}</div></div>`;
   function nmSayInit() { $$(".nm-say-m").forEach((el) => { if (!el.classList.contains("nmi")) nmMake(el, 34); }); }
   function nmHeader() {
     const av = $("#t-ava"); if (!av) return;
