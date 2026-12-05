@@ -184,7 +184,9 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && NM.list.length && !NM.run && !reduced) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); } });
   // 2.1.371: реплика от Nomi (маленький живой Nomi + облачко), как вариант D из макетов
-  const nmSay = (t) => `<div class="nm-say"><span class="nm-say-m"></span><div class="nm-say-b"><svg class="nm-tl" viewBox="0 0 16 17" aria-hidden="true"><path d="M16,0 L8,0 C8,7 6.5,12 2,15 C1,15.7 1.3,17 2.8,17 L16,17 Z"/></svg>${t}</div></div>`;
+  const NM_TL = `<svg class="nm-tl" viewBox="0 0 16 17" aria-hidden="true"><path d="M16,0 L8,0 C8,7 6.5,12 2,15 C1,15.7 1.3,17 2.8,17 L16,17 Z"/></svg>`;
+  const nmSay = (t) => { const L = (Array.isArray(t) ? t : [t]).filter(Boolean); // несколько облачков подряд, хвостик только у последнего, как в чате
+    return `<div class="nm-say"><span class="nm-say-m"></span><div class="nm-col">${L.map((x, i) => `<div class="nm-say-b">${i === L.length - 1 ? NM_TL : ""}${x}</div>`).join("")}</div></div>`; };
   function nmSayInit() { $$(".nm-say-m").forEach((el) => { if (!el.classList.contains("nmi")) nmMake(el, 34); }); }
   function nmHeader() {
     const av = $("#t-ava"); if (!av) return;
@@ -3550,6 +3552,63 @@
     c: { n: "Углеводы", g: "углеводов", i: "carbs", kind: "carb", tip: () => "Больше углеводов стоит оставлять на приёмы до и после тренировки: это энергия для подходов и восстановление." },
     f: { n: "Жиры", g: "жиров", i: "fat", kind: "fat", tip: (nm) => `Не опускай жиры ниже ${Math.round(S.profile.weight * 0.8)} г в день: они нужны для гормонов, в том числе для роста мышц.` },
   };
+  // 2.1.376: Nomi в окнах Белки/Углеводы/Жиры: разбор за 2 недели (полные дни без сегодняшнего) и совет под цель и тренировки
+  function macroNomi(k) {
+    const P = S.profile, man = manualOn(), g = man ? "keep" : S.plan ? S.plan.type : P.goal === "lose" || P.goal === "gain" ? P.goal : "keep";
+    const tr = !!(P.train && P.train.n > 0 && Array.isArray(P.train.days) && P.train.days.length);
+    const D = [];
+    for (let i = 1; i <= 14; i++) { const kk = dkey(addDays(new Date(), -i)), L = dayEntries(kk); if (!L.length) continue;
+      const nk = dayNorm(kk), t = totals(kk); if (new Set(L.map((e) => e.meal)).size < 2 || t.k < nk * 0.5) continue;
+      const n = normFor(kk); if (!n[k]) continue; D.push({ kk, L, t, n, r: t[k] / n[k] }); }
+    const m = D.length, nm = normFor(todayKey()), W = P.weight, ru = I18N.LANG === "ru";
+    const q = Math.round(Math.max(nm.p || 0, W * 1.2) / 4 / 5) * 5, fmin = Math.round(Math.min(W * 0.8, nm.f || W * 0.8));
+    const r = m ? D.reduce((a, x) => a + x.r, 0) / m : 1, gap = m ? D.reduce((a, x) => a + (x.n[k] - x.t[k]), 0) / m : 0, pct = Math.round(r * 100);
+    let A = "", st = "ok";
+    if (m < 3) A = `Пока мало полных дней, чтобы делать выводы. Записывай всё за день, и я подскажу, как у тебя с ${{ p: "белком", c: "углеводами", f: "жирами" }[k]}.`;
+    else if (k === "p") {
+      const ok = D.filter((x) => x.r >= 0.9).length;
+      if (r < 0.85) { st = "lo"; A = `За 2 недели белок в среднем ${pct}% нормы: обычно не хватает около ${Math.max(5, Math.round(gap / 5) * 5)} г в день.`;
+        const bf = D.map((x) => x.L.filter((e) => e.meal === "breakfast")).filter((L) => L.length);
+        if (bf.length >= Math.max(3, m / 2)) { const b = bf.reduce((a, L) => a + L.reduce((s, e) => s + (+e.p || 0), 0), 0) / bf.length; if (b < 12) { st = "lobf"; A += ` Особенно мало на завтрак: в среднем ${Math.round(b)} г.`; } } }
+      else A = `За 2 недели белок в норме ${ok} из ${m} дней.${ok / m >= 0.7 ? " Так держать!" : ""}`;
+    } else if (k === "c") {
+      const ok = D.filter((x) => x.r >= 0.85 && x.r <= 1.12).length;
+      if (r > 1.12) { st = "hi"; A = `За 2 недели углеводов в среднем на ${Math.round(-gap / 5) * 5 || 5} г в день больше нормы.`;
+        const cs = D.reduce((a, x) => a + x.t.c, 0), sw = D.reduce((a, x) => a + sugarK(x.L) / 4, 0), sh = cs ? sw / cs : 0;
+        if (sh >= 0.2) { st = "hisw"; A += ` Примерно ${Math.round(sh * 100 / 5) * 5}% из них приходится на сладкое.`; } }
+      else if (r < 0.8) { st = "lo"; A = `За 2 недели углеводов в среднем ${pct}% нормы.`; }
+      else A = `За 2 недели углеводы в норме ${ok} из ${m} дней.${ok / m >= 0.7 ? " Так держать!" : ""}`;
+    } else {
+      const ok = D.filter((x) => x.r >= 0.75 && x.r <= 1.12).length;
+      if (r > 1.12) { st = "hi"; A = `За 2 недели жиров в среднем на ${Math.round(-gap) || 1} г в день больше нормы.`;
+        if (ru) { const ag = {}; let tot = 0; D.forEach((x) => x.L.forEach((e) => { const f = +e.f || 0; if (!f) return; const key = nameKey(e.n || ""); (ag[key] = ag[key] || { L: [], v: 0 }).v += f; ag[key].L.push(e); tot += f; }));
+          const top = Object.values(ag).filter((x) => x.v / tot >= 0.15).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => (nameOf(x.L) || x.L[0].n).toLowerCase());
+          if (top.length) A += ` Больше всего жиров ${top.length > 1 ? "дают" : "даёт"} ${top.join(" и ")}.`; } }
+      else if (r < 0.75) { st = "lo"; A = `За 2 недели жиров в среднем ${pct}% нормы, это маловато.`; }
+      else A = `За 2 недели жиры в норме ${ok} из ${m} дней.${ok / m >= 0.7 ? " Так держать!" : ""}`;
+    }
+    let B;
+    if (k === "p") {
+      B = g === "lose" ? (tr ? `На похудении с тренировками белок помогает сохранить мышцы, а иногда и немного их нарастить. Раздели его на 3–4 приёма примерно по ${q} г.` : `На похудении белок помогает сохранить мышцы и дольше держит сытость. Добавляй его в каждый приём пищи, примерно по ${q} г.`)
+        : g === "gain" ? (tr ? `Для роста мышц важен белок в каждом приёме пищи: 3–4 раза примерно по ${q} г, один из них после тренировки.` : `Чтобы набирать именно мышцы, а не жир, нужны силовые тренировки. Белок держи примерно по ${q} г в каждом приёме пищи.`)
+        : tr ? `Белок помогает мышцам восстановиться после тренировок. Удобнее всего 3–4 приёма примерно по ${q} г.` : `Белок сохраняет мышцы и дольше держит сытость. Удобнее всего, когда он есть в каждом приёме пищи, примерно по ${q} г.`;
+      if (st === "lobf") B += " Проще всего начать с завтрака: яйца, творог или йогурт.";
+    } else if (k === "c") {
+      if (st === "hisw") B = "Сладкое проще всего сократить: замени часть на фрукты или йогурт без сахара.";
+      else if (st === "hi" && g !== "gain") B = "Попробуй уменьшить гарнир примерно на треть и добавить овощей.";
+      else if (tr) B = g === "gain" ? "Для набора углеводы дают основную часть калорий. Больше всего их стоит съедать до и после тренировки: это энергия для подходов и восстановление." : "В дни тренировок больше углеводов лучше съедать до и после неё: это энергия для подходов и восстановление.";
+      else B = g === "lose" ? "На похудении лучше крупы, хлеб из цельного зерна, овощи и фрукты: они дольше насыщают, чем сладкое и выпечка."
+        : g === "gain" ? "Для набора углеводы дают основную часть калорий. Крупы, хлеб, макароны и фрукты помогут добрать норму без лишнего жира."
+        : "Лучше всего крупы, хлеб из цельного зерна, овощи и фрукты: энергии хватает надолго, без резкого голода.";
+    } else {
+      B = st === "hi" ? "Жиры чаще всего прячутся в масле, соусах, сыре и жареном. Запекай вместо жарки и бери соусы понемногу."
+        : st === "lo" ? `Не опускай жиры ниже ${fmin} г в день: они нужны для гормонов и усвоения витаминов. Подойдут орехи, рыба и яйца.`
+        : g === "lose" ? `На похудении жиры часто урезают первыми, но ниже ${fmin} г в день опускать не стоит: они нужны для гормонов и витаминов.`
+        : g === "gain" ? "Жиры помогают добрать калории для набора. Лучше из орехов, рыбы и масла в салатах, а не из жареного и фастфуда."
+        : "Лучше всего жиры из рыбы, орехов и растительного масла. Жареного и фастфуда поменьше.";
+    }
+    return m < 3 ? [B, A] : [A, B];
+  }
   function openMacroDetail(k) {
     haptic("light");
     const M = MACRO[k], nm = normFor(selDay), t = totals(selDay), list = dayEntries(selDay);
@@ -3558,7 +3617,7 @@
     // 7 дней
     const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], has: isLogged(kk) }; });
     const logged = days.filter((x) => x.has), avg = logged.length ? logged.reduce((a, x) => a + x.v, 0) / logged.length : 0;
-    const okDays = logged.filter((x) => (k === "f" ? Math.abs(x.v - nm[k]) <= nm[k] * 0.2 : x.v >= nm[k] * 0.9)).length;
+    const okDays = logged.filter((x) => (k === "f" ? Math.abs(x.v - nm[k]) <= nm[k] * 0.2 : k === "c" ? x.v >= nm[k] * 0.85 && x.v <= nm[k] * 1.12 : x.v >= nm[k] * 0.9)).length; // 2.1.376: углеводы сильно сверх нормы больше не считаются «в норме» (как у Nomi)
     const rows = 10, unit = (nm[k] * 1.3) / rows, nRow = Math.round(nm[k] / unit);
     // главные источники за 30 дней
     const agg = {};
@@ -3573,6 +3632,7 @@
         ${dotRow(24)}
         <div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / S.profile.weight)} г</b></div></div>
       </div>
+      ${nmOn() ? `<div class="nm-tip nm-mac">${nmSay(macroNomi(k))}</div>` : ""}
       <div class="gap"></div>
       <div class="card"><div class="c-head"><span class="card-t">7 дней</span><span class="muted">${logged.length ? `в норме ${okDays} из ${logged.length}` : "нет записей"}</span></div>
         <div class="card-s" style="margin-top:4px">${logged.length ? `В среднем ${r0(avg)} г в день, норма ${nm[k]} г` : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
@@ -3585,7 +3645,7 @@
       ${top.length >= 2 ? `<div class="card"><div class="card-t">Главные источники</div><div class="card-s" style="margin-top:2px">За 30 дней, по количеству ${M.g}</div>
         ${top.map((x) => `<div class="src"><span class="st">${esc(x.n)}<em>${x.times} ${plural(x.times, "раз", "раза", "раз")}</em></span><span class="sv">${fmt(x.v)} г<span>${Math.round((x.v / tot30) * 100)}%</span></span></div>`).join("")}
       </div>` : ""}
-      ${nmOn() ? `<div class="nm-tip">${nmSay(M.tip(nm))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${M.tip(nm)}</span></div>`}`;
+      ${nmOn() ? "" : `<div class="tip-line">${icon("bulb")}<span>${M.tip(nm)}</span></div>`}`;
     openSheet(M.n, body); nmSayInit();
     setDots($(".d-hero .drow"), t[k], nm[k]);
     raf2(() => { const w = $("#mw"); if (w) w.classList.add("go"); });
@@ -5315,6 +5375,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn() };
+  window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
 })();
