@@ -485,6 +485,18 @@ async function story(req, env, user, url) {
 }
 
 // ---------- Telegram ----------
+// /setava (только ADMIN_IDS): ставит боту анимированную аватарку из ava.mp4 приложения (логотип с бликом)
+async function setAva(env) {
+  try {
+    const v = await fetch(env.APP_URL + "ava.mp4?t=" + Date.now());
+    if (!v.ok) return "Не удалось взять ava.mp4: " + v.status;
+    const fd = new FormData();
+    fd.append("photo", JSON.stringify({ type: "animated", animation: "attach://ava", main_frame_timestamp: 0 }));
+    fd.append("ava", new Blob([await v.arrayBuffer()], { type: "video/mp4" }), "ava.mp4");
+    const r = await (await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/setMyProfilePhoto`, { method: "POST", body: fd })).json();
+    return r.ok ? "Аватарка бота обновлена." : "Telegram не принял: " + (r.description || "ошибка");
+  } catch (e) { return "Ошибка: " + e.message; }
+}
 const tg = (env, method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 const openBtn = (env, text = "Открыть Nomi") => ({ inline_keyboard: [[{ text, web_app: { url: env.APP_URL } }]] });
 
@@ -541,6 +553,8 @@ async function botUpdate(env, u) {
   } else if (m.text.startsWith("/stop")) {
     await env.DB.prepare("UPDATE users SET muted = 1 WHERE uid = ?").bind(id).run();
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
+  } else if (m.text.startsWith("/setava") && admins(env).includes(String(id))) {
+    await tg(env, "sendMessage", { chat_id: id, text: await setAva(env) });
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {
