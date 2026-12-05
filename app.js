@@ -254,7 +254,8 @@
       const nk = dayNorm(k), nm = normFor(k), t = totals(k); if (!(nk > 0)) continue;
       if (new Set(L.map((e) => e.meal)).size < 2 || t.k < nk * 0.35) { part++; continue; }
       const dn = L.filter((e) => e.meal === "dinner").reduce((a, e) => a + (+e.k || 0), 0), wd = fromKey(k).getDay();
-      D.push({ k, r: t.k / nk, p: nm.p > 0 ? t.p / nm.p : 1, f: nm.f > 0 ? t.f / nm.f : 1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
+      const bp = L.filter((e) => e.meal === "breakfast").reduce((a, e) => a + (+e.p || 0), 0);
+      D.push({ k, i, r: t.k / nk, p: nm.p > 0 ? t.p / nm.p : 1, f: nm.f > 0 ? t.f / nm.f : 1, c: nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
     }
     const F = D.length, cnt = (fn) => D.filter(fn).length, avg = (a) => (a.length ? a.reduce((s, d) => s + d.r, 0) / a.length : 0);
     const kin = cnt((d) => Math.abs(d.r - 1) <= 0.1), ov = cnt((d) => d.r > 1.1), un = cnt((d) => d.r < lowT);
@@ -314,16 +315,42 @@
       if (A[mode]) R.act = { t: A[mode][0], s: A[mode][1] };
     }
     if (!R.act) R.act = mode === "great" || mode === "good" ? { t: "Продолжай в том же ритме", s: "Всё получается, так держать" } : { t: "Старайся держаться ближе к норме", s: "Чем ровнее дни, тем лучше результат" };
-    // успехи: только то, что не спорит с выводом и слабым местом
-    const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, "");
-    if (rIn >= 0.6 && mode !== "good" && mode !== "great") C.push(["flame", "cal", "Калории в норме"]);
-    if (rP >= 0.7 && mode !== "great" && pkb !== "pro") C.push(["protein", "pro", "Белок в норме"]);
-    if (st >= 5) C.push(["bolt", "cal", `Серия ${st} ${plural(st, "день", "дня", "дней")}`]);
-    if (logged >= 7 && bf / logged >= 0.85) C.push(["breakfast", "fat", "Завтрак каждый день"]);
-    if (pk === "we" && wdIn) C.push(["check", "carb", "Будни в норме"]);
-    if (F >= 5 && fHi === 0 && pkb !== "fat") C.push(["fat", "fat", "Жиры в норме"]);
-    if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing && pk !== "rkcal") C.push(["check", "carb", "Без переборов"]);
-    R.chips = C.slice(0, 3).map((x) => ({ ic: x[0], c: x[1], t: x[2] }));
+    // успехи (2.1.410, владелец): 19 плашек, показываем 3; из каждой группы не больше одной (n «в норме», p белок, b завтрак, s серия, z записи),
+    // сначала «новое» (pri), остальные по кругу, порядок меняется раз в 3 дня; только то, что не спорит с выводом и слабым местом
+    const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, ""), add = (ic, c, t, gr, pri) => C.push({ ic, c, t, gr, pri: !!pri });
+    const ok = (fn) => F > 0 && cnt(fn) / F, cOk = ok((d) => Math.abs(d.c - 1) <= 0.15);
+    const bal = F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat";
+    if (rIn >= 0.6 && mode !== "good" && mode !== "great") add("flame", "cal", "Калории в норме", "n");
+    if (bal) add("bal", "cal", "Баланс БЖУ", "np");
+    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro") add("protein", "pro", "Белок в норме", "np");
+    if (!bal && F >= 5 && fHi === 0 && pkb !== "fat") add("drop-f", "fat", "Жиры в норме", "n");
+    if (!bal && F >= 5 && cOk >= 0.7) add("wheat-f", "carb", "Углеводы в норме", "n");
+    const w7 = D.filter((d) => d.i <= 7);
+    if (w7.length === 7 && w7.every((d) => Math.abs(d.r - 1) <= 0.1)) add("cup-f", "cal", "Неделя в норме", "n");
+    if (pk === "we" && wdIn) add("bag-f", "carb", "Удачные будни", "n");
+    if (pk !== "we" && W.length >= 3 && W.every((d) => Math.abs(d.r - 1) <= 0.1)) add("heart-f", "pro", "Удачные выходные", "n");
+    if (F >= 5 && ov === 0 && g !== "gain" && mode !== "under" && !swing && pk !== "rkcal") add("check-f", "carb", "Без переборов", "n");
+    // «Рекорд серии» только первые 3 дня после того, как побит прошлый рекорд (не меньше 5 дней), дальше обычная «Серия N дней»
+    const si = streakInfo(); let pb = 0, run = 0, prv = null;
+    if (si.start) Object.keys(S.days).filter((k) => k < si.start && isLogged(k)).sort().forEach((k) => { run = prv && dkey(addDays(fromKey(prv), 1)) === k ? run + 1 : 1; pb = Math.max(pb, run); prv = k; });
+    if (pb >= 5 && st > pb && st - pb <= 3) add("crown-f", "cal", "Рекорд серии", "s", 1);
+    else if (st >= 5) add("bolt-f", "cal", `Серия ${st} ${plural(st, "день", "дня", "дней")}`, "s");
+    if (logged === 14) add("calchk-f", "carb", "Без пропусков", "z");
+    else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
+    const bd = D.filter((d) => d.bp >= 0);
+    if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
+    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro") add("egg-f", "pro", "Белковый завтрак", "bp");
+    const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
+    if (pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
+    const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
+    if (wr && (g === "lose" ? wr.kgw <= -0.1 && wr.pct >= -1 : wr.kgw >= 0.05 && wr.pct <= 0.5)) add("target-f", "cal", "Вес идёт к цели", "w");
+    const nk14 = new Set(Object.keys(names).map(nameKey)).size;
+    if (logged >= 7 && nk14 >= 15) add("leaf-f", "carb", "Разнообразное меню", "o");
+    if (F >= 5 && ok((d) => d.sg <= 0.1) >= 0.8 && mode !== "over") add("sweet", "pro", "Сладкое в меру", "x");
+    const per = Math.floor(fromKey(todayKey()) / 864e5 / 3), rest = C.filter((x) => !x.pri), sh = rest.length ? per % rest.length : 0;
+    const ord = C.filter((x) => x.pri).concat(rest.slice(sh), rest.slice(0, sh)), out = [], used = new Set();
+    ord.forEach((x) => { if (out.length < 3 && ![...x.gr].some((q) => used.has(q))) { out.push(x); [...x.gr].forEach((q) => used.add(q)); } });
+    R.chips = out.map((x) => ({ ic: x.ic, c: x.c, t: x.t }));
     const ai = typeof PREM !== "undefined" && PREM && PREM.swap; // ночная замена от Nomi AI (сервер), иначе запасные правила
     if (g !== "gain" && ai && (ai.none || ai.t)) { if (!ai.none) R.swap = { t: ai.t, s: ai.s }; }
     else if (g !== "gain") {
@@ -373,7 +400,7 @@
     const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
     const body = `<div class="nr-top"><div class="nr-bub">${nrGreet(R)}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
       <div class="nr-h">${R.head.t}</div><div class="nr-s">${R.head.s}</div></div>
-      ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic({ bolt: "bolt-f", breakfast: "sun-f", check: "check-f", fat: "drop-f" }[c.ic] || c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
+      ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
       ${R.prob ? card(R.prob) : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}

@@ -60,7 +60,7 @@ def txt(R):
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844})
     pg.goto("http://localhost:8765/?demo=1&nomi=1&lang=ru"); pg.wait_for_timeout(2000)
-    rnd = random.Random(SEED); n = 0
+    rnd = random.Random(SEED); n = 0; CH = {}
     for arch in ARCH:
         for gi, goal in enumerate(GOALS):
             for j in range(N):
@@ -77,6 +77,16 @@ with sync_playwright() as p:
                 if pk in ("fat", "rfat") and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
                 if pk in ("pro", "rpro") and "Белок в норме" in chips: bad("белок и проблема, и успех (недавние)")
                 if R.get("prob") and ht == "Отличные две недели": bad("отличные, но есть проблема")
+                GR = {"Калории в норме": "n", "Баланс БЖУ": "np", "Белок в норме": "np", "Жиры в норме": "n", "Углеводы в норме": "n", "Неделя в норме": "n", "Удачные будни": "n", "Удачные выходные": "n", "Без переборов": "n", "Рекорд серии": "s", "Без пропусков": "z", "Полные записи": "z", "Завтрак каждый день": "b", "Белковый завтрак": "bp", "Белок растёт": "p", "Вес идёт к цели": "w", "Разнообразное меню": "o", "Сладкое в меру": "x"}
+                gs = [GR.get(c, "s" if c.startswith("Серия") else "?") for c in chips]
+                if "?" in gs: bad("неизвестная плашка")
+                for q in "npbszwox":
+                    if sum(q in g for g in gs) > 1: bad("две плашки одной группы " + q)
+                if sum("в норме" in c for c in chips) > 1: bad("дважды «в норме»")
+                if len(set(chips)) < len(chips): bad("повтор")
+                if pk == "we" and "Удачные выходные" in chips: bad("выходные и проблема, и успех")
+                if ht == "Калорий чаще больше нормы" and ("Неделя в норме" in chips or "Сладкое в меру" in chips): bad("перебор и неделя в норме")
+                for c in chips: CH[c.split(" ")[0] if c.startswith("Серия") else c] = CH.get(c.split(" ")[0] if c.startswith("Серия") else c, 0) + 1
                 if ht in ("Калорий чаще больше нормы", "Калории сильно скачут") and ("Без переборов" in chips or "Калории в норме" in chips): bad("перебор и успех по калориям")
                 if "набора" in " ".join(T) and goal != "gain": bad("про набор не на наборе")
                 if R.get("swap") and goal == "gain": bad("замена на наборе")
@@ -116,6 +126,7 @@ with sync_playwright() as p:
                     if re.search("[А-Яа-яЁё]", t): issues.append(f"{lang} {arch}/{goal}: кириллица: {re.findall('[^\\n]*[А-Яа-яЁё][^\\n]*', t)[:2]}")
                 if miss: issues.append(f"{lang} {arch}/{goal}: нет перевода {miss[:3]}")
                 pg2.evaluate("window.__porsiya.closeSheet && window.__porsiya.closeSheet()")
+print("CHIPS", sorted(CH.items(), key=lambda x: -x[1]))
 print("PEOPLE", n)
 if V or issues:
     for k, v in sorted(stat.items()): print(v, " | ".join(k))
