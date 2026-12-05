@@ -2103,7 +2103,6 @@
   }
   const wkCircles = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   const wkLine = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
-  const wkDoneMarks = (mk) => mk.map((x) => (x === "now" ? "fut" : x)); // 2.1.403: задание выполнено — сегодня больше не «в процессе»
   function renderWeekTask() {
     const box = $("#t-wk"); if (!box) return;
     const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
@@ -2126,13 +2125,13 @@
     if (all && w.bx) { // взято дополнительное задание
       const s = Object.assign({ x: w.bx }, wkItem(w.bx)), T = WK[w.bx.m];
       html = s.done
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Дополнительное задание", "Всё выполнено")}${wkLine(wkDoneMarks(s.marks))}${foot("Основное и дополнительное задания выполнены, так держать!", "Новое задание будет в понедельник.")}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Все задания выполнены")}${foot("Так держать! Новое задание будет в понедельник.")}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Дополнительное задание", T.t(w.bx.n))}${wkLine(s.marks)}${foot(prog(s.g, w.bx.n, !s.lost), s.lost ? "Не страшно, оно по желанию." : wkTodayLine(w.bx, s, 1))}</div>`;
     } else if (its.length === 1) {
       const s = its[0], x = s.x, T = WK[x.m];
       if (all) offer = wkBonus();
       html = all
-        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${wkLine(wkDoneMarks(s.marks))}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} ${wkOf(x.n)}</b>`, "Так держать! Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
+        ? `<div class="card tip wkc c-${T.c}" id="wk-open" role="button">${head("trophy", "Задание недели", "Задание выполнено")}${foot(`${T.lbl} <b class="wk-pg">${s.g} из ${x.n} ${wkOf(x.n)}</b>`, "Так держать! Новое задание будет в понедельник.")}${offer ? `<button class="wk-bx" id="wk-bx">Дополнительное задание</button>` : ""}</div>`
         : `<div class="card tip wkc c-${T.c}${s.lost ? " lost" : ""}" id="wk-open" role="button">${head(T.ic, "Задание недели", T.t(x.n))}${wkLine(s.marks)}${foot(prog(s.g, x.n, !s.lost), s.lost ? "Неделя не задалась, так бывает. В понедельник будет задание полегче." : wkTodayLine(x, s, 1))}</div>`;
     } else {
       if (all) offer = wkBonus();
