@@ -938,7 +938,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .res-legend em { font-style: normal; font-size: 13px; color: var(--g60); width: 40px; text-align: right; font-feature-settings: "tnum" 1; }
 .res-note { text-align: center; padding: 14px 8px 26px; animation: fadeSw .5s var(--ease-out) 1.4s both; }
 /* невысокий экран (iPhone в Telegram около 730px): отступы плотнее, чтобы текст под таблицей был виден без прокрутки */
-@media (max-height: 800px) { .ob-res .rs-head { margin-top: 12px; } .ob-res .rs-head h2 { margin-top: 10px; } .ob-res .dring { margin: 14px auto 0; } .ob-res .res-legend { margin-top: 10px; } .ob-res .res-legend > div { padding: 11px 0; } }
+@media (max-height: 800px) { .ob-res .rs-head { margin-top: 24px; } .ob-res .rs-head h2 { margin-top: 10px; } .ob-res .dring { margin: 14px auto 0; } .ob-res .res-legend { margin-top: 10px; } .ob-res .res-legend > div { padding: 11px 0; } }
 .stats3.two { grid-template-columns: 1fr 1fr; }
 .stats3.two > div + div { padding-left: 18px; }
 
@@ -2376,3 +2376,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* 2.1.386: отступы анкеты по краям как на главной (раньше складывались отступ экрана и анкеты: 32px) */
 #s-onboard { padding-left: 0; padding-right: 0; }
 @media (max-width: 360px) { #s-onboard .ob { padding-left: 12px; padding-right: 12px; } #s-onboard .ob-foot { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; } }
+@media (max-height: 700px) { .ob-res .rs-head { margin-top: 12px; } } /* 2.1.387: на совсем низких экранах как раньше */
