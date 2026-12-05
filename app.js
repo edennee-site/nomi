@@ -252,6 +252,8 @@
     const W = D.filter((d) => d.we), Wd = D.filter((d) => !d.we), weX = W.length >= 2 && Wd.length >= 4 && avg(Wd) > 0 ? avg(W) / avg(Wd) : 0;
     const wdIn = Wd.length >= 4 && Wd.filter((d) => Math.abs(d.r - 1) <= 0.1).length / Wd.length >= 0.6;
     const st = streakInfo().n, ofN = (a, b) => `${a} из ${b} дней`;
+    // 2.1.397 (владелец): кто ведёт дневник дольше 2 недель, в шапке «За 2 недели …», чтобы было ясно, откуда «из 14»; новичкам как раньше
+    const fk = Object.keys(S.days).filter(isLogged).sort()[0], w2 = !!fk && fk <= dkey(addDays(new Date(), -14)), hd = (x) => (w2 ? "За 2 недели " + x[0].toLowerCase() + x.slice(1) : x);
     const R = { mode: "", g, F, logged, chips: [], prob: null, act: null, goal: nrGoal(), swap: null, empty: false };
     if (F < 3) {
       R.empty = true;
@@ -263,11 +265,11 @@
     let mode;
     if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
     else if (rIn >= 0.7 && rP >= 0.7) { mode = "great"; R.head = { t: "Отличные две недели", s: "Калории и белок в норме почти каждый день." }; }
-    else if (rOv >= 0.5) { mode = "over"; R.head = { t: "Калорий чаще больше нормы", s: `Выше нормы ${ofN(ov, F)}.` }; }
+    else if (rOv >= 0.5) { mode = "over"; R.head = { t: "Калорий чаще больше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
     else if (rUn >= 0.5) { mode = "under";
-      R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: `Ниже нормы ${ofN(un, F)}.` } : g === "lose" ? { t: "Часто намного меньше нормы", s: `Так было ${ofN(un, F)}. Слишком мало еды мешает результату.` } : { t: "Калорий часто меньше нормы", s: `Ниже нормы ${ofN(un, F)}.` }; }
-    else if (rIn >= 0.5) { mode = "good"; R.head = { t: "Ты на верном пути", s: `Калории в норме ${ofN(kin, F)}.` }; }
-    else { mode = "mixed"; R.head = { t: "Есть над чем поработать", s: `Калории в норме ${ofN(kin, F)}.` }; }
+      R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: hd(`Ниже нормы ${ofN(un, F)}.`) } : g === "lose" ? { t: "Часто намного меньше нормы", s: hd(`Так было ${ofN(un, F)}. Слишком мало еды мешает результату.`) } : { t: "Калорий часто меньше нормы", s: hd(`Ниже нормы ${ofN(un, F)}.`) }; }
+    else if (rIn >= 0.5) { mode = "good"; R.head = { t: "Ты на верном пути", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
+    else { mode = "mixed"; R.head = { t: "Есть над чем поработать", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     // слабые места по важности: сначала полнота записей, потом причины перебора, белок, жиры
     const P = [];
     if (logged < 7) P.push(["rare", "cal", "cal", "Записей пока немного", `Записи есть ${ofN(logged, 14)}.`, "Записывай еду каждый день", "Даже примерно: так разбор будет точнее"]);
@@ -290,7 +292,7 @@
     R.mode = mode;
     if (pr) { R.prob = { k: pr[0], ic: pr[1], c: pr[2], t: pr[3], s: pr[4] }; R.act = { t: pr[5], s: pr[6] }; }
     // «отличные две недели» только без слабых мест; иначе «на верном пути» и одно слабое место
-    if (mode === "great" && pr) { mode = "good"; R.head = { t: "Ты на верном пути", s: `Калории в норме ${ofN(kin, F)}.` }; }
+    if (mode === "great" && pr) { mode = "good"; R.head = { t: "Ты на верном пути", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     const WEAK = { pro: "белок", fat: "жиры", we: "выходные" };
     if (mode === "good" && pr && WEAK[pr[0]]) R.head.s += ` Слабое место одно: ${WEAK[pr[0]]}.`;
     // если отдельной причины нет, совет на неделю по общему состоянию
