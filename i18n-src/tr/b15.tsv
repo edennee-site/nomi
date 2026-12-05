@@ -46,3 +46,5 @@
 За {n} недель выше нормы {n} из {n} дней.	Over {n} weeks, above the norm {n} of {n} {day|days}.	{0} аптада {2} күннің {1}-інде нормадан жоғары.	{0} haftada {2} kundan {1} kunida me’yordan yuqori.
 За {n} недель ниже нормы {n} из {n} дней.	Over {n} weeks, below the norm {n} of {n} {day|days}.	{0} аптада {2} күннің {1}-інде нормадан төмен.	{0} haftada {2} kundan {1} kunida me’yordan past.
 За {n} недель так было {n} из {n} дней.	Over {n} weeks, this happened {n} of {n} {day|days}.	{0} аптада бұл {2} күннің {1}-інде болды.	{0} haftada bu {2} kundan {1} kunida bo‘ldi.
+Я сплю, но разбор уже готов.	I'm sleeping, but your review is ready.	Мен ұйықтап жатырмын, бірақ талдау дайын.	Men uxlayapman, lekin tahlil tayyor.
+Я ещё сплю, но разбор уже готов.	I'm still sleeping, but your review is ready.	Мен әлі ұйықтап жатырмын, бірақ талдау дайын.	Men hali uxlayapman, lekin tahlil tayyor.

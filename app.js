@@ -66,7 +66,9 @@
   // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
   function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
   function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
-  const NM_DZ = { t: 0.26, b: 0.3 }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
+  const NM_DZ = { t: 0.26, b: 0.3 }, NM_DZT = 2500;
+  const nmDzShut = (ph) => (ph > 950 && ph < 1300) || (ph > 1700 && ph < 2050); // перед тем как уснуть, два медленных сонных моргания
+  const nmDzStart = (m, t) => { m.dzS = t; m.dz = t + NM_DZT; }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
@@ -144,7 +146,7 @@
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
     const zzz = mood === "sleepy", dz = zzz && m.dz > now; // 2.1.399: спит — на касания глазами не реагирует; после нескольких тапов еле приоткрывает глаза (dz) и снова засыпает
-    if (zzz && (m.drag || m.press || dz)) { tg = dz ? { L: NM_DZ, R: NM_DZ, s: 0.95 } : {}; m.act = null; m.annoy = 0; }
+    if (zzz && (m.drag || m.press || dz)) { const ph = now - (m.dzS || 0), sh = dz && !nmDzShut(ph); tg = sh ? { L: NM_DZ, R: NM_DZ, s: 0.95 } : {}; m.act = null; m.annoy = 0; }
     else if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
       tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
@@ -348,6 +350,7 @@
   function nrGreet(R) {
     const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
     if (R.empty) return `${hi} Я Nomi, буду разбирать твои записи.`;
+    if (nmMood() === "sleepy") return `${hi} ${h < 5 ? "Я сплю" : "Я ещё сплю"}, но разбор уже готов.`; // 2.1.400: спящий Nomi в облачке говорит, что спит, а разбор можно читать
     const y1 = isLogged(dkey(addDays(new Date(), -1))), y2 = isLogged(dkey(addDays(new Date(), -2))), y3 = isLogged(dkey(addDays(new Date(), -3)));
     if (!y1 && !y2 && !y3 && !isLogged(todayKey())) return `${hi} С возвращением.`;
     const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
@@ -372,7 +375,7 @@
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
-    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else m.dz = performance.now() + 1400; }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
+    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
     raf2(fitBub); setTimeout(fitBub, 200);
@@ -386,7 +389,7 @@
       else { haptic("light");
         if (nmMood() === "sleepy") { // спит: одиночный тап без реакции, 3 тапа подряд — еле приоткрыл глаза и снова уснул
           const t = performance.now(); m.stN = t - (m.stT || 0) < 900 ? (m.stN || 0) + 1 : 1; m.stT = t;
-          if (m.dz > t) m.dz = t + 1500; else if (m.stN >= 3) { m.dz = t + 1900; m.stN = 0; }
+          if (!(m.dz > t) && m.stN >= 3) { nmDzStart(m, t); m.stN = 0; }
           return; }
         { // 2.1.370 у всех: частые тапы не перебирают эмоции, а Nomi зажмуривается; одна эмоция не прерывается следующей сразу
           const t = performance.now(); m.tapN = t - (m.tapT || 0) < 650 ? (m.tapN || 0) + 1 : 1; m.tapT = t;
