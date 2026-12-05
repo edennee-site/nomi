@@ -2384,7 +2384,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @media (max-height: 700px) { .ob-res .rs-head { margin-top: 12px; } } /* 2.1.387: на совсем низких экранах как раньше */
 
 /* 2.1.405: задание недели выполнено — компактная плашка как у «Тренировок на неделе» */
-.wk-dh { display: flex; align-items: center; gap: 12px; }
+.wk-dh { display: flex; align-items: center; gap: 8px; }
+.wk-dh .wk-dl { font-size: 13px; color: var(--g60); }
 .wkc .wk-ic.dn { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--wb); color: #fff; }
 .wkc .wk-ic.dn svg { width: 14px; height: 14px; stroke-width: 2.8; }
+.wk-dh .wk-ic.dn { width: 20px; height: 20px; } .wk-dh .wk-ic.dn svg { width: 11px; height: 11px; }
+.wk-dn .wk-dh + .card-t { margin-top: 10px; }
 .wk-dn .wk-bx { margin-top: 14px; }
+.wk-dn .card-t { font-size: 15px; } /* 2.1.406: как заголовок «Тренировки на неделе» */
