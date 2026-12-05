@@ -1,35 +1,35 @@
 # Nomi в окнах Белки/Углеводы/Жиры (2.1.377)
 Белка обычно не хватает около {n} г, особенно на завтрак.	You're usually about {n} g short on protein, especially at breakfast.	Ақуыз әдетте шамамен {n} г жетпейді, әсіресе таңғы аста.	Oqsil odatda taxminan {n} g yetishmaydi, ayniqsa nonushtada.
-Добавь яйца, творог или йогурт.	Add eggs, cottage cheese or yogurt.	Жұмыртқа, сүзбе немесе йогурт қосыңыз.	Tuxum, tvorog yoki yogurt qo‘shing.
+Советую добавить яйца, творог или йогурт.	I'd suggest adding eggs, cottage cheese or yogurt.	Жұмыртқа, сүзбе немесе йогурт қосуға кеңес беремін.	Tuxum, tvorog yoki yogurt qo‘shishni maslahat beraman.
 Белка обычно не хватает около {n} г в день.	You're usually about {n} g a day short on protein.	Ақуыз әдетте күніне шамамен {n} г жетпейді.	Oqsil odatda kuniga taxminan {n} g yetishmaydi.
 На похудении он сохраняет мышцы.	When losing weight, it preserves muscle.	Арықтағанда ол бұлшықетті сақтайды.	Ozishda u mushaklarni saqlaydi.
 Без него мышцы не растут.	Muscles don't grow without it.	Онсыз бұлшықет өспейді.	Usiz mushaklar o‘smaydi.
 Он сохраняет мышцы и держит сытость.	It preserves muscle and keeps you full.	Ол бұлшықетті сақтайды және тоқтықты ұстайды.	U mushaklarni saqlaydi va to‘qlikni ushlab turadi.
 На похудении с тренировками белок сохраняет мышцы.	When losing weight with workouts, protein preserves muscle.	Жаттығумен арықтағанда ақуыз бұлшықетті сақтайды.	Mashg‘ulotlar bilan ozishda oqsil mushaklarni saqlaydi.
-Раздели его на {n}–{n} приёма по {n} г.	Split it into {n}–{n} meals of {n} g.	Оны {n}–{n} тамақтануға {n} г-нан бөліңіз.	Uni {n}–{n} ovqatga {n} g dan bo‘ling.
+Лучше разделить его на {n}–{n} приёма по {n} г.	It's better to split it into {n}–{n} meals of {n} g.	Оны {n}–{n} тамақтануға {n} г-нан бөлген жөн.	Uni {n}–{n} ovqatga {n} g dan bo‘lgan ma’qul.
 На похудении белок сохраняет мышцы и дольше держит сытость.	When losing weight, protein preserves muscle and keeps you full longer.	Арықтағанда ақуыз бұлшықетті сақтайды және тоқтықты ұзақ ұстайды.	Ozishda oqsil mushaklarni saqlaydi va to‘qlikni uzoqroq ushlab turadi.
-Ешь его в каждый приём пищи.	Eat it at every meal.	Оны әр тамақтануда жеңіз.	Uni har bir ovqatda yeng.
-Для роста мышц ешь белок {n}–{n} раз по {n} г, один раз после тренировки.	For muscle growth, eat protein {n}–{n} times of {n} g, once after a workout.	Бұлшықет өсуі үшін ақуызды {n}–{n} рет {n} г-нан жеңіз, бір рет жаттығудан кейін.	Mushak o‘sishi uchun oqsilni {n}–{n} marta {n} g dan yeng, bir marta mashg‘ulotdan keyin.
+Добавляй его в каждый приём пищи.	Add it to every meal.	Оны әр тамақтануға қосыңыз.	Uni har bir ovqatga qo‘shing.
+Для роста мышц лучше есть белок {n}–{n} раз по {n} г, один раз после тренировки.	For muscle growth, it's better to eat protein {n}–{n} times of {n} g, once after a workout.	Бұлшықет өсуі үшін ақуызды {n}–{n} рет {n} г-нан жеген жөн, бір рет жаттығудан кейін.	Mushak o‘sishi uchun oqsilni {n}–{n} marta {n} g dan yegan ma’qul, bir marta mashg‘ulotdan keyin.
 Без силовых тренировок набор идёт в жир, а не в мышцы.	Without strength training, gains go to fat, not muscle.	Күш жаттығуларынсыз салмақ бұлшықетке емес, майға жиналады.	Kuch mashg‘ulotlarisiz vazn mushakka emas, yog‘ga yig‘iladi.
-Белок держи по {n} г в каждый приём.	Keep protein at {n} g per meal.	Ақуызды әр тамақтануда {n} г-нан ұстаңыз.	Oqsilni har bir ovqatda {n} g dan saqlang.
+Белка лучше съедать около {n} г в каждый приём.	It's better to have about {n} g of protein per meal.	Әр тамақтануда шамамен {n} г ақуыз жеген жөн.	Har bir ovqatda taxminan {n} g oqsil yegan ma’qul.
 Белок помогает мышцам восстановиться.	Protein helps muscles recover.	Ақуыз бұлшықеттің қалпына келуіне көмектеседі.	Oqsil mushaklarning tiklanishiga yordam beradi.
 Удобно {n}–{n} приёма по {n} г.	{n}–{n} meals of {n} g each work well.	{n}–{n} рет {n} г-нан ыңғайлы.	{n}–{n} marta {n} g dan qulay.
 Белок сохраняет мышцы и дольше держит сытость.	Protein preserves muscle and keeps you full longer.	Ақуыз бұлшықетті сақтайды және тоқтықты ұзақ ұстайды.	Oqsil mushaklarni saqlaydi va to‘qlikni uzoqroq ushlab turadi.
 Углеводов обычно на {n} г больше нормы, и {n}% из них сладкое.	Carbs are usually {n} g over the norm, and {n}% of them are sweets.	Көмірсу әдетте нормадан {n} г артық, оның {n}% тәтті.	Uglevodlar odatda me’yordan {n} g ko‘p, ularning {n}% shirinlik.
-Замени часть на фрукты.	Swap some for fruit.	Бір бөлігін жемістерге ауыстырыңыз.	Bir qismini mevaga almashtiring.
+Лучше заменить часть на фрукты.	It's better to swap some for fruit.	Бір бөлігін жемістерге ауыстырған жөн.	Bir qismini mevaga almashtirgan ma’qul.
 Углеводов обычно на {n} г больше нормы.	Carbs are usually {n} g over the norm.	Көмірсу әдетте нормадан {n} г артық.	Uglevodlar odatda me’yordan {n} g ko‘p.
-Уменьши гарнир на треть и добавь овощей.	Cut the side dish by a third and add vegetables.	Гарнирді үштен бірге азайтып, көкөніс қосыңыз.	Garnirni uchdan birga kamaytiring va sabzavot qo‘shing.
+Лучше уменьшить гарнир на треть и добавить овощей.	It's better to cut the side dish by a third and add vegetables.	Гарнирді үштен бірге азайтып, көкөніс қосқан жөн.	Garnirni uchdan birga kamaytirib, sabzavot qo‘shgan ma’qul.
 Углеводов обычно мало для набора.	Carbs are usually too low for gaining.	Салмақ жинау үшін көмірсу әдетте аз.	Vazn yig‘ish uchun uglevodlar odatda kam.
-Добавь крупы, хлеб или фрукты.	Add grains, bread or fruit.	Жарма, нан немесе жеміс қосыңыз.	Yorma, non yoki meva qo‘shing.
-Больше углеводов ешь до и после тренировки: это энергия и восстановление.	Eat more carbs before and after workouts: that's energy and recovery.	Көмірсудың көбін жаттығу алдында және кейін жеңіз: бұл қуат және қалпына келу.	Uglevodlarning ko‘p qismini mashg‘ulotdan oldin va keyin yeng: bu quvvat va tiklanish.
+Советую добавить крупы, хлеб или фрукты.	I'd suggest adding grains, bread or fruit.	Жарма, нан немесе жеміс қосуға кеңес беремін.	Yorma, non yoki meva qo‘shishni maslahat beraman.
+Больше углеводов лучше есть до и после тренировки: это энергия и восстановление.	It's better to eat more carbs before and after workouts: that's energy and recovery.	Көмірсудың көбін жаттығу алдында және кейін жеген жөн: бұл қуат және қалпына келу.	Uglevodlarning ko‘p qismini mashg‘ulotdan oldin va keyin yegan ma’qul: bu quvvat va tiklanish.
 Лучше крупы, цельнозерновой хлеб, овощи и фрукты: они дольше насыщают.	Grains, whole-grain bread, vegetables and fruit are better: they keep you full longer.	Жарма, тұтас дәнді нан, көкөніс пен жеміс жақсы: олар ұзақ тойдырады.	Yorma, butun donli non, sabzavot va meva yaxshi: ular uzoqroq to‘yg‘azadi.
-Для набора налегай на крупы, хлеб, макароны и фрукты.	For gaining, lean on grains, bread, pasta and fruit.	Салмақ жинау үшін жарма, нан, макарон мен жемісті көбірек жеңіз.	Vazn yig‘ish uchun yorma, non, makaron va mevani ko‘proq yeng.
+Для набора советую больше круп, хлеба, макарон и фруктов.	For gaining, I'd suggest more grains, bread, pasta and fruit.	Салмақ жинау үшін жарма, нан, макарон мен жемісті көбірек жеуге кеңес беремін.	Vazn yig‘ish uchun ko‘proq yorma, non, makaron va meva yeyishni maslahat beraman.
 Лучше крупы, цельнозерновой хлеб, овощи и фрукты: энергии хватает надолго.	Grains, whole-grain bread, vegetables and fruit are better: the energy lasts long.	Жарма, тұтас дәнді нан, көкөніс пен жеміс жақсы: қуат ұзаққа жетеді.	Yorma, butun donli non, sabzavot va meva yaxshi: quvvat uzoqqa yetadi.
 Жиров обычно на {n} г больше нормы.	Fat is usually {n} g over the norm.	Май әдетте нормадан {n} г артық.	Yog‘lar odatda me’yordan {n} g ko‘p.
-Меньше масла, соусов и жареного.	Less oil, sauces and fried food.	Майды, тұздықты және қуырылғанды азайтыңыз.	Moy, sous va qovurilgan taomni kamaytiring.
+Лучше поменьше масла, соусов и жареного.	It's better to have less oil, sauces and fried food.	Майды, тұздықты және қуырылғанды азайтқан жөн.	Moy, sous va qovurilgan taomni kamaytirgan ma’qul.
 Жиров обычно мало.	Fat is usually low.	Май әдетте аз.	Yog‘lar odatda kam.
-Не опускайся ниже {n} г в день: они нужны для гормонов.	Don't go below {n} g a day: it's needed for hormones.	Күніне {n} г-нан төмен түспеңіз: ол гормондарға қажет.	Kuniga {n} g dan pastga tushmang: u gormonlar uchun kerak.
-Не урезай жиры ниже {n} г в день: они нужны для гормонов.	Don't cut fat below {n} g a day: it's needed for hormones.	Майды күніне {n} г-нан төмен қысқартпаңыз: ол гормондарға қажет.	Yog‘ni kuniga {n} g dan pastga qisqartirmang: u gormonlar uchun kerak.
+Лучше не опускаться ниже {n} г в день: они нужны для гормонов.	It's better not to go below {n} g a day: it's needed for hormones.	Күніне {n} г-нан төмен түспеген жөн: ол гормондарға қажет.	Kuniga {n} g dan pastga tushmagan ma’qul: u gormonlar uchun kerak.
+Жиры лучше не урезать ниже {n} г в день: они нужны для гормонов.	It's better not to cut fat below {n} g a day: it's needed for hormones.	Майды күніне {n} г-нан төмен қысқартпаған жөн: ол гормондарға қажет.	Yog‘ni kuniga {n} g dan pastga qisqartirmagan ma’qul: u gormonlar uchun kerak.
 Жиры помогут добрать калории.	Fat will help you get enough calories.	Май калорияны толықтыруға көмектеседі.	Yog‘ kaloriyani to‘ldirishga yordam beradi.
 Лучше орехи, рыба и масло в салатах.	Nuts, fish and oil in salads are best.	Жаңғақ, балық және салаттағы май жақсы.	Yong‘oq, baliq va salatdagi moy yaxshi.
 Лучше жиры из рыбы, орехов и растительного масла, а жареного поменьше.	Fat is best from fish, nuts and vegetable oil, with less fried food.	Майды балықтан, жаңғақтан және өсімдік майынан алған жақсы, қуырылғанды азырақ.	Yog‘ni baliq, yong‘oq va o‘simlik moyidan olgan yaxshi, qovurilganni kamroq.
