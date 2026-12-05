@@ -2939,8 +2939,12 @@
     countUp($("#pd-p"), Math.round(pi.done * 100), { from: 0, dur: 900, force: true });
     setDots($(".d-hero .drow"), pi.done, 1);
     $("#pd-edit").onclick = () => planEdit(() => planDetail(back));
-    $("#pd-re").onclick = () => { const was = { start: S.plan.start, startDate: S.plan.startDate }; S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); save(); haptic("ok"); planDetail(back);
-      toast("План пересчитан", () => { if (!S.plan) return; Object.assign(S.plan, was); save(); refreshAll(); if (sheetOpen && $("#pd-del")) planDetail(back); }); };
+    $("#pd-re").onclick = () => { // 2.1.395: сначала подтверждение (владелец: пересчёт сбрасывал прогресс от одного нажатия)
+      setSheet("Пересчитать план?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Прогресс начнётся заново</b>Стартом станет текущий вес ${dec(r1(planInfo().tw))} кг и сегодняшний день, этапы рассчитаются заново. Цель ${dec(S.plan.target)} кг останется. Записи еды и история веса не изменятся.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pr-no">Отмена</button><button class="btn" id="pr-yes">Пересчитать</button></div>`, () => planDetail(back), 1);
+      $("#pr-no").onclick = () => planDetail(back);
+      $("#pr-yes").onclick = () => { const was = { start: S.plan.start, startDate: S.plan.startDate }; S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); save(); haptic("ok"); planDetail(back);
+        toast("План пересчитан", () => { if (!S.plan) return; Object.assign(S.plan, was); save(); refreshAll(); if (sheetOpen && $("#pd-del")) planDetail(back); }); };
+    };
     $("#pd-del").onclick = () => { // сначала подтверждение (решение владельца 26.11: цель не должна пропадать от одного нажатия)
       setSheet("Удалить цель?", goalWarnHTML(S.plan), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pd-no">Отмена</button><button class="btn danger" id="pd-yes">Удалить</button></div>`, () => planDetail(back), 1);
       $("#pd-no").onclick = () => planDetail(back);

@@ -36,3 +36,9 @@
 
 Жареного стоит есть поменьше.	It's worth eating less fried food.	Қуырылған тағамды азырақ жеген жөн.	Qovurilgan taomni kamroq yegan ma’qul.
 Твоё имя	Your name	Сіздің атыңыз	Ismingiz
+Пересчитать план?	Recalculate the plan?	Жоспарды қайта есептейміз бе?	Reja qayta hisoblansinmi?
+Прогресс начнётся заново	Progress will start over	Прогресс қайтадан басталады	Natija qaytadan boshlanadi
+Стартом станет текущий вес {n} кг и сегодняшний день, этапы рассчитаются заново.	Your current weight of {n} kg and today become the new start, and the stages are recalculated.	Ағымдағы {n} кг салмақ пен бүгінгі күн жаңа бастау болады, кезеңдер қайта есептеледі.	Joriy {n} kg vazn va bugungi kun yangi boshlanish bo‘ladi, bosqichlar qayta hisoblanadi.
+Цель {n} кг останется.	The {n} kg goal stays.	{n} кг мақсат сақталады.	{n} kg maqsad saqlanadi.
+Записи еды и история веса не изменятся.	Food entries and weight history won't change.	Тамақ жазбалары мен салмақ тарихы өзгермейді.	Ovqat yozuvlari va vazn tarixi o‘zgarmaydi.
+Стартом станет текущий вес {n} кг и сегодняшний день, этапы рассчитаются заново. Цель {n} кг останется. Записи еды и история веса не изменятся.	Your current weight of {n} kg and today become the new start, and the stages are recalculated. The {n} kg goal stays. Food entries and weight history won't change.	Ағымдағы {n} кг салмақ пен бүгінгі күн жаңа бастау болады, кезеңдер қайта есептеледі. {n} кг мақсат сақталады. Тамақ жазбалары мен салмақ тарихы өзгермейді.	Joriy {n} kg vazn va bugungi kun yangi boshlanish bo‘ladi, bosqichlar qayta hisoblanadi. {n} kg maqsad saqlanadi. Ovqat yozuvlari va vazn tarixi o‘zgarmaydi.
