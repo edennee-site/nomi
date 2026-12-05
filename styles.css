@@ -2308,8 +2308,13 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nmi svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .avatar.nm-ava { background: none; overflow: visible; }
 .nm-z { position: absolute; right: 4%; top: 6%; font-size: 1.7em; font-weight: 800; color: #8A6CF3; opacity: 0; pointer-events: none; line-height: 1; }
-.nmi.zz .nm-z { animation: nmZ 3.6s cubic-bezier(.4,0,.6,1) infinite; }
-.nmi.zz .nm-z:nth-of-type(2) { animation-delay: 1.2s; } .nmi.zz .nm-z:nth-of-type(3) { animation-delay: 2.4s; }
+/* 2.1.401: «z z z» появляются и исчезают плавно (раньше пропадали сразу при пробуждении) */
+.nm-zs { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
+.nmi.zz .nm-zs { opacity: 1; transition-duration: .6s; }
+.nmi:not(.zz) .nm-zs:not(.on) .nm-z { animation: none; }
+.nmi.zz .nm-z, .nm-zs.on .nm-z { animation: nmZ 3.6s cubic-bezier(.4,0,.6,1) infinite; }
+.nm-zs .nm-z:nth-of-type(2) { animation-delay: 1.2s; } .nm-zs .nm-z:nth-of-type(3) { animation-delay: 2.4s; }
+@media (prefers-reduced-motion: reduce) { .nm-zs .nm-z { animation: none !important; } }
 @keyframes nmZ { 0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); } 25% { opacity: 1; } 75% { opacity: .8; } 100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); } }
 .nm-gl { position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
   background: conic-gradient(from 0deg, rgba(160,140,255,0) 0deg, rgba(160,140,255,.12) 40deg, rgba(160,140,255,.45) 90deg, rgba(175,158,255,.95) 125deg, rgba(160,140,255,.25) 145deg, rgba(160,140,255,0) 165deg, rgba(160,140,255,0) 360deg);

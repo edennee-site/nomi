@@ -105,7 +105,7 @@
       ${LAB ? `<radialGradient id="nme${u}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3b3456"/><stop offset=".5" stop-color="#17142a"/><stop offset="1" stop-color="#0a0912"/></radialGradient>` : ""}
       </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>${V3 ? `<path class="nm-bd" fill="url(#nms${u})"/><path class="nm-bd" fill="url(#nmp${u})"/>` : ""}
       ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
-      <div class="nm-gl"></div><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span>`;
+      <div class="nm-gl"></div><span class="nm-zs"><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span></span>`;
     const now = performance.now();
     const m = { el, sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
       e: [{ t: 1, b: 1 }, { t: 1, b: 1 }], s: 1, g: 1, lx: 0, ly: 0, vx: 0, vy: 0, tlx: 0, tly: 0, nextLook: now + 2500,
@@ -194,7 +194,9 @@
     const bt = now / 1000 + m.ph, bd = nmBlob(reduced ? 0 : bt * (mood === "sleepy" ? 0.5 : 1), reduced ? 1 : 1 + (m.lab ? 0.006 : 0.018) * Math.sin(bt * 1.6));
     if (m.gr && !reduced) { m.gr.setAttribute("cx", (40 - m.lean * 0.35).toFixed(1) + "%"); m.gr.setAttribute("cy", (34 - m.bb * 2 + m.blink * 1.5).toFixed(1) + "%"); }
     m.bd.forEach((p) => p.setAttribute("d", bd));
-    m.el.classList.toggle("zz", mood === "sleepy" && !m.act && !(m.dz > now) && !reduced);
+    const zzOn = mood === "sleepy" && !m.act && !(m.dz > now) && !reduced;
+    if (zzOn !== m.zzOn) { m.zzOn = zzOn; m.el.classList.toggle("zz", zzOn); const zs = m.el.querySelector(".nm-zs"); // «z» гаснут плавно: анимация идёт ещё секунду, пока слой растворяется
+      if (zs) { clearTimeout(m.zsT); if (zzOn) zs.classList.add("on"); else m.zsT = setTimeout(() => zs.classList.remove("on"), 1000); } }
     const o = 1 - m.blink * 0.92, f = Math.min(1, Math.abs(m.lx) / 22), rx = 12.2 * m.s * (1 - 0.2 * f), ry = 16 * m.s, gap = 15 * m.s * m.g * (1 - 0.18 * f);
     m.eyes.forEach((g, i) => {
       const cx = 50 + (i ? gap : -gap) + m.lx + (m.lab ? m.sx : 0), cy = 47 + m.ly + (m.lab ? m.sy2 : 0), near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
