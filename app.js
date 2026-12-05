@@ -88,7 +88,7 @@
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   function nmMake(el, size) {
     if (!el) return null;
-    const u = ++NM.uid, LAB = nmLab(); // 2.1.381 проба «живее» только у владельца
+    const u = ++NM.uid, LAB = window.NOMI_LAB !== false; // 2.1.381 «живее», с 2.1.384 у всех
     el.classList.add("nmi"); el.style.fontSize = size / 10 + "px";
     el.innerHTML = `<div class="nm-sq"><svg viewBox="0 0 100 100"><defs>
       <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
