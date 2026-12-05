@@ -64,7 +64,7 @@
   const NM_WOW = { t: 1.18, b: 1.12 }, NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «в шоке» и «зажмурился»
   // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
   // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
-  function nm3d() { if (window.NOMI_3D != null) return !!window.NOMI_3D; if (/[?&]nm3d=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
+  function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
   function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: 0.42, b: 0.42, s: 0.9, look: 0.2, ly: 2.5 } };
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
