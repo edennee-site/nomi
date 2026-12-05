@@ -2383,6 +2383,8 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @media (max-width: 360px) { #s-onboard .ob { padding-left: 12px; padding-right: 12px; } #s-onboard .ob-foot { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; } }
 @media (max-height: 700px) { .ob-res .rs-head { margin-top: 12px; } } /* 2.1.387: на совсем низких экранах как раньше */
 
-/* 2.1.403: все задания недели выполнены — в кружке галочка на цвете темы */
-.wkc .wk-ic.dn { background: var(--wb); color: #fff; }
-.wkc .wk-ic.dn svg { width: 16px; height: 16px; stroke-width: 2.6; }
+/* 2.1.405: задание недели выполнено — компактная плашка как у «Тренировок на неделе» */
+.wk-dh { display: flex; align-items: center; gap: 12px; }
+.wkc .wk-ic.dn { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--wb); color: #fff; }
+.wkc .wk-ic.dn svg { width: 14px; height: 14px; stroke-width: 2.8; }
+.wk-dn .wk-bx { margin-top: 14px; }
