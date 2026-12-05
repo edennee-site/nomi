@@ -241,14 +241,29 @@ async function refunded(env, m) {
 // схема Google (STRING, OBJECT) в обычный JSON Schema для OpenRouter
 const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (!x || typeof x !== "object") return x; const o = {}; for (const [k, v] of Object.entries(x)) o[k] = k === "type" ? String(v).toLowerCase() : jsonSchema(v); if (o.type === "object") o.additionalProperties = false; return o; };
 // платный путь: OpenRouter без очередей бесплатного тарифа. Модель и запасная задаются переменными
+// 05.12: OpenRouter иногда отказывает моделям Google по региону («This model is not available in your region»,
+// «Access denied by security policy», 403). Тогда сразу повторяем на модели не от Google (OR_ALT, по умолчанию Qwen с картинками),
+// а следующие 10 минут идём к ней сразу (orBlockUntil, на один экземпляр Worker)
+let orBlockUntil = 0;
+const orBlocked = (r) => r && !r.ok && (r.status === 403 || /region|security policy|not available|access denied/i.test(r.err || ""));
 async function openrouter(env, hint, image, lang, prompt, ms = 30000, schema = SCHEMA) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
-  const models = [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
+  const t0 = Date.now(), alt = env.OR_ALT || "qwen/qwen4-35b-a3b";
+  if (Date.now() < orBlockUntil) return orCall(env, hint, image, lang, prompt, ms, schema, [alt]);
+  const r = await orCall(env, hint, image, lang, prompt, ms, schema, [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"]);
+  if (!orBlocked(r)) return r;
+  orBlockUntil = Date.now() + 10 * 60e3;
+  const left = ms - (Date.now() - t0);
+  if (left < 3000) return r;
+  const r2 = await orCall(env, hint, image, lang, prompt, left, schema, [alt]);
+  return r2.ok ? r2 : { ...r2, err: (r.err || "").slice(0, 120) + " | alt " + (r2.err || "").slice(0, 120) };
+}
+async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   const t0 = Date.now();
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], models, temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
+    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(schema) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
