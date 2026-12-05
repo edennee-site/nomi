@@ -67,8 +67,8 @@
   function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
   function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   const NM_DZ = { t: 0.26, b: 0.3 }, NM_DZT = 2500;
-  const nmDzShut = (ph) => (ph > 950 && ph < 1300) || (ph > 1700 && ph < 2050); // перед тем как уснуть, два медленных сонных моргания
-  const nmDzStart = (m, t) => { m.dzS = t; m.dz = t + NM_DZT; }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
+  const nmDzShut = (ph, n) => (ph > 950 && ph < 1300) || (n > 1 && ph > 1700 && ph < 2050); // перед тем как уснуть, сонное моргание: обычно одно, изредка два (2.1.402)
+  const nmDzStart = (m, t) => { m.dzN = Math.random() < 0.25 ? 2 : 1; m.dzS = t; m.dz = t + (m.dzN > 1 ? NM_DZT : 1750); }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
@@ -146,7 +146,7 @@
   function nmFrame(m, now, dt) {
     const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
     const zzz = mood === "sleepy", dz = zzz && m.dz > now; // 2.1.399: спит — на касания глазами не реагирует; после нескольких тапов еле приоткрывает глаза (dz) и снова засыпает
-    if (zzz && (m.drag || m.press || dz)) { const ph = now - (m.dzS || 0), sh = dz && !nmDzShut(ph); tg = sh ? { L: NM_DZ, R: NM_DZ, s: 0.95 } : {}; m.act = null; m.annoy = 0; }
+    if (zzz && (m.drag || m.press || dz)) { const ph = now - (m.dzS || 0), sh = dz && !nmDzShut(ph, m.dzN); tg = sh ? { L: NM_DZ, R: NM_DZ, s: 0.95 } : {}; m.act = null; m.annoy = 0; }
     else if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
       tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
