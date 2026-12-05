@@ -2362,10 +2362,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .top-r .avatar.nm-ava { order: -1; } /* 2.1.362: Nomi слева от серии (владелец) */
 
 /* 2.1.371: реплика от Nomi в окнах (задание недели, белки/жиры/углеводы) */
-.nm-say { display: flex; gap: 12px; align-items: flex-start; width: 100%; }
-.nm-say-m { width: 34px; height: 34px; flex: none; margin-top: 2px; }
+.nm-say { display: flex; gap: 14px; align-items: flex-end; width: 100%; }
+.nm-say-m { width: 34px; height: 34px; flex: none; }
 .nm-say-m .nm-z, .nm-say-m .nm-gl { display: none; }
-.nm-say-b { flex: 1; min-width: 0; background: var(--card-2); border-radius: 16px; padding: 11px 14px; font-size: 15px; line-height: 1.4; }
+.nm-say-b { flex: 1; min-width: 0; background: var(--card-2); border-radius: 16px 16px 16px 5px; position: relative; padding: 11px 14px; font-size: 15px; line-height: 1.4; }
+.nm-say-b::before { content: ""; position: absolute; left: -9px; bottom: 0; width: 11px; height: 14px; background: inherit; border-bottom-left-radius: 4px; -webkit-mask: radial-gradient(circle at 0 0, transparent 9.5px, #000 10px); mask: radial-gradient(circle at 0 0, transparent 9.5px, #000 10px); }
 .nm-tip { margin-top: 16px; }
 .nm-tip .nm-say-b { background: var(--card); box-shadow: var(--shadow); font-size: 14px; color: var(--g70); }
 #pm-buy svg.xtr { top: .5px; }
