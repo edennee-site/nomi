@@ -2360,3 +2360,12 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @keyframes nrHalo { 0%, 100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .nr-halo { animation: none; } }
 .top-r .avatar.nm-ava { order: -1; } /* 2.1.362: Nomi слева от серии (владелец) */
+
+/* 2.1.371: реплика от Nomi в окнах (задание недели, белки/жиры/углеводы) */
+.nm-say { display: flex; gap: 12px; align-items: flex-start; width: 100%; }
+.nm-say-m { width: 34px; height: 34px; flex: none; margin-top: 2px; }
+.nm-say-m .nm-z, .nm-say-m .nm-gl { display: none; }
+.nm-say-b { flex: 1; min-width: 0; background: var(--card-2); border-radius: 16px; padding: 11px 14px; font-size: 15px; line-height: 1.4; }
+.nm-tip { margin-top: 16px; }
+.nm-tip .nm-say-b { background: var(--card); box-shadow: var(--shadow); font-size: 14px; color: var(--g70); }
+#pm-buy svg.xtr { top: 1px; }

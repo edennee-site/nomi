@@ -183,6 +183,9 @@
     requestAnimationFrame(nmTick);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && NM.list.length && !NM.run && !reduced) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); } });
+  // 2.1.371: реплика от Nomi (маленький живой Nomi + облачко), как вариант D из макетов
+  const nmSay = (t) => `<div class="nm-say"><span class="nm-say-m"></span><div class="nm-say-b">${t}</div></div>`;
+  function nmSayInit() { $$(".nm-say-m").forEach((el) => { if (!el.classList.contains("nmi")) nmMake(el, 34); }); }
   function nmHeader() {
     const av = $("#t-ava"); if (!av) return;
     if (!av.classList.contains("nmi")) { av.classList.add("nm-ava"); av.setAttribute("aria-label", "Nomi"); av._ai = "nomi"; nmMake(av, 46); }
@@ -2133,11 +2136,12 @@
     const block = (x, bonus) => {
       const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m), nm = nmOf(x.m);
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
-        <div class="wk-rows">${row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m))}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
+        <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
     const blocks = only ? block(only, false) : w.bx ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
     openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
+    nmSayInit();
     $("#wk-ok").onclick = () => closeSheet();
   }
   // итоги прошлой недели: появляются сами, когда нет другого окна (этап цели, достижение, совет, приглашение)
@@ -3581,8 +3585,8 @@
       ${top.length >= 2 ? `<div class="card"><div class="card-t">Главные источники</div><div class="card-s" style="margin-top:2px">За 30 дней, по количеству ${M.g}</div>
         ${top.map((x) => `<div class="src"><span class="st">${esc(x.n)}<em>${x.times} ${plural(x.times, "раз", "раза", "раз")}</em></span><span class="sv">${fmt(x.v)} г<span>${Math.round((x.v / tot30) * 100)}%</span></span></div>`).join("")}
       </div>` : ""}
-      <div class="tip-line">${icon("bulb")}<span>${M.tip(nm)}</span></div>`;
-    openSheet(M.n, body);
+      ${nmOn() ? `<div class="nm-tip">${nmSay(M.tip(nm))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${M.tip(nm)}</span></div>`}`;
+    openSheet(M.n, body); nmSayInit();
     setDots($(".d-hero .drow"), t[k], nm[k]);
     raf2(() => { const w = $("#mw"); if (w) w.classList.add("go"); });
   }
