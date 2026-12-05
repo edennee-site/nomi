@@ -86,20 +86,23 @@
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   function nmMake(el, size) {
     if (!el) return null;
-    const u = ++NM.uid;
+    const u = ++NM.uid, LAB = nmLab(); // 2.1.381 проба «живее» только у владельца
     el.classList.add("nmi"); el.style.fontSize = size / 10 + "px";
     el.innerHTML = `<div class="nm-sq"><svg viewBox="0 0 100 100"><defs>
       <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
       <radialGradient id="nmr${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
       <mask id="nmk${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="url(#nmr${u})"/></mask>
       <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/></linearGradient>
+      ${LAB ? `<radialGradient id="nme${u}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3b3456"/><stop offset=".5" stop-color="#17142a"/><stop offset="1" stop-color="#0a0912"/></radialGradient>` : ""}
       </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>
-      ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="#15131f"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/></g>`).join("")}</svg></div>
+      ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
       <div class="nm-gl"></div><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span>`;
     const now = performance.now();
     const m = { el, sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
       e: [{ t: 1, b: 1 }, { t: 1, b: 1 }], s: 1, g: 1, lx: 0, ly: 0, vx: 0, vy: 0, tlx: 0, tly: 0, nextLook: now + 2500,
-      B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [] };
+      B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [],
+      lab: LAB, gr: null, br: Math.random(), bper: 3.8, bb: 0, lean: 0, vlean: 0, sx: 0, sy2: 0, stx: 0, sty: 0, nextSac: now + 700, bdur: 220 };
+    if (LAB) m.gr = el.querySelector("#nmb" + u);
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
@@ -151,27 +154,42 @@
         if (!m.act && !m.drag && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
       const tx = tg.lx != null ? tg.lx : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : m.tly);
       m.vx += ((tx - m.lx) * 70 - m.vx * 12) * dt; m.vy += ((ty - m.ly) * 70 - m.vy * 12) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
+      if (m.lab) {
+        // микродвижения взгляда: короткие быстрые сдвиги и остановки, как у живых глаз
+        const calm = !m.act && !m.drag && !m.press && mood === "neutral";
+        if (now > m.nextSac) { m.stx = calm ? (Math.random() * 2 - 1) * 1.3 : 0; m.sty = calm ? (Math.random() * 2 - 1) * 0.8 : 0; m.nextSac = now + 350 + Math.random() * 1300; }
+        const q = Math.min(1, dt * 38); m.sx += (m.stx - m.sx) * q; m.sy2 += (m.sty - m.sy2) * q;
+        // тело с запозданием тянется за взглядом
+        m.vlean += ((m.lx - m.lean) * 38 - m.vlean * 8.5) * dt; m.lean += m.vlean * dt;
+        // дыхание: медленный вдох, выдох быстрее, пауза; длина вдоха каждый раз своя
+        m.br += dt / m.bper; if (m.br >= 1) { m.br -= 1; m.bper = 3.1 + Math.random() * 1.8; }
+        const ez = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x), pb = m.br;
+        m.bb = pb < 0.44 ? ez(pb / 0.44) : pb < 0.8 ? 1 - ez((pb - 0.44) / 0.36) : 0;
+      }
       for (const k of ["X", "Y", "A", "U"]) { const T = tg[k] != null && (m.actBody || m.drag) ? tg[k] : k === "X" || k === "Y" ? 1 : 0; m.V[k] += ((T - m.B[k]) * 220 - m.V[k] * 15) * dt; m.B[k] += m.V[k] * dt; }
       // резина: тело тянется за пальцем и упруго возвращается
       const dX = m.drag ? m.drag.x : 0, dY = m.drag ? m.drag.y : 0;
       m.VD.x += ((dX - m.D.x) * 260 - m.VD.x * 12) * dt; m.VD.y += ((dY - m.D.y) * 260 - m.VD.y * 12) * dt; m.D.x += m.VD.x * dt; m.D.y += m.VD.y * dt;
       const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = 0.075 * (1 - Math.exp(-len / (m.size * 0.3)));
       m.P = (m.P || 0) + (((m.press ? 1 : 0) - (m.P || 0)) * (m.press ? 18 : 9)) * dt; // нажатие: тело чуть сжимается под пальцем
-      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})`;
+      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})` +
+        (m.lab ? ` translate(${(m.lean * 0.16).toFixed(2)}%,${(m.blink * 0.9 - m.bb * 0.7).toFixed(2)}%) rotate(${(m.lean * 0.28).toFixed(2)}deg) scale(${(1 + m.bb * 0.007 + m.blink * 0.006).toFixed(4)},${(1 + m.bb * 0.016 - m.blink * 0.014).toFixed(4)})` : "");
       if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag) m.blinkT = now;
-      if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : 220);
+      if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : m.lab ? m.bdur : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
-        if (p >= 1) { m.blinkT = -1; m.blink = 0; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
+        if (p >= 1) { m.blinkT = -1; m.blink = 0; m.bdur = 160 + Math.random() * 170; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
     }
-    const bt = now / 1000 + m.ph, bd = nmBlob(reduced ? 0 : bt * (mood === "sleepy" ? 0.5 : 1), reduced ? 1 : 1 + 0.018 * Math.sin(bt * 1.6));
+    const bt = now / 1000 + m.ph, bd = nmBlob(reduced ? 0 : bt * (mood === "sleepy" ? 0.5 : 1), reduced ? 1 : 1 + (m.lab ? 0.006 : 0.018) * Math.sin(bt * 1.6));
+    if (m.gr && !reduced) { m.gr.setAttribute("cx", (40 - m.lean * 0.35).toFixed(1) + "%"); m.gr.setAttribute("cy", (34 - m.bb * 2 + m.blink * 1.5).toFixed(1) + "%"); }
     m.bd.forEach((p) => p.setAttribute("d", bd));
     m.el.classList.toggle("zz", mood === "sleepy" && !m.act && !reduced);
     const o = 1 - m.blink * 0.92, f = Math.min(1, Math.abs(m.lx) / 22), rx = 12.2 * m.s * (1 - 0.2 * f), ry = 16 * m.s, gap = 15 * m.s * m.g * (1 - 0.18 * f);
     m.eyes.forEach((g, i) => {
-      const cx = 50 + (i ? gap : -gap) + m.lx, cy = 47 + m.ly, near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
-      let ht = ry * e.t * near * o, hb = ry * e.b * near * o; if (ht + hb < 3) ht = 3 - hb;
+      const cx = 50 + (i ? gap : -gap) + m.lx + (m.lab ? m.sx : 0), cy = 47 + m.ly + (m.lab ? m.sy2 : 0), near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
+      let ht = ry * e.t * near * (m.lab ? 1 - m.blink * 0.95 : o), hb = ry * e.b * near * (m.lab ? 1 - m.blink * 0.72 : o); if (ht + hb < 3) ht = 3 - hb; // в пробе глаз закрывает верхнее веко
       const d = nmEye(cx, cy, rx * near, ht, hb); g.querySelector(".nm-ey").setAttribute("d", d); g.querySelector("clipPath path").setAttribute("d", d);
-      const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); hl.setAttribute("opacity", Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)).toFixed(2));
+      const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); const ho = Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)); hl.setAttribute("opacity", ho.toFixed(2));
+      const h2 = m.lab && g.querySelector(".nm-hl2"); if (h2) { h2.setAttribute("cx", (cx + rx * 0.34).toFixed(2)); h2.setAttribute("cy", (cy + hb * 0.42).toFixed(2)); h2.setAttribute("opacity", (ho * 0.42).toFixed(2)); }
     });
   }
   function nmTick(now) {
