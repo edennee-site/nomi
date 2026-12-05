@@ -326,7 +326,7 @@ async function recognize(req, env, user) {
 }
 
 // еда текстом: свой дневной лимит (в интерфейсе о нём не пишем), тот же порядок: Gemini, потом запасной платный канал
-const textLimit = (env, prem) => (prem.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 15));
+const textLimit = (env, prem) => (prem.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 10));
 async function recognizeText(env, user, body) {
   const text = body.text.replace(/\s+/g, " ").trim().slice(0, 500);
   if (text.length < 2) return json(env, { error: "bad_text" }, 400);
@@ -643,7 +643,7 @@ async function supportInfo(env, q) {
     const P = await premiumOf(env, uid), lim = limits(env, P);
     L.push("Тариф: " + (P.owner ? "владелец (Nomi Plus)" : P.on ? `Nomi Plus до ${dd(P.until)}${P.gift ? " (подарочные дни)" : ""}` : "Free" + (P.until ? `, Plus закончился ${dd(P.until)}` : "")));
     const u1 = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, day).first(), u2 = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(uid, "t:" + day).first();
-    L.push(`Сегодня фото ${u1 ? u1.n : 0} из ${lim}, текстом ${u2 ? u2.n : 0} из ${P.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 15)}`);
+    L.push(`Сегодня фото ${u1 ? u1.n : 0} из ${lim}, текстом ${u2 ? u2.n : 0} из ${P.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 10)}`);
     const u = await env.DB.prepare("SELECT tz, summary, updated, muted FROM users WHERE uid = ?").bind(uid).first();
     if (u) {
       let s = {}; try { s = JSON.parse(u.summary || "{}"); } catch (e) {}
