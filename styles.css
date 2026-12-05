@@ -2368,4 +2368,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nm-say-b { flex: 1; min-width: 0; background: var(--card-2); border-radius: 16px; padding: 11px 14px; font-size: 15px; line-height: 1.4; }
 .nm-tip { margin-top: 16px; }
 .nm-tip .nm-say-b { background: var(--card); box-shadow: var(--shadow); font-size: 14px; color: var(--g70); }
-#pm-buy svg.xtr { top: 1px; }
+#pm-buy svg.xtr { top: .5px; }
