@@ -14,7 +14,7 @@ async def main():
               S.profile.goal=goal==='man'?'keep':goal; S.plan=null; S.profile.manual.on=goal==='man';
               S.profile.train.n=tr?3:0;S.profile.train.days=tr?[1,3,5]:[];
               for(const d in S.days){S.days[d].forEach(e=>{e.p*=sc[0];e.c*=sc[1];e.f*=sc[2]; if(sc[1]>1.3) e.sr=0.3;})}
-              const L=__porsiya.nomi.mac(k); const out=L.map(t=>{const d=document.createElement('div');d.textContent=t;document.body.appendChild(d);return d});
+              const L=[].concat(__porsiya.nomi.mac(k)); const out=L.map(t=>{const d=document.createElement('div');d.textContent=t;document.body.appendChild(d);return d});
               return new Promise(res=>setTimeout(()=>{const R=out.map(d=>d.textContent);out.forEach(d=>d.remove());const o=JSON.parse(B);for(const x in o)S[x]=o[x];res(R)},30))}""",[goal,tr,list(sc),k])
             for t in r:
               if any('Ѐ'<=ch<='ӿ' for ch in t) and lang!='kk': bad.add(t)

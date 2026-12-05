@@ -2372,6 +2372,4 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nm-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .nm-col .nm-say-b { flex: none; }
 .nm-col .nm-say-b:not(:last-child) { border-radius: 18px; }
-.nm-mac { margin-top: 14px; }
-.nm-mac .nm-say-b { color: inherit; font-size: 14.5px; }
 #pm-buy svg.xtr { top: .5px; }
