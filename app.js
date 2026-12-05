@@ -1503,7 +1503,7 @@
   function startOnboarding() {
     const u = inTg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     ob = { step: 0, d: JSON.parse(JSON.stringify(S.profile)) };
-    if (!S.onboarded) ob.d.goal = null;
+    if (!S.onboarded) { ob.d.goal = null; ob.d.train = { n: 0, min: 60, type: "strength", days: [] }; } // 2.1.385: новичку по умолчанию 0 тренировок, настройки скрыты
     if (!ob.d.name && u && u.first_name) ob.d.name = u.first_name;
     show("onboard", { force: true }); renderOb();
   }
