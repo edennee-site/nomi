@@ -82,8 +82,10 @@
     peek: [[300, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [900, { lx: -12, ly: 4, X: 0.96, A: -8, s: 1.05 }], [300, {}]],
     giggle: [[120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.96, X: 1.03 }], [120, { L: NM_H, R: NM_H, Y: 1.02 }], [120, { L: NM_H, R: NM_H, Y: 0.97 }], [500, { L: NM_H, R: NM_H }]],
     puff: [[250, { L: NM_H, R: NM_H, Y: 0.97, X: 1.02 }], [1300, { L: NM_H, R: NM_H }]],
+    // 2.1.382 проба: после записи еды чуть приседает и довольно щурится
+    fed: [[170, { L: NM_C, R: NM_C, Y: 0.95, X: 1.04, U: 1.5 }], [260, { L: NM_H, R: NM_H, Y: 1.03, X: 0.98, U: -1 }], [1300, { L: NM_SL, R: NM_SL, X: 1.03, Y: 0.97 }], [300, { L: NM_H, R: NM_H }]],
   };
-  const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr"); // сам по себе только глазами; тело двигается лишь от касания и после еды
+  const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   function nmMake(el, size) {
     if (!el) return null;
     const u = ++NM.uid, LAB = nmLab(); // 2.1.381 проба «живее» только у владельца
@@ -92,7 +94,7 @@
       <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
       <radialGradient id="nmr${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
       <mask id="nmk${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="url(#nmr${u})"/></mask>
-      <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/></linearGradient>
+      <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1">${LAB ? `<stop offset="0" stop-color="#a7aefc" stop-opacity=".55"/><stop offset=".55" stop-color="#d4c6ff" stop-opacity=".18"/><stop offset="1" stop-color="#ffbccb" stop-opacity=".55"/>` : `<stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/>`}</linearGradient>
       ${LAB ? `<radialGradient id="nme${u}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3b3456"/><stop offset=".5" stop-color="#17142a"/><stop offset="1" stop-color="#0a0912"/></radialGradient>` : ""}
       </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>
       ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
@@ -112,7 +114,7 @@
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
   function nmPlay(m, k, body) {
     if (!m || reduced) return;
-    m.act = k; m.actBody = !!body || k === "puff"; m.actT = performance.now(); m.blinkT = -1; m.blink = 0;
+    m.act = m.lab && k === "puff" ? "fed" : k; m.actBody = !!body || k === "puff"; m.actT = performance.now(); m.blinkT = -1; m.blink = 0;
     if (k === "puff") { m.el.classList.remove("glow"); void m.el.offsetWidth; m.el.classList.add("glow"); clearTimeout(m._g); m._g = setTimeout(() => m.el.classList.remove("glow"), 2100); }
   }
   // глаз: верх и низ как половинки эллипса, точки ставятся равномерно по контуру и сглаживаются соседями, поэтому углы мягкие
@@ -152,7 +154,8 @@
       if (now > m.nextLook) { const away = m.tlx || m.tly, ox = m.tlx, oy = m.tly; m.nextLook = now + (away ? 900 + Math.random() * 1400 : 3000 + Math.random() * 4000);
         if (!away && Math.random() < 0.5) { m.tlx = (Math.random() * 2 - 1) * 9 * base.look; m.tly = (Math.random() * 2 - 1) * 5 * base.look; } else { m.tlx = 0; m.tly = 0; }
         if (!m.act && !m.drag && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
-      const tx = tg.lx != null ? tg.lx : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : m.tly);
+      const tp = m.lab && m.tap && now < m.tap.u && !m.act && !m.drag && !m.press ? m.tap : null;
+      const tx = tg.lx != null ? tg.lx : tp ? tp.x : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : tp ? tp.y : m.tly);
       m.vx += ((tx - m.lx) * 70 - m.vx * 12) * dt; m.vy += ((ty - m.ly) * 70 - m.vy * 12) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
       if (m.lab) {
         // микродвижения взгляда: короткие быстрые сдвиги и остановки, как у живых глаз
@@ -200,6 +203,12 @@
     NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} });
     requestAnimationFrame(nmTick);
   }
+  // 2.1.382 проба: касание экрана, и Nomi коротко смотрит в ту сторону
+  document.addEventListener("pointerdown", (ev) => {
+    NM.list.forEach((m) => { if (!m.lab || m.el.contains(ev.target)) return; const r = m.el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+      const dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1;
+      m.tap = { x: (dx / d) * 9 * Math.min(1, d / 120), y: (dy / d) * 6 * Math.min(1, d / 120), u: performance.now() + 1100 }; m.nextLook = performance.now() + 1500; });
+  }, { passive: true, capture: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && NM.list.length && !NM.run && !reduced) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); } });
   // 2.1.371: реплика от Nomi (маленький живой Nomi + облачко), как вариант D из макетов
   const NM_TL = `<svg class="nm-tl" viewBox="0 0 16 17" aria-hidden="true"><path d="M16,0 L8,0 C8,7 6.5,12 2,15 C1,15.7 1.3,17 2.8,17 L16,17 Z"/></svg>`;
