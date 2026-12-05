@@ -532,7 +532,7 @@ async function botUpdate(env, u) {
     await env.DB.prepare("INSERT INTO users (uid, name, tz, summary, updated, muted, created) VALUES (?, ?, 300, ?, ?, 0, ?) ON CONFLICT(uid) DO UPDATE SET muted = 0").bind(id, m.from.first_name || "", JSON.stringify({ lang: l }), Date.now(), Date.now()).run();
     const name = (m.from.first_name || "").trim().split(" ")[0];
     const caption = T.welcome[l](name) + (refd ? "\n\n" + T.refWelcome[l](REF_DAYS) : "");
-    const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=1", caption, reply_markup: openBtn(env, T.open[l]) });
+    const r = await tg(env, "sendPhoto", { chat_id: id, photo: env.APP_URL + "welcome.jpg?v=2", caption, reply_markup: openBtn(env, T.open[l]) });
     if (!r.ok) await tg(env, "sendMessage", { chat_id: id, text: caption, reply_markup: openBtn(env, T.open[l]) }); // если картинка не загрузилась
   } else if (m.text.startsWith("/stats") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await stats(env) });
