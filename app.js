@@ -3474,12 +3474,7 @@
     if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();
     if ($("#stp-food")) $("#stp-food").onclick = () => { haptic("medium"); openAdd(); };
     if ($("#stp-add")) $("#stp-add").onclick = () => { haptic("medium"); openAdd(); };
-    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out");
-      const end = () => { box.style.cssText = ""; box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); };
-      if (reduced) return setTimeout(end, 260);
-      // 2.1.389: карточка гаснет, потом место плавно схлопывается и всё ниже мягко поднимается
-      box.style.overflow = "hidden"; box.style.height = box.offsetHeight + "px"; box.style.transition = "height .42s cubic-bezier(.4,0,.2,1)";
-      setTimeout(() => { box.style.height = "0px"; }, 160); setTimeout(end, 620); };
+    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); }, 260); };
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
