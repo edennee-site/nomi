@@ -3466,7 +3466,7 @@
     const html = !fi ? "" : fi.one
       ? `<div class="stp"><div class="stp-one"><span class="stp-ic">${icon("dish")}</span><div class="stp-t"><b>Запиши первый приём пищи</b><span>Nomi AI посчитает калории и БЖУ</span></div></div><button class="btn stp-add" id="stp-add">${icon("plus")}Добавить еду</button></div><div class="gap"></div>`
       : fi.all
-        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-svg" src="${POP_SVG}" alt=""></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi Fit подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
+        ? `<div class="stp"><div class="stp-ok"><div class="stp-em"><span class="stp-emo">🎉</span><img class="stp-svg" src="${POP_SVG}" alt=""></div><b>Всё готово</b><p>Теперь записывай еду в течение дня, а Nomi подскажет, сколько осталось и что лучше съесть.</p><button class="btn stp-go" id="stp-go">Приступить</button></div></div><div class="gap"></div>`
         : `<div class="stp"><div class="stp-h"><b>Первые шаги</b><span>${fi.k} из 2</span></div><div class="stp-bar"><i style="width:${Math.max(4, fi.k * 50)}%"></i></div>${st(1, fi.goal, "Поставь цель по весу", "Рассчитаем норму и этапы до цели", "stp-goal")}${st(2, fi.food, "Запиши первый приём пищи", "Nomi AI посчитает калории и БЖУ", "stp-food")}</div><div class="gap"></div>`;
     box._h = html; box._k = fi && !fi.one && !fi.all ? fi.k + "" + fi.goal : ""; box.classList.remove("fin"); box.innerHTML = html;
     const card = $(".stp", box);
@@ -3474,7 +3474,12 @@
     if ($("#stp-goal")) $("#stp-goal").onclick = () => openGoal();
     if ($("#stp-food")) $("#stp-food").onclick = () => { haptic("medium"); openAdd(); };
     if ($("#stp-add")) $("#stp-add").onclick = () => { haptic("medium"); openAdd(); };
-    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out"); setTimeout(() => { box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); }, 260); };
+    if ($("#stp-go")) $("#stp-go").onclick = () => { haptic("light"); S.settings.fs.done = 1; save(); card.classList.add("out");
+      const end = () => { box.style.cssText = ""; box._h = ""; box.innerHTML = ""; fsKind = ""; renderTodayGoal(); };
+      if (reduced) return setTimeout(end, 260);
+      // 2.1.389: карточка гаснет, потом место плавно схлопывается и всё ниже мягко поднимается
+      box.style.overflow = "hidden"; box.style.height = box.offsetHeight + "px"; box.style.transition = "height .42s cubic-bezier(.4,0,.2,1)";
+      setTimeout(() => { box.style.height = "0px"; }, 160); setTimeout(end, 620); };
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;

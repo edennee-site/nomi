@@ -39,7 +39,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("!!document.querySelector('#t-steps .stp.pop')"), "переход к «Всё готово» с анимацией")
     ok(pg.evaluate("getComputedStyle(document.querySelector('.stp-emo')).visibility") == "visible", "без сети виден обычный 🎉")
     pg.screenshot(path="/tmp/stp_done.png")
-    pg.click("#stp-go"); pg.wait_for_timeout(600); ok(txt(pg) == "", "«Приступить» убирает карточку")
+    pg.click("#stp-go"); pg.wait_for_timeout(900); ok(txt(pg) == "", "«Приступить» убирает карточку")
     pg.reload(); pg.wait_for_timeout(1800); ok(txt(pg) == "", "после перезапуска карточки нет"); ok(pg.evaluate("__porsiya.state.settings.fs.done") == 1, "отметка done сохранена")
     # 2. цель уже есть из анкеты
     pg = page(st("lose", plan=True)); ok("1 из 2" in txt(pg), "цель из анкеты: сразу 1 из 2"); pg.screenshot(path="/tmp/stp_1.png")
