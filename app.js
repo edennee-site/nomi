@@ -2048,7 +2048,14 @@
     const first = Object.keys(S.days).filter(isLogged).sort()[0]; if (!first) return null;
     const weeks = [1, 2, 3].map((i) => dkey(addDays(fromKey(mon), -7 * i))).filter((w) => dkey(addDays(fromKey(w), 6)) >= first);
     if (!weeks.length) return null;
-    const avg = {}; Object.keys(WK).forEach((m) => { let s = 0; weeks.forEach((w) => wkDays(w).forEach((k) => { if (k >= first && wkPass(m, k)) s++; })); avg[m] = s / weeks.length; });
+    // 2.1.431: темы, кроме «Записи», считаем только по полным дням (2+ приёма пищи) и пересчитываем на неделю.
+    // Раньше пропущенный или недописанный день считался «не хватило калорий / белка», и человеку с перебором выдавалось «Добирай норму калорий».
+    const days = []; weeks.forEach((w) => wkDays(w).forEach((k) => { if (k >= first) days.push(k); }));
+    const full = days.filter((k) => wkPass("log", k)), avg = {};
+    Object.keys(WK).forEach((m) => {
+      if (m === "log") { avg[m] = full.length / weeks.length; return; }
+      avg[m] = full.length ? (full.filter((k) => wkPass(m, k)).length / full.length) * 7 : 0;
+    });
     return { n: weeks.length, avg };
   }
   function wkPool(st, except) {
@@ -2130,6 +2137,8 @@
     // 2.1.305 (владелец: новая анкета, а задание сразу «неделя не задалась»): в самую первую неделю (истории ещё нет) задание,
     // которое уже не выполнить, выдаётся заново с сегодняшнего дня на оставшиеся дни, без «не задалась»
     if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
+    // 2.1.431, разово на неделю 07.12: задание, выданное в эту ночь по старому подсчёту (пропущенный день = недобор), выдаём заново, если по нему ещё ничего не засчитано
+    if (S.wk.w === mon && mon === "2026-12-07" && !S.wk.r431 && Array.isArray(S.wk.it) && S.wk.it.length && !S.wk.bx && S.wk.it.every((x) => !wkGot(mon, x.from || S.wk.from || mon, x.m, true))) { S.wk.r431 = 1; wkAssign(mon, S.wk.from || mon); S.wk.r431 = 1; save(); return true; }
     if (S.wk.w === mon && Array.isArray(S.wk.it)) return true;
     if (S.wk.w && S.wk.w < mon) { const gap = dkey(addDays(fromKey(S.wk.w), 7)) < mon; wkFinish(); if (gap) S.wk.st = 0; } // целую неделю приложение не открывали: серия заданий прерывается (неделя без задания серию не рвёт: у неё своя запись w)
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
@@ -2244,7 +2253,7 @@
       pro: [`Не меньше ${r0(nf.p * 0.9)} г белка`, ""], fat: [`Не больше ${r0(nf.f * 1.1)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
       sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
   }
-  const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: орехи, творог или банан",
+  const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: творог, кефир или банан",
     pro: "Добавь белок в завтрак: яйца, творог или йогурт", fat: "Меньше масла при жарке, соусов и сыра", sweet: "Сладкое лучше после еды, а не вместо неё" };
   function wkNext(x, bonus) {
     if (bonus) return "Это по желанию: не получится, ничего не изменится. Новое задание будет в понедельник";
