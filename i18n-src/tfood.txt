@@ -126,7 +126,7 @@
 Булгур, ~булгур, булгур варёный | ~Bulgur, cooked bulgur | ~Булгур | ~Bulg'ur | 85 3 0.2 19 | 200 | 0 | grain | 1 | 0 | D
 Кускус, ~кускус, кускус варёный | ~Couscous, cooked couscous | ~Кускус | ~Kuskus | 112 3.8 0.2 23 | 180 | 0 | grain | 1 | 0 | D
 Киноа, ~киноа, киноа варёная | ~Quinoa, cooked quinoa | ~Киноа | ~Kinoa | 120 4.4 1.9 21 | 180 | 0 | grain | 1 | 0 | D
-Манная каша, ~манка, ~манная каша на молоке | ~Semolina porridge, ~semolina | ~Мannа ботқасы, ~Манна ботқасы | ~Manniy bo'tqa | 98 3 3.2 15 | 250 | 0 | grain | 1 | 3 | D
+Манная каша, ~манка, ~манная каша на молоке | ~Semolina porridge, ~semolina | ~Манна ботқасы | ~Manniy bo'tqa | 98 3 3.2 15 | 250 | 0 | grain | 1 | 3 | D
 Кукурузная каша, ~кукурузная каша | ~Corn porridge, ~polenta | ~Жүгері ботқасы | ~Makkajo'xori bo'tqasi | 86 2 0.5 18 | 220 | 0 | grain | 1 | 0 | D
 Макароны варёные, ~макароны, ~макарон, ~паста, ~спагетти, макароны отварные, ~рожки, ~вермишель, ~макарошки | ~Pasta, ~spaghetti, ~macaroni, cooked pasta, boiled pasta | ~Макарон, ~спагетти | ~Makaron, ~spagetti | 150 5 1 30 | 200 | 0 | grain | 1 | 0 | D
 Макароны сухие, сухие макароны, макароны в сухом виде, сухая паста | Dry pasta, uncooked pasta | Құрғақ макарон | Quruq makaron | 350 12 1.5 71 | 80 | 0 | grain | 1 | 0
@@ -139,7 +139,7 @@
 Лепёшка, нон, лепёшки, узбекская лепёшка | Flatbread, uzbek bread, naan | Таба нан, лепёшка | Non, lepyoshka, patir | 280 9 3 55 | 100 | 250 | bread | 1 | 0
 Лаваш | Lavash, pita | Лаваш | Lavash | 275 9 1.2 56 | 60 | 80 | bread | 1 | 0
 Тортилья | Tortilla, wrap | Тортилья | Tortilya | 300 8 7 50 | 60 | 60 | bread | 1 | 0
-Мюсли | Muesli | Мюсли | Myusli | 370 9 6 66 | 50 | 0 | grain | 1 | 10
+Мюсли | Muesli | Мюсли | Myusli | 370 9 6 66 | 50 | 0 | grain | 0 | 10
 Гранола | Granola | Гранола | Granola | 450 10 18 62 | 50 | 0 | grain | 0 | 18
 Кукурузные хлопья | Corn flakes, cornflakes | Жүгері үлпектері | Makkajo'xori yormasi | 360 7 1 82 | 40 | 0 | grain | 0 | 8
 Блины, блин, блинчики, блинчик, блинов | Pancakes, pancake, crepes, crepe | Құймақ, блин | Quymoq, blin | 230 6 9 31 | 150 | 50 | dough | 0 | 4
@@ -177,7 +177,7 @@
 Курица варёная, варёная курица, отварная курица, курица отварная | Boiled chicken | Қайнатылған тауық | Qaynatilgan tovuq | 170 25 7.4 0 | 150 | 0 | meat | 1 | 0
 Курица жареная, жареная курица | Fried chicken, pan-fried chicken | Қуырылған тауық | Qovurilgan tovuq | 210 26 12 0 | 150 | 0 | meat | 0 | 0
 Курица запечённая, запечённая курица, курица гриль, курица в духовке | Roast chicken, grilled chicken, baked chicken, rotisserie chicken | Пеште пісірілген тауық, гриль тауық | Pechda pishirilgan tovuq, grill tovuq | 190 25 10 0 | 150 | 0 | meat | 1 | 0
-Куриное бедро, ~бедро, бедро куриное, куриные бёдра, бёдра куриные, ~бёдра | Chicken thigh, chicken thighs | Тауық саны | Tovuq soni | 177 24 8.5 0 | 150 | 90 | meat | 1 | 0
+Куриное бедро, ~бедро, бедро куриное, куриные бёдра, бёдра куриные, ~бёдра | Chicken thigh, chicken thighs | Тауық саны | Tovuq soni | 200 22 12.5 0 | 150 | 90 | meat | 1 | 0
 Куриная голень, голень, голени, куриные голени, куриная ножка, куриные ножки | Chicken drumstick, drumstick, drumsticks, chicken leg | Тауық сирағы | Tovuq boldiri | 180 24 9 0 | 140 | 70 | meat | 1 | 0
 Куриные крылья, крылышки, куриные крылышки, крылья | Chicken wings, wings | Тауық қанаты | Tovuq qanoti | 230 20 16 0 | 150 | 40 | meat | 0 | 0
 Куриная печень, печень куриная, куриная печёнка | Chicken liver | Тауық бауыры | Tovuq jigari | 140 20 6 1 | 100 | 0 | meat | 1 | 0
@@ -186,7 +186,7 @@
 Котлеты на пару, паровые котлеты, куриные котлеты на пару, котлета на пару | Steamed cutlets, steamed chicken cutlets | Буға пісірілген котлет | Bug'da pishgan kotlet | 140 18 5 6 | 140 | 70 | meat | 1 | 0
 Котлеты домашние, котлета, котлеты, котлет, домашние котлеты, котлетка, котлетки | Cutlets, cutlet, meat patties, homemade cutlets | Котлет | Kotlet | 240 15 16 9 | 150 | 75 | meat | 1 | 0
 Тефтели, тефтелей, фрикадельки | Meatballs, meatball | Тефтели | Tefteli | 170 12 10 8 | 160 | 40 | meat | 1 | 0
-Индейка, ~индейка, филе индейки, индейка варёная, индейка запечённая, грудка индейки, индюшка | Turkey, turkey breast, turkey fillet | Күркетауық | Kurka | 135 29 1.5 0 | 150 | 0 | meat | 1 | 0
+Индейка, ~индейка, филе индейки, индейка варёная, индейка запечённая, грудка индейки, индюшка | Turkey, turkey breast, turkey fillet | Күркетауық | Kurka | 145 29 3 0 | 150 | 0 | meat | 1 | 0
 Говядина варёная, варёная говядина, отварная говядина, говядина отварная | Boiled beef | Қайнатылған сиыр еті | Qaynatilgan mol go'shti | 250 25 16 0 | 150 | 0 | meat | 1 | 0
 Говядина постная, постная говядина, нежирная говядина | Lean beef | Майсыз сиыр еті | Yog'siz mol go'shti | 180 28 7 0 | 150 | 0 | meat | 1 | 0
 Говядина тушёная, тушёная говядина | Stewed beef, braised beef | Бұқтырылған сиыр еті | Dimlangan mol go'shti | 220 24 13 0 | 150 | 0 | meat | 1 | 0
@@ -279,7 +279,7 @@
 Творожная масса, сладкая творожная масса | Sweet curd mass | Тәтті сүзбе массасы | Shirin tvorog massasi | 230 7 14 19 | 100 | 0 | sweet | 0 | 15
 Сырок глазированный, глазированный сырок, сырок, сырки, сырков | Glazed curd snack, glazed curd bar | Глазурьланған сырок | Glazurli sirok | 410 8 27 33 | 45 | 45 | sweet | 0 | 25
 Творог со сгущёнкой | Cottage cheese with condensed milk | Қоюлатылған сүтпен сүзбе | Quyultirilgan sutli tvorog | 190 13 5 23 | 200 | 0 | milk | 0 | 12
-Творожная запеканка, запеканка, запеканка творожная | Cottage cheese casserole | Сүзбе запеканкасы | Tvorogli zapekanka | 180 14 6 17 | 150 | 0 | milk | 1 | 8
+Творожная запеканка, запеканка, запеканка творожная | Cottage cheese casserole | Сүзбе запеканкасы | Tvorogli zapekanka | 180 14 6 17 | 150 | 0 | milk | 0 | 8
 Сметана, сметаны, сметанка | Sour cream | Қаймақ | Smetana | 160 2.6 15 3 | 30 | 0 | milk | 1 | 0 | | 20
 Сметана 10% | Sour cream 10% | Қаймақ 10% | Smetana 10% | 115 2.7 10 3 | 30 | 0 | milk | 1 | 0 | | 20
 Сметана 15% | Sour cream 15% | Қаймақ 15% | Smetana 15% | 160 2.6 15 3 | 30 | 0 | milk | 1 | 0 | | 20
@@ -301,7 +301,7 @@
 Сгущёнка, сгущённое молоко, сгущенки | Condensed milk, sweetened condensed milk | Қоюлатылған сүт | Quyultirilgan sut, sgushonka | 320 7 8.5 56 | 30 | 0 | sweet | 0 | 45 | | 25
 Протеин, протеина, протеиновый порошок, сывороточный протеин, вей | Protein powder, whey, whey protein, protein | Протеин | Protein | 380 75 5 8 | 30 | 30 | shaker | 1 | 0 | | 10
 Протеиновый коктейль, коктейль протеиновый, протеин с молоком, протеиновый шейк | Protein shake, protein shake with milk | Протеин коктейлі | Protein kokteyli | 75 8 1.3 8 | 300 | 0 | shaker | 1 | 0 | L
-Гейнер | Gainer, mass gainer | Гейнер | Geyner | 380 20 4 66 | 100 | 100 | shaker | 1 | 10
+Гейнер | Gainer, mass gainer | Гейнер | Geyner | 380 20 4 66 | 100 | 100 | shaker | 0 | 10
 
 ## Масла, соусы, сахар
 Масло подсолнечное, подсолнечное масло, растительное масло, масло растительное | Sunflower oil, vegetable oil | Күнбағыс майы, өсімдік майы | Kungaboqar yog'i, o'simlik yog'i | 899 0 99.9 0 | 10 | 0 | dish | 0 | 0 | L | 15
@@ -425,13 +425,13 @@
 Вода, воды, вода без газа, минералка, минеральная вода | Water, mineral water, sparkling water | Су | Suv, mineral suv | 0 0 0 0 | 250 | 0 | drink | 1 | 0 | L
 Чай, ~чай, чая, чай без сахара, чёрный чай, чаёк | ~Tea, black tea, tea without sugar | ~Шай, қара шай | ~Choy, qora choy, shakarsiz choy | 1 0 0 0.2 | 250 | 0 | drink | 1 | 0 | L
 Зелёный чай | Green tea | Көк шай | Ko'k choy | 1 0 0 0.2 | 250 | 0 | drink | 1 | 0 | L
-Чай с сахаром | Tea with sugar | Қантты шай | Shakarli choy | 16 0 0 4 | 250 | 0 | drink | 0 | 4 | L
+Чай с сахаром | Tea with sugar | Қантты шай | Shakarli choy | 20 0 0 5 | 250 | 0 | drink | 0 | 5 | L
 Чай с мёдом | Tea with honey | Балмен шай | Asalli choy | 25 0 0 6.5 | 250 | 0 | drink | 0 | 6 | L
 Чай с молоком | Tea with milk, milk tea | Сүтті шай | Sutli choy | 8 0.4 0.3 0.6 | 250 | 0 | drink | 1 | 0 | L
 Кофе, ~кофе, кофе без сахара, чёрный кофе, американо, кофеёк | ~Coffee, black coffee, americano | ~Кофе, қара кофе | ~Kofe, ~qahva, qora kofe, amerikano | 2 0.1 0 0.3 | 250 | 0 | drink | 1 | 0 | L
 Эспрессо | Espresso | Эспрессо | Espresso | 9 0.1 0.2 1.7 | 30 | 0 | drink | 1 | 0 | L
-Кофе с молоком | Coffee with milk, white coffee | Сүтті кофе | Sutli kofe | 25 1.2 1.2 2 | 250 | 0 | drink | 1 | 0 | L
-Кофе с сахаром | Coffee with sugar | Қантты кофе | Shakarli kofe | 16 0 0 4 | 250 | 0 | drink | 0 | 4 | L
+Кофе с молоком | Coffee with milk, white coffee | Сүтті кофе | Sutli kofe | 32 1.6 1.6 2.8 | 250 | 0 | drink | 1 | 0 | L
+Кофе с сахаром | Coffee with sugar | Қантты кофе | Shakarli kofe | 20 0 0 5 | 250 | 0 | drink | 0 | 5 | L
 Капучино | Cappuccino | Капучино | Kapuchino | 40 2 2 3.5 | 250 | 0 | drink | 1 | 0 | L
 Латте | Latte | Латте | Latte | 55 3 2.6 4.8 | 300 | 0 | drink | 1 | 0 | L
 Флэт уайт, флет уайт | Flat white | Флэт уайт | Flet uayt | 50 2.7 2.4 4 | 200 | 0 | drink | 1 | 0 | L

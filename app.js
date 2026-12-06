@@ -52,8 +52,7 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const NM_Q = /[?&]nomi=1/.test(location.search);
-  const TF_Q = /[?&]tf=1/.test(location.search); // 2.1.429: база «Описать словами» в браузере для проверки // 2.1.360: Nomi в браузере для проверки
+  const NM_Q = /[?&]nomi=1/.test(location.search); // 2.1.360: Nomi в браузере для проверки
   // ── 2.1.360 Nomi: живой маскот вместо аватарки и окно «Разбор от Nomi» (пока только аккаунт владельца) ──
   // Включение: аккаунт 7522707503; в браузере ?nomi=1; в тестах window.NOMI_MASCOT = 1 / 0.
   function nmOn() {
@@ -4275,11 +4274,10 @@
   }
   // ---------- еда словами ----------
   // 2.1.429: простые описания («банан», «гречка 200 г», «2 яйца») считаются по своей базе tfood.js без нейросети: мгновенно и без лимита.
-  // Если хоть что-то в описании не понято уверенно, описание уходит нейросети как раньше. Пока проба у аккаунтов владельца.
+  // Если хоть что-то в описании не понято уверенно, описание уходит нейросети как раньше. С 2.1.430 у всех.
   function tfOn() {
     if (window.NOMI_TF != null) return !!window.NOMI_TF;
-    const id = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id);
-    return id === "7522707503" || id === "130085913" || TF_Q;
+    return true; // 2.1.430: для всех (решение владельца 06.12)
   }
   let tfLoading = false;
   function tfLoad() { // база грузится один раз, когда открыто окно «Добавить еду», чтобы к «Посчитать» уже была на телефоне

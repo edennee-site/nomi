@@ -42,7 +42,7 @@ async def main():
     await ev("__porsiya.openAdd()"); await W(600)
     async def txt(after):
       await ev("(__porsiya.closeSheet||(()=>document.querySelector('#scrim').click()))()"); await W(400); await ev("__porsiya.openAdd()"); await W(600); await ev("document.querySelector('#h-txt').click()"); await W(500)
-      await pg.fill("#t-in","гречка 200 г"); await W(200); await ev("document.querySelector('#p-re').click()"); await W(1200)
+      await pg.fill("#t-in","гречка с котлетой"); await W(200); await ev("document.querySelector('#p-re').click()"); await W(1200)
       await after()
     async def asis(): await ev("document.querySelector('#r-add').click()"); await W(1200)
     async def edit():
