@@ -1005,10 +1005,16 @@
     return "Отмечай вес раз в несколько дней утром, чтобы прогресс считался точнее.";
   }
   // 2.1.423: при отставании план не начинается заново, а сдвигается на отставание: старт и пройденный путь сохраняются, срок цели позже
-  function planSlip(pi) {
-    const lag = Math.round((-pi.diff / pi.kw) * 7); if (!(lag > 0)) return;
-    const sd = addDays(fromKey(S.plan.startDate), lag), t = fromKey(todayKey());
-    S.plan.startDate = dkey(sd > t ? t : sd);
+  function planSlip() {
+    // отставание или опережение по тренду переводим в дни и двигаем дату старта (две итерации из‑за недели на поддержании).
+    // если сдвиг ушёл бы позже сегодняшнего дня, пройденного пути нет (вес у старта или ушёл в другую сторону): тогда старт = текущий вес
+    for (let i = 0; i < 2; i++) {
+      const pi = planInfo(); if (!pi || pi.reached) return;
+      const lag = Math.round((-pi.diff / pi.kw) * 7); if (!lag) return;
+      const sd = addDays(fromKey(S.plan.startDate), lag), t = fromKey(todayKey());
+      if (sd > t) { S.plan.start = r1(pi.tw); S.plan.startDate = todayKey(); return; }
+      S.plan.startDate = dkey(sd);
+    }
   }
   function planInfo(pl = S.plan) {
     if (!pl) return null;
@@ -1833,7 +1839,7 @@
       const lose = pl.goal === "lose", few = pl.logged < 17;
       html = `<div class="gap"></div><div class="card tip c-${lose ? "carb" : "pro"} smart"><div class="tip-h"><span class="tip-ic">${icon("mountain")}</span><b>Вес стоит 3 недели</b></div>
         <p>${few ? `Записано ${pl.logged} ${plural(pl.logged, "день", "дня", "дней")} из 21. Без полной картины не понять причину: записывай всё, включая напитки и перекусы, и через пару недель норма уточнится сама.`
-          : lose ? "Калории записаны почти каждый день, а вес не снижается. Так бывает: организм привыкает к дефициту. Помогает неделя на поддержании, затем возвращение к норме, или пересчёт плана от текущего веса."
+          : lose ? "Калории записаны почти каждый день, а вес не снижается. Так бывает: организм привыкает к дефициту. Помогает неделя на поддержании, затем возвращение к норме, или пересчёт плана."
           : "Калории записаны почти каждый день, а вес не растёт. Добавь 150–200 ккал в день, лучше углеводами вокруг тренировок, и проверь, что силовые нагрузки растут."}</p>
         <div class="tip-acts">${S.plan && !few ? `<button class="btn sm" id="sm-re">Пересчитать план</button>` : ""}<button class="btn sm ghost" id="sm-hide">Понятно</button></div></div>`;
     }
@@ -1841,7 +1847,7 @@
     const later = (key, days) => { S.settings[key] = dkey(addDays(new Date(), days)); save(); renderSmart(); };
     if ($("#sm-ok")) $("#sm-ok").onclick = () => { haptic("ok");
       const wasA = S.profile.adapt, rpi = S.plan && !manualOn() ? planInfo() : null, wasP = rpi && !rpi.reached && rpi.diff < -1 ? { start: S.plan.start, startDate: S.plan.startDate } : null;
-      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) planSlip(rpi);
+      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) planSlip();
       S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
       toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
@@ -1849,7 +1855,7 @@
     if ($("#sm-brk-no")) $("#sm-brk-no").onclick = () => { haptic("light"); later("brkSkip", 60); };
     if ($("#sm-brk-end")) $("#sm-brk-end").onclick = () => { haptic("light"); S.plan.brk.to = tk; save(); lastVals.clear(); refreshAll(); toast(`Дефицит возвращён: ${fmt(norm().k)} ккал`); };
     if ($("#sm-hide")) $("#sm-hide").onclick = () => { haptic("light"); later("platSkip", 60); };
-    if ($("#sm-re")) $("#sm-re").onclick = () => { haptic("ok"); const pi = planInfo(); S.plan.start = r1(pi.tw); S.plan.startDate = tk; save(); later("platSkip", 21); toast("План пересчитан от текущего веса"); refreshAll(); };
+    if ($("#sm-re")) $("#sm-re").onclick = () => { haptic("ok"); planSlip(); save(); later("platSkip", 21); toast("План пересчитан, прогресс сохранён"); refreshAll(); };
   }
   // ---------- тренер: совет дня по данным человека ----------
   // правила по порядку важности; не больше одного совета в день, каждый показывается один раз
@@ -3096,9 +3102,9 @@
       txt = (wrong ? `${lose ? "+" : "−"}${dec(Math.abs(pi.tw - pl.start))} кг от старта, по плану сейчас ${dec(pi.expected)} кг. ` : `По плану сейчас ${dec(pi.expected)} кг. `)
         + (over ? `За последние ${eat.n} ${plural(eat.n, "день", "дня", "дней")} в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}. ${lose ? "Поэтому вес и не снижается. Держись нормы, и он пойдёт вниз." : "Добирай норму каждый день, иначе массе не из чего расти."}`
           : small ? "Небольшое отставание нормально: вес колеблется день ото дня из-за воды и соли. Держись нормы, обычно через неделю-две всё выравнивается."
-          : eat && lose && atFloor ? "Калории в норме, а вес идёт медленнее плана. Норма уже на безопасном минимуме, снижать её дальше не стоит. Лучше пересчитать план от текущего веса: срок сдвинется, но вес будет уходить без вреда для здоровья."
+          : eat && lose && atFloor ? "Калории в норме, а вес идёт медленнее плана. Норма уже на безопасном минимуме, снижать её дальше не стоит. Лучше пересчитать план: срок сдвинется, но вес будет уходить без вреда для здоровья."
           : eat && lose ? `Калории в норме, а вес идёт медленнее плана. Так бывает: расход у всех разный. Проверь, что записываешь всё, включая масло, соусы и напитки. ${adaptInfo() ? "Nomi уже может уточнить норму по твоим данным: подсказка на главном экране." : "Если отставание сохранится, Nomi предложит уточнить норму по твоим данным."}`
-          : eat ? "Калории в норме, значит часть еды не попадает в дневник. Пересчитай план от текущего веса, чтобы этапы снова стали реальными."
+          : eat ? "Калории в норме, значит часть еды не попадает в дневник. Пересчитай план, чтобы этапы снова стали реальными."
           : "Записывай питание каждый день, тогда станет видно, в чём причина.");
       acts = small ? `<button class="btn" data-pc="ok">Понятно</button>`
         : `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!lose && !over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
@@ -3118,8 +3124,8 @@
           : `За последние 2 недели в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}, поэтому вес растёт быстрее плана. При таком наборе лишнее в основном уходит в жир, а не в мышцы. Лучше держаться нормы.`;
         acts = `<button class="btn" data-pc="ok">Понятно</button>`;
       } else if (safe) {
-        txt = lose ? `Калории в норме, а вес уходит быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план от текущего веса, и этапы сдвинутся раньше.`
-          : `Калории в норме, а вес растёт быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план от текущего веса, и этапы сдвинутся раньше.`;
+        txt = lose ? `Калории в норме, а вес уходит быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план, и этапы сдвинутся раньше.`
+          : `Калории в норме, а вес растёт быстрее плана, около ${kw} кг в неделю. Это безопасный темп. Можно пересчитать план, и этапы сдвинутся раньше.`;
         acts = `<button class="btn ghost" data-pc="shift">Пересчитать план</button><button class="btn" data-pc="ok">Оставить как есть</button>`;
       } else if (fast) {
         txt = lose ? `Вес уходит быстрее безопасного темпа, около ${kw} кг в неделю. Вместе с жиром уходят мышцы, а вес потом легко возвращается. Лучше немного замедлиться.`
@@ -3135,9 +3141,9 @@
       <div class="card"><div class="ps-row"><span>Сейчас</span><b>${dec(pi.cur)} кг</b></div>${pi.trend ? `<div class="ps-row"><span>Тренд веса</span><b>${dec(r1(pi.tw))} кг</b></div>` : ""}<div class="ps-row"><span>По плану</span><b>${dec(pi.expected)} кг</b></div><div class="ps-row"><span>Цель</span><b>${dec(pl.target)} кг</b></div><div class="ps-row"><span>Пройдено</span><b>${Math.round(pi.done * 100)}%</b></div></div>`, `<div class="btn-row pc-acts" style="margin:0">${acts}</div>`, null, 1);
     $$("[data-pc]").forEach((b) => (b.onclick = () => {
       const a = b.dataset.pc; haptic("ok");
-      if (a === "shift") { S.plan.start = r1(pi.tw); S.plan.startDate = todayKey(); toast("План пересчитан от текущего веса"); }
-      if (a === "faster") { S.plan.start = r1(pi.tw); S.plan.startDate = todayKey(); S.plan.pace++; toast("Темп ускорен, норма обновлена"); }
-      if (a === "slower") { S.plan.start = r1(pi.tw); S.plan.startDate = todayKey(); S.plan.pace--; toast("Темп снижен, норма обновлена"); }
+      if (a === "shift") { planSlip(); toast("План пересчитан, прогресс сохранён"); }
+      if (a === "faster") { S.plan.pace++; planSlip(); toast("Темп ускорен, норма обновлена"); }
+      if (a === "slower") { S.plan.pace--; planSlip(); toast("Темп снижен, норма обновлена"); }
       if (a === "keep") { S.plan = null; S.profile.goal = "keep"; toast("Режим поддержания"); }
       save(); if (a === "new") { S.plan = null; save(); planTop = true; planEdit(closeSheet); return; }
       closeSheet(); if (cur === "today") updateToday(); if (cur === "history") drawWeight();
@@ -5494,4 +5500,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
+  window.__porsiya.planSlip = () => planSlip(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
 })();
