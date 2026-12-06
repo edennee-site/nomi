@@ -9,7 +9,7 @@
 Старайся держаться нормы.	Try to stick to your norm.	Нормада болуға тырысыңыз.	Me’yorda qolishga harakat qiling.
 Так вес начнёт понемногу расти.	This way your weight will slowly go up.	Осылай салмақ біртіндеп өседі.	Shunday davom etsa, vazn asta oshadi.
 Старайся держаться своей нормы.	Try to stick to your norm.	Өз нормаңызда болуға тырысыңыз.	O‘z me’yoringizda qolishga harakat qiling.
-Слишком большой дефицит ведёт к срывам и потере мышц.	Too big a deficit leads to breakdowns and muscle loss.	Тым үлкен тапшылық үзіліске және бұлшықеттің жоғалуына әкеледі.	Juda katta defitsit uzilishlarga va mushak yo‘qotilishiga olib keladi.
+Слишком большой дефицит усиливает голод и ведёт к потере мышц.	Too big a deficit increases hunger and leads to muscle loss.	Тым үлкен тапшылық аштықты күшейтіп, бұлшықеттің жоғалуына әкеледі.	Juda katta defitsit ochlikni kuchaytiradi va mushak yo‘qotilishiga olib keladi.
 Ешь ближе к норме, вес пойдёт так же.	Eat closer to your norm, the weight will still go down.	Нормаға жақынырақ тамақтаныңыз, салмақ бәрібір кетеді.	Me’yorga yaqinroq ovqatlaning, vazn baribir ketadi.
 Без запаса калорий мышцы растут медленно.	Without a calorie surplus muscles grow slowly.	Калория қорынсыз бұлшықет баяу өседі.	Kaloriya zaxirasisiz mushaklar sekin o‘sadi.
 Так ты уходишь в дефицит, и вес начнёт снижаться.	This puts you in a deficit, and your weight will start to drop.	Осылай тапшылыққа кетесіз, салмақ төмендей бастайды.	Shunday qilib defitsitga ketasiz, vazn kamaya boshlaydi.
@@ -24,7 +24,7 @@
 Сладкого сегодня уже {n}% калорий, поэтому остаток лучше без сахара.	Sweets are already {n}% of today's calories, so better fill the rest without sugar.	Бүгін тәтті калорияның {n}%-ы болды, сондықтан қалғанын қантсыз толтырған дұрыс.	Bugun shirinlik kaloriyaning {n}% ini tashkil qildi, shuning uchun qolganini shakarsiz to‘ldirgan ma’qul.
 Калории сильно скачут	Calories jump a lot	Калориялар қатты ауытқиды	Kaloriyalar keskin o‘zgarib turibdi
 За {n} недель {n} дней заметно ниже нормы и {n} дней заметно выше.	Over {n} {week|weeks}, {n} {day|days} well below your norm and {n} {day|days} well above.	{0} аптада {1} күн нормадан айтарлықтай төмен және {2} күн айтарлықтай жоғары.	{0} haftada {1} kun me’yordan ancha past va {2} kun ancha yuqori.
-Организму проще, когда еды каждый день примерно поровну: меньше голода и срывов.	Your body copes better when you eat about the same each day: less hunger and fewer binges.	Тамақ күн сайын шамамен бірдей болса, ағзаға жеңіл: аштық пен бұзылыс азаяды.	Har kuni taxminan bir xil ovqatlansangiz, organizmga oson: ochlik va buzilishlar kamroq.
+Организму проще, когда еды каждый день примерно поровну: меньше голода и тяги к перекусам.	Your body copes better when you eat about the same each day: less hunger and fewer cravings.	Күн сайын шамамен бірдей тамақтанғанда ағзаға жеңілірек: аштық пен тамақтануға құмарлық азаяды.	Har kuni taxminan bir xil ovqatlanganda organizmga osonroq: ochlik va gazakka ishtiyoq kamayadi.
 Вес уходит очень быстро	Weight is dropping very fast	Салмақ өте тез түсіп жатыр	Vazn juda tez tushmoqda
 Вес растёт очень быстро	Weight is rising very fast	Салмақ өте тез өсіп жатыр	Vazn juda tez oshmoqda
 Последние недели вес снижается примерно на {n} кг в неделю.	In recent weeks your weight has been dropping by about {n} kg a week.	Соңғы апталарда салмақ аптасына шамамен {n} кг-ға төмендеп жатыр.	So‘nggi haftalarda vazn haftasiga taxminan {n} kg kamaymoqda.
