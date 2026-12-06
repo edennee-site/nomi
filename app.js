@@ -384,6 +384,7 @@
     const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
     if (R.empty) return `${hi} Я Nomi, буду разбирать твои записи.`;
     if (nmMood() === "sleepy") return `${hi} ${h < 5 ? "Я сплю" : "Я ещё сплю"}, но разбор уже готов.`; // 2.1.400: спящий Nomi в облачке говорит, что спит, а разбор можно читать
+    if (nmMood() === "drowsy") return `${hi} Пора записать первый приём пищи.`; // 2.1.413: сонный Nomi объясняет, чего ждёт
     const y1 = isLogged(dkey(addDays(new Date(), -1))), y2 = isLogged(dkey(addDays(new Date(), -2))), y3 = isLogged(dkey(addDays(new Date(), -3)));
     if (!y1 && !y2 && !y3 && !isLogged(todayKey())) return `${hi} С возвращением.`;
     const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
