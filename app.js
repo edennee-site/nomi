@@ -72,7 +72,7 @@
   const NM_DZK2 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1500, 0.64], [1660, 0.04], [1760, 0.04], [2060, 0.5], [2400, 0.42], [3100, 0]];
   const nmDzK = (ph, n) => { const K = n > 1 ? NM_DZK2 : NM_DZK1; for (let i = 1; i < K.length; i++) if (ph <= K[i][0]) { const [a, va] = K[i - 1], [b, vb] = K[i], u = (ph - a) / (b - a), e = u * u * (3 - 2 * u); return va + (vb - va) * e; } return 0; };
   const nmDzStart = (m, t) => { m.dzN = Math.random() < 0.25 ? 2 : 1; m.dzS = t; m.dz = t + (m.dzN > 1 ? NM_DZK2 : NM_DZK1).slice(-1)[0][0]; }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
-  const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
+  const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 }, drowsy: { t: 0.5, b: 0.55, s: 0.95, look: 0.6, ly: 1 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
   const NM_EMO = {
@@ -120,7 +120,7 @@
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
     return m;
   }
-  const nmMood = () => (dayEntries(todayKey()).length ? "neutral" : "sleepy");
+  const nmMood = () => (dayEntries(todayKey()).length ? "neutral" : new Date().getHours() < 7 ? "sleepy" : "drowsy"); // 2.1.412: с 7:00 до первой еды не спит, а сонный (веки приопущены, без «z»)
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
   function nmPlay(m, k, body) {
     if (!m || reduced) return;
@@ -191,7 +191,7 @@
       m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})` +
         (m.lab ? ` translate(${(m.lean * 0.16).toFixed(2)}%,${(m.blink * 0.9 - m.bb * 0.7).toFixed(2)}%) rotate(${(m.lean * 0.28).toFixed(2)}deg) scale(${(1 + m.bb * 0.007 + m.blink * 0.006).toFixed(4)},${(1 + m.bb * 0.016 - m.blink * 0.014).toFixed(4)})` : "");
       if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag && mood !== "sleepy") m.blinkT = now; // спящий не моргает
-      if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : m.lab ? m.bdur : 220);
+      if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : mood === "drowsy" ? (m.lab ? m.bdur : 220) * 1.7 : m.lab ? m.bdur : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
         if (p >= 1) { m.blinkT = -1; m.blink = 0; m.bdur = 160 + Math.random() * 170; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
     }
@@ -408,7 +408,7 @@
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
-    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
+    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() === "drowsy") nmPlay(m, "yawn"); else if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
     raf2(fitBub); setTimeout(fitBub, 200);

@@ -23,7 +23,10 @@ with sync_playwright() as p:
     # утро без записей: спит (z), после записи еды просыпается и светится
     pg.evaluate("(()=>{const S=window.__porsiya.S();const k=new Date();const key=k.getFullYear()+'-'+String(k.getMonth()+1).padStart(2,'0')+'-'+String(k.getDate()).padStart(2,'0');delete S.days[key];})()")
     pg.wait_for_timeout(400)
-    if not pg.evaluate("document.querySelector('#t-ava').classList.contains('zz')"): issues.append("утром не спит")
+    # 2.1.412: до 7:00 спит (z), с 7:00 до первой еды сонный, без z
+    zz, hr = pg.evaluate("[document.querySelector('#t-ava').classList.contains('zz'), new Date().getHours()]")
+    if hr < 7 and not zz: issues.append("до 7 утра не спит")
+    if hr >= 7 and zz: issues.append("после 7 утра спит с z")
     pg.evaluate("window.__porsiya.wk.addEntries([{n:'Овсянка',k:300,p:10,f:6,c:50,g:200}],'breakfast')"); pg.wait_for_timeout(500)
     if not pg.evaluate("document.querySelector('#t-ava').classList.contains('glow')"): issues.append("нет свечения после еды")
     if pg.evaluate("document.querySelector('#t-ava').classList.contains('zz')"): issues.append("после еды всё ещё спит")
