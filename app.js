@@ -383,7 +383,7 @@
     const cur = +S.weights[ws[ws.length - 1]], old = ws.filter((k) => k <= dkey(addDays(new Date(), -12)) && k >= dkey(addDays(new Date(), -21))).pop();
     const dec = (x) => String(r1(Math.abs(x))).replace(".", ",");
     let s; if (old) { const dlt = r1(cur - S.weights[old]); s = Math.abs(dlt) < 0.1 ? "Вес почти не изменился за 2 недели" : `${dlt > 0 ? "+" : "−"}${dec(dlt)} кг за 2 недели`; } else s = `Сейчас ${dec(cur)} кг`;
-    const t = pi.reached ? "Цель достигнута" : Math.abs(pi.diff) <= 0.5 || pi.wk < 2 ? "Вес идёт по плану" : pi.diff > 0 ? "Вес идёт быстрее плана" : "Вес идёт медленнее плана";
+    const t = pi.reached ? "Цель достигнута" : Math.abs(pi.diff) <= 1 || pi.wk < 2 ? "Вес идёт по плану" : pi.diff > 0 ? "Вес идёт быстрее плана" : "Вес идёт медленнее плана";
     const st = pi.reached ? null : pi.stage;
     return { t, s, frac: st ? st.frac : 1, l: `${dec(st ? st.from : cur)} кг`, r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
     void tk;
