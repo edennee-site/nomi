@@ -61,11 +61,10 @@
   }
   const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
-  const NM_WOW = { t: 1.18, b: 1.12 }, NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «в шоке» и «зажмурился»
+  const NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «зажмурился» от частых тапов
   // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
   // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
   function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
-  function nmLab() { if (window.NOMI_LAB != null) return !!window.NOMI_LAB; if (/[?&]nmlab=1/.test(location.search)) return true; try { return String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } }
   const NM_DZ = { t: 0.26, b: 0.3 };
   // 2.1.403: сонное приоткрывание по кривой (0 закрыт, 1 приоткрыт): тяжело открыл, веки чуть опускаются; моргание вниз быстро, вверх медленнее и ниже; в конце медленно засыпает
   const NM_DZK1 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1600, 0.6], [2300, 0]];
