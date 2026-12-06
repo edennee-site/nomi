@@ -56,10 +56,10 @@ function remindHour(u) {
 function streakOf(u, today, t = Infinity) { let n = 0, d = tot(u, today, t).n ? today : addD(today, -1); while (u.days[d] && u.days[d].length) { n++; d = addD(d, -1); } return n; }
 function summary(u) {
   const L = loc(u), today = L.day, t = tot(u, today), ks = Object.keys(u.days).filter((k) => u.days[k].length).sort(), last = ks[ks.length - 1] || null;
-  let wd = 0; for (let i = 1; i <= 7; i++) if (u.days[addD(today, -i)]) wd++;
+  const dw = (new RealDate(today + "T00:00:00Z").getUTCDay() + 6) % 7, cmon = addD(today, -dw), pmon7 = addD(cmon, -7); let wc = 0, wp = 0; for (let i = 0; i <= dw; i++) if (u.days[addD(cmon, i)] && (u.days[addD(cmon, i)].length ?? 1)) wc++; for (let i = 0; i < 7; i++) if (u.days[addD(pmon7, i)] && (u.days[addD(pmon7, i)].length ?? 1)) wp++;
   const wks = Object.keys(u.w).sort();
   return { tz: u.tz, day: today, logged: t.n > 0, k: t.k, p: t.p, nk: u.nk, np: u.np, streak: streakOf(u, today), goal: u.goal, plan: u.plan ? { type: u.goal } : null, lastWeigh: wks[wks.length - 1] || null,
-    week: { days: wd, avgK: 2000, avgP: 100, inNorm: 2 }, last, name: "u", rh: remindHour(u), h17: h17(u, today), sex: u.sex, lang: u.lang, nEnt: ks.length, pat: { g: u.goal, n: 0, o: 0, u: 0 } };
+    wkc: { w: cmon, days: wc, avgK: 2000, avgP: 100, inNorm: 2, t: [] }, wkp: { w: pmon7, days: wp, avgK: 2000, avgP: 100, inNorm: 2, t: [] }, last, name: "u", rh: remindHour(u), h17: h17(u, today), sex: u.sex, lang: u.lang, nEnt: ks.length, pat: { g: u.goal, n: 0, o: 0, u: 0 } };
 }
 const open = (u) => { u.opens.push(NOW); sq.prepare("UPDATE users SET summary = ?, updated = ? WHERE uid = ?").run(JSON.stringify(summary(u)), NOW, u.uid); };
 const T0 = NOW;
@@ -107,7 +107,7 @@ for (const u of U) {
     if (K === "forgot") { if (nums[0] !== t.k || nums[1] !== u.nk) bad(`ккал ${t.k}/${u.nk}`); if (t.k >= u.nk * .5 || !t.n) bad("условие"); }
     if (K === "gain") { if (u.goal !== "gain") bad("не набор"); if (nums[0] !== u.nk - t.k) bad(`остаток ${u.nk - t.k}`); if (t.k >= u.nk * .8) bad("уже 80%+"); }
     if (K === "prot") { if (nums[0] !== Math.round(u.np - t.p)) bad(`остаток белка ${u.np - t.p}`); if (t.p >= u.np * .8) bad("белка уже 80%+"); }
-    if (K === "dayok" || K === "daylo" || K === "dayhi") { if (L.dow === 0) bad("в воскресенье"); if (nums[0] !== t.k || nums[1] !== u.nk) bad(`ккал ${t.k}/${u.nk}`); const d = t.k - u.nk;
+    if (K === "dayok" || K === "daylo" || K === "dayhi") { if (nums[0] !== t.k || nums[1] !== u.nk) bad(`ккал ${t.k}/${u.nk}`); const d = t.k - u.nk;
       if (K === "dayok" && Math.abs(d) > u.nk * .1) bad("не в норме"); if (K === "daylo" && !(d < -u.nk * .1 || (d > u.nk * .1 && u.goal === "gain" && /для набора/.test(m.text)))) bad("не ниже нормы"); if (K === "dayhi" && !(d > u.nk * .1)) bad("не выше нормы");
       if (K === "dayok" && /Так держать/.test(m.text) && t.p < u.np * .9) bad("похвала при нехватке белка"); if (/для набора/.test(m.text) && u.goal !== "gain") bad("«для набора» не на наборе"); }
     if (K === "streak") { if (t.n) bad("сегодня уже есть записи"); if (!y.n) bad("вчера не было записей"); const sn = streakOf(u, L.day, m.t); if (/Серия из/.test(m.text) && nums[0] !== sn) bad(`серия ${sn}`); }
@@ -115,7 +115,7 @@ for (const u of U) {
     if (K === "back3" || K === "back7") { const n = K === "back3" ? 3 : 7; for (let i = 0; i < n; i++) if (tot(u, addD(L.day, -i), i ? Infinity : m.t).n) bad(`запись ${i} дн назад`); if (!tot(u, addD(L.day, -n)).n) bad("последняя запись не в тот день"); }
     if (K === "weigh") { if (!(L.dow === 1 && L.h === 9) || !u.plan) bad("условие"); const lw = Object.keys(u.w).filter((k) => k < L.day || (k === L.day && false)).sort().pop(); if (lw && (RealDate.parse(L.day) - RealDate.parse(lw)) / 864e5 < 7) bad("вес был недавно"); }
     if (K === "week7") { if (streakOf(u, L.day, m.t) !== 7 || !t.n) bad("серия не 7"); }
-    if (K === "week" && !(L.dow === 0 && L.h === 20)) bad("не вс 20:00");
+    if (K === "week" && !(L.dow === 1 && L.h === 10)) bad("не пн 10:00");
     if (K === "first2" && Object.keys(u.days).some((k) => k < L.day || (k === L.day && t.n))) bad("уже есть записи");
     if (K === "first2" && (L.h < 9 || L.h > 21)) bad("ночью");
     if (K === "first" && Object.keys(u.days).some((k) => k < L.day || (k === L.day && t.n))) bad("уже есть записи");

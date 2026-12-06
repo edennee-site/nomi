@@ -3935,10 +3935,23 @@
   // сводка дня для сервера: по ней бот шлёт напоминания (серия, белок, взвешивание, итоги недели)
   let lastSync = "";
   // итоги последних 7 дней (без сегодня) для недельной сводки бота
-  function weekSum() {
-    const nm = norm(); let days = 0, k = 0, p = 0, inN = 0, ov = 0, un = 0;
-    for (let i = 1; i <= 7; i++) { const d = dkey(addDays(new Date(), -i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; else if (t.k > nk) ov++; else un++; }
-    return { days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN, o: ov, u: un }; // 2.1.307: o/u = дни выше/ниже нормы, для последней фразы итогов недели в боте
+  function weekSum(mon, n = 7) { // 2.1.427: итоги за календарную неделю с понедельника (mon), n дней от него
+    let days = 0, k = 0, p = 0, inN = 0, ov = 0, un = 0;
+    for (let i = 0; i < n; i++) { const d = dkey(addDays(mon, i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; else if (t.k > nk) ov++; else un++; }
+    return { w: dkey(mon), days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN, o: ov, u: un }; // o/u = дни выше/ниже нормы
+  }
+  // 2.1.427 (владелец): итоги недели бот шлёт в понедельник утром за прошлую неделю целиком (пн–вс). Приложение шлёт прошлую неделю (wkp) и текущую до сегодня (wkc):
+  // если человек последний раз открывал приложение в воскресенье, на сервере лежит wkc той недели, если уже в понедельник — wkp
+  function weekPair() {
+    const cur = monday(new Date()), prev = addDays(cur, -7), cw = dkey(cur), pw = dkey(prev);
+    const wkc = Object.assign(weekSum(cur, ((new Date().getDay() + 6) % 7) + 1), { t: S.wk && S.wk.w === cw ? (wkSum() || {}).it || [] : [] });
+    let pt = [];
+    try {
+      if (S.wk && S.wk.w === pw) pt = (wkSum() || {}).it || [];
+      else { const h = S.wk && Array.isArray(S.wk.h) ? S.wk.h.find((x) => x && x.w === pw) : null; if (h) pt = (h.it || []).map((x) => ({ m: x.m, n: x.n, g: Math.min(x.g, 7), ok: x.g >= x.n ? 1 : 0, bx: 0 })).concat(h.bx ? [{ m: h.bx.m, n: h.bx.n, g: Math.min(h.bx.g, 7), ok: h.bx.g >= h.bx.n ? 1 : 0, bx: 1 }] : []); }
+    } catch (e) { pt = []; }
+    const wkp = Object.assign(weekSum(prev, 7), { t: wkOn() ? pt : [] });
+    return { wkp, wkc };
   }
   // задание недели для итогов бота: неделя (понедельник), сколько заданий и сколько выполнено; без задания — пустой список
   function wkSum() {
@@ -3965,7 +3978,7 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, week: weekSum(), wk: wkSum(), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, ...weekPair(), wk: wkSum(), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
@@ -5504,5 +5517,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
-  window.__porsiya.planSlip = () => planSlip(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
+  window.__porsiya.planSlip = () => planSlip(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
 })();

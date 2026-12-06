@@ -37,7 +37,7 @@ function summary(u) {
   const L = loc(u), today = L.day, logged = !!u.days[today];
   const ks = Object.keys(u.days).sort(); const last = ks.length ? ks[ks.length - 1] : null;
   let streak = 0, d = logged ? today : addD(today, -1); while (u.days[d]) { streak++; d = addD(d, -1); }
-  let wd = 0; for (let i = 1; i <= 7; i++) if (u.days[addD(today, -i)]) wd++;
+  const dw = (new RealDate(today + "T00:00:00Z").getUTCDay() + 6) % 7, cmon = addD(today, -dw), pmon7 = addD(cmon, -7); let wc = 0, wp = 0; for (let i = 0; i <= dw; i++) if (u.days[addD(cmon, i)] && (u.days[addD(cmon, i)].length ?? 1)) wc++; for (let i = 0; i < 7; i++) if (u.days[addD(pmon7, i)] && (u.days[addD(pmon7, i)].length ?? 1)) wp++;
   const mon = today.slice(0, 7), pm = new RealDate(RealDate.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
   const cnt = (m) => ks.filter((k) => k.startsWith(m)).length;
   const wks = Object.keys(u.w).sort();
@@ -45,7 +45,7 @@ function summary(u) {
   const t = u.days[today] || { k: 0, p: 0 };
   const pat = patOf(u, today);
   return { pat, tz: u.tz, day: today, logged, k: t.k, p: t.p, nk: u.nk, np: u.np, streak, best: streak, goal: u.goal, plan: u.plan ? { type: u.goal } : null, lastWeigh: wks.length ? wks[wks.length - 1] : null,
-    week: { days: wd, avgK: 2000, avgP: 100, inNorm: 2 }, last, name: "u", rh: 21, nb: u.nk, mon: { k: mon, n: cnt(mon) }, pmon: { k: pm, n: cnt(pm) }, sex: u.sex, plat: u.goal === "lose" && R() < .02 ? 1 : 0, lang: u.lang, nEnt: ks.length };
+    wkc: { w: cmon, days: wc, avgK: 2000, avgP: 100, inNorm: 2, t: [] }, wkp: { w: pmon7, days: wp, avgK: 2000, avgP: 100, inNorm: 2, t: [] }, last, name: "u", rh: 21, nb: u.nk, mon: { k: mon, n: cnt(mon) }, pmon: { k: pm, n: cnt(pm) }, sex: u.sex, plat: u.goal === "lose" && R() < .02 ? 1 : 0, lang: u.lang, nEnt: ks.length };
 }
 const open = (u) => { u.opens.push(NOW); sq.prepare("UPDATE users SET summary = ?, updated = ? WHERE uid = ?").run(JSON.stringify(summary(u)), NOW, u.uid); };
 const T0 = NOW;
@@ -86,13 +86,13 @@ for (const u of U) {
   const ms = by[u.uid] || []; total += ms.length; perKind[u.kind] = (perKind[u.kind] || 0) + ms.length;
   const perDay = {}, perHour = {};
   for (const m of ms) {
-    const L = loc(u, m.t), isWeek = /Итоги твоей недели|Your week summary|Аптаңыздың қорытындысы|Haftangiz yakuni/.test(m.text);
-    if (isWeek && !(L.dow === 0 && L.h === 20)) I.push(`итоги недели не в воскресенье 20:00 ${u.uid}`);
+    const L = loc(u, m.t), isWeek = /Итоги прошлой недели|Last week’s summary|Өткен аптаның қорытындысы|O‘tgan hafta yakuni/.test(m.text);
+    if (isWeek && !(L.dow === 1 && L.h === 10)) I.push(`итоги недели не в понедельник 10:00 ${u.uid}`);
     if (isWeek) weekly++;
     if (!isWeek) perDay[L.day] = (perDay[L.day] || 0) + 1;
     const hk = L.day + ":" + L.h; perHour[hk] = (perHour[hk] || 0) + 1;
     if (/undefined|NaN|null|\[object|Infinity/.test(m.text)) I.push(`мусор в тексте ${u.uid}: ${m.text.slice(0, 80)}`);
-    if (isWeek) { const lo = u.opens.filter((t) => t <= m.t).pop() || 0; if (!lo || m.t - lo > 2 * 864e5) I.push(`итоги недели без свежей сводки ${u.uid}`); continue; }
+    if (isWeek) { const lo = u.opens.filter((t) => t <= m.t).pop() || 0; if (!lo || m.t - lo > 3 * 864e5) I.push(`итоги недели без свежей сводки ${u.uid}`); continue; }
     if (m.text.split("\n").length > 4) I.push(`длинное ${u.uid}: ${m.text.slice(0, 60)}`);
     if (!/^\p{Extended_Pictographic}/u.test(m.text)) I.push(`без смайлика ${u.uid}: ${m.text.slice(0, 50)}`);
     const lastOpen = u.opens.filter((t) => t < m.t).pop() || 0; // заход в ту же минуту после рассылки не считается

@@ -913,12 +913,14 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
-  // воскресенье 20:00: итоги недели
-  // задание недели: только если сводка про эту неделю (понедельник = сегодня − 6 дней); today — сводка сегодняшняя
-  const wkNow = (s, L) => { try { const mon = new Date(Date.parse(L.day) - 6 * 864e5).toISOString().slice(0, 10); return s.wk && s.wk.w === mon && Array.isArray(s.wk.it) ? { it: s.wk.it.slice(0, 3), today: s.day === L.day } : null; } catch (e) { return null; } };
-  // сводка должна быть свежей (приложение открывали не раньше чем вчера): иначе человеку, который ушёл, каждое воскресенье приходили бы одни и те же старые итоги
+  // 2.1.427 (владелец): итоги недели в понедельник в 10:00 за прошлую неделю целиком (пн–вс); в 9:00 по понедельникам «Пора взвеситься».
+  // Приложение шлёт прошлую неделю (wkp) и текущую до сегодня (wkc); берём ту, что про прошлую неделю. Записать еду без открытия приложения нельзя,
+  // а каждое открытие шлёт сводку, поэтому сводка из субботы или воскресенья уже полная. Сводка старше трёх дней: человек ушёл, не пишем.
   const fresh = (n) => s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= n;
-  if (L.dow === 0 && L.h === 20 && s.week && s.week.days >= 3 && fresh(1)) { s._kind = "week"; return R.week(l, s.week, s.pace, s.stage, wkNow(s, L)); }
+  if (L.dow === 1 && L.h === 10 && fresh(2)) {
+    const pw = new Date(Date.parse(L.day) - 7 * 864e5).toISOString().slice(0, 10), w = [s.wkp, s.wkc].find((x) => x && x.w === pw && Number.isInteger(x.days));
+    if (w && w.days >= 3) { s._kind = "week"; return R.week(l, w, s.pace, s.stage, Array.isArray(w.t) ? { it: w.t.slice(0, 3), today: false } : null); }
+  }
   // 1-е число, 11:00: итоги прошлого месяца, если в нём было хотя бы 3 дня с записями (сводку приложение шлёт про этот и прошлый месяц)
   if (L.day.slice(8) === "01" && L.h === 11) {
     const [yy, mm] = L.day.split("-").map(Number), pk = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;
@@ -973,8 +975,8 @@ function pick(s, L, created, tz = 300, ctx = {}) {
       if (np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
     }
     // 2.1.292 (решение владельца: дневник ежедневный, 1–2 сообщения в день): короткий итог дня тем, кто сегодня записывал еду,
-    // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). В воскресенье не шлём: там итоги недели
-    if (logged && today && nk && !active && L.dow !== 0 && k >= nk * 0.5) {
+    // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). С 2.1.427 и в воскресенье: итоги недели переехали на понедельник
+    if (logged && today && nk && !active && k >= nk * 0.5) {
       const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 && !(s.pat && (s.pat.o >= 2 || s.pat.sw)) ? "hig" : "hi"; // «для набора не страшно» только если перебор не постоянный
       s._kind = "day"; return R.dayRes[l](t, Math.round(k), Math.round(nk), Math.round(p), Math.round(np));
     }
