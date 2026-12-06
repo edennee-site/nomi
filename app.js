@@ -2030,7 +2030,7 @@
     const t = totals(k), nk = dayNorm(k), nf = normFor(k);
     if (m === "log") return new Set(L.map((e) => e.meal || e.id)).size >= 2;
     if (m === "kcal") return Math.abs(t.k - nk) <= nk * 0.1;
-    if (m === "enough") return t.k >= nk * 0.95;
+    if (m === "enough") return t.k >= nk * 0.9; // 2.1.432: как зелёный день в календаре (status: от 90% нормы)
     if (m === "pro") return t.p >= nf.p * 0.9;
     if (m === "fat") return t.f <= nf.f * 1.1 && t.k >= nk * 0.7;
     if (m === "sweet") return sweetK(L) <= nk * 0.1 && t.k >= nk * 0.6; // как в «Цели на день»: сахара не больше 10% нормы
@@ -2061,6 +2061,7 @@
   function wkPool(st, except) {
     const W = WK_W[wkGoal()], lv = S.wk.lv, mon = S.wk.w;
     return Object.keys(W).filter((m) => m !== except && !(lv[m] && lv[m].ms && dkey(addDays(fromKey(lv[m].ms), 28)) > mon))
+      .filter((m) => st.avg[m] <= 4.5) // 2.1.432: слабое место только заметное (за неделю получалось не больше 4–5 дней), не на самой границе
       .map((m) => ({ m, s: W[m] * Math.max(0, 5.5 - st.avg[m]) / 5.5 })).filter((x) => x.s > 0.08).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.m);
   }
   function wkLevel(m, st, left) {
@@ -2138,7 +2139,7 @@
     // которое уже не выполнить, выдаётся заново с сегодняшнего дня на оставшиеся дни, без «не задалась»
     if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
     // 2.1.431, разово на неделю 07.12: задание, выданное в эту ночь по старому подсчёту (пропущенный день = недобор), выдаём заново, если по нему ещё ничего не засчитано
-    if (S.wk.w === mon && mon === "2026-12-07" && !S.wk.r431 && Array.isArray(S.wk.it) && S.wk.it.length && !S.wk.bx && S.wk.it.every((x) => !wkGot(mon, x.from || S.wk.from || mon, x.m, true))) { S.wk.r431 = 1; wkAssign(mon, S.wk.from || mon); S.wk.r431 = 1; save(); return true; }
+    if (S.wk.w === mon && mon === "2026-12-07" && !S.wk.r432 && Array.isArray(S.wk.it) && S.wk.it.length && !S.wk.bx && S.wk.it.every((x) => !wkGot(mon, x.from || S.wk.from || mon, x.m, true))) { wkAssign(mon, S.wk.from || mon); S.wk.r432 = 1; save(); return true; }
     if (S.wk.w === mon && Array.isArray(S.wk.it)) return true;
     if (S.wk.w && S.wk.w < mon) { const gap = dkey(addDays(fromKey(S.wk.w), 7)) < mon; wkFinish(); if (gap) S.wk.st = 0; } // целую неделю приложение не открывали: серия заданий прерывается (неделя без задания серию не рвёт: у неё своя запись w)
     wkAssign(mon, S.wk.w ? mon : tk); // первое задание выдаётся с сегодняшнего дня, дальше с понедельника
@@ -2176,7 +2177,7 @@
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
     else if (x.m === "pro") a = s.todayOk ? "Сегодня белка уже хватает." : `Сегодня <b>${r0(t.p)} из ${r0(nf.p * 0.9)} г</b> белка.`;
-    else if (x.m === "enough") a = s.todayOk ? "Сегодня калорий уже хватает." : `Сегодня <b>${fmt(t.k)} из ${fmt(nk * 0.95)} ккал</b>.`;
+    else if (x.m === "enough") a = s.todayOk ? "Сегодня калорий уже хватает." : `Сегодня <b>${fmt(t.k)} из ${fmt(nk * 0.9)} ккал</b>.`;
     if (short) return s.done ? "" : a;
     return s.done ? "" : `${a} ${s.todayOk && !WK[x.m].lim && s.need <= 0 ? "" : more}`;
   }
@@ -2249,7 +2250,7 @@
   }
   function wkGoalTxt(m) {
     const tk = todayKey(), nk = dayNorm(tk), nf = normFor(tk);
-    return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Не меньше ${fmt(nk * 0.95)} ккал`, ""],
+    return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Не меньше ${fmt(nk * 0.9)} ккал`, ""],
       pro: [`Не меньше ${r0(nf.p * 0.9)} г белка`, ""], fat: [`Не больше ${r0(nf.f * 1.1)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
       sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
   }
