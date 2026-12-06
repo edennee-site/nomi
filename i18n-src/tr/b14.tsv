@@ -22,7 +22,7 @@
 Есть над чем поработать	There is room to improve	Жақсартатын нәрсе бар	Ustida ishlash kerak bo‘lgan joylar bor
 Слабое место одно: белок.	One weak spot: protein.	Бір ғана әлсіз жер: ақуыз.	Bitta zaif joy: oqsil.
 Записей пока немного	Not many entries yet	Әзірге жазба аз	Hozircha yozuvlar kam
-Записи есть {n} из {n} дней.	Entries on {n} of {n} days.	{1} күннің {0}-інде жазба бар.	{1} kundan {0} kunida yozuv bor.
+Еда записана {n} из {n} дней.	Entries on {n} of {n} days.	{1} күннің {0}-інде жазба бар.	{1} kundan {0} kunida yozuv bor.
 Записывай еду каждый день	Log your food every day	Тамақты күн сайын жазыңыз	Ovqatni har kuni yozing
 Даже примерно: так разбор будет точнее	Even roughly: it makes the review more accurate	Шамамен болса да: талдау дәлірек болады	Taxminan bo‘lsa ham: tahlil aniqroq bo‘ladi
 Похоже, записано не всё	It looks like not everything is logged	Бәрі жазылмаған сияқты	Hammasi yozilmaganga o‘xshaydi
@@ -45,13 +45,13 @@
 Выбирай блюда понежирнее	Choose less fatty dishes	Майы азырақ тағамдарды таңдаңыз	Yog‘i kamroq taomlarni tanlang
 Так жиры придут в норму	Then fat will get back on target	Сонда май нормаға келеді	Shunda yog‘ me’yorga keladi
 Старайся есть примерно поровну каждый день	Try to eat about the same amount every day	Күн сайын шамамен бірдей жеуге тырысыңыз	Har kuni taxminan bir xil yeyishga harakat qiling
-Так меньше голода и срывов	It means less hunger and fewer slip-ups	Сонда аштық пен үзілістер азаяды	Shunda ochlik va buzilishlar kamroq bo‘ladi
+Так меньше голода и тяги к перекусам	It means less hunger and fewer cravings	Сонда аштық пен тамақтануға құмарлық азаяды	Shunda ochlik va gazakka ishtiyoq kamroq bo‘ladi
 Держись ближе к норме	Stay closer to your norm	Нормаға жақынырақ болыңыз	Me’yorga yaqinroq turing
 Небольшие порции работают лучше запретов	Smaller portions work better than bans	Шағын порциялар тыйымдардан жақсы әсер етеді	Kichik porsiyalar taqiqlardan yaxshiroq ishlaydi
 Ешь немного больше обычного	Eat a little more than usual	Әдеттегіден сәл көбірек жеңіз	Odatdagidan biroz ko‘proq yeng
 Для набора важно добирать норму каждый день	To gain, it matters to reach the norm every day	Салмақ қосу үшін нормаға күн сайын жеткен маңызды	Vazn olish uchun har kuni me’yorga yetish muhim
 Не урезай еду слишком сильно	Do not cut food too much	Тамақты тым қатты азайтпаңыз	Ovqatni haddan tashqari kamaytirmang
-Так вес уходит стабильнее и без срывов	Weight then goes down steadily, without slip-ups	Сонда салмақ тұрақты әрі үзіліссіз кетеді	Shunda vazn barqaror va buzilishlarsiz ketadi
+Так вес уходит стабильнее	Weight then goes down more steadily	Сонда салмақ тұрақтырақ кетеді	Shunda vazn barqarorroq ketadi
 Старайся добирать норму	Try to reach your norm	Нормаға жетуге тырысыңыз	Me’yorga yetishga harakat qiling
 Так проще держать вес и силы	It makes it easier to keep your weight and energy	Сонда салмақ пен күшті сақтау оңай	Shunda vazn va kuchni saqlash osonroq
 Продолжай в том же ритме	Keep up the same rhythm	Осы ырғақпен жалғастырыңыз	Shu ritmda davom eting
@@ -74,7 +74,7 @@
 Чаще запекай, чем жарь	Bake more often than you fry	Қуырудан гөрі жиі пісіріңіз	Qovurishdan ko‘ra tez-tez pishiring
 Меньше масла, а вкус почти тот же	Less oil, almost the same taste	Майы аз, дәмі дерлік сондай	Yog‘i kam, ta’mi deyarli o‘sha
 Попробуй класть меньше сахара	Try adding less sugar	Қантты азырақ салып көріңіз	Shakarni kamroq solib ko‘ring
-Вкус привыкает за пару недель	Your taste adjusts in a couple of weeks	Дәм екі аптада үйренеді	Ta’m bir-ikki haftada o‘rganadi
+К новому вкусу привыкаешь за пару недель	Your taste adjusts in a couple of weeks	Жаңа дәмге екі аптада үйренесіз	Yangi ta’mga bir-ikki haftada o‘rganasiz
 Цель достигнута	Goal reached	Мақсатқа жетілді	Maqsadga erishildi
 Вес идёт по плану	Weight is on plan	Салмақ жоспар бойынша	Vazn reja bo‘yicha
 Вес идёт быстрее плана	Weight is ahead of plan	Салмақ жоспардан жылдам	Vazn rejadan tezroq
@@ -117,7 +117,7 @@
 Добирай норму каждый день	Reach your norm every day	Нормаға күн сайын жетіңіз	Har kuni me’yorga yeting
 Для набора это самое важное	For gaining, this matters most	Салмақ қосу үшін бұл ең маңыздысы	Vazn olish uchun bu eng muhimi
 Всё идёт хорошо.	Everything is going well.	Бәрі жақсы.	Hammasi yaxshi ketyapti.
-Есть чем порадоваться.	There is something to be happy about.	Қуанатын нәрсе бар.	Quvonadigan narsa bor.
+Есть чему порадоваться.	There is something to be happy about.	Қуанатын нәрсе бар.	Quvonadigan narsa bor.
 Хорошие две недели.	Two good weeks.	Жақсы екі апта.	Yaxshi ikki hafta.
 Есть одна вещь, на которую стоит посмотреть.	There is one thing worth a look.	Назар аударатын бір нәрсе бар.	E’tibor berishga arziydigan bitta narsa bor.
 Посмотрим, что можно улучшить.	Let’s see what can be improved.	Нені жақсартуға болатынын көрейік.	Nimani yaxshilash mumkinligini ko‘raylik.
