@@ -121,7 +121,8 @@
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
     return m;
   }
-  const nmMood = () => (!dayEntries(todayKey()).length && new Date().getHours() < 7 ? "sleepy" : "neutral"); // 2.1.414: спит только до 7:00 (пока нет еды), с 7:00 бодрый всегда
+  const nmMood = () => (!dayEntries(todayKey()).length && (new Date().getHours() < 7 || nmDemoSleep()) ? "sleepy" : "neutral");
+  const nmDemoSleep = () => { try { return sessionStorage.getItem("nomi-demo") === "1" && sessionStorage.getItem("nomi-sleep") === "1"; } catch (e) { return false; } }; // демо спящего Nomi: ?demo=sleep / startapp=demo_sleep, сегодня без еды, спит в любое время // 2.1.414: спит только до 7:00 (пока нет еды), с 7:00 бодрый всегда
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
   function nmPlay(m, k, body) {
     if (!m || reduced) return;
@@ -5425,7 +5426,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   }
   // сценарии для показа умных подсказок: ?demo=adapt | gain | plateau | stage | train | behind | pause | over (перебор БЖУ)
   const dsc = (location.search.match(/[?&]demo=(\w+)/) || START.match(/^demo_(\w+)/) || [])[1];
-  try { if (dsc) sessionStorage.setItem("nomi-eve", dsc === "dinner" ? "1" : ""); } catch (e) {}
+  try { if (dsc) { sessionStorage.setItem("nomi-eve", dsc === "dinner" ? "1" : ""); sessionStorage.setItem("nomi-sleep", dsc === "sleep" ? "1" : ""); } } catch (e) {}
   const FS_ON = true; // 2.1.219: включено для всех; отметка ставится только при первой анкете без записей, то есть только новичкам
   if (dsc === "steps") { try { sessionStorage.setItem("nomi-fs", "1"); localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); } catch (e) {} }
   const SCN = {
@@ -5438,6 +5439,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     over: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 70.6, w1: 72, plan: { type: "gain", target: 80, pace: 1 }, today: { p: 1.25, f: 1.4, c: 0.8 } },
     stage: { p: { sex: "m", age: 30, height: 180, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 6000 }, w0: 80, w1: 77.8, last: 77.5, days: 40, plan: { type: "lose", target: 72, pace: 1 } },
     // набор на ужин (2.1.278): набор массы, обычная еда с граммами, сегодня записаны завтрак, обед и перекус, ужина нет (видно с 18:00)
+    sleep: { p: { sex: "m", age: 28, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 82.6, days: 30, plan: { type: "lose", target: 78, pace: 1 }, skip: (i, n) => i === n }, // спящий Nomi: 30 дней записей, сегодня пусто
     dinner: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 71, w1: 72, days: 30, plan: { type: "gain", target: 80, pace: 1 }, real: true },
   };
   if (dsc && SCN[dsc]) {
@@ -5451,7 +5453,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       for (let i = 0; i <= days; i++) {
         const day = addDays(sd, i), k = dkey(day);
         if (i % 3 === 0 || i === days) { const w = i === days && sc.last ? sc.last : r1(sc.w0 + (sc.w1 - sc.w0) * (i / days) + (rnd() - 0.5) * 0.6); d.weights[k] = w; d.profile.weight = w; }
-        if (sc.skip && sc.skip(i)) continue;
+        if (sc.skip && sc.skip(i, days)) continue;
         const n = calcNorm(d.profile, d.plan), target = n.k * (sc.eat || 1) * (1 + (rnd() - 0.5) * 0.06);
         const mm = i === days && sc.today ? sc.today : { p: 1, f: 1, c: 1 }; // сценарий перебора БЖУ: сегодня все приёмы уже записаны
         const RF = [["breakfast", 8, "Овсянка", 88, 3, 1.7, 15, 300], ["breakfast", 8, "Яйцо варёное", 155, 12.6, 10.6, 1.1, 110], ["lunch", 13, "Гречка варёная", 110, 4.2, 1.1, 21.3, 250], ["lunch", 13, "Куриная грудка отварная", 137, 29.8, 1.8, 0.5, 200], ["snack", 16, "Творог 5%", 121, 17, 5, 1.8, 180], ["dinner", 19, "Рис варёный", 130, 2.7, 0.3, 28, 250], ["dinner", 19, "Говядина тушёная", 232, 16.8, 18.3, 0, 150]];
