@@ -1820,9 +1820,9 @@
       const moved = flat ? "а вес не меняется" : `а вес ${ad.dW < 0 ? "снизился" : "вырос"} ${fast || goal === "keep" ? "на" : "всего на"} ${kgs}${goal === "keep" ? "" : fast ? ", быстрее плана" : ", медленнее плана"}`;
       const cause = down ? "Значит, ты тратишь меньше, чем мы рассчитали вначале." : "Значит, ты тратишь больше, чем мы рассчитали вначале.";
       const aim = goal === "lose" ? (down ? (flat ? "Чтобы вес пошёл вниз" : "Чтобы идти по плану") : "Темп сохранится, если") : goal === "gain" ? (down ? "При таком темпе растёт в основном жир. Чтобы набирать по плану" : flat ? "Чтобы вес пошёл вверх" : "Чтобы идти по плану") : "Чтобы вес держался";
-      const nk = ad.nk;
+      const nk = ad.nk, rpi = S.plan && !manualOn() ? planInfo() : null, rb = !!(rpi && !rpi.reached && rpi.diff < -1); // 2.1.421: при отставании от плана больше 1 кг вместе с нормой пересчитываем и план
       html = `<div class="gap"></div><div class="card tip c-cal smart"><div class="tip-h"><span class="tip-ic">${icon("target")}</span><b>Норму можно уточнить</b></div>
-        <p>Последние 4 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${down && goal === "gain" ? "" : cause + " "}${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${step ? " Меняем плавно, через пару недель проверим снова." : ""}</p>
+        <p>Последние 4 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${down && goal === "gain" ? "" : cause + " "}${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${step ? " Меняем плавно, через пару недель проверим снова." : ""}${rb ? " План тоже пересчитаем от текущего веса, срок цели сдвинется." : ""}</p>
         <div class="tip-acts"><button class="btn sm" id="sm-ok">Уточнить норму</button><button class="btn sm ghost" id="sm-no">Не сейчас</button></div></div>`;
     } else if (pl) {
       const lose = pl.goal === "lose", few = pl.logged < 17;
@@ -1834,7 +1834,11 @@
     }
     if (box._h === html) return; box._h = html; box.innerHTML = html;
     const later = (key, days) => { S.settings[key] = dkey(addDays(new Date(), days)); save(); renderSmart(); };
-    if ($("#sm-ok")) $("#sm-ok").onclick = () => { haptic("ok"); S.profile.adapt = { r: ad.r, date: tk }; S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll(); toast(`Норма уточнена: ${fmt(norm().k)} ккал`); };
+    if ($("#sm-ok")) $("#sm-ok").onclick = () => { haptic("ok");
+      const wasA = S.profile.adapt, rpi = S.plan && !manualOn() ? planInfo() : null, wasP = rpi && !rpi.reached && rpi.diff < -1 ? { start: S.plan.start, startDate: S.plan.startDate } : null;
+      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) { S.plan.start = r1(rpi.tw); S.plan.startDate = tk; }
+      S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
+      toast(`${wasP ? "Норма и план уточнены" : "Норма уточнена"}: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
     if ($("#sm-brk")) $("#sm-brk").onclick = () => { haptic("ok"); S.plan.brk = { from: tk, to: dkey(addDays(new Date(), 7)) }; save(); lastVals.clear(); refreshAll(); toast(`Неделя на поддержании: ${fmt(norm().k)} ккал`); };
     if ($("#sm-brk-no")) $("#sm-brk-no").onclick = () => { haptic("light"); later("brkSkip", 60); };
