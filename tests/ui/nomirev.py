@@ -124,9 +124,9 @@ with sync_playwright() as p:
                        "recentfat": lambda: pk == "rfat",
                        "recentover": lambda: pk == "rkcal" or goal == "gain",
                        "ideal": lambda: ht in ("Отличные две недели", "Ты на верном пути") and not pk,
-                       "under": lambda: ht.startswith(("Калорий не хватает", "Часто намного", "Калорий часто меньше"))}
+                       "under": lambda: ht.startswith(("Калорий не хватает", "Калорий часто намного", "Калорий часто меньше"))}
                 if arch in exp and not exp[arch](): bad("не узнан тип")
-                if arch == "under" and goal == "lose" and not ht.startswith("Часто намного"): bad("недоедание на похудении")
+                if arch == "under" and goal == "lose" and not ht.startswith("Калорий часто намного"): bad("недоедание на похудении")
                 if mayo and goal in ("keep", "lose", "man") and not R.get("swap"): bad("нет замены майонеза")
                 k = (arch, ht, pk, (R.get("act") or {}).get("t", "")); stat[k] = stat.get(k, 0) + 1
     # переводы: окно на en/kk/uz без русских остатков
