@@ -1004,6 +1004,12 @@
     if (pi.diff >= 1.5) return "Идёшь заметно быстрее плана. Если держать норму тяжело или падают силы, выбери спокойный темп.";
     return "Отмечай вес раз в несколько дней утром, чтобы прогресс считался точнее.";
   }
+  // 2.1.423: при отставании план не начинается заново, а сдвигается на отставание: старт и пройденный путь сохраняются, срок цели позже
+  function planSlip(pi) {
+    const lag = Math.round((-pi.diff / pi.kw) * 7); if (!(lag > 0)) return;
+    const sd = addDays(fromKey(S.plan.startDate), lag), t = fromKey(todayKey());
+    S.plan.startDate = dkey(sd > t ? t : sd);
+  }
   function planInfo(pl = S.plan) {
     if (!pl) return null;
     const sign = pl.type === "lose" ? -1 : 1, total = Math.abs(pl.target - pl.start), kw = planKgWeekEff(pl);
@@ -1815,14 +1821,13 @@
         <p>${db.kg ? `Ушло ${dec(db.kg)} кг, и о` : "О"}рганизм постепенно привыкает к дефициту: расход снижается, голод растёт. Неделя на поддержании помогает восстановиться, после неё вес обычно снова идёт легче. План сдвинется на неделю.</p>
         <div class="tip-acts"><button class="btn sm" id="sm-brk">Неделя на поддержании</button><button class="btn sm ghost" id="sm-brk-no">Не сейчас</button></div></div>`;
     } else if (ad) {
-      const down = ad.real < ad.cur, goal = S.plan ? S.plan.type : S.profile.goal, step = Math.abs(ad.real - ad.cur) > ad.cur * 0.1 + 10;
+      const down = ad.real < ad.cur, goal = S.plan ? S.plan.type : S.profile.goal;
       const flat = Math.abs(ad.dW) < 0.3, kgs = `${dec(Math.abs(r1(ad.dW)))} кг`, fast = goal === "lose" ? !down : goal === "gain" ? down : false;
       const moved = flat ? "а вес не меняется" : `а вес ${ad.dW < 0 ? "снизился" : "вырос"} ${fast || goal === "keep" ? "на" : "всего на"} ${kgs}${goal === "keep" ? "" : fast ? ", быстрее плана" : ", медленнее плана"}`;
-      const cause = down ? "Значит, ты тратишь меньше, чем мы рассчитали вначале." : "Значит, ты тратишь больше, чем мы рассчитали вначале.";
       const aim = goal === "lose" ? (down ? (flat ? "Чтобы вес пошёл вниз" : "Чтобы идти по плану") : "Темп сохранится, если") : goal === "gain" ? (down ? "При таком темпе растёт в основном жир. Чтобы набирать по плану" : flat ? "Чтобы вес пошёл вверх" : "Чтобы идти по плану") : "Чтобы вес держался";
       const nk = ad.nk, rpi = S.plan && !manualOn() ? planInfo() : null, rb = !!(rpi && !rpi.reached && rpi.diff < -1); // 2.1.421: при отставании от плана больше 1 кг вместе с нормой пересчитываем и план
       html = `<div class="gap"></div><div class="card tip c-cal smart"><div class="tip-h"><span class="tip-ic">${icon("target")}</span><b>Норму можно уточнить</b></div>
-        <p>Последние 4 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${down && goal === "gain" ? "" : cause + " "}${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${step ? " Меняем плавно, через пару недель проверим снова." : ""}${rb ? " План тоже пересчитаем от текущего веса, срок цели сдвинется." : ""}</p>
+        <p>Последние 4 недели ты ешь в среднем ${fmt(ad.avg)} ккал в день, ${moved}. ${aim === "Темп сохранится, если" ? `Норму можно поднять до ${fmt(nk)} ккал без потери темпа.` : `${aim}, ${down ? "снизим" : "поднимем"} норму до ${fmt(nk)} ккал.`}${rb ? " Срок цели сдвинем, прогресс сохранится." : ""}</p>
         <div class="tip-acts"><button class="btn sm" id="sm-ok">Уточнить норму</button><button class="btn sm ghost" id="sm-no">Не сейчас</button></div></div>`;
     } else if (pl) {
       const lose = pl.goal === "lose", few = pl.logged < 17;
@@ -1836,7 +1841,7 @@
     const later = (key, days) => { S.settings[key] = dkey(addDays(new Date(), days)); save(); renderSmart(); };
     if ($("#sm-ok")) $("#sm-ok").onclick = () => { haptic("ok");
       const wasA = S.profile.adapt, rpi = S.plan && !manualOn() ? planInfo() : null, wasP = rpi && !rpi.reached && rpi.diff < -1 ? { start: S.plan.start, startDate: S.plan.startDate } : null;
-      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) { S.plan.start = r1(rpi.tw); S.plan.startDate = tk; }
+      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) planSlip(rpi);
       S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
       toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
