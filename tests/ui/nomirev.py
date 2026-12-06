@@ -33,6 +33,13 @@ GEN = r"""
     if (arch === "recentfat" && i <= 2) fr = g(1.6, 0.05);
     if (arch === "recentover" && i <= 2) r = g(1.35, 0.03);
     if (arch === "newbie" && i > 2) logp = 0;
+    if (arch === "lowfat") fr = g(0.45, 0.06);
+    if (arch === "over_lowpro") { r = g(1.22, 0.06); pr = g(0.6, 0.06); }
+    if (arch === "under_fatty") { r = g(0.7, 0.05); fr = g(1.45, 0.06); }
+    if (arch === "under_lowpro") { r = g(0.7, 0.05); pr = g(0.6, 0.06); }
+    if (arch === "over_lowfat") { r = g(1.22, 0.06); fr = g(0.45, 0.06); }
+    if (arch === "fat_worse") { pr = g(0.72, 0.03); fr = g(1.6, 0.06); }
+    if (arch === "pro_worse") { pr = g(0.5, 0.05); fr = g(1.27, 0.04); }
     if (arch === "noisy") { r = g(1, 0.25); pr = g(0.9, 0.25); fr = g(1, 0.25); logp = 0.8; }
     if (rnd() > logp) continue;
     const K = nm.k * r, Pp = nm.p * pr, Ff = nm.f * fr, C = Math.max(0, (K - Pp * 4 - Ff * 9) / 4);
@@ -49,7 +56,7 @@ GEN = r"""
   return R;
 }
 """
-ARCH = ["recentfat", "recentover", "ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "noisy"]
+ARCH = ["lowfat", "over_lowpro", "under_fatty", "under_lowpro", "over_lowfat", "fat_worse", "pro_worse", "recentfat", "recentover", "ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "noisy"]
 GOALS = ["keep", "lose", "gain", "man"]
 issues, stat = [], {}
 def txt(R):
@@ -77,6 +84,15 @@ with sync_playwright() as p:
                 if pk in ("fat", "rfat") and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
                 if pk in ("pro", "rpro") and "Белок в норме" in chips: bad("белок и проблема, и успех (недавние)")
                 if R.get("prob") and ht == "Отличные две недели": bad("отличные, но есть проблема")
+                # 2.1.418: совет не уводит калории не туда
+                at = (R.get("act") or {}).get("t", "")
+                if R["mode"] == "under" and any(w in at for w in ("понежирнее", "снизить", "Держись ближе")): bad("недобор, а совет урезать: " + at)
+                if R["mode"] == "over" and at.startswith("Добавляй"): bad("перебор, а совет добавлять: " + at)
+                if pk == "flo" and "Жиры в норме" in chips: bad("жиров мало и «Жиры в норме»")
+                if arch == "fat_worse" and goal in ("keep", "lose", "man") and pk not in ("fat", "rfat"): bad("жиры хуже, а выбрано " + pk)
+                if arch == "pro_worse" and pk not in ("pro", "rpro"): bad("белок хуже, а выбрано " + pk)
+                if arch == "lowfat" and pk != "flo": bad("мало жиров не найдено: " + pk)
+                if arch == "under_fatty" and goal == "gain" and pk == "fat": bad("набор при недоборе: жиры не трогаем")
                 GR = {"Калории в норме": "n", "Баланс БЖУ": "np", "Белок в норме": "np", "Жиры в норме": "n", "Углеводы в норме": "n", "Неделя в норме": "n", "Удачные будни": "n", "Удачные выходные": "n", "Без переборов": "n", "Рекорд серии": "s", "Без пропусков": "z", "Полные записи": "z", "Завтрак каждый день": "b", "Белковый завтрак": "bp", "Белок растёт": "p", "Вес идёт к цели": "w", "Разнообразное меню": "o", "Сладкое в меру": "x"}
                 gs = [GR.get(c, "s" if c.startswith("Серия") else "?") for c in chips]
                 if "?" in gs: bad("неизвестная плашка")

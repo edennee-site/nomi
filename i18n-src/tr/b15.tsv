@@ -63,3 +63,27 @@
 Вес идёт к цели	Weight moving to goal	Салмақ мақсатқа жақындап келеді	Vazn maqsad sari bormoqda
 Разнообразное меню	Varied menu	Әртүрлі мәзір	Turli xil menyu
 Пора записать первый приём пищи.	Time to log your first meal.	Бірінші тамақты жазатын уақыт келді.	Birinchi ovqatni yozish vaqti keldi.
+Замени часть гарнира белковым	Swap part of the side dish for protein	Гарнирдің бір бөлігін ақуызды тағамға ауыстырыңыз	Garnirning bir qismini oqsilli taomga almashtiring
+Так белка больше, а калорий не прибавится	More protein without extra calories	Сонда ақуыз көбейеді, ал калория қосылмайды	Shunda oqsil ko‘payadi, kaloriya esa qo‘shilmaydi
+Добавляй белковое в каждый приём пищи	Add something with protein to every meal	Әр тамаққа ақуызды тағам қосыңыз	Har bir ovqatga oqsilli taom qo‘shing
+Так проще добрать и белок, и калории	It makes it easier to reach both protein and calories	Сонда ақуызды да, калорияны да толтыру оңайырақ	Shunda oqsilni ham, kaloriyani ham to‘ldirish osonroq
+Замени часть жирного белковым и крупами	Swap some fatty food for protein and grains	Майлы тағамның бір бөлігін ақуызды тағам мен жармаға ауыстырыңыз	Yog‘li taomning bir qismini oqsilli taom va yormaga almashtiring
+Калорий будет столько же, а жиров меньше	Same calories, less fat	Калория сол қалпы, ал май азаяды	Kaloriya o‘sha-o‘sha, yog‘ esa kamroq
+Это самый простой способ снизить калории	It's the easiest way to cut calories	Бұл калорияны азайтудың ең оңай жолы	Bu kaloriyani kamaytirishning eng oson yo‘li
+Замени часть сладкого и гарнира орехами или рыбой	Swap some sweets and side dishes for nuts or fish	Тәттінің және гарнирдің бір бөлігін жаңғаққа немесе балыққа ауыстырыңыз	Shirinlik va garnirning bir qismini yong‘oq yoki baliqqa almashtiring
+Жиры нужны организму, в том числе для гормонов	Your body needs fat, including for hormones	Май ағзаға қажет, соның ішінде гормондар үшін	Yog‘ organizmga kerak, jumladan gormonlar uchun
+Добавляй орехи, рыбу или масло в салаты	Add nuts, fish or oil to salads	Жаңғақ, балық немесе салатқа май қосыңыз	Yong‘oq, baliq yoki salatga moy qo‘shing
+Так проще добрать и жиры, и калории	It makes it easier to reach both fat and calories	Сонда майды да, калорияны да толтыру оңайырақ	Shunda yog‘ni ham, kaloriyani ham to‘ldirish osonroq
+Жиров часто мало	Fat is often low	Май жиі аз	Yog‘ ko‘pincha kam
+Заметно меньше нормы {n} из {n} дней.	Well below the norm on {n} of {n} days.	{1} күннің {0}-інде нормадан едәуір аз.	{1} kundan {0} kunida me’yordan ancha kam.
+Белка обычно не хватает около {n} г в день, а калорий больше нормы.	You're usually about {n} g a day short on protein, while calories are over the norm.	Ақуыз әдетте күніне шамамен {n} г жетпейді, ал калория нормадан асады.	Oqsil odatda kuniga taxminan {n} g yetmaydi, kaloriya esa me’yordan oshadi.
+Лучше заменить часть гарнира белковым: калорий не прибавится.	Better to swap part of the side dish for protein: no extra calories.	Гарнирдің бір бөлігін ақуызды тағамға ауыстырған дұрыс: калория қосылмайды.	Garnirning bir qismini oqsilli taomga almashtirgan ma’qul: kaloriya qo‘shilmaydi.
+Углеводов обычно на {n} г больше нормы, а калорий не хватает.	Carbs are usually {n} g over the norm, while calories fall short.	Көмірсу әдетте нормадан {n} г артық, ал калория жетпейді.	Uglevodlar odatda me’yordan {n} g ko‘p, kaloriya esa yetmaydi.
+Лучше заменить часть гарнира белковым, а не урезать еду.	Better to swap part of the side dish for protein than to cut food.	Тамақты қысқартпай, гарнирдің бір бөлігін ақуызды тағамға ауыстырған дұрыс.	Ovqatni qisqartirmasdan, garnirning bir qismini oqsilli taomga almashtirgan ma’qul.
+Жиров больше нормы, но калорий пока не хватает.	Fat is over the norm, but calories still fall short.	Май нормадан артық, бірақ калория әзірге жетпейді.	Yog‘ me’yordan ko‘p, lekin kaloriya hozircha yetmaydi.
+Лучше добавлять крупы и белковое, а не урезать жирное.	Better to add grains and protein than to cut fatty food.	Майлыны қысқартпай, жарма мен ақуызды тағам қосқан дұрыс.	Yog‘lini qisqartirmasdan, yorma va oqsilli taom qo‘shgan ma’qul.
+Жиров обычно на {n} г больше нормы, а калорий не хватает.	Fat is usually {n} g over the norm, while calories fall short.	Май әдетте нормадан {n} г артық, ал калория жетпейді.	Yog‘lar odatda me’yordan {n} g ko‘p, kaloriya esa yetmaydi.
+Лучше заменить часть жирного белковым и крупами: калорий будет столько же.	Better to swap some fatty food for protein and grains: same calories.	Майлы тағамның бір бөлігін ақуызды тағам мен жармаға ауыстырған дұрыс: калория сол қалпы.	Yog‘li taomning bir qismini oqsilli taom va yormaga almashtirgan ma’qul: kaloriya o‘sha-o‘sha.
+Жиров обычно мало, а калорий больше нормы.	Fat is usually low, while calories are over the norm.	Май әдетте аз, ал калория нормадан асады.	Yog‘lar odatda kam, kaloriya esa me’yordan oshadi.
+Лучше заменить часть сладкого и гарнира орехами или рыбой.	Better to swap some sweets and side dishes for nuts or fish.	Тәттінің және гарнирдің бір бөлігін жаңғаққа немесе балыққа ауыстырған дұрыс.	Shirinlik va garnirning bir qismini yong‘oq yoki baliqqa almashtirgan ma’qul.
+Лучше заменить часть жирного, а не урезать еду.	Better to swap some fatty food than to cut food.	Тамақты қысқартпай, майлының бір бөлігін ауыстырған дұрыс.	Ovqatni qisqartirmasdan, yog‘lining bir qismini almashtirgan ma’qul.
