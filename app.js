@@ -171,12 +171,13 @@
         if (!m.act && !m.drag && Math.hypot(m.tlx - ox, m.tly - oy) > 12 && Math.random() < 0.45 && m.blinkT < 0) m.blinkT = now; }
       const tp = m.lab && m.tap && now < m.tap.u && !m.act && !m.drag && !m.press && mood !== "sleepy" ? m.tap : null;
       const tx = tg.lx != null ? tg.lx : tp ? tp.x : m.tlx, ty = (base.ly || 0) + (tg.ly != null ? tg.ly : tp ? tp.y : m.tly);
-      m.vx += ((tx - m.lx) * 70 - m.vx * 12) * dt; m.vy += ((ty - m.ly) * 70 - m.vy * 12) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
+      const soft = tg.lx == null && !tp, gk = soft ? 34 : 70, gd = soft ? 11.4 : 12; // 2.1.428: сам по себе взгляд переводится плавно, без рывка
+      m.vx += ((tx - m.lx) * gk - m.vx * gd) * dt; m.vy += ((ty - m.ly) * gk - m.vy * gd) * dt; m.lx += m.vx * dt; m.ly += m.vy * dt;
       if (m.lab) {
         // микродвижения взгляда: короткие быстрые сдвиги и остановки, как у живых глаз
         const calm = !m.act && !m.drag && !m.press && mood === "neutral";
-        if (now > m.nextSac) { m.stx = calm ? (Math.random() * 2 - 1) * 1.3 : 0; m.sty = calm ? (Math.random() * 2 - 1) * 0.8 : 0; m.nextSac = now + 350 + Math.random() * 1300; }
-        const q = Math.min(1, dt * 38); m.sx += (m.stx - m.sx) * q; m.sy2 += (m.sty - m.sy2) * q;
+        if (now > m.nextSac) { m.stx = calm ? (Math.random() * 2 - 1) * 0.9 : 0; m.sty = calm ? (Math.random() * 2 - 1) * 0.6 : 0; m.nextSac = now + 350 + Math.random() * 1300; }
+        const q = Math.min(1, dt * 12); m.sx += (m.stx - m.sx) * q; m.sy2 += (m.sty - m.sy2) * q;
         // тело с запозданием тянется за взглядом
         m.vlean += ((m.lx - m.lean) * 38 - m.vlean * 8.5) * dt; m.lean += m.vlean * dt;
         // дыхание: медленный вдох, выдох быстрее, пауза; длина вдоха каждый раз своя
