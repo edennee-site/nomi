@@ -1838,7 +1838,7 @@
       const wasA = S.profile.adapt, rpi = S.plan && !manualOn() ? planInfo() : null, wasP = rpi && !rpi.reached && rpi.diff < -1 ? { start: S.plan.start, startDate: S.plan.startDate } : null;
       S.profile.adapt = { r: ad.r, date: tk }; if (wasP) { S.plan.start = r1(rpi.tw); S.plan.startDate = tk; }
       S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
-      toast(`${wasP ? "Норма и план уточнены" : "Норма уточнена"}: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
+      toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
     if ($("#sm-brk")) $("#sm-brk").onclick = () => { haptic("ok"); S.plan.brk = { from: tk, to: dkey(addDays(new Date(), 7)) }; save(); lastVals.clear(); refreshAll(); toast(`Неделя на поддержании: ${fmt(norm().k)} ккал`); };
     if ($("#sm-brk-no")) $("#sm-brk-no").onclick = () => { haptic("light"); later("brkSkip", 60); };
