@@ -63,6 +63,7 @@
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
   const NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «зажмурился» от частых тапов
   // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
+  // 2.1.425: кайма по краю без SVG-маски (на Android маска рисовалась квадратом в углу): три радиальных градиента, на вид как прежние линейный × маска
   // 2.1.393 проба «объёмный Nomi» (светотень, отсвет снизу, мягкий блик): аккаунт «А», ?nm3d=1, в тестах window.NOMI_3D. Откат: убрать V3 в nmMake.
   function nm3d() { return window.NOMI_3D !== false; } // 2.1.394 у всех
   const NM_DZ = { t: 0.26, b: 0.3 };
@@ -104,8 +105,9 @@
       <linearGradient id="nmt${u}" x1="0" y1="0" x2="1" y2="1">${LAB ? `<stop offset="0" stop-color="#a7aefc" stop-opacity=".55"/><stop offset=".55" stop-color="#d4c6ff" stop-opacity=".18"/><stop offset="1" stop-color="#ffbccb" stop-opacity=".55"/>` : `<stop offset="0" stop-color="#7d88ff" stop-opacity=".9"/><stop offset=".55" stop-color="#b9a8ff" stop-opacity=".25"/><stop offset="1" stop-color="#ff8db0" stop-opacity=".8"/>`}</linearGradient>
       ${V3 ? `<radialGradient id="nms${u}" cx="36%" cy="30%" r="80%"><stop offset=".5" stop-color="#6a55d8" stop-opacity="0"/><stop offset=".82" stop-color="#6a55d8" stop-opacity=".17"/><stop offset="1" stop-color="#5440c4" stop-opacity=".38"/></radialGradient>
       <radialGradient id="nmp${u}" cx="32%" cy="22%" r="20%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` : ""}
+      ${LAB ? `<radialGradient id="nmra${u}" gradientUnits="userSpaceOnUse" cx="53" cy="54" r="58"><stop offset=".76" stop-color="#a7aefc" stop-opacity="0"/><stop offset="1" stop-color="#a7aefc" stop-opacity=".5"/></radialGradient><radialGradient id="nmrb${u}" gradientUnits="userSpaceOnUse" cx="47" cy="48" r="58"><stop offset=".76" stop-color="#ffbccb" stop-opacity="0"/><stop offset="1" stop-color="#ffbccb" stop-opacity=".5"/></radialGradient><radialGradient id="nmrc${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#d4c6ff" stop-opacity="0"/><stop offset="1" stop-color="#d4c6ff" stop-opacity=".18"/></radialGradient>` : ""}
       ${LAB ? `<radialGradient id="nme${u}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3b3456"/><stop offset=".5" stop-color="#17142a"/><stop offset="1" stop-color="#0a0912"/></radialGradient>` : ""}
-      </defs><path class="nm-bd" fill="url(#nmb${u})"/><path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>${V3 ? `<path class="nm-bd" fill="url(#nms${u})"/><path class="nm-bd" fill="url(#nmp${u})"/>` : ""}
+      </defs><path class="nm-bd" fill="url(#nmb${u})"/>${LAB ? `<path class="nm-bd" fill="url(#nmra${u})"/><path class="nm-bd" fill="url(#nmrb${u})"/><path class="nm-bd" fill="url(#nmrc${u})"/>` : `<path class="nm-bd" fill="url(#nmt${u})" mask="url(#nmk${u})"/>`}${V3 ? `<path class="nm-bd" fill="url(#nms${u})"/><path class="nm-bd" fill="url(#nmp${u})"/>` : ""}
       ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
       <div class="nm-gl"></div><span class="nm-zs"><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span></span>`;
     const now = performance.now();
