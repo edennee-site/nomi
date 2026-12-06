@@ -52,7 +52,8 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const NM_Q = /[?&]nomi=1/.test(location.search); // 2.1.360: Nomi в браузере для проверки
+  const NM_Q = /[?&]nomi=1/.test(location.search);
+  const TF_Q = /[?&]tf=1/.test(location.search); // 2.1.429: база «Описать словами» в браузере для проверки // 2.1.360: Nomi в браузере для проверки
   // ── 2.1.360 Nomi: живой маскот вместо аватарки и окно «Разбор от Nomi» (пока только аккаунт владельца) ──
   // Включение: аккаунт 7522707503; в браузере ?nomi=1; в тестах window.NOMI_MASCOT = 1 / 0.
   function nmOn() {
@@ -3783,7 +3784,7 @@
   // =====================================================================
   const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? mealByTime() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
-  function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); }
+  function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); }
   const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод" };
   function renderAdd(dir = 0) {
     const home = add.tab === "home";
@@ -4273,7 +4274,25 @@
     });
   }
   // ---------- еда словами ----------
+  // 2.1.429: простые описания («банан», «гречка 200 г», «2 яйца») считаются по своей базе tfood.js без нейросети: мгновенно и без лимита.
+  // Если хоть что-то в описании не понято уверенно, описание уходит нейросети как раньше. Пока проба у аккаунтов владельца.
+  function tfOn() {
+    if (window.NOMI_TF != null) return !!window.NOMI_TF;
+    const id = String(inTg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id);
+    return id === "7522707503" || id === "130085913" || TF_Q;
+  }
+  let tfLoading = false;
+  function tfLoad() { // база грузится один раз, когда открыто окно «Добавить еду», чтобы к «Посчитать» уже была на телефоне
+    if (window.TFOOD || tfLoading || !tfOn()) return; tfLoading = true;
+    const sc = document.createElement("script"); sc.src = "tfood.js?v=" + (window.NOMI_V || 0); sc.async = true; sc.onerror = () => (tfLoading = false); document.head.appendChild(sc);
+  }
+  function tfMatch(text) {
+    if (!tfOn() || !window.TFOOD) return null;
+    try { const m = window.TFOOD.match(text, I18N.LANG); return m && m.items.length ? m : null; } catch (e) { return null; }
+  }
   async function recognizeText(text) {
+    const loc = tfMatch(text);
+    if (loc) { stAdd("rec_xl"); return mapItems(loc); }
     if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2000)); throw busyErr(); }
     if (!API) throw new Error("Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);

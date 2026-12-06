@@ -793,7 +793,7 @@ async function pulse(env) {
   // данные новых версий приложения (2.1.104+): где бросают анкету, первая запись, способы добавления, качество распознавания,
   // возвращаются ли, какими разделами пользуются, путь к оплате. У старых версий этих полей нет, поэтому есть счётчик «с_данными»
   const RT = {};
-  const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
+  const A = { with_data: 0, onboarding_left_at_step: {}, first_food: { yes: 0, no: 0, same_day: 0 }, entries_by_method_7d: {}, recognition: { shown_photo: 0, shown_text: 0, text_local: 0, added_as_is: 0, edited: 0, recalculated: 0, closed_without_adding: 0 },
     return_: { next_day: 0, next_day_base: 0, week_later: 0, week_later_base: 0, active_days_last_7: {} }, screens_users: {}, nomi: { opened_users: 0, opens: 0, poke_users: 0, pokes: 0 }, plus: { opened: 0, tapped_buy: 0, paid: premPaid ? +premPaid.n : 0 } };
   T.diary_on_server = { set_up_with_copy: 0, set_up_without_copy: 0, without_copy_seen_30d: 0 };
   const list = [];
@@ -824,7 +824,7 @@ async function pulse(env) {
     if (st) {
       A.with_data++;
       for (const kd of ["p", "x"]) for (const pl of ["f", "p"]) { const k = `rt_${kd}_${pl}_`, n = +st[k + "n"] || 0; if (!(n > 0) || n > 1e5) continue; const T2 = (RT[kd + pl] = RT[kd + pl] || { ms: 0, n: 0, slow: 0, err: 0 }); T2.ms += Math.min(+st[k + "ms"] || 0, n * 120000); T2.n += n; T2.slow += +st[k + "slow"] || 0; T2.err += +st[k + "err"] || 0; }
-      const R = A.recognition; R.shown_photo += +st.rec_p || 0; R.shown_text += +st.rec_x || 0; R.added_as_is += +st.rec_ok || 0; R.edited += +st.rec_edit || 0; R.recalculated += +st.rec_re || 0; R.closed_without_adding += +st.rec_drop || 0;
+      const R = A.recognition; R.shown_photo += +st.rec_p || 0; R.shown_text += +st.rec_x || 0; R.text_local += +st.rec_xl || 0; R.added_as_is += +st.rec_ok || 0; R.edited += +st.rec_edit || 0; R.recalculated += +st.rec_re || 0; R.closed_without_adding += +st.rec_drop || 0;
       for (const k of Object.keys(st)) if (k.startsWith("v_") && st[k] > 0) A.screens_users[k.slice(2)] = (A.screens_users[k.slice(2)] || 0) + 1;
       if (st.v_nomi > 0) { A.nomi.opened_users++; A.nomi.opens += +st.v_nomi || 0; } if (st.nm_poke > 0) { A.nomi.poke_users++; A.nomi.pokes += +st.nm_poke || 0; } // 2.1.367: открывают ли разбор от Nomi и тыкают ли в него
       if (st.v_plus > 0) A.plus.opened++; if (st.buy > 0) A.plus.tapped_buy++;
