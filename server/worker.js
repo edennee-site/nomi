@@ -272,16 +272,29 @@ async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   try { const j = JSON.parse(t), c = j.choices[0].message.content; return { ok: true, model: j.model, data: JSON.parse(String(c).replace(/^```json|```$/g, "").trim()) }; }
   catch (e) { console.log("openrouter parse", t.slice(0, 300)); return { ok: false, status: 502, err: "parse" }; }
 }
-// запасной платный канал для бесплатных пользователей: не больше FALLBACK_DAILY фото в день на весь бот (500 ≈ $0.5)
+// запасной платный канал для бесплатных пользователей: не больше FALLBACK_DAILY распознаваний в день на весь бот (300 ≈ $0,6–0,9)
+// и не больше FB_PHOTO фото / FB_TEXT описаний в день на одного человека (07.12, решение владельца: бюджет $1 в день, достаётся понемногу всем)
 let fbReady = false;
-async function fallbackSlot(env, day) {
+const fbKey = (kind, day) => `fb${kind}:${day}`;
+async function fallbackSlot(env, day, uid, kind) {
   try {
     if (!fbReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS fallback (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)").run(); fbReady = true; }
+    const cap = kind === "t" ? +(env.FB_TEXT || 3) : +(env.FB_PHOTO || 2);
+    if (uid != null) {
+      const u = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(uid, fbKey(kind, day)).first();
+      if (!u || u.n > cap) { await env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(uid, fbKey(kind, day)).run(); return false; }
+    }
     const row = await env.DB.prepare("INSERT INTO fallback (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1 RETURNING n").bind(day).first();
-    if (row && row.n <= +(env.FALLBACK_DAILY || 500)) return true;
+    if (row && row.n <= +(env.FALLBACK_DAILY || 300)) return true;
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ?").bind(day).run();
+    if (uid != null) await env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(uid, fbKey(kind, day)).run();
   } catch (e) { console.log("fallback slot", String(e).slice(0, 120)); }
   return false;
+}
+// запасной канал не ответил: вернуть место и в общем потолке, и у человека
+async function fallbackBack(env, day, uid, kind) {
+  await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
+  if (uid != null) await env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(uid, fbKey(kind, day)).run().catch(() => {});
 }
 async function recognize(req, env, user) {
   const body = await req.json().catch(() => ({}));
@@ -311,10 +324,10 @@ async function recognize(req, env, user) {
   if (!r.ok && r.status !== 429 && left() - orRes > 9000) { await new Promise((ok) => setTimeout(ok, 1500)); r = await gemini(env, payload, Math.min(25000, left() - orRes - 1000)); }
   // бесплатный Gemini не ответил (кончилась общая квота или перегрузка): запасной платный канал с дневным потолком
   let fbR = !prem.on && env.OPENROUTER_KEY && !r.ok ? "skip" : null;
-  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day))) {
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day, user.id, "p"))) {
     const fb = fbR = await openrouter(env, hint, body.image, lang, prompt, left() - 1000);
     if (fb.ok) { console.log("recognized fallback", fb.model); return json(env, { items: fb.data.items || [], left: Math.max(0, limit - used - 1), limit, premium: false }); }
-    await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day).run().catch(() => {});
+    await fallbackBack(env, day, user.id, "p");
   }
   if (!r.ok) { console.log("recognize failed", r.err); await refund(); await logErr(env, failTrace("фото", prem, r, or, fbR), "why");
     await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}${!prem.on && env.OPENROUTER_KEY ? "\nЗапасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
@@ -346,10 +359,10 @@ async function recognizeText(env, user, body) {
   // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска (если есть время)
   for (let i = 0; i < 2 && !r.ok && Date.now() >= gemBusyUntil && left() - orRes > 8000; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, Math.min(12000, left() - orRes - 1000), 6000); }
   let fbR = !prem.on && env.OPENROUTER_KEY && !r.ok ? "skip" : null;
-  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day.slice(2)))) {
+  if (!r.ok && !prem.on && env.OPENROUTER_KEY && left() > 4000 && (await fallbackSlot(env, day.slice(2), user.id, "t"))) {
     const fb = fbR = await openrouter(env, "", null, lang, prompt, left() - 1000);
     if (fb.ok) return json(env, { items: fb.data.items || [] });
-    await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ? AND n > 0").bind(day.slice(2)).run().catch(() => {});
+    await fallbackBack(env, day.slice(2), user.id, "t");
   }
   if (!r.ok) {
     await refund();
@@ -784,7 +797,7 @@ async function pulse(env) {
   const refs = (await q("SELECT COUNT(*) AS n, SUM(done) AS d, SUM(rw) AS w FROM refs"))[0] || {};
   const d7 = new Date(now - 7 * D).toISOString().slice(0, 10);
   const use = {}; for (const r of await q("SELECT uid, day, n FROM usage WHERE day >= ? OR day >= ?", d7, "t:" + d7)) {
-    const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
+    if (String(r.day).startsWith("fb")) continue; const t = String(r.day).startsWith("t:"); if ((t ? r.day.slice(2) : r.day) < d7) continue; const u = (use[r.uid] = use[r.uid] || { ph: 0, tx: 0 }); if (t) u.tx += r.n; else u.ph += r.n; }
   const sup = (await q("SELECT SUM(open = 1 AND last > ?) AS open_, COUNT(*) AS all_ FROM sup_t", Date.now() - SUP_QUIET))[0] || null; // «открыто» = переписка за последние 10 часов
   const dia = new Set((await q("SELECT uid FROM diary")).map((r) => r.uid)); // у кого дневник уже есть на сервере
   const T = { users: rows.length, started_only: 0, set_up: 0, goal: { gain: 0, lose: 0, keep: 0 }, weight_goal: 0, plus: prem.size, plus_paid: premPaid ? +premPaid.n : 0, invites: { came: +refs.n || 0, logged_food: +refs.d || 0, rewarded: +refs.w || 0 }, reminders_off: 0,

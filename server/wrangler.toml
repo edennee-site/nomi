@@ -11,7 +11,7 @@ region = "gcp:europe-west4"
 [vars]
 APP_URL = "https://nomi-fit.edennee.uz/"
 ALLOW_ORIGIN = "https://edennee-site.github.io,https://nomi-fit.edennee.uz"
-DAILY_LIMIT = "50"
+DAILY_LIMIT = "20"
 FREE_LIMIT = "5"
 FALLBACK_DAILY = "300"
 PREMIUM_STARS = "100"

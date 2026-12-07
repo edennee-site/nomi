@@ -47,7 +47,7 @@ ok = res.filter((x) => x[0] === 200).length; if (ok !== 5 || prompts.some((p) =>
 m = await me(33); if (m.premium || m.left !== 0 || m.limit !== 5) I.push("me expired " + JSON.stringify(m).slice(0, 120));
 // 6) бесплатный: Gemini перегружен → запасной канал, лимит 5 всё равно
 gem = "busy"; prompts = []; res = await Promise.all(Array.from({ length: 7 }, () => call(34, { image: "AAAA" })));
-ok = res.filter((x) => x[0] === 200).length; if (ok !== 5 || used(34) !== 5) I.push(`free fallback ok=${ok} used=${used(34)}`);
+ok = res.filter((x) => x[0] === 200).length; if (ok !== 2 || used(34) !== 2) I.push(`free fallback ok=${ok} used=${used(34)}`);
 gem = "ok";
 // 7) владелец: всегда Plus (50 в день, как у подписчиков; оплачивать не нужно)
 res = await Promise.all(Array.from({ length: 70 }, () => call(1, { image: "AAAA" }))); ok = res.filter((x) => x[0] === 200).length; if (ok !== 50) I.push("owner ok=" + ok);
