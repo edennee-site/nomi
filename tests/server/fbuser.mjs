@@ -1,4 +1,4 @@
-// 07.12: запасной платный канал для бесплатных: не больше 2 фото и 3 описаний на человека в день, общий потолок FALLBACK_DAILY, возврат при сбое, /pulse не считает служебные строки, Plus 20 фото
+// 07.12: запасной платный канал для бесплатных: не больше 2 фото и 3 описаний на человека в день, общий потолок FALLBACK_DAILY, возврат при сбое, /pulse не считает служебные строки, Plus 50 фото
 import w from "./wk.mjs";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +12,7 @@ globalThis.fetch = async (u, o = {}) => {
   if (u.includes("openrouter")) { const b = JSON.parse(o.body); prompts.push("OR:" + (Array.isArray(b.messages[0].content) ? b.messages[0].content.map((c) => c.type[0]).join("") : "?")); if (!orOk) return new Response("x", { status: 500 }); return new Response(JSON.stringify({ model: "or", choices: [{ message: { content: '{"items":[{"name":"or","grams":1,"kcal":1,"protein":1,"fat":1,"carbs":1}]}' } }] })); }
   return new Response('{"ok":true}');
 };
-const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, GEMINI_KEY: "g", OPENROUTER_KEY: "o", FREE_LIMIT: "5", DAILY_LIMIT: "20", FALLBACK_DAILY: "6", OWNER_IDS: "1", ALERT_IDS: "1", APP_URL: "https://a/" };
+const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, GEMINI_KEY: "g", OPENROUTER_KEY: "o", FREE_LIMIT: "5", DAILY_LIMIT: "50", FALLBACK_DAILY: "6", OWNER_IDS: "1", ALERT_IDS: "1", APP_URL: "https://a/" };
 const mkInit = (id) => { const user = JSON.stringify({ id, first_name: "U" }); const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user }); const dcs = [...p.entries()].sort().map(([k, v]) => `${k}=${v}`).join("\n"); const sec = crypto.createHmac("sha256", "WebAppData").update("t").digest(); p.set("hash", crypto.createHmac("sha256", sec).update(dcs).digest("hex")); return p.toString(); };
 const call = async (id, body) => { const r = await w.fetch(new Request("https://x/recognize", { method: "POST", headers: { "X-Init-Data": mkInit(id) }, body: JSON.stringify(body) }), env); return [r.status, await r.json()]; };
 
@@ -40,11 +40,11 @@ const [s4] = await call(42, { image: "AAAA" }); if (s4 === 200 || fbN(42, "p") !
 orOk = true;
 // 5) Gemini работает: запасной не трогаем, личный запас не тратится
 gem = "ok"; const [s5] = await call(43, { image: "AAAA" }); if (s5 !== 200 || fbN(43, "p") !== 0 || glob() !== 0) I.push(`gemini ok used fb`);
-// 6) Plus не ограничен запасом: 20 фото через OpenRouter даже при лежащем Gemini, 21-е лимит
-gem = "busy"; prem(44, 5); r = []; for (let i = 0; i < 21; i++) r.push((await call(44, { image: "AAAA" }))[0]);
-if (r.filter((s) => s === 200).length !== 20 || r[20] !== 429 || fbN(44, "p") !== 0) I.push(`plus 20 ${r.join(",")}`);
-let m = await me(44); if (m.limit !== 20 || m.max !== 20) I.push("me plus max " + m.max);
-m = await me(45); if (m.max !== 20 || m.limit !== 5) I.push("me free max " + m.max);
+// 6) Plus не ограничен запасом: 50 фото через OpenRouter даже при лежащем Gemini, 21-е лимит
+gem = "busy"; prem(44, 5); r = []; for (let i = 0; i < 51; i++) r.push((await call(44, { image: "AAAA" }))[0]);
+if (r.filter((s) => s === 200).length !== 50 || r[50] !== 429 || fbN(44, "p") !== 0) I.push(`plus 50 ${r.join(",")}`);
+let m = await me(44); if (m.limit !== 50 || m.max !== 50) I.push("me plus max " + m.max);
+m = await me(45); if (m.max !== 50 || m.limit !== 5) I.push("me free max " + m.max);
 // 7) /pulse не считает служебные строки запасного канала как фото
 for (const id of [40, 41, 42, 43, 44]) sq.prepare("INSERT OR IGNORE INTO users (uid, summary, updated) VALUES (?, '{}', ?)").run(id, Date.now());
 const p = await (await w.fetch(new Request("https://x/pulse"), env)).json();
