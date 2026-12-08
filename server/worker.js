@@ -263,7 +263,7 @@ async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
+    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, max_tokens: schema === SWAP_SCHEMA ? 400 : 1200, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(schema) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
