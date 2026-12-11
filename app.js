@@ -389,7 +389,8 @@
     let s; if (old) { const dlt = r1(cur - S.weights[old]); s = Math.abs(dlt) < 0.1 ? "Вес почти не изменился за 2 недели" : `${dlt > 0 ? "+" : "−"}${dec(dlt)} кг за 2 недели`; } else s = `Сейчас ${dec(cur)} кг`;
     const t = pi.reached ? "Цель достигнута" : Math.abs(pi.diff) <= 1 || pi.wk < 2 ? "Вес идёт по плану" : pi.diff > 0 ? "Вес идёт быстрее плана" : "Вес идёт медленнее плана";
     const st = pi.reached ? null : pi.stage;
-    return { t, s, frac: st ? st.frac : 1, l: `${dec(st ? st.from : cur)} кг`, r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
+    return { t, s, frac: st ? st.frac : 1, l: `Сейчас ${dec(cur)} кг`, // 2.1.434 (владелец): слева текущий вес, а не начало этапа
+      r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
     void tk;
   }
   // режим для разбора и ночной замены: ручная норма считается поддержанием
@@ -1282,9 +1283,10 @@
   let toastT;
   function toast(text, undo, ic, label) {
     const t = $("#toast");
-    t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${ic ? icon(ic) : CHK}</span><span class="tx">${esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
+    const two = String(text).includes("\n"); t.classList.toggle("two", two); // 2.1.434: две строки (подсказка про камеру), остальные плашки как раньше
+    t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${ic ? icon(ic) : CHK}</span><span class="tx">${two ? String(text).split("\n").map((l, i) => `<span class="${i ? "t2" : "t1"}">${esc(l)}</span>`).join("") : esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
     t.classList.add("show"); clearTimeout(toastT);
-    toastT = setTimeout(() => t.classList.remove("show"), undo ? 4500 : 2300);
+    toastT = setTimeout(() => t.classList.remove("show"), undo || two ? 4500 : 2300);
     if (undo) { let used = false; $("#t-undo").onclick = () => { if (used) return; used = true; undo(); t.classList.remove("show"); haptic("light"); }; } // повторное нажатие не возвращает запись второй раз
   }
 
@@ -2173,7 +2175,7 @@
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
-    else if (x.m === "fat") a = t.f <= nf.f * 1.1 ? `Сегодня пока в пределах задания: <b>${r0(t.f)} из ${r0(nf.f * 1.1)} г</b>.` : "Сегодня жиров уже больше нормы.";
+    else if (x.m === "fat") a = t.f <= nf.f ? `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.` : t.f <= nf.f * 1.1 ? "Сегодня жиров чуть больше нормы, но день пока засчитывается." : "Сегодня жиров уже больше нормы."; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
     else if (x.m === "pro") a = s.todayOk ? "Сегодня белка уже хватает." : `Сегодня <b>${r0(t.p)} из ${r0(nf.p * 0.9)} г</b> белка.`;
@@ -2251,7 +2253,7 @@
   function wkGoalTxt(m) {
     const tk = todayKey(), nk = dayNorm(tk), nf = normFor(tk);
     return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Не меньше ${fmt(nk * 0.9)} ккал`, ""],
-      pro: [`Не меньше ${r0(nf.p * 0.9)} г белка`, ""], fat: [`Не больше ${r0(nf.f * 1.1)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
+      pro: [`Не меньше ${r0(nf.p * 0.9)} г белка`, ""], fat: [`Не больше ${r0(nf.f)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
       sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
   }
   const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: творог, кефир или банан",
@@ -4172,7 +4174,7 @@
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
       // 2.1.433 (владелец): если человек запретил камеру в Telegram, раньше «ничего не происходило»; теперь подсказка, где включить
-      close(); if (e && e.name === "NotAllowedError") toast("Нет доступа к камере. Включить можно в профиле бота Nomi Fit: Разрешения → Камера.");
+      close(); if (e && e.name === "NotAllowedError") toast("Нет доступа к камере\nВключи её в профиле бота: Разрешения → Камера", null, "cam");
       setTimeout(() => $("#f-cam").click(), 50); return;
     }
     $(".cam-s", el).onclick = () => {
@@ -4593,7 +4595,7 @@
     const fail = () => { if (me.stop) return; box.classList.add("off"); box.innerHTML = `<div class="bc-off">${icon("cam")}<b>Камера недоступна</b><span>Введи цифры под штрихкодом вручную</span></div>`; if ($("#bc-mb")) $("#bc-mb").click(); };
     if (!md || !md.getUserMedia) return fail();
     try { me.stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
-    catch (e) { if (e && e.name === "NotAllowedError" && !me.stop) toast("Нет доступа к камере. Включить можно в профиле бота Nomi Fit: Разрешения → Камера."); return fail(); }
+    catch (e) { if (e && e.name === "NotAllowedError" && !me.stop) toast("Нет доступа к камере\nВключи её в профиле бота: Разрешения → Камера", null, "cam"); return fail(); }
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
     v.srcObject = me.stream; await v.play().catch(() => {});
@@ -5549,7 +5551,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (t) => toast(t), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
