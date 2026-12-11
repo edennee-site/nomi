@@ -61,6 +61,7 @@
   }
   const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
+  const NM_PULL = { t: 0.5, b: -0.18 }; // 2.1.438: когда тянут, глаза довольной дугой
   const NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «зажмурился» от частых тапов
   // проба только у владельца (потом всем): ?nmlab=1 в браузере, window.NOMI_LAB в тестах
   // 2.1.425: кайма по краю без SVG-маски (на Android маска рисовалась квадратом в углу): три радиальных градиента, на вид как прежние линейный × маска
@@ -153,7 +154,7 @@
     const zzz = mood === "sleepy", dz = zzz && m.dz > now; // 2.1.399: спит — на касания глазами не реагирует; после нескольких тапов еле приоткрывает глаза (dz) и снова засыпает
     if (zzz && (m.drag || m.press || dz)) { tg = dz ? { s: 0.95 } : {}; m.act = null; m.annoy = 0; }
     else if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
-      tg = { L: NM_SQ, R: NM_SQ, s: 1.04, lx, ly }; m.act = null; }
+      tg = { L: NM_PULL, R: NM_PULL, s: 1.04, lx: lx * 0.5, ly: ly * 0.5 }; m.act = null; } // 2.1.438: тянут — довольные глаза дугой «︵ ︵» (прищур владельцу не нравился)
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
     else if (m.annoy) m.annoy = 0;
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
