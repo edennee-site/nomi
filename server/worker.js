@@ -88,8 +88,9 @@ async function premTable(env) {
   premReady = true;
 }
 const owners = (env) => String(env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+const vips = (env) => String(env.VIP_IDS || "").split(",").map((x) => x.trim()).filter(Boolean); // навсегда Nomi Plus без оплаты (решение владельца), как у владельца
 async function premiumOf(env, uid) {
-  if (owners(env).includes(String(uid))) return { on: true, owner: true, until: 0 };
+  if (owners(env).includes(String(uid)) || vips(env).includes(String(uid))) return { on: true, owner: true, until: 0 };
   await premTable(env);
   const r = await env.DB.prepare("SELECT until, paid_until FROM premium WHERE uid = ?").bind(uid).first(), now = Date.now();
   const pu = r ? +(r.paid_until || 0) : 0;
@@ -196,7 +197,7 @@ async function giftEnded(env) {
   const now = Date.now();
   const { results } = await env.DB.prepare("SELECT uid, until FROM premium WHERE until <= ? AND until > ? AND until > COALESCE(paid_until, 0) + 60000 AND COALESCE(gnote, 0) < until LIMIT 20").bind(now, now - 2 * 864e5).all();
   for (const r of results || []) {
-    if (owners(env).includes(String(r.uid))) continue;
+    if (owners(env).includes(String(r.uid)) || vips(env).includes(String(r.uid))) continue;
     await env.DB.prepare("UPDATE premium SET gnote = ? WHERE uid = ?").bind(r.until, r.uid).run();
     const l = await userLang(env, r.uid, null);
     const res = await tg(env, "sendMessage", { chat_id: r.uid, text: T.giftEnd[l], reply_markup: { inline_keyboard: [[{ text: T.giftBtn[l], web_app: { url: env.APP_URL + "?plus=1" } }]] } }).catch(() => null);
