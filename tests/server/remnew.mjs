@@ -62,5 +62,5 @@ put(3, { lang: "ru", day: "2026-11-30", last: "2026-11-30", mon: { k: "2026-11",
 sq.prepare("UPDATE users SET tz = ?, updated = ? WHERE uid = 3").run(tzW, Date.now() - 3600e3);
 await runAll(env);
 const m3 = sent.find((m) => m.chat_id === 3), b3 = m3 && m3.reply_markup.inline_keyboard[0][0];
-if (!m3 || !/^🤩 Итоги ноября/.test(m3.text) || b3.text !== "Открыть итоги" || b3.web_app.url !== "https://a/?wrap=1") iss.push("кнопка итогов " + JSON.stringify(m3)); else console.log("ok сообщение 1-го числа с кнопкой", b3.web_app.url);
+if (!m3 || !/^🤩 Итоги ноября/.test(m3.text || m3.caption) || (m3.photo && !/banner-month\.jpg/.test(m3.photo)) || b3.text !== "Открыть итоги" || b3.web_app.url !== "https://a/?wrap=1") iss.push("кнопка итогов " + JSON.stringify(m3)); else console.log("ok сообщение 1-го числа с кнопкой", b3.web_app.url);
 console.log("ISSUES", iss.length ? iss : "none");

@@ -1044,7 +1044,10 @@ async function remind(env) {
     const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: aq("wrap=1") } }]] } : s._kind === "weigh" ? { inline_keyboard: [[{ text: T.weighOpen[l], web_app: { url: aq("weigh=1") } }]] } : openBtn(env, T.open[l]);
     if (sentN >= cap) { over++; continue; }
     sentN++;
-    const res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
+    // итоги недели и месяца на русском приходят с баннером владельца (banner-week.jpg / banner-month.jpg в корне сайта); если фото не ушло, обычным текстом
+    const ban = l === "ru" && (s._kind === "week" || s._kind === "wrap") ? env.APP_URL.split("?")[0].replace(/\/?$/, "/") + (s._kind === "week" ? "banner-week.jpg?v=1" : "banner-month.jpg?v=1") : null;
+    let res = ban ? await tg(env, "sendPhoto", { chat_id: r.uid, photo: ban, caption: text, reply_markup: btn }).catch(() => ({ status: 0 })) : null;
+    if (!res || res.status === 400) res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
     if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован (2 = заблокировал, 1 = выключил сам)
     if (res.status !== 200) continue;
     mark([key, s._kind === "prot" || s._kind === "halfp" ? L.day : lp || "", s._kind === "once" || s._kind === "first2" || once === "1" ? "1" : "", s._kind === "half" || s._kind === "halfp" ? L.day : hd || "",

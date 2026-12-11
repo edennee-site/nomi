@@ -13,7 +13,7 @@ const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/n
 try { sq.exec("ALTER TABLE users ADD COLUMN created INTEGER"); } catch (e) {}
 const DB = { prepare(sql) { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); return {}; }, async all() { return { results: st.all(...a) }; } }; return o; }, async batch(l) { sq.exec("BEGIN"); try { for (const s of l) await s.run(); sq.exec("COMMIT"); } catch (e) { sq.exec("ROLLBACK"); throw e; } } };
 const msgs = [];
-globalThis.fetch = async (u, o = {}) => { const b = JSON.parse(o.body || "{}"); if (String(u).includes("sendMessage")) msgs.push({ uid: b.chat_id, t: NOW, text: b.text }); return new Response('{"ok":true,"result":{}}'); };
+globalThis.fetch = async (u, o = {}) => { const b = JSON.parse(o.body || "{}"); if (/sendMessage|sendPhoto/.test(String(u))) msgs.push({ uid: b.chat_id, t: NOW, text: b.text || b.caption }); return new Response('{"ok":true,"result":{}}'); };
 const env = { BOT_TOKEN: "t", DB, APP_URL: "https://a/" };
 // тип: приёмы [приём, час, доля нормы], f = множитель калорий, skip = доля пропущенных дней
 const TYPES = {
