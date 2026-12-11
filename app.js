@@ -4174,7 +4174,7 @@
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
       // 2.1.433 (владелец): если человек запретил камеру в Telegram, раньше «ничего не происходило»; теперь подсказка, где включить
-      close(); if (e && e.name === "NotAllowedError") toast("Нет доступа к камере\nВключи её в профиле бота: Разрешения → Камера", null, "cam");
+      close(); if (e && e.name === "NotAllowedError") toast("Нет доступа к камере\nВключи её в профиле бота:\nРазрешения → Камера", null, "cam");
       setTimeout(() => $("#f-cam").click(), 50); return;
     }
     $(".cam-s", el).onclick = () => {
@@ -4595,7 +4595,7 @@
     const fail = () => { if (me.stop) return; box.classList.add("off"); box.innerHTML = `<div class="bc-off">${icon("cam")}<b>Камера недоступна</b><span>Введи цифры под штрихкодом вручную</span></div>`; if ($("#bc-mb")) $("#bc-mb").click(); };
     if (!md || !md.getUserMedia) return fail();
     try { me.stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
-    catch (e) { if (e && e.name === "NotAllowedError" && !me.stop) toast("Нет доступа к камере\nВключи её в профиле бота: Разрешения → Камера", null, "cam"); return fail(); }
+    catch (e) { if (e && e.name === "NotAllowedError" && !me.stop) toast("Нет доступа к камере\nВключи её в профиле бота:\nРазрешения → Камера", null, "cam"); return fail(); }
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
     v.srcObject = me.stream; await v.play().catch(() => {});
