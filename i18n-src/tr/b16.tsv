@@ -1,0 +1,12 @@
+ru	en	kk	uz
+Сладкого сегодня уже {n}% калорий, поэтому остаток лучше добрать без сахара, например:	Sweets are already {n}% of today's calories, so better fill the rest without sugar, for example:	Бүгін тәтті калорияның {n}%-ы болды, сондықтан қалғанын қантсыз толтырған дұрыс, мысалы:	Bugun shirinlik kaloriyaning {n}% ini tashkil qildi, shuning uchun qolganini shakarsiz to‘ldirgan ma’qul, masalan:
+Жиры уже выше нормы на {n} г, поэтому остаток лучше добрать почти без жира, например:	Fat is already {n} g over, so better fill the rest almost fat-free, for example:	Май нормадан {n} г асып кетті, сондықтан қалғанын майсыз дерлік толтырған дұрыс, мысалы:	Yog‘ me’yordan {n} g oshdi, shuning uchun qolganini deyarli yog‘siz to‘ldirgan ma’qul, masalan:
+{n} неделя, в которой {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{1} күн нормада болған {0} апта	{1} kun me’yorda bo‘lgan {0} hafta
+{n} недели, в которых {n} дней в норме	{n} {week|weeks} with {n} days within the norm	{1} күн нормада болған {0} апта	{1} kun me’yorda bo‘lgan {0} hafta
+Сегодня пока в пределах задания:	So far today within the task limit:	Бүгін әзірге тапсырма шегінде:	Bugun hozircha topshiriq doirasida:
+{n} из последних {n} дней в норме	{n} of the last {n} days within the norm	Соңғы {1} күннің {0}-і нормада	So‘nggi {1} kunning {0} tasi me’yorda
+Так держать. Результат даёт именно такая регулярность, а не идеальные отдельные дни.	Keep it up. It is this kind of consistency that brings results, not perfect single days.	Осылай жалғастырыңыз. Нәтижені жеке мінсіз күндер емес, дәл осындай тұрақтылық береді.	Shunday davom eting. Natijani alohida mukammal kunlar emas, aynan shunday muntazamlik beradi.
+Так держать.	Keep it up.	Осылай жалғастырыңыз.	Shunday davom eting.
+Нет доступа к камере. Включить можно в профиле бота Nomi Fit: Разрешения → Камера.	No camera access. You can turn it on in the Nomi Fit bot profile: Permissions → Camera.	Камераға рұқсат жоқ. Оны Nomi Fit ботының профилінде қосуға болады: Рұқсаттар → Камера.	Kameraga ruxsat yo‘q. Uni Nomi Fit bot profilida yoqish mumkin: Ruxsatlar → Kamera.
+Нет доступа к камере.	No camera access.	Камераға рұқсат жоқ.	Kameraga ruxsat yo‘q.
+Включить можно в профиле бота Nomi Fit: Разрешения → Камера.	You can turn it on in the Nomi Fit bot profile: Permissions → Camera.	Оны Nomi Fit ботының профилінде қосуға болады: Рұқсаттар → Камера.	Uni Nomi Fit bot profilida yoqish mumkin: Ruxsatlar → Kamera.

@@ -1182,7 +1182,7 @@
       track("protein", "protein", "pro", "Белковая серия", g.proRun, [2, 5, 10, 20, 40], (x) => `Закрывай белок ${D(x)} подряд`, "дн."),
       track("balance", "check", "carb", "Баланс БЖУ", g.balanced, [1, 5, 15, 30, 60], (x) => `${D(x)}, когда белки, жиры и углеводы в норме`, "дн."),
       track("meals", "dinner", "fat", "Режим", g.fullDays, [1, 7, 21, 50, 100], (x) => `${D(x)} с завтраком, обедом и ужином`, "дн."),
-      track("week", "star", "carb", "Идеальная неделя", g.goodWeeks, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, в которых 5 дней в норме`, "нед."),
+      track("week", "star", "carb", "Идеальная неделя", g.goodWeeks, [1, 2, 4, 8, 16], (x) => `${x} ${plural(x, "неделя", "недели", "недель")}, ${plural(x, "в которой", "в которых", "в которых")} 5 дней в норме`, "нед."),
       ...(wkOn() ? [track("wkser", "wk", "cal", "Задания недели", g.wkSer, [1, 2, 4, 8, 12], (x) => x === 1 ? "Выполни задание недели" : `Выполняй задание недели: ${x} ${plural(x, "неделя", "недели", "недель")} подряд`, "нед.")] : []),
       track("weigh", "scale", "fat", "Контроль веса", g.weighWeeks, [1, 2, 4, 8, 16], (x) => x === 1 ? "Взвесься на этой неделе" : `Взвешивайся каждую неделю: ${x} ${plural(x, "неделя", "недели", "недель")} подряд`, "нед."),
       track("photo", "cam", "cal", "Фотограф", g.photos, [1, 5, 15, 40, 100], (x) => `${x} ${plural(x, "блюдо", "блюда", "блюд")} по фото`, "фото"),
@@ -1232,7 +1232,7 @@
     const up = ups[0];
     S.game.fresh = Array.from(new Set((S.game.fresh || []).concat(ups.map((t) => t.id))));
     S.game.unread = (S.game.unread || 0) + ups.length - 1; save();
-    return { id: up.id, n: ups.length, ic: up.ic, col: up.col, st: up.st, t: up.max ? up.t : `${up.t} · этап ${up.st}`, d: up.max ? up.d : `Следующий этап: ${up.d.charAt(0).toLowerCase() + up.d.slice(1)}` };
+    return { id: up.id, n: ups.length, ic: up.ic, col: up.col, st: up.st, t: up.max ? up.t : `${up.t} · этап ${up.st}`, d: up.d }; // 2.1.433 (владелец): без «Следующий этап:»
   }
   const status = (k) => { const n = dayEntries(k).length; if (!n) return ""; const v = totals(k).k, nm = dayNorm(k); if (v > nm * 1.1) return "ov"; if (v >= nm * 0.9) return "in"; return "un"; };
 
@@ -1975,7 +1975,7 @@
       }
     }
     // хорошая неделя
-    if (r7.length >= 6 && !card) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 14, ic: "check", col: "carb", t: `${inN} из 7 дней в норме`, x: "Отличная неделя. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
+    if (r7.length >= 6 && !card) { const inN = r7.filter((d) => Math.abs(d.t.k - d.nm.k) <= d.nm.k * 0.1).length; if (inN >= 5) add({ key: "week", cd: 14, ic: "check", col: "carb", t: `${inN} из последних 7 дней в норме`, x: "Так держать. Результат даёт именно такая регулярность, а не идеальные отдельные дни." }); }
     // цели нет
     if (!S.plan && !manualOn() && (goal === "lose" || goal === "gain")) add({ key: "noplan", cd: 36500, ic: "target", col: "cal", t: "Поставь цель по весу", x: "С целью Nomi разобьёт путь на этапы, рассчитает норму под нужный темп и подскажет, если что-то пойдёт не так.", act: "Поставить цель", fn: () => openGoal() });
     return L;
@@ -2001,7 +2001,7 @@
     // смахнуть вниз
     let y0 = null, dy = 0;
     el.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; dy = 0; el.style.transition = "none"; }, { passive: true });
-    el.addEventListener("touchmove", (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); el.style.transform = `translateY(${dy}px)`; }, { passive: true });
+    el.addEventListener("touchmove", (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); el.style.transform = `translate(-50%, ${dy}px)`; }, { passive: true }); // 2.1.433 (запись владельца): было translateY, карточка теряла центровку (translateX −50%) и прыгала вправо при касании
     el.addEventListener("touchend", () => { el.style.transition = ""; el.style.transform = ""; if (dy > 50) close(); y0 = null; });
   }
   const coachLater = (ms = 1800) => setTimeout(() => (stageBusy ? afterStage.push(() => setTimeout(coachPop, 600)) : coachPop()), ms);
@@ -2173,7 +2173,7 @@
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
-    else if (x.m === "fat") a = t.f <= nf.f * 1.1 ? `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f * 1.1)} г</b>.` : "Сегодня жиров уже больше нормы.";
+    else if (x.m === "fat") a = t.f <= nf.f * 1.1 ? `Сегодня пока в пределах задания: <b>${r0(t.f)} из ${r0(nf.f * 1.1)} г</b>.` : "Сегодня жиров уже больше нормы.";
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
     else if (x.m === "pro") a = s.todayOk ? "Сегодня белка уже хватает." : `Сегодня <b>${r0(t.p)} из ${r0(nf.p * 0.9)} г</b> белка.`;
@@ -2483,6 +2483,11 @@
     SUG.forEach((n) => { if ((snack && MEALY.includes(n)) || (ex && ex.includes(n))) return; const f = sugFood(n); if (f && !seen.has(n.toLowerCase())) cand.push({ n, own: 0, g: f.g, k: f.k, p: f.p, f: f.f, c: f.c }); });
     return cand;
   }
+  // 2.1.433 (владелец: «Хлеб пшеничный» и «Белый хлеб» рядом в подсказке): одинаковыми считаем и блюда с общим существительным в названии, а не только с общим первым словом;
+  // прилагательные («варёный», «белый», boiled…) не считаются, иначе «Рис варёный» и «Картофель варёный» стали бы одним блюдом
+  const SUG_ADJ = /(ый|ий|ой|ая|яя|ое|ее|ые|ие|ого|его|ен|ён|ан)$|^(boiled|baked|fried|grilled|fresh|white|whole|low|fat|lean|steamed|cooked|raw|plain|greek|wheat|brown|natural|skim|light|with|and)$/;
+  const sugNouns = (n) => String(n).toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-яәіңғүұқөһўқғҳ\s-]/g, " ").split(/[\s-]+/).filter((w) => w.length >= 3 && !SUG_ADJ.test(w)).map((w) => w.slice(0, 4));
+  const sugNoun = (a, b) => { const B = new Set(sugNouns(b)); return sugNouns(a).some((w) => B.has(w)); };
   function suggestFoods(kL, pL, fL, cL, late, snack, ex, minK = 40, mp = 0) {
     pL = Math.max(0, pL); fL = Math.max(0, fL); cL = Math.max(0, cL);
     const tot = pL * 4 + fL * 9 + cL * 4; if (kL < 120 || tot < 60) return [];
@@ -2513,7 +2518,7 @@
     const ok = out.filter((x) => x.sc < 0.9), mine = ok.filter((x) => x.own);
     if (mine.length < 2) return [];
     // одна и та же основа рядом выглядит как повтор: «Творог» и «Творог 5%», «Овсянка» и «Овсяная каша на молоке», «Гречка» и «Гречневая каша»
-    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y; };
+    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return (L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y) || sugNoun(a, b); };
     const m2 = mine.find((x) => x !== mine[0] && !same(x.n, mine[0].n));
     if (!m2) return [];
     const top = [mine[0], m2], pool = ok.filter((x) => !top.includes(x) && !top.some((y) => same(y.n, x.n)));
@@ -2527,7 +2532,7 @@
   function suggestMeal(kL, pL, fL, cL, late, ex) {
     pL = Math.max(0, pL); cL = Math.max(0, cL); if (!(kL >= 250)) return [];
     let fB = Math.max(0, fL) + 6;
-    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y; };
+    const w1 = (n) => n.toLowerCase().replace(/ё/g, "е").split(/\s+/)[0], same = (a, b) => { const x = w1(a), y = w1(b), L = Math.min(4, x.length, y.length); return (L >= 3 ? x.slice(0, L) === y.slice(0, L) : x === y) || sugNoun(a, b); };
     const rd = (g) => (g >= 100 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5);
     const heavy = (x) => ["dish", "soup", "dough", "grain", "bread", "veg", "fast"].includes(x.ct) && (x.f * 9) / x.k > 0.4;
     const C = sugCands(false, ex).map((x) => ({ ...x, ct: catOf(x.n, x.cat) })).filter((x) => x.k > 20 && x.g > 0 && !heavy(x) && !["drink", "shaker", "sweet", "fast", "veg", "soup"].includes(x.ct));
@@ -2634,7 +2639,7 @@
       // 2.1.276 (владелец: заголовок «Сладкое» над списком еды читался как «вот сладкое, которое ты съел»): если есть чем добрать, карточка про остаток, а сладкое одной фразой
       if (h >= 12 && sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), h >= 21, false, SWEETY)) {
         col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
-        text = `Сладкого сегодня уже ${sp}% калорий, поэтому остаток лучше без сахара. Отлично подойдёт:`; swTip = true;
+        text = `Сладкого сегодня уже ${sp}% калорий, поэтому остаток лучше добрать без сахара, например:`; swTip = true; // 2.1.433 (владелец): было «…лучше без сахара. Отлично подойдёт:», звучало странно
       } else {
         col = "pro"; ic = "sweet"; title = "Сладкое: " + sp + "% калорий за день";
         text = "Ничего страшного, если в остальном день в порядке. Остаток лучше добрать без сахара.";
@@ -2706,13 +2711,13 @@
       // 2.1.296 (владелец: «Добери 25 г белка», а ниже рис и хлеб): набор закрывает весь остаток, поэтому заголовок про остаток, а причина одной фразой
       if (!/^(До нормы ещё|Осталось) /.test(title)) {
         text = ic === "protein" ? `Белка не хватает ${r0(pLeft)} г` + (fLeft < -5 ? ", а жиры уже немного выше нормы." : cLeft <= 10 ? ", а углеводы уже закрыты." : ".")
-          : ic === "fat" && fLeft < 0 ? `Жиры уже выше нормы на ${r0(-fLeft)} г, поэтому остаток лучше почти без жира.`
+          : ic === "fat" && fLeft < 0 ? `Жиры уже выше нормы на ${r0(-fLeft)} г, поэтому остаток лучше добрать почти без жира, например:`
           : ic === "fat" ? `Белок и углеводы уже закрыты, не хватает ${r0(fLeft)} г жиров.` : text;
         col = "carb"; ic = "carbs"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       }
-      text = text.replace(/ (Отлично подойдёт|Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, ""); // 2.1.306: «Отлично подойдёт» тоже (было «Отлично подойдёт: Чтобы добрать:»)
-      if (!swTip && kLeft >= 700 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
-      text += !noDin ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Отлично подойдёт:" : " Для ужина отлично подойдёт:"; // 2.1.304 (владелец): было «Например, на ужин:» / «На ужин можно съесть:»; «на ужин» уже есть в тексте: не повторяем
+      text = text.replace(/ (Отлично подойдёт|Подойдёт, например|Например|Если хочется перекусить, подойдёт):$/, ""); const own = /, например:$/.test(text); // 2.1.433: фраза уже кончается «…, например:», своя подпись не нужна // 2.1.306: «Отлично подойдёт» тоже (было «Отлично подойдёт: Чтобы добрать:»)
+      if (!own && !swTip && kLeft >= 700 && fLeft <= 15 && fLeft >= -5) text += " Если тяжело съесть столько, немного выйти за норму жиров не страшно: орехи или сыр добавят калорий меньшим объёмом.";
+      if (!own) text += !noDin ? " Чтобы добрать:" : / на ужин\./.test(text) ? " Отлично подойдёт:" : " Для ужина отлично подойдёт:"; // 2.1.304 (владелец): было «Например, на ужин:» / «На ужин можно съесть:»; «на ужин» уже есть в тексте: не повторяем
     }
     lastSug = sug; lastMeal = meal;
     return `<div class="gap"></div><div class="card tip c-${col}"><div class="tip-h"><span class="tip-ic">${icon(ic, ic === "protein" ? "nudge" : "")}</span><b>${title}</b></div><p>${esc(text)}</p>${sugHTML(sug, meal)}</div>`;
@@ -3015,6 +3020,7 @@
     b.onclick = (e) => { if (e.target.closest("[data-weigh]")) { weightSheet(); return; } if (!back) { openGoal(); return; } haptic("light"); if (S.plan) planDetail(back); else planEdit(back); };
   }
   function planDetail(back) {
+    if (!S.plan) { planEdit(back); return; } // 2.1.433: журнал ошибок «reading 'reached'» (Android): окно цели открывали, когда цели уже нет
     const pi = planInfo(), pl = S.plan, st = goalStatus(pi), nm = { k: norm().k + trainRest().rest }; // 2.1.357: как в профиле, норма обычного дня
     const body = `
       <div class="d-hero g-carb">
@@ -3609,7 +3615,7 @@
     const card = (t, i) => `<div class="tr ${t.st ? "got" : ""} ${fr.includes(t.id) ? "fresh" : ""} c-${t.col}" style="animation-delay:${0.08 + i * 0.03}s">
         ${achArt(t.id, t.ic, t.col, t.st, "tr-aa")}
         <div class="tr-b"><div class="tr-h"><b>${t.t}</b>${fr.includes(t.id) ? `<span class="tr-new">Новое</span>` : ""}<span class="tr-st">${t.max ? "Получено" : t.st ? "Этап " + t.st : "Не начато"}</span></div>
-          <div class="tr-d">${t.st && !t.max ? `<span class="tr-nx">Следующий этап:</span> <span class="tr-dd">${esc(t.d)}</span>` : esc(t.d)}</div>
+          <div class="tr-d">${esc(t.d)}</div>
           <div class="tr-bar"><i style="--w:${(t.pct * 100).toFixed(1)}%"></i></div>
           ${t.max ? "" : `<div class="tr-n"><span>${t.unit === "%" ? dec(t.val) + "%" : fmt(t.val)} из ${t.unit === "%" ? dec(t.next) + "%" : fmt(t.next)}</span><span>этап ${t.st + 1}</span></div>`}</div></div>`;
     const modeT = A.mode === "lose" ? "Для похудения" : A.mode === "gain" ? "Для набора массы" : "Для формы";
@@ -4165,7 +4171,9 @@
       setTimeout(() => { if (drawing && !el.classList.contains("live")) { drawing = false; el.classList.add("raw", "live"); } }, 2500);
     } catch (e) {
       // нет доступа к камере: открываем обычный выбор фото
-      close(); setTimeout(() => $("#f-cam").click(), 50); return;
+      // 2.1.433 (владелец): если человек запретил камеру в Telegram, раньше «ничего не происходило»; теперь подсказка, где включить
+      close(); if (e && e.name === "NotAllowedError") toast("Нет доступа к камере. Включить можно в профиле бота Nomi Fit: Разрешения → Камера.");
+      setTimeout(() => $("#f-cam").click(), 50); return;
     }
     $(".cam-s", el).onclick = () => {
       const v = $("video", el); if (!v.videoWidth) return;
@@ -4585,7 +4593,7 @@
     const fail = () => { if (me.stop) return; box.classList.add("off"); box.innerHTML = `<div class="bc-off">${icon("cam")}<b>Камера недоступна</b><span>Введи цифры под штрихкодом вручную</span></div>`; if ($("#bc-mb")) $("#bc-mb").click(); };
     if (!md || !md.getUserMedia) return fail();
     try { me.stream = await md.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
-    catch (e) { return fail(); }
+    catch (e) { if (e && e.name === "NotAllowedError" && !me.stop) toast("Нет доступа к камере. Включить можно в профиле бота Nomi Fit: Разрешения → Камера."); return fail(); }
     if (me.stop) { me.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("video", box); if (!v) { bcStop(); return; }
     v.srcObject = me.stream; await v.play().catch(() => {});
