@@ -2264,6 +2264,8 @@
     if (wkItem(x).done || left < 3) return "Новое задание будет в понедельник";
     return "Выполнишь раньше воскресенья, и откроется дополнительное задание";
   }
+  // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
+  function wkBxOn() { const w = S.wk; try { return !!(w && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
   function wkSheet(only) {
     const w = S.wk, mon = dkey(monday(new Date()));
     const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
@@ -2273,7 +2275,7 @@
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
         <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
-    const blocks = only ? block(only, false) : w.bx ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
+    const blocks = only ? block(only, false) : wkBxOn() ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
     openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
     nmSayInit();
@@ -2285,7 +2287,7 @@
   let wkBxT = 0, wkBxN = 0;
   function wkBxLater() { if (wkBxT) return; wkBxT = setTimeout(wkBxNote, 1200); }
   function wkBxNote() {
-    wkBxT = 0; const w = S.wk; if (!w || !w.bx || w.bx.nt !== 0) return;
+    wkBxT = 0; const w = S.wk; if (!w || !w.bx || w.bx.nt !== 0 || !wkBxOn()) return;
     if (sheetOpen || stageBusy || coachClose || wkResT || (w.res && w.rs !== w.res) || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkBxN < 60) wkBxT = setTimeout(wkBxNote, 1500); return; }
     w.bx.nt = 1; save();
     const p = w.it[0], T = WK[p.m], s = wkItem(p), B = WK[w.bx.m];
@@ -2620,7 +2622,7 @@
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
     const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noBf = isToday && !mlT.has("breakfast") && h < 12, noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
-    const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(S.wk.bx ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
+    const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(wkBxOn() ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK, mp) => {
       meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
