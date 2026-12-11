@@ -2156,7 +2156,7 @@
   // состояние пункта на сегодня
   function wkItem(x) {
     const w = S.wk, tk = todayKey(), fr = x.from || w.from || w.w, g = wkGot(w.w, fr, x.m), days = wkDays(w.w);
-    const todayOk = wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk;
+    const todayOk = tk >= fr && wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
     const leftDays = days.filter((k) => k >= tk && k >= fr).length - (cntToday ? 1 : 0);
     const done = g >= x.n, lost = !done && g + leftDays < x.n;
     const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k) ? "ok" : "miss");
@@ -2164,14 +2164,16 @@
   }
   // дополнительное задание, когда основное выполнено раньше воскресенья: другая слабая тема, на оставшиеся дни (с запасом в день)
   function wkBonus() {
-    const w = S.wk, tk = todayKey(), left = wkDays(w.w).filter((k) => k >= tk).length; if (w.bx || left < 2) return null;
+    // 2.1.441 (владелец): дополнительное считается со следующего дня, день выполнения основного остаётся за основным; нужно 2+ дня после сегодня
+    const w = S.wk, tk = todayKey(), nx = wkDays(w.w).filter((k) => k > tk), left = nx.length; if (w.bx || left < 2) return null;
     const used = w.it.map((x) => x.m), st = wkStats(w.w);
     const pool = (st ? wkPool(st, null) : []).concat(Object.keys(WK_W[wkGoal()])).filter((m) => !used.includes(m));
     const m = pool[0]; if (!m) return null;
-    return { m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: tk };
+    return { m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: nx[0] };
   }
   function wkTodayLine(x, s, short) {
     const tk = todayKey(), L = dayEntries(tk), t = totals(tk), nk = dayNorm(tk), nf = normFor(tk);
+    if (x.from && tk < x.from) return short ? "Начнётся завтра." : "Задание начнётся завтра.";
     const more = s.need === 1 ? "Ещё один такой день, и задание выполнено." : `Ещё ${wkDn(s.need)}, и задание выполнено.`;
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
