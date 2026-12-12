@@ -21,3 +21,5 @@ ru	en	kk	uz
 Начнётся завтра.	Starts tomorrow.	Ертең басталады.	Ertaga boshlanadi.
 Задание начнётся завтра.	The task starts tomorrow.	Тапсырма ертең басталады.	Vazifa ertaga boshlanadi.
 День уже засчитан, до полной нормы осталось {n} ккал.	The day already counts, {n} kcal left to the full target.	Күн есепке алынды, толық нормаға дейін {n} ккал қалды.	Kun allaqachon hisoblandi, to‘liq me’yorgacha {n} kkal qoldi.
+Около {n} г белка	About {n} g of protein	Шамамен {n} г ақуыз	Taxminan {n} g oqsil
+День уже засчитан, до полной нормы белка осталось {n} г.	The day already counts, {n} g of protein left to the full target.	Күн есепке алынды, ақуыздың толық нормасына дейін {n} г қалды.	Kun allaqachon hisoblandi, oqsilning to‘liq me’yorigacha {n} g qoldi.
