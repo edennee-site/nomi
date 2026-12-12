@@ -2435,7 +2435,7 @@
     const inN = days.filter((x) => Math.abs(x.t.k - nm.k) <= nm.k * 0.1).length;
     // 2.1.287: похвала «в норме» не рядом с подсказкой «Норму можно уточнить» / «Вес стоит» (там норма как раз не подходит, вместе читается как противоречие)
     const st_ = S.settings, tk_ = todayKey(), smartOn = (() => { try { return (!(st_.adaptSkip && st_.adaptSkip > tk_) && !!adaptInfo()) || (!(st_.platSkip && st_.platSkip > tk_) && !!plateauInfo()); } catch (e) { return false; } })();
-    if (!smartOn && inN / days.length >= 0.6) return { ic: "check", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
+    if (!smartOn && inN / days.length >= 0.6) return { ic: "calok", key: "checkcarb", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
     return null;
   }
   // что съесть на оставшиеся калории: продукты, которые по белкам/жирам/углеводам ближе всего к тому, чего не хватает,
@@ -2620,7 +2620,7 @@
     let ic = "bulb", col = "cal", title = "", text = "";
     const pat = () => { const p = isToday ? patternInsight(nm) : null; if (!p) return false;
       // наблюдение показываем только в тот день, когда оно появилось впервые
-      const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.ic + p.col;
+      const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.key || p.ic + p.col;
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
     const goal = manualOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме режим не используется: без текстов и подбора «для набора»
     const list = dayEntries(selDay), sweetK = sugarK(list);
