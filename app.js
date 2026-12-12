@@ -498,6 +498,7 @@
   const demoEve = () => { try { return DEMO && sessionStorage.getItem("nomi-eve") === "1"; } catch (e) { return false; } }; // демо набора на ужин видно в любое время
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
   const DEMO_ERR = DEMO && (/[?&]demo=err/.test(location.search) || /^demo_err/.test(START));
+  const DEMO_DAY = DEMO_ERR && (/[?&]demo=errday/.test(location.search) || /^demo_errday/.test(START)); // 2.1.445: демо «квота на сегодня кончилась»
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
   const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
   const KEY = DEMO ? "porsiya.demo" : "porsiya.v1";
@@ -4251,9 +4252,10 @@
       if (add.failFor !== add.photo) { add.failFor = add.photo; add.fails = 0; }
       add.fails++;
       const free = !(PREM && PREM.premium);
-      const msg = err.busy ? (free ? "Распознавание сейчас перегружено. Попробуй ещё раз позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
-      const offer = err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день,<br>без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
+      const day = err.day && free, dayPlus = day && premUse() && PREM && PREM.ready && !PREM.premium; // 2.1.445: квота на сегодня кончилась: без «Ещё раз», честно до какого времени
+      const msg = day ? dayMsg() : err.busy ? (free ? "Распознавание сейчас перегружено. Попробуй ещё раз позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
+      const offer = !day && err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : day ? "Распознавание временно недоступно" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : day ? (dayPlus ? `<button class="btn sm" id="er-plus">Получить Plus</button>` : "") : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день,<br>без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
@@ -4261,10 +4263,13 @@
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану
-  const busyErr = () => { const e = new Error("busy"); e.busy = 1; return e; };
+  const busyErr = (day) => { const e = new Error("busy"); e.busy = 1; if (day) e.day = 1; return e; };
+  // 2.1.445: бесплатная квота Google обновляется в полночь по Тихоокеанскому времени; показываем это время по часам человека
+  const freeBackAt = () => { try { const now = Date.now(), p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(now)); const h = +p.find((x) => x.type === "hour").value % 24, m = +p.find((x) => x.type === "minute").value; const d = new Date(now - (now % 60000) + (1440 - h * 60 - m) * 60000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); } catch (e) { return ""; } };
+  const dayMsg = () => { const at = freeBackAt(); return at ? `Бесплатное распознавание перегружено до\u00a0${at}. Пока можно ввести блюдо вручную.` : "Бесплатное распознавание на сегодня перегружено. Пока можно ввести блюдо вручную."; };
   async function recognize(dataUrl, hint, label) {
     // демо-сценарий ошибки распознавания: ?demo=err или startapp=demo_err
-    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw busyErr(); }
+    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2500)); throw busyErr(DEMO_DAY); }
     const b64 = dataUrl.split(",")[1];
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
     let r, j;
@@ -4283,7 +4288,7 @@
     j = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Бесплатно доступно ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
-      if (r.status === 429) { if (API && j.error === "daily_limit") throw new Error("Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную."); throw busyErr(); }
+      if (r.status === 429) { if (API && j.error === "daily_limit") throw new Error("Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную."); throw busyErr(API && j.day); }
       if (API && r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw busyErr();
     }
@@ -4321,7 +4326,7 @@
   async function recognizeText(text) {
     const loc = tfMatch(text);
     if (loc) { stAdd("rec_xl"); return mapItems(loc); }
-    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2000)); throw busyErr(); }
+    if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2000)); throw busyErr(DEMO_DAY); }
     if (!API) throw new Error("Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
     let r;
@@ -4332,7 +4337,7 @@
     if (!r.ok) {
       if (r.status === 429 && j.error === "text_limit") { const e = new Error("Завтра снова можно описывать еду словами, а сейчас добавь блюдо вручную."); e.lim = 1; throw e; }
       if (r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
-      throw busyErr();
+      throw busyErr(r.status === 429 && j.day);
     }
     return mapItems(j);
   }
@@ -4368,8 +4373,9 @@
       if (!alive()) return;
       haptic("err");
       const plusOffer = err.lim && premUse() && PREM && !PREM.premium && PREM.ready;
-      const msg = err.busy ? "Распознавание сейчас перегружено. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
-      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Получить Plus</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
+      const day = err.day && !(PREM && PREM.premium), dayPlus = day && premUse() && PREM && PREM.ready && !PREM.premium; // 2.1.445
+      const msg = day ? dayMsg() : err.busy ? "Распознавание сейчас перегружено. Попробуй ещё раз через минуту или введи блюдо вручную." : plusOffer ? "Завтра снова можно описывать еду словами. С Nomi Plus лимиты намного больше, а сейчас можно добавить блюдо вручную." : err.message;
+      $("#p-res").innerHTML = `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.lim ? "Лимит на сегодня исчерпан" : day ? "Распознавание временно недоступно" : "Не получилось посчитать"}</b>${esc(msg)}<div class="btn-row al">${err.lim ? (plusOffer ? `<button class="btn sm" id="er-plus">Получить Plus</button>` : "") : day ? (dayPlus ? `<button class="btn sm" id="er-plus">Получить Plus</button>` : "") : `<button class="btn sm" id="er-r">${icon("refresh")}Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>`;
       if ($("#er-r")) $("#er-r").onclick = analyzeText; if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       $("#er-s").onclick = () => { add.tab = "manual"; add.items = []; add.done = false; renderAdd(1); };
       sheetFoot("");

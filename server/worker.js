@@ -49,6 +49,8 @@ const MODELS = (env) => [...new Set([env.MODEL || "gemini-flash-lite-latest", "g
 // step: через сколько запускать следующую модель, если первая молчит. Распознавание фото обычно идёт 2–6 с,
 // поэтому раньше (шаг 3 с) почти каждое фото отправлялось в две модели сразу и вдвое быстрее съедало общую бесплатную квоту.
 // Теперь следующая модель стартует сразу только при отказе (429/503), а «внахлёст» лишь если первая молчит 8 с.
+// 2.1.445: бесплатная дневная квота Google кончилась (до полуночи по Тихоокеанскому времени): приложение пишет это честно, без «через минуту»
+const dayOut = (r, prem) => (!prem.on && r && r.status === 429 && /PerDay|per ?day|quota \(cached\)/i.test(String(r.err || "")) ? 1 : undefined);
 let gemBusyUntil = 0; // у всех моделей кончилась ДНЕВНАЯ квота: 10 минут не дёргаем Gemini зря, сразу запасной канал (поминутный лимит не кэшируем)
 function gemini(env, payload, total = 30000, step = 8000) {
   if (Date.now() < gemBusyUntil) return Promise.resolve({ ok: false, status: 429, err: "quota (cached)" });
@@ -334,7 +336,7 @@ async function recognize(req, env, user) {
     await fallbackBack(env, day, user.id, "p");
   }
   if (!r.ok) { console.log("recognize failed", r.err); await refund(); await logErr(env, failTrace("фото", prem, r, or, fbR), "why");
-    if (!fbCap) await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}${!prem.on && env.OPENROUTER_KEY ? "\nЗапасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502); }
+    if (!fbCap) await alertAdmin(env, "r:" + (r.status === 429 ? "busy" : "upstream") + (prem.on ? ":plus" : ""), `⚠️ Фото не распозналось\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}${!prem.on && env.OPENROUTER_KEY ? "\nЗапасной платный канал тоже не сработал или его дневной лимит исчерпан" : ""}\n\n${String(r.err || "").slice(0, 500)}`); return json(env, { error: r.status === 429 ? "busy" : "upstream", day: dayOut(r, prem) }, r.status === 429 ? 429 : 502); }
   const j = r.data;
   let data;
   try { data = JSON.parse(((j.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { console.log("parse fail", r.model, JSON.stringify(j).slice(0, 400)); await refund(); return json(env, { error: "parse" }, 502); }
@@ -375,7 +377,7 @@ async function recognizeText(env, user, body) {
     await refund();
     await logErr(env, failTrace("текст", prem, r, or, fbR), "why");
     if (!fbCap) await alertAdmin(env, "x:" + (r.status === 429 ? "busy" : "upstream"), `⚠️ Текст не распознался\n\nПользователь: ${who(user)}${prem.on ? " · Nomi Plus" : " · Free Plan"}\nПричина: ${failWhy(r, or)}\n\n${String(r.err || "").slice(0, 300)}`);
-    return json(env, { error: r.status === 429 ? "busy" : "upstream" }, r.status === 429 ? 429 : 502);
+    return json(env, { error: r.status === 429 ? "busy" : "upstream", day: dayOut(r, prem) }, r.status === 429 ? 429 : 502);
   }
   let data;
   try { data = JSON.parse(((r.data.candidates || [])[0] || {}).content.parts.map((p) => p.text || "").join("")); } catch (e) { await refund(); return json(env, { error: "parse" }, 502); }

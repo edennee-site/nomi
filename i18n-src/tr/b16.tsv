@@ -23,3 +23,6 @@ ru	en	kk	uz
 День уже засчитан, до полной нормы осталось {n} ккал.	The day already counts, {n} kcal left to the full target.	Күн есепке алынды, толық нормаға дейін {n} ккал қалды.	Kun allaqachon hisoblandi, to‘liq me’yorgacha {n} kkal qoldi.
 Около {n} г белка	About {n} g of protein	Шамамен {n} г ақуыз	Taxminan {n} g oqsil
 День уже засчитан, до полной нормы белка осталось {n} г.	The day already counts, {n} g of protein left to the full target.	Күн есепке алынды, ақуыздың толық нормасына дейін {n} г қалды.	Kun allaqachon hisoblandi, oqsilning to‘liq me’yorigacha {n} g qoldi.
+Распознавание временно недоступно	Recognition is temporarily unavailable	Тану уақытша қолжетімсіз	Aniqlash vaqtincha mavjud emas
+Бесплатное распознавание перегружено до {n}:{n}. Пока можно ввести блюдо вручную.	Free recognition is overloaded until {n}:{n}. For now you can enter the dish manually.	Тегін тану {n}:{n} дейін шамадан тыс жүктелген. Әзірге тағамды қолмен енгізуге болады.	Bepul aniqlash {n}:{n} gacha band. Hozircha taomni qo‘lda kiritish mumkin.
+Бесплатное распознавание на сегодня перегружено. Пока можно ввести блюдо вручную.	Free recognition is overloaded for today. For now you can enter the dish manually.	Тегін тану бүгінге шамадан тыс жүктелген. Әзірге тағамды қолмен енгізуге болады.	Bepul aniqlash bugun band. Hozircha taomni qo‘lda kiritish mumkin.
