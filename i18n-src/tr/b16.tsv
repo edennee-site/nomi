@@ -26,3 +26,8 @@ ru	en	kk	uz
 Распознавание временно недоступно	Recognition is temporarily unavailable	Тану уақытша қолжетімсіз	Aniqlash vaqtincha mavjud emas
 Бесплатное распознавание перегружено до {n}:{n}. Пока можно ввести блюдо вручную.	Free recognition is overloaded until {n}:{n}. For now you can enter the dish manually.	Тегін тану {n}:{n} дейін шамадан тыс жүктелген. Әзірге тағамды қолмен енгізуге болады.	Bepul aniqlash {n}:{n} gacha band. Hozircha taomni qo‘lda kiritish mumkin.
 Бесплатное распознавание на сегодня перегружено. Пока можно ввести блюдо вручную.	Free recognition is overloaded for today. For now you can enter the dish manually.	Тегін тану бүгінге шамадан тыс жүктелген. Әзірге тағамды қолмен енгізуге болады.	Bepul aniqlash bugun band. Hozircha taomni qo‘lda kiritish mumkin.
+Бесплатное распознавание перегружено	Free recognition is overloaded	Тегін тану шамадан тыс жүктелген	Bepul aniqlash band
+Снова заработает в {n}:{n}. Пока можно ввести блюдо вручную.	It will work again at {n}:{n}. For now you can enter the dish manually.	{n}:{n} бастап қайта жұмыс істейді. Әзірге тағамды қолмен енгізуге болады.	{n}:{n} da yana ishlaydi. Hozircha taomni qo‘lda kiritish mumkin.
+Попробуй ещё раз позже. Пока можно ввести блюдо вручную.	Please try again later. For now you can enter the dish manually.	Кейінірек қайталап көріңіз. Әзірге тағамды қолмен енгізуге болады.	Keyinroq qayta urinib ko‘ring. Hozircha taomni qo‘lda kiritish mumkin.
+Без очереди, до {n} фото	No queue, up to {n} photos	Кезексіз, {n} фотоға дейін	Navbatsiz, {n} tagacha foto
+Получить	Get	Алу	Olish
