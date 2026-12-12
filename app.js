@@ -3807,7 +3807,9 @@
   // =====================================================================
   // ADD FOOD
   // =====================================================================
-  const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? mealByTime() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
+  // 2.1.442 (владелец): с 11 до 12, если завтрак сегодня ещё не записан, по умолчанию «Завтрак»
+  const addMeal = () => { const d = new Date(), m = mealByTime(d); return m === "lunch" && d.getHours() < 12 && !dayEntries(todayKey()).some((e) => e.meal === "breakfast") ? "breakfast" : m; };
+  const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
   function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); }
   const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод" };
