@@ -33,6 +33,7 @@ GEN = r"""
     if (arch === "recentfat" && i <= 2) fr = g(1.6, 0.05);
     if (arch === "recentover" && i <= 2) r = g(1.35, 0.03);
     if (arch === "newbie" && i > 2) logp = 0;
+    if (arch === "new5" && i > 5) logp = 0; else if (arch === "new5") logp = 1;
     if (arch === "lowfat") fr = g(0.45, 0.06);
     if (arch === "over_lowpro") { r = g(1.22, 0.06); pr = g(0.6, 0.06); }
     if (arch === "under_fatty") { r = g(0.7, 0.05); fr = g(1.45, 0.06); }
@@ -56,7 +57,7 @@ GEN = r"""
   return R;
 }
 """
-ARCH = ["lowfat", "over_lowpro", "under_fatty", "under_lowpro", "over_lowfat", "fat_worse", "pro_worse", "recentfat", "recentover", "ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "noisy"]
+ARCH = ["lowfat", "over_lowpro", "under_fatty", "under_lowpro", "over_lowfat", "fat_worse", "pro_worse", "recentfat", "recentover", "ideal", "over", "under", "weekend", "dinner", "lowpro", "fatty", "swing", "rare", "partial", "nobf", "newbie", "new5", "noisy"]
 GOALS = ["keep", "lose", "gain", "man"]
 issues, stat = [], {}
 def txt(R):
@@ -121,6 +122,7 @@ with sync_playwright() as p:
                        "rare": lambda: pk == "rare" or R.get("empty") or R["logged"] >= 7,
                        "partial": lambda: pk in ("part", "rare") or R.get("empty") or (R["logged"] - R["F"]) < 0.4 * R["logged"],
                        "newbie": lambda: R.get("empty"),
+                       "new5": lambda: pk != "rare" and "из 14" not in str(R),  # 2.1.461: новичок 5 дней без «3 из 14»
                        "recentfat": lambda: pk == "rfat",
                        "recentover": lambda: pk == "rkcal" or goal == "gain",
                        "ideal": lambda: ht in ("Отличные две недели", "Ты на верном пути") and not pk,
