@@ -498,6 +498,7 @@
   const demoEve = () => { try { return DEMO && sessionStorage.getItem("nomi-eve") === "1"; } catch (e) { return false; } }; // демо набора на ужин видно в любое время
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
   const DEMO_ERR = DEMO && (/[?&]demo=err/.test(location.search) || /^demo_err/.test(START));
+  const DEMO_PLUSOK = DEMO && (/[?&]demo=plusok/.test(location.search) || /^demo_plusok/.test(START)); // 2.1.450
   const DEMO_DAY = DEMO_ERR && (/[?&]demo=errday/.test(location.search) || /^demo_errday/.test(START)); // 2.1.445: демо «квота на сегодня кончилась»
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
   const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
@@ -4092,10 +4093,27 @@
       tg.openInvoice(j.link, async (st) => {
         reset();
         if (st !== "paid") return;
-        haptic("ok"); closeSheet(); toast("Nomi Plus подключён", null, "sparkles");
-        for (let i = 0; i < 6 && !(PREM && PREM.premium); i++) { await new Promise((ok) => setTimeout(ok, 1500)); await loadMe(); }
+        closeSheet();
+        const was = (PREM && PREM.until) || 0;
+        for (let i = 0; i < 6 && !(PREM && PREM.premium && (PREM.until || 0) > was); i++) { await new Promise((ok) => setTimeout(ok, 1500)); await loadMe(); }
+        setTimeout(plusWelcome, 200);
       });
     } catch (e) { reset(); toast("Не удалось открыть оплату. Попробуй чуть позже."); }
+  }
+  // 2.1.450 (вариант D владельца): окно после оплаты Nomi Plus, конфетти разлетаются один раз
+  function plusWelcome() {
+    const u = PREM && PREM.until > Date.now() ? new Date(PREM.until) : new Date(Date.now() + 30 * 864e5);
+    const cols = ["#7b5cf5", "#f4b740", "#ff7a9c", "#4cc9a7", "#5aa9ff", "#b39bff"];
+    let cf = "";
+    for (let i = 0; i < 26; i++) {
+      const g = (i / 26) * Math.PI * 2 + (i % 3) * 0.35, r = 52 + ((i * 37) % 41), w = [4, 5, 6, 8][i % 4], h = [4, 6, 10][i % 3];
+      cf += `<i style="--x:${Math.round(Math.cos(g) * r * 1.15)}px;--y:${Math.round(Math.sin(g) * r * 0.62)}px;--r:${(i * 47) % 180}deg;--d:${(i % 5) * 0.03}s;width:${w}px;height:${h}px;background:${cols[i % 6]};border-radius:${w === h ? w : 2}px"></i>`;
+    }
+    const body = `<div class="pw"><div class="pw-cf">${cf}${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Фото распознаются сразу, без общей очереди.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
+    openSheet("", body, `<button class="btn" id="pw-ok">Отлично</button>`);
+    const b = $("#sh-body .pw"); if (b && !reduced) raf2(() => b.classList.add("go"));
+    $("#pw-ok").onclick = () => closeSheet();
+    haptic("ok");
   }
   const canRecognize = () => !!(API || S.settings.key);
   function renderPhoto() {
@@ -5478,6 +5496,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       if (!DEMO && S.onboarded && (uid === "7522707503" || uid === "130085913") && !S.settings.rstGoal2) { S.settings.rstGoal2 = 1; if (!S.plan) { S.plan = { type: "gain", start: 72, startDate: "2026-11-24", target: 80, pace: 1 }; S.profile.goal = "gain"; S.profile.manual.on = false; } save(); lastVals.clear(); if (cur === "today") show("today", { force: true }); } } catch (e) {}
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
+      if (DEMO_PLUSOK) setTimeout(() => { if (!sheetOpen) plusWelcome(); }, 1200); // 2.1.450: демо окна после оплаты
       // ссылка из сообщения бота «Подарочные дни закончились» («Продлить»): ?plus=1 или startapp=plus, окно Nomi AI
       if (S.onboarded && premUse() && (/[?&]plus=1/.test(location.search) || START === "plus")) { let tries = 0; const op = () => { if (sheetOpen) return; if (PREM) premiumSheet(); else if (++tries < 12) setTimeout(op, 500); }; setTimeout(op, 1000); }
       if (!DEMO && S.onboarded && (/[?&]wrap=1/.test(location.search) || START === "wrap")) setTimeout(() => { const w = lastWrap(); if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями за прошлый месяц"); }, 1100);
