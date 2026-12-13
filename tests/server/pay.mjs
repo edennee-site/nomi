@@ -20,7 +20,7 @@ const until = () => (sq.prepare("SELECT until FROM premium WHERE uid=7").get() |
 const pay = (ch, o = {}) => send({ message: { from: { id: 7, language_code: "ru" }, chat: { id: 7, type: "private" }, successful_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: ch, ...o } } });
 const exp1 = Math.floor(Date.now() / 1000) + 30 * 86400;
 out = []; await pay("c1", { subscription_expiration_date: exp1, is_recurring: true, is_first_recurring: true });
-ok("оплата → Plus на 30 дней", Math.abs(until() - exp1 * 1000) < 1000); ok("сообщение «подключён»", out.some((x) => /подключён/.test(x.b.text || "")));
+ok("оплата → Plus на 30 дней", Math.abs(until() - exp1 * 1000) < 1000); ok("сообщение «Добро пожаловать в Nomi Plus»", out.some((x) => /Добро пожаловать в Nomi Plus/.test(x.b.text || "")));
 out = []; await pay("c1", { subscription_expiration_date: exp1 + 9999, is_recurring: true, is_first_recurring: true });
 ok("тот же платёж второй раз → ничего", Math.abs(until() - exp1 * 1000) < 1000 && out.length === 0);
 const exp2 = exp1 + 30 * 86400;

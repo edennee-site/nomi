@@ -104,16 +104,16 @@ export const T = {
     uz: "Yulduzlar qaytarildi, Nomi Plus o‘chirildi.",
   },
   renewed: {
-    ru: (d) => `Nomi Plus продлён до ${d}.`,
-    en: (d) => `Nomi Plus renewed until ${d}.`,
-    kk: (d) => `Nomi Plus ұзартылды, мерзімі: ${d}.`,
-    uz: (d) => `Nomi Plus uzaytirildi, amal qilish muddati: ${d}.`,
+    ru: (d) => `✨ Nomi Plus продлён до ${d}.\n\nСпасибо, что остаёшься с нами!`,
+    en: (d) => `✨ Nomi Plus renewed until ${d}.\n\nThank you for staying with us!`,
+    kk: (d) => `✨ Nomi Plus ұзартылды, мерзімі: ${d}.\n\nБізбен бірге болғаныңызға рақмет!`,
+    uz: (d) => `✨ Nomi Plus uzaytirildi, amal qilish muddati: ${d}.\n\nBiz bilan qolganingiz uchun rahmat!`,
   },
   activated: {
-    ru: (d, max) => `Nomi Plus подключён до ${d}.\n\nФото распознаются без общей очереди, до ${max} в день. Подписка продлевается сама, отменить можно в настройках Telegram, раздел «Звёзды».`,
-    en: (d, max) => `Nomi Plus is active until ${d}.\n\nPhotos are recognized without the shared queue, up to ${max} a day. The subscription renews automatically, you can cancel it in Telegram settings under “Stars”.`,
-    kk: (d, max) => `Nomi Plus қосылды, мерзімі: ${d}.\n\nФотолар ортақ кезексіз танылады, күніне ${max} дейін. Жазылым өздігінен ұзартылады, оны Telegram параметрлеріндегі «Жұлдыздар» бөлімінде тоқтатуға болады.`,
-    uz: (d, max) => `Nomi Plus ulandi, amal qilish muddati: ${d}.\n\nSuratlar umumiy navbatsiz aniqlanadi, kuniga ${max} tagacha. Obuna avtomatik uzaytiriladi, uni Telegram sozlamalaridagi «Yulduzlar» bo‘limida bekor qilish mumkin.`,
+    ru: (d, max) => `🎉 Добро пожаловать в Nomi Plus!\n\nТеперь твои фото распознаются сразу, без общей очереди, до ${max} в день. Plus действует до ${d}.\n\nПодписка продлевается сама. Отменить можно в настройках Telegram, раздел «Звёзды».`,
+    en: (d, max) => `🎉 Welcome to Nomi Plus!\n\nYour photos are now recognized right away, with no shared queue, up to ${max} a day. Plus is active until ${d}.\n\nThe subscription renews automatically. You can cancel it in Telegram settings under “Stars”.`,
+    kk: (d, max) => `🎉 Nomi Plus-қа қош келдіңіз!\n\nЕнді фотоларыңыз ортақ кезексіз бірден танылады, күніне ${max} дейін. Plus мерзімі: ${d}.\n\nЖазылым өздігінен ұзартылады. Оны Telegram параметрлеріндегі «Жұлдыздар» бөлімінде тоқтатуға болады.`,
+    uz: (d, max) => `🎉 Nomi Plus’ga xush kelibsiz!\n\nEndi suratlaringiz umumiy navbatsiz darhol aniqlanadi, kuniga ${max} tagacha. Plus amal qilish muddati: ${d}.\n\nObuna avtomatik uzaytiriladi. Uni Telegram sozlamalaridagi «Yulduzlar» bo‘limida bekor qilish mumkin.`,
   },
   // приглашения друзей
   refWelcome: {
