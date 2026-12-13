@@ -499,7 +499,6 @@
   try { if (DEMO) sessionStorage.setItem("nomi-demo", "1"); } catch (e) {}
   const DEMO_ERR = DEMO && (/[?&]demo=err/.test(location.search) || /^demo_err/.test(START));
   const DEMO_PLUSOK = DEMO && (/[?&]demo=plusok/.test(location.search) || /^demo_plusok/.test(START)); // 2.1.450
-  const PW_V = DEMO_PLUSOK ? +((location.search.match(/demo=plusok(\d)/) || START.match(/^demo_plusok(\d)/) || [0, 1])[1]) || 1 : 1; // 2.1.456: варианты анимации для выбора владельцем
   const DEMO_DAY = DEMO_ERR && (/[?&]demo=errday/.test(location.search) || /^demo_errday/.test(START)); // 2.1.445: демо «квота на сегодня кончилась»
   // версия для профиля: 2.1.10 соответствует сборке 129, каждая следующая сборка добавляет единицу
   const APP_VER = "2.1." + Math.max(10, (window.NOMI_V || 129) - 119);
@@ -4109,30 +4108,20 @@
     $("#pw-ok").onclick = () => closeSheet();
     haptic("ok");
     // 2.1.453: те же конфетти, что в «Первых шагах» (playPop): веер вверх, падают и гаснут за ~1,1 с
-    const box = $("#sh-body .pw-cf"); if (!box || reduced || !box.animate) return;
-    if (PW_V === 2) { // искорки вокруг логотипа
-      box.classList.add("pw-pop");
-      const SP = [[-34, -6, 16, "#8b7bff"], [40, -14, 12, "#5aa0ff"], [52, 30, 9, "#d27bff"], [-46, 34, 10, "#f4b740"], [-18, -26, 8, "#ff7a9c"], [22, 50, 8, "#4cc9a7"]];
-      SP.forEach(([x, y, w, c], i) => { const s = document.createElement("span"); s.className = "pw-sp"; s.style.cssText = `left:${100 + x - w / 2}px;top:${60 + y - w / 2}px;width:${w}px;height:${w}px;color:${c};--d:${0.35 + i * 0.12}s`; s.innerHTML = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z"/></svg>'; box.appendChild(s); });
-      return;
-    }
-    if (PW_V === 3) { // мягкие волны от логотипа
-      box.classList.add("pw-pop");
-      box.insertAdjacentHTML("afterbegin", '<span class="pw-gl"></span><span class="pw-rg" style="--d:.3s"></span><span class="pw-rg" style="--d:.75s"></span>');
-      return;
-    }
-    for (let i = 0; i < 16; i++) {
-      const s = document.createElement("span"); s.className = "stp-cf"; s.style.background = CF_C[i % CF_C.length];
-      if (i % 3 === 0) { s.style.width = s.style.height = "6px"; s.style.borderRadius = "50%"; }
-      box.insertBefore(s, box.firstChild);
-      const a = (-168 + (i / 15) * 156 + (Math.random() * 10 - 5)) * Math.PI / 180, d = 60 + Math.random() * 50;
-      const x = Math.cos(a) * d * 1.15, y = Math.sin(a) * d * 0.4, r = Math.random() * 540 - 270; // веер шире и ниже: выше логотипа места мало, иначе обрезается
-      const an = s.animate([
-        { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
-        { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${r / 2}deg) scale(1)`, opacity: 1, offset: 0.45 },
-        { transform: `translate(calc(-50% + ${x * 1.15}px), calc(-50% + ${y + 70}px)) rotate(${r}deg) scale(.9)`, opacity: 0 }
-      ], { duration: 1600 + Math.random() * 300, easing: "cubic-bezier(.2,.7,.4,1)", delay: 350, fill: "both" });
-      an.onfinish = () => s.remove();
+    // 2.1.457 (владелец выбрал искорки): логотип выпрыгивает, по нему проходит блик, вокруг по очереди вспыхивают искорки и разлетаются, потом остаются 3 тихо мерцающие
+    const box = $("#sh-body .pw-cf"); if (!box) return;
+    const STAR = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z"/></svg>';
+    const TW = [[44, -26, 12, "#8b7bff", 0], [-50, 20, 10, "#5aa0ff", 1.8], [-40, -30, 7, "#d27bff", 3.4]];
+    box.insertAdjacentHTML("afterbegin", '<span class="pw-gl"></span>' + TW.map(([x, y, w, c, d]) => `<span class="pw-tw" style="left:${100 + x - w / 2}px;top:${60 + y - w / 2}px;width:${w}px;height:${w}px;color:${c};--d:${2.4 + d}s">${STAR}</span>`).join(""));
+    if (reduced) return;
+    box.classList.add("pw-pop");
+    const C = ["#8b7bff", "#5aa0ff", "#d27bff", "#f4b740", "#ff7a9c", "#4cc9a7", "#b39bff", "#7b5cf5", "#5aa0ff"];
+    for (let i = 0; i < 9; i++) {
+      const g = (-90 + i * 40 + (i % 2 ? 12 : -8)) * Math.PI / 180, r = 46 + (i % 3) * 8, w = [14, 9, 11, 8, 12, 7, 10, 8, 9][i];
+      const x = Math.cos(g) * r * 1.25, y = Math.sin(g) * r * 0.8, s = document.createElement("span");
+      s.className = "pw-sp";
+      s.style.cssText = `left:${100 + x - w / 2}px;top:${60 + y - w / 2}px;width:${w}px;height:${w}px;color:${C[i]};--tx:${Math.round(Math.cos(g) * 10)}px;--ty:${Math.round(Math.sin(g) * 8)}px;--d:${(0.3 + i * 0.07).toFixed(2)}s`;
+      s.innerHTML = STAR; box.appendChild(s);
     }
   }
   const canRecognize = () => !!(API || S.settings.key);

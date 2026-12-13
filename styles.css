@@ -2415,19 +2415,21 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pw { text-align: center; padding: 0 12px 0; margin-top: -8px; }
 .pw-cf { position: relative; width: 200px; height: 100px; margin: 0 auto; }
 .pw-cf .nl { position: absolute; left: 68px; top: 28px; width: 64px; height: 64px; border-radius: 18px; z-index: 2; }
-.pw-cf .stp-cf { top: 60px; }
 .pw-t { display: block; font-size: 22px; font-weight: 500; margin-top: 12px; letter-spacing: -.02em; }
 .pw p { color: var(--g60); font-size: 14.5px; line-height: 1.45; margin: 8px auto 0; max-width: 290px; }
 .pw-ch { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .pw-ch span { display: inline-flex; align-items: center; gap: 6px; background: var(--card); box-shadow: var(--shadow); border-radius: 99px; padding: 8px 12px; font-size: 13.5px; }
 .pw-ch svg { width: 15px; height: 15px; color: #6a4cf0; }
-/* 2.1.456: варианты анимации окна после оплаты (2 искорки, 3 волны) */
-.pw-pop .nl { animation: pwPop .6s cubic-bezier(.3, 1.45, .5, 1) .15s both; }
-@keyframes pwPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.pw-sp { position: absolute; z-index: 3; opacity: 0; animation: pwSp 1.8s ease-out var(--d) both; }
-.pw-sp svg { width: 100%; height: 100%; display: block; }
-@keyframes pwSp { 0% { opacity: 0; transform: scale(0) rotate(0); } 25% { opacity: 1; transform: scale(1.15) rotate(45deg); } 60% { opacity: 1; transform: scale(.9) rotate(70deg); } 100% { opacity: 0; transform: scale(.6) rotate(90deg); } }
-.pw-gl { position: absolute; left: 40px; top: 0; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(123, 92, 245, .35), rgba(123, 92, 245, 0) 65%); opacity: 0; animation: pwGl 2.2s ease-out .2s both; }
-@keyframes pwGl { 0% { opacity: 0; transform: scale(.6); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
-.pw-rg { position: absolute; left: 68px; top: 28px; width: 64px; height: 64px; border-radius: 20px; border: 2px solid #7b5cf5; opacity: 0; animation: pwRg 1.5s cubic-bezier(.2, .7, .3, 1) var(--d) both; }
-@keyframes pwRg { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+/* 2.1.457: окно после оплаты, искорки (выбор владельца) */
+.pw-pop .nl { animation: pwPop .65s cubic-bezier(.3, 1.5, .5, 1) .12s both; }
+.pw-pop .nl:after { animation: pwShine 1.1s ease-in-out .55s both, nlShine 8s ease-in-out 3s infinite; }
+@keyframes pwPop { 0% { transform: scale(.55); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes pwShine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.pw-gl { position: absolute; left: 30px; top: -10px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(123, 92, 245, .28), rgba(123, 92, 245, 0) 62%); opacity: 0; animation: pwGl 1.4s ease-out .15s both; pointer-events: none; }
+@keyframes pwGl { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: .7; transform: scale(1); } }
+.pw-sp, .pw-tw { position: absolute; z-index: 3; opacity: 0; pointer-events: none; }
+.pw-sp svg, .pw-tw svg { width: 100%; height: 100%; display: block; }
+.pw-sp { animation: pwSp 1.7s cubic-bezier(.2, .7, .3, 1) var(--d) both; }
+@keyframes pwSp { 0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0); } 28% { opacity: 1; transform: translate(calc(var(--tx) * .4), calc(var(--ty) * .4)) scale(1.15) rotate(50deg); } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(.5) rotate(120deg); } }
+.pw-tw { animation: nlTw 5.5s ease-in-out var(--d) infinite; }
+@media (prefers-reduced-motion: reduce) { .pw-tw, .pw-gl { animation: none; } .pw-gl { opacity: .7; } }
