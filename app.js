@@ -1802,8 +1802,8 @@
     else { wl.textContent = "Запас недели"; $("#v-week").textContent = "—"; lastVals.delete("wk"); }
     ["p", "c", "f"].forEach((k) => {
       countUp($("#v-" + k), r0(t[k]), { key: k });
-      const rest = r0(nm[k] - t[k]);
-      $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : rest < 0 ? `+${-rest} г сверх нормы` : "норма закрыта";
+      const rest = r0(nm[k] - t[k]), over = r0(t[k] - nm[k]); // 2.1.460: перебор округляем как в окне подробностей (Math.round(-2.5) = -2, а 2.5 → 3)
+      $("#s-" + k).textContent = rest > 0 ? `из ${nm[k]} г` : over > 0 ? `+${over} г сверх нормы` : "норма закрыта";
     });
     setDots($("#c-cal .drow"), t.k, kN, { over: true });
     renderSteps(); renderWrapBanner(); renderTodayGoal(); renderTrainWeek(); try { renderWeekTask(); } catch (e) { reportErr(e, "week task"); } renderSmart();
