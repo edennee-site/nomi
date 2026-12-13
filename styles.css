@@ -2421,3 +2421,13 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pw-ch { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .pw-ch span { display: inline-flex; align-items: center; gap: 6px; background: var(--card); box-shadow: var(--shadow); border-radius: 99px; padding: 8px 12px; font-size: 13.5px; }
 .pw-ch svg { width: 15px; height: 15px; color: #6a4cf0; }
+/* 2.1.456: варианты анимации окна после оплаты (2 искорки, 3 волны) */
+.pw-pop .nl { animation: pwPop .6s cubic-bezier(.3, 1.45, .5, 1) .15s both; }
+@keyframes pwPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.pw-sp { position: absolute; z-index: 3; opacity: 0; animation: pwSp 1.8s ease-out var(--d) both; }
+.pw-sp svg { width: 100%; height: 100%; display: block; }
+@keyframes pwSp { 0% { opacity: 0; transform: scale(0) rotate(0); } 25% { opacity: 1; transform: scale(1.15) rotate(45deg); } 60% { opacity: 1; transform: scale(.9) rotate(70deg); } 100% { opacity: 0; transform: scale(.6) rotate(90deg); } }
+.pw-gl { position: absolute; left: 40px; top: 0; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(123, 92, 245, .35), rgba(123, 92, 245, 0) 65%); opacity: 0; animation: pwGl 2.2s ease-out .2s both; }
+@keyframes pwGl { 0% { opacity: 0; transform: scale(.6); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+.pw-rg { position: absolute; left: 68px; top: 28px; width: 64px; height: 64px; border-radius: 20px; border: 2px solid #7b5cf5; opacity: 0; animation: pwRg 1.5s cubic-bezier(.2, .7, .3, 1) var(--d) both; }
+@keyframes pwRg { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
