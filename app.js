@@ -1040,7 +1040,7 @@
     const ms = Array.from({ length: months }, (_, i) => { const d = addMonths(sd, i + 1), exp = pl.start + sign * Math.min(total, kw * ((d - sd) / 6048e5)); const past = d <= now; const w = past ? weightAt(dkey(d)) : null; return { d, exp: r1(exp), past, cur: false, ok: (past && w != null && sign * (w - exp) >= -0.3) || sign * (cur - exp) >= 0, w }; });
     const nx = ms.find((m) => !m.ok && !m.past) || ms.find((m) => !m.ok); if (nx) nx.cur = true;
     let stage = null;
-    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (cur - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; }
+    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (cur - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
     return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms, reached: done >= 1, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
   // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
@@ -5538,7 +5538,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     stage: { p: { sex: "m", age: 30, height: 180, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 6000 }, w0: 80, w1: 77.8, last: 77.5, days: 40, plan: { type: "lose", target: 72, pace: 1 } },
     // набор на ужин (2.1.278): набор массы, обычная еда с граммами, сегодня записаны завтрак, обед и перекус, ужина нет (видно с 18:00)
     sleep: { p: { sex: "m", age: 28, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 82.6, days: 30, plan: { type: "lose", target: 78, pace: 1 }, skip: (i, n) => i === n }, // спящий Nomi: 30 дней записей, сегодня пусто
-    shot: { p: { sex: "m", age: 28, height: 180, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 7000 }, w0: 84, w1: 71, last: 71, days: 243, pd: 218, plan: { type: "lose", target: 66.4, pace: 1 } }, // 2.1.463: для скриншота владельца: серия 244 дня, похудение 84 → 71 кг, 74% цели
+    shot: { p: { sex: "m", age: 28, height: 184, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 7220 }, w0: 84, w1: 71, last: 71, days: 243, pd: 168, plan: { type: "lose", target: 66.4, pace: 2, dfr: 0.76 } }, // 2.1.463: для скриншота владельца: серия 244 дня, похудение 84 → 71 кг, 74% цели
     dinner: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 71, w1: 72, days: 30, plan: { type: "gain", target: 80, pace: 1 }, real: true },
   };
   if (dsc && SCN[dsc]) {
