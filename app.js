@@ -5538,13 +5538,14 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     stage: { p: { sex: "m", age: 30, height: 180, goal: "lose", train: { n: 2, min: 45, type: "mixed" }, steps: 6000 }, w0: 80, w1: 77.8, last: 77.5, days: 40, plan: { type: "lose", target: 72, pace: 1 } },
     // набор на ужин (2.1.278): набор массы, обычная еда с граммами, сегодня записаны завтрак, обед и перекус, ужина нет (видно с 18:00)
     sleep: { p: { sex: "m", age: 28, height: 178, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 84, w1: 82.6, days: 30, plan: { type: "lose", target: 78, pace: 1 }, skip: (i, n) => i === n }, // спящий Nomi: 30 дней записей, сегодня пусто
+    shot: { p: { sex: "m", age: 28, height: 180, goal: "lose", train: { n: 3, min: 60, type: "strength" }, steps: 7000 }, w0: 84, w1: 71, last: 71, days: 243, pd: 218, plan: { type: "lose", target: 66.4, pace: 1 } }, // 2.1.463: для скриншота владельца: серия 244 дня, похудение 84 → 71 кг, 74% цели
     dinner: { p: { sex: "m", age: 26, height: 180, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 6000 }, w0: 71, w1: 72, days: 30, plan: { type: "gain", target: 80, pace: 1 }, real: true },
   };
   if (dsc && SCN[dsc]) {
     try {
       const sc = SCN[dsc], days = sc.days || 35, d = defaults(), now = new Date(), sd = addDays(now, -days);
       d.onboarded = true; Object.assign(d.profile, sc.p, { name: "Эдем", weight: sc.w0 });
-      d.plan = Object.assign({ start: sc.w0, startDate: dkey(sd) }, sc.plan);
+      d.plan = Object.assign({ start: sc.w0, startDate: dkey(sc.pd ? addDays(now, -sc.pd) : sd) }, sc.plan);
       if (sc.trainDays) { const wd = wdIdx(dkey(now)); d.profile.train.days = [wd, (wd + 2) % 7, (wd + 4) % 7]; d.profile.train.since = dkey(sd); }
       let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const meals = [["breakfast", 0.25, 8, "Овсянка с бананом"], ["lunch", 0.35, 13, "Плов"], ["snack", 0.1, 16, "Творог 5%"], ["dinner", 0.3, 19, "Курица с рисом"]];
