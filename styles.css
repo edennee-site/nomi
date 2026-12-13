@@ -2412,17 +2412,11 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .dq-t span { opacity: .9; }
 .dq-b { flex: none; height: 36px; padding: 0 14px; border-radius: 99px; background: #fff; color: #3A0FE0; font-size: 13.5px; font-weight: 500; display: inline-flex; align-items: center; }
 /* 2.1.450: окно после оплаты Nomi Plus (вариант D) */
-.pw { text-align: center; padding: 0 12px 0; margin-top: -22px; }
-.pw-cf { position: relative; width: 200px; height: 104px; margin: 0 auto; }
-.pw-cf .nl { position: absolute; left: 68px; top: 20px; width: 64px; height: 64px; border-radius: 18px; z-index: 2; }
-.pw-cf i { position: absolute; left: 100px; top: 52px; display: block; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
-.pw.go .pw-cf .nl { animation: pwPop .55s cubic-bezier(.3, 1.5, .5, 1) both; }
-.pw-cf i { opacity: 0; }
-.pw.go .pw-cf i { animation: pwMove 1.9s cubic-bezier(.12, .7, .3, 1) var(--d) both, pwFade 1.9s linear var(--d) both; }
-@keyframes pwPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes pwMove { 0% { transform: translate(0, 0) rotate(0) scale(.4); } 100% { transform: translate(calc(var(--x) * 1.2), calc(var(--y) * 1.2 + 20px)) rotate(calc(var(--r) + 120deg)) scale(1); } }
-@keyframes pwFade { 0% { opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
-.pw-t { display: block; font-size: 22px; font-weight: 500; margin-top: 10px; letter-spacing: -.02em; }
+.pw { text-align: center; padding: 0 12px 0; margin-top: -8px; }
+.pw-cf { position: relative; width: 200px; height: 124px; margin: 0 auto; }
+.pw-cf .nl { position: absolute; left: 68px; top: 52px; width: 64px; height: 64px; border-radius: 18px; z-index: 2; }
+.pw-cf .stp-cf { top: 84px; }
+.pw-t { display: block; font-size: 22px; font-weight: 500; margin-top: 14px; letter-spacing: -.02em; }
 .pw p { color: var(--g60); font-size: 14.5px; line-height: 1.45; margin: 8px auto 0; max-width: 290px; }
 .pw-ch { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .pw-ch span { display: inline-flex; align-items: center; gap: 6px; background: var(--card); box-shadow: var(--shadow); border-radius: 99px; padding: 8px 12px; font-size: 13.5px; }

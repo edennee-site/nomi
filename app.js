@@ -4103,17 +4103,25 @@
   // 2.1.450 (вариант D владельца): окно после оплаты Nomi Plus, конфетти разлетаются один раз
   function plusWelcome() {
     const u = PREM && PREM.until > Date.now() ? new Date(PREM.until) : new Date(Date.now() + 30 * 864e5);
-    const cols = ["#7b5cf5", "#f4b740", "#ff7a9c", "#4cc9a7", "#5aa9ff", "#b39bff"];
-    let cf = "";
-    for (let i = 0; i < 26; i++) {
-      const g = (i / 26) * Math.PI * 2 + (i % 3) * 0.35, r = 52 + ((i * 37) % 41), w = [4, 5, 6, 8][i % 4], h = [4, 6, 10][i % 3];
-      cf += `<i style="--x:${Math.round(Math.cos(g) * r * 1.15)}px;--y:${Math.round(Math.sin(g) * r * 0.62)}px;--r:${(i * 47) % 180}deg;--d:${(i % 5) * 0.03}s;width:${w}px;height:${h}px;background:${cols[i % 6]};border-radius:${w === h ? w : 2}px"></i>`;
-    }
-    const body = `<div class="pw"><div class="pw-cf">${cf}${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Спасибо, что поддерживаешь Nomi Fit! Теперь твои фото распознаются сразу, без общей очереди.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
+    const body = `<div class="pw"><div class="pw-cf">${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Теперь твои фото распознаются сразу, без общей очереди. Считай калории быстрее и без ожиданий.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
     openSheet("", body, `<button class="btn" id="pw-ok">Отлично</button>`);
-    const b = $("#sh-body .pw"); if (b && !reduced) setTimeout(() => b.classList.add("go"), 280); // после выезда окна, иначе первые кадры теряются
     $("#pw-ok").onclick = () => closeSheet();
     haptic("ok");
+    // 2.1.453: те же конфетти, что в «Первых шагах» (playPop): веер вверх, падают и гаснут за ~1,1 с
+    const box = $("#sh-body .pw-cf"); if (!box || reduced || !box.animate) return;
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement("span"); s.className = "stp-cf"; s.style.background = CF_C[i % CF_C.length];
+      if (i % 3 === 0) { s.style.width = s.style.height = "6px"; s.style.borderRadius = "50%"; }
+      box.insertBefore(s, box.firstChild);
+      const a = (-168 + (i / 15) * 156 + (Math.random() * 10 - 5)) * Math.PI / 180, d = 55 + Math.random() * 55;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d, r = Math.random() * 540 - 270;
+      const an = s.animate([
+        { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${r / 2}deg) scale(1)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(calc(-50% + ${x * 1.15}px), calc(-50% + ${y + 70}px)) rotate(${r}deg) scale(.9)`, opacity: 0 }
+      ], { duration: 1000 + Math.random() * 250, easing: "cubic-bezier(.2,.7,.4,1)", delay: 350, fill: "both" });
+      an.onfinish = () => s.remove();
+    }
   }
   const canRecognize = () => !!(API || S.settings.key);
   function renderPhoto() {
