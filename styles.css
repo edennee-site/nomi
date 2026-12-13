@@ -2417,9 +2417,10 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .pw-cf .nl { position: absolute; left: 68px; top: 28px; width: 64px; height: 64px; border-radius: 18px; z-index: 2; }
 .pw-cf i { position: absolute; left: 100px; top: 60px; display: block; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
 .pw.go .pw-cf .nl { animation: pwPop .55s cubic-bezier(.3, 1.5, .5, 1) both; }
-.pw.go .pw-cf i { animation: pwFly .9s cubic-bezier(.15, .8, .3, 1) var(--d) both; }
+.pw-cf i { opacity: 0; }
+.pw.go .pw-cf i { animation: pwFly 1.8s cubic-bezier(.2, .7, .3, 1) var(--d) both; }
 @keyframes pwPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes pwFly { 0% { transform: translate(0, 0) rotate(0) scale(.4); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 1; } }
+@keyframes pwFly { 0% { transform: translate(0, 0) rotate(0) scale(.4); opacity: 0; } 10% { opacity: 1; } 45% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 1; } 100% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) * 1.15 + 18px)) rotate(calc(var(--r) + 90deg)) scale(.9); opacity: 0; } }
 .pw-t { display: block; font-size: 22px; font-weight: 500; margin-top: 16px; letter-spacing: -.02em; }
 .pw p { color: var(--g60); font-size: 14.5px; line-height: 1.45; margin: 8px auto 0; max-width: 290px; }
 .pw-ch { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
