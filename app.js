@@ -4109,9 +4109,9 @@
       const g = (i / 26) * Math.PI * 2 + (i % 3) * 0.35, r = 52 + ((i * 37) % 41), w = [4, 5, 6, 8][i % 4], h = [4, 6, 10][i % 3];
       cf += `<i style="--x:${Math.round(Math.cos(g) * r * 1.15)}px;--y:${Math.round(Math.sin(g) * r * 0.62)}px;--r:${(i * 47) % 180}deg;--d:${(i % 5) * 0.03}s;width:${w}px;height:${h}px;background:${cols[i % 6]};border-radius:${w === h ? w : 2}px"></i>`;
     }
-    const body = `<div class="pw"><div class="pw-cf">${cf}${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Фото распознаются сразу, без общей очереди.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
+    const body = `<div class="pw"><div class="pw-cf">${cf}${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Спасибо, что поддерживаешь Nomi Fit! Теперь твои фото распознаются сразу, без общей очереди.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
     openSheet("", body, `<button class="btn" id="pw-ok">Отлично</button>`);
-    const b = $("#sh-body .pw"); if (b && !reduced) raf2(() => b.classList.add("go"));
+    const b = $("#sh-body .pw"); if (b && !reduced) setTimeout(() => b.classList.add("go"), 280); // после выезда окна, иначе первые кадры теряются
     $("#pw-ok").onclick = () => closeSheet();
     haptic("ok");
   }
