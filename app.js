@@ -4105,6 +4105,7 @@
     const u = PREM && PREM.until > Date.now() ? new Date(PREM.until) : new Date(Date.now() + 30 * 864e5);
     const body = `<div class="pw"><div class="pw-cf">${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Теперь твои фото распознаются сразу, без общей очереди. Считай калории быстрее и без ожиданий.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
     openSheet("", body, `<button class="btn" id="pw-ok">Отлично</button>`);
+    $("#sh-body").classList.add("pwb");
     $("#pw-ok").onclick = () => closeSheet();
     haptic("ok");
     // 2.1.453: те же конфетти, что в «Первых шагах» (playPop): веер вверх, падают и гаснут за ~1,1 с
@@ -4119,7 +4120,7 @@
         { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
         { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${r / 2}deg) scale(1)`, opacity: 1, offset: 0.45 },
         { transform: `translate(calc(-50% + ${x * 1.15}px), calc(-50% + ${y + 70}px)) rotate(${r}deg) scale(.9)`, opacity: 0 }
-      ], { duration: 1000 + Math.random() * 250, easing: "cubic-bezier(.2,.7,.4,1)", delay: 350, fill: "both" });
+      ], { duration: 1600 + Math.random() * 300, easing: "cubic-bezier(.2,.7,.4,1)", delay: 350, fill: "both" });
       an.onfinish = () => s.remove();
     }
   }
