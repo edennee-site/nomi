@@ -4105,7 +4105,6 @@
     const u = PREM && PREM.until > Date.now() ? new Date(PREM.until) : new Date(Date.now() + 30 * 864e5);
     const body = `<div class="pw"><div class="pw-cf">${NL}</div><b class="pw-t">Добро пожаловать в Plus</b><p>Теперь твои фото распознаются сразу, без общей очереди. Считай калории быстрее и без ожиданий.</p><div class="pw-ch"><span>${icon("cam")}${(PREM && PREM.max) || 50} фото в день</span><span>${icon("cal")}до ${fmtD(u)}</span></div></div>`;
     openSheet("", body, `<button class="btn" id="pw-ok">Отлично</button>`);
-    $("#sh-body").classList.add("pwb");
     $("#pw-ok").onclick = () => closeSheet();
     haptic("ok");
     // 2.1.453: те же конфетти, что в «Первых шагах» (playPop): веер вверх, падают и гаснут за ~1,1 с
@@ -4114,8 +4113,8 @@
       const s = document.createElement("span"); s.className = "stp-cf"; s.style.background = CF_C[i % CF_C.length];
       if (i % 3 === 0) { s.style.width = s.style.height = "6px"; s.style.borderRadius = "50%"; }
       box.insertBefore(s, box.firstChild);
-      const a = (-168 + (i / 15) * 156 + (Math.random() * 10 - 5)) * Math.PI / 180, d = 55 + Math.random() * 55;
-      const x = Math.cos(a) * d, y = Math.sin(a) * d, r = Math.random() * 540 - 270;
+      const a = (-168 + (i / 15) * 156 + (Math.random() * 10 - 5)) * Math.PI / 180, d = 60 + Math.random() * 50;
+      const x = Math.cos(a) * d * 1.15, y = Math.sin(a) * d * 0.4, r = Math.random() * 540 - 270; // веер шире и ниже: выше логотипа места мало, иначе обрезается
       const an = s.animate([
         { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
         { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${r / 2}deg) scale(1)`, opacity: 1, offset: 0.45 },
