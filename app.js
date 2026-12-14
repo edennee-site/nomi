@@ -4373,7 +4373,7 @@
       add.fails++;
       const free = !(PREM && PREM.premium);
       const day = err.day && free, dayPlus = day && premUse() && PREM && PREM.ready && !PREM.premium; // 2.1.445: квота на сегодня кончилась: без «Ещё раз», честно до какого времени
-      const msg = day ? dayMsg() : err.busy ? (free ? "Бесплатное распознавание пока перегружено. Попробуйте позже или введите блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
+      const msg = day ? dayMsg() : err.busy ? (free ? "Бесплатное распознавание пока перегружено. Попробуй позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
       const offer = !day && err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
       $("#p-res").innerHTML = day ? dayCard(dayPlus) : `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день,<br>без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
