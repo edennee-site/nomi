@@ -5065,11 +5065,14 @@
     g.ontouchstart = (e) => (x0 = e.touches[0].clientX);
     g.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 60) return; if (dx < 0 && canNext) $("#cal-n").click(); if (dx > 0) $("#cal-p").click(); };
     // итоги месяца
-    const keys = []; for (let d = new Date(first); d.getMonth() === m && d <= now; d = addDays(d, 1)) keys.push(dkey(d));
+    const tkC = todayKey(), keys = []; for (let d = new Date(first); d.getMonth() === m && dkey(d) < tkC; d = addDays(d, 1)) keys.push(dkey(d)); // 2.1.465 (владелец): только завершённые дни, сегодня не считаем
     const logged = keys.filter((k) => dayEntries(k).length);
     const avg = logged.length ? logged.reduce((a, k) => a + totals(k).k, 0) / logged.length : 0;
     const inN = logged.filter((k) => status(k) === "in").length;
-    $("#cal-sum").innerHTML = `<div class="stat"><span class="sl">С записями</span><b class="num">${logged.length}<span class="u">из ${keys.length}</span></b><span class="ss">${plural(keys.length, "дня", "дней", "дней")}</span></div>
+    const nd = !keys.length; // 1-е число: завершённых дней ещё нет
+    $("#cal-sum").innerHTML = nd ? `<div class="stat"><span class="sl">С записями</span><b class="num">—</b><span class="ss">дней</span></div>
+      <div class="stat"><span class="sl">В среднем</span><b class="num">—</b><span class="ss">ккал в день</span></div>
+      <div class="stat"><span class="sl">В норме</span><b class="num">—</b><span class="ss">дней</span></div>` : `<div class="stat"><span class="sl">С записями</span><b class="num">${logged.length}<span class="u">из ${keys.length}</span></b><span class="ss">${plural(keys.length, "дня", "дней", "дней")}</span></div>
       <div class="stat"><span class="sl">В среднем</span><b class="num">${fmt(avg)}</b><span class="ss">ккал в день</span></div>
       <div class="stat"><span class="sl">В норме</span><b class="num">${inN}</b><span class="ss">${plural(inN, "день", "дня", "дней")}</span></div>`;
     if (calSel && fromKey(calSel).getMonth() !== m) calSel = null;
