@@ -4144,13 +4144,83 @@
     }
   }
   const canRecognize = () => !!(API || S.settings.key);
-  // 2.1.477, проба только у аккаунта «А». После одобрения владельцем включить для всех.
-  const foodWaveOn = () => inTg && !!tg.initData && meUid() === "7522707503";
+  // 2.1.480: белый флюидный свет при анализе еды (одобрен владельцем).
+  // Два буфера всего 64×48; обновляются только пока идёт видимый анализ.
+  function startFoodWave(pv, alive) {
+    const layer = pv && pv.querySelector(".food-wave");
+    if (!layer) return () => {};
+    let raf = 0, ended = false, motion = null, sync = () => {};
+    const pause = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
+    const stop = () => {
+      if (ended) return;
+      ended = true; pause();
+      document.removeEventListener("visibilitychange", sync);
+      if (motion && motion.removeEventListener) motion.removeEventListener("change", sync);
+      else if (motion && motion.removeListener) motion.removeListener(sync);
+    };
+    const active = () => !ended && pv.isConnected && pv.classList.contains("scanning") && alive();
+    const fallback = () => { stop(); layer.classList.remove("food-wave"); layer.textContent = ""; };
+    try {
+      motion = matchMedia("(prefers-reduced-motion: reduce)");
+      layer.innerHTML = '<canvas class="fw-shade" width="64" height="48" aria-hidden="true"></canvas><canvas class="fw-light" width="64" height="48" aria-hidden="true"></canvas>';
+      const flow = layer.querySelector(".fw-light"), shade = layer.querySelector(".fw-shade");
+      const ctx = flow.getContext("2d", { alpha: true, desynchronized: true }), shadeCtx = shade.getContext("2d", { alpha: true, desynchronized: true });
+      if (!ctx) { fallback(); return stop; }
+      const W = flow.width, H = flow.height, N = 2048, MASK = N - 1, K = N / (2 * Math.PI), SINE = new Float32Array(N);
+      for (let i = 0; i < N; i++) SINE[i] = Math.sin(i / K);
+      const sin = a => { const p = a * K, i = Math.floor(p), f = p - i; return SINE[i & MASK] + (SINE[(i + 1) & MASK] - SINE[i & MASK]) * f; };
+      const image = ctx.createImageData(W, H), pix = image.data, shadeImage = shadeCtx && shadeCtx.createImageData(W, H), shadowPix = shadeImage && shadeImage.data;
+      const xs = Array.from({ length: W }, (_, i) => -1.3 + 2.6 * i / (W - 1)), ys = Array.from({ length: H }, (_, i) => -1 + 2 * i / (H - 1));
+      const unit = x => Math.max(0, Math.min(1, x));
+      let lastFrame = -Infinity, origin = 0, frames = 0, avgMs = 0, fps = 60;
+      function draw(t) {
+        const started = performance.now();
+        for (let j = 0, p = 0; j < H; j++) {
+          const y = ys[j], yWarp = .42 * sin(y * 2.5 + t * .77) + .07 * sin(y * 5.1 - t * .4), yWarp2 = .19 * sin(y * 3.0 + t * .44);
+          for (let i = 0; i < W; i++, p += 4) {
+            const x = xs[i], wx = x + yWarp + .18 * sin((x + y) * 3.1 - t * .50);
+            const wy = y + .32 * sin(x * 2.7 - t * .62) + yWarp2;
+            const a = sin(wx * 2.8 + wy * 2.2 - t * .84), b = sin(wx * 2 - wy * 3.1 + t * .63), c = sin(wx * 4.1 + wy * 2 + t * .41);
+            const q = unit((.64 * a + .29 * b + .17 * c + .19) / .99), body = q * q * (3 - 2 * q);
+            const fold = unit((1 - Math.abs(sin(wx * 3.2 - wy * 2.1 + t * .52 + .62 * b)) - .20) / .80), silk = fold * fold * (3 - 2 * fold);
+            const alpha = unit(body * (.88 + .22 * silk) + .20 * 4 * q * (1 - q) * silk);
+            pix[p] = pix[p + 1] = pix[p + 2] = 255; pix[p + 3] = alpha * 255;
+            if (shadowPix) shadowPix[p + 3] = body * 43;
+          }
+        }
+        if (shadeCtx && shadeImage) shadeCtx.putImageData(shadeImage, 0, 0);
+        ctx.putImageData(image, 0, 0);
+        const elapsed = performance.now() - started; avgMs = avgMs ? avgMs * .95 + elapsed * .05 : elapsed;
+        if (++frames > 60 && avgMs > 2.5) fps = 30;
+      }
+      function tick(ts) {
+        raf = 0;
+        if (!active()) { stop(); return; }
+        if (document.hidden || motion.matches) return;
+        if (!origin) origin = ts;
+        try {
+          if (ts - lastFrame >= 1000 / fps - 1) { draw((ts - origin) / 1000 * .88); lastFrame = ts; }
+          raf = requestAnimationFrame(tick);
+        } catch (e) { fallback(); }
+      }
+      sync = () => {
+        if (!active()) { stop(); return; }
+        if (document.hidden || motion.matches) { pause(); return; }
+        if (!raf) { origin = 0; lastFrame = -Infinity; raf = requestAnimationFrame(tick); }
+      };
+      document.addEventListener("visibilitychange", sync);
+      if (motion.addEventListener) motion.addEventListener("change", sync);
+      else if (motion.addListener) motion.addListener(sync);
+      if (!document.hidden && !motion.matches) draw(0);
+      sync();
+    } catch (e) { fallback(); }
+    return stop;
+  }
   function renderPhoto() {
     const b = $("#a-body");
     if (!add.photo) { add.tab = "home"; renderAdd(0); return; }
     const has = add.items.length > 0;
-    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan${!add.label && foodWaveOn() ? " food-wave" : ""}"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
+    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan${!add.label ? " food-wave" : ""}"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
       <div class="hint-box">
         <label for="p-hint">${add.label ? "Подсказка" : has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
         <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
@@ -4282,6 +4352,7 @@
     const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
+    const stopFoodWave = startFoodWave(pv, () => my === anReq && sheetOpen && add.tab === "photo");
     { const a = document.activeElement; if (a && a.blur && a.matches && a.matches("input,textarea")) a.blur();  }
     // фразы идут по порядку и не повторяются: на последней ждём ответа
     const phrases = add.label ? ["Читаю этикетку", "Переношу цифры", "Почти готово"] : ["Смотрю на тарелку", "Узнаю блюда", "Оцениваю порции", "Считаю КБЖУ", "Почти готово"]; let pi = 0;
@@ -4308,7 +4379,7 @@
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
-    } finally { clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
+    } finally { stopFoodWave(); clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану
