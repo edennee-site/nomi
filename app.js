@@ -4193,10 +4193,10 @@
             let alpha = unit(body * (.88 + .22 * silk) + .20 * 4 * q * (1 - q) * silk);
             if (fx2) {
               // 2.1.489: вместо крупных пятен тонкие шёлковые ленты света, которые текут и гаснут по длине
-              let r1 = 1 - Math.abs(sin(wx * 1.7 + wy * 1.05 - t * .55)); r1 *= r1; r1 *= r1 * r1;
-              let r2 = 1 - Math.abs(sin(wx * 1.15 - wy * 1.9 + t * .42 + .8 * a)); r2 *= r2; r2 *= r2 * r2;
+              let r1 = 1 - Math.abs(sin(wx * 1.25 + wy * .8 - t * .55)); r1 = r1 * r1 * (3 - 2 * r1); r1 *= r1;
+              let r2 = 1 - Math.abs(sin(wx * .9 - wy * 1.45 + t * .42 + .8 * a)); r2 = r2 * r2 * (3 - 2 * r2); r2 *= r2;
               const m = .5 + .5 * sin(wx * 1.3 + wy * .7 + t * .35), m2 = .5 + .5 * sin(wy * 1.6 - wx * .5 - t * .3);
-              alpha = unit(r1 * (.25 + .85 * m) + .7 * r2 * (.2 + .8 * m2) + .07 * body);
+              alpha = unit(r1 * (.2 + .9 * m) + .6 * r2 * (.15 + .85 * m2));
             }
             pix[p] = pix[p + 1] = pix[p + 2] = 255; pix[p + 3] = alpha * 255;
             if (shadowPix) shadowPix[p + 3] = (fx2 ? alpha * .9 : body) * 43;
