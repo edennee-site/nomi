@@ -42,6 +42,8 @@
   const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
   const todayKey = () => dkey(new Date());
+  const dayIndex = (k) => Date.parse(k + "T00:00:00Z") / 864e5; // календарные дни без влияния летнего времени
+  const dateKeyOK = (k) => typeof k === "string" && /^\d{4}-\d\d-\d\d$/.test(k) && dkey(fromKey(k)) === k;
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const monday = (d) => addDays(d, -((d.getDay() + 6) % 7));
   const WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
@@ -247,8 +249,9 @@
     [/жарен|жарен|fried|qovurilgan|қуырылған/i, "Чаще запекай, чем жарь", "Меньше масла, а вкус почти тот же"],
     [/с сахаром|with sugar|shakar bilan|қант қосылған/i, "Попробуй класть меньше сахара", "К новому вкусу привыкаешь за пару недель"],
   ];
+  const reviewDay = (L, k, nk) => nk > 0 && k >= nk * 0.35 && new Set(L.map((e) => e.meal)).size >= 2;
   function nomiReview() {
-    const g = manualOn() ? "keep" : S.plan ? S.plan.type : S.profile.goal === "lose" || S.profile.goal === "gain" ? S.profile.goal : "keep";
+    const g = manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : S.profile.goal === "lose" || S.profile.goal === "gain" ? S.profile.goal : "keep";
     const lowT = g === "lose" ? 0.8 : g === "gain" ? 0.9 : 0.85;
     const D = []; let logged = 0, part = 0, bf = 0; const names = {};
     for (let i = 1; i <= 14; i++) {
@@ -256,7 +259,7 @@
       L.forEach((e) => { const n = String(e.n || "").toLowerCase(); if (n) names[n] = (names[n] || 0) + 1; });
       if (L.some((e) => e.meal === "breakfast")) bf++;
       const nk = dayNorm(k), nm = normFor(k), t = totals(k); if (!(nk > 0)) continue;
-      if (new Set(L.map((e) => e.meal)).size < 2 || t.k < nk * 0.35) { part++; continue; }
+      if (!reviewDay(L, t.k, nk)) { part++; continue; }
       const dn = L.filter((e) => e.meal === "dinner").reduce((a, e) => a + (+e.k || 0), 0), wd = fromKey(k).getDay();
       const bp = L.filter((e) => e.meal === "breakfast").reduce((a, e) => a + (+e.p || 0), 0);
       D.push({ k, i, r: t.k / nk, p: nm.p > 0 ? t.p / nm.p : 1, f: nm.f > 0 ? t.f / nm.f : 1, c: nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
@@ -278,11 +281,12 @@
       return R;
     }
     const rIn = kin / F, rOv = ov / F, rUn = un / F, rP = pOk / F, swing = F >= 8 && hi >= 3 && lo >= 3;
+    const mean = avg(D), lowEnergy = mean < 0.9;
     let mode;
     if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
     else if (rIn >= 0.7 && rP >= 0.7) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
-    else if (rOv >= 0.5) { mode = "over"; R.head = { t: "Калорий чаще больше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
-    else if (rUn >= 0.5) { mode = "under";
+    else if (rOv >= 0.5 && mean > 1) { mode = "over"; R.head = { t: "Калорий чаще больше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
+    else if (rUn >= 0.5 && mean < 1) { mode = "under";
       R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: hd(`Ниже нормы ${ofN(un, F)}.`) } : g === "lose" ? { t: "Калорий часто намного меньше нормы", s: hd(`Так было ${ofN(un, F)}. Слишком мало еды мешает результату.`) } : { t: "Калорий часто меньше нормы", s: hd(`Ниже нормы ${ofN(un, F)}.`) }; }
     else if (rIn >= 0.5) { mode = "good"; R.head = { t: "Ты на верном пути", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     else { mode = "mixed"; R.head = { t: "Есть над чем поработать", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
@@ -291,11 +295,11 @@
     const span = fk ? Math.min(14, Math.max(1, Math.round((new Date(dkey(addDays(new Date(), -1))) - new Date(fk)) / 864e5) + 1)) : 14; // 2.1.461 (владелец): у новичка считаем с первого дня записей, а не «3 из 14»
     if (logged * 2 < span) P.push(["rare", "cal", "cal", "Записей пока немного", `Еда записана ${ofN(logged, span)}.`, "Записывай еду каждый день", "Даже примерно: так разбор будет точнее"]);
     if (logged >= 5 && part / logged >= 0.4) P.push(["part", "dish", "cal", "Похоже, записано не всё", `Неполные записи ${ofN(part, logged)}.`, "Записывай всё, даже перекусы", "Тогда разбор и советы будут точнее"]);
-    if (weX >= 1.2 && avg(W) > 1.1 && g !== "gain" && mode !== "under") P.push(["we", "cal", "cal", "В выходные калорий больше", `Примерно на ${Math.round((weX - 1) * 100)}% больше, чем в будни.`, "Держи выходные ближе к будням", "Тогда вся неделя будет в норме"]);
+    if (weX >= 1.2 && avg(W) > 1.1 && g !== "gain" && mode !== "under" && !lowEnergy && !brkOn()) P.push(["we", "cal", "cal", "В выходные калорий больше", `Примерно на ${Math.round((weX - 1) * 100)}% больше, чем в будни.`, "Держи выходные ближе к будням", "Тогда вся неделя будет в норме"]);
     if (din / F >= 0.6 && g !== "gain" && (mode === "over" || mode === "mixed" || mode === "swing")) P.push(["din", "dinner", "cal", "Ужин самый плотный", `Больше половины калорий на ужин ${ofN(din, F)}.`, "Распределяй еду ровнее по дню", "Так вечером будет меньше голода"]);
     // 2.1.418 (владелец: «чтобы не увели человека куда не надо»): белок и жиры выбираются по тяжести (как часто × насколько × важность для цели),
     // а совет учитывает калории: при переборе не «добавь», а «замени»; при недоборе не «урежь», а «добавь»; на наборе при недоборе жиры не трогаем
-    const cs = mode === "under" ? "under" : mode === "over" || rOv >= 0.4 ? "over" : "ok";
+    const cs = mode === "under" || lowEnergy ? "under" : mode === "over" || (mean > 1 && rOv >= 0.4) ? "over" : "ok";
     const sev = (bad, f) => { const B = D.filter(bad); return B.length && B.length / F >= 0.5 ? (B.length / F) * (B.reduce((a, d) => a + f(d), 0) / B.length) : 0; };
     const NUT = [
       { k: "pro", w: g === "keep" ? 1 : 1.3, s: sev((d) => d.p < 0.75, (d) => 0.9 - d.p) },
@@ -375,7 +379,7 @@
     R.chips = out.map((x) => ({ ic: x.ic, c: x.c, t: x.t }));
     const ai = typeof PREM !== "undefined" && PREM && PREM.swap; // ночная замена от Nomi AI (сервер), иначе запасные правила
     // Замена рассчитана на экономию калорий; не предлагать её при недоборе или сомнительных записях.
-    const swapOk = g !== "gain" && mode !== "under" && mode !== "swing" && avg(D) >= 0.9
+    const swapOk = g !== "gain" && !brkOn() && mode !== "under" && mode !== "swing" && !lowEnergy
       && !P.some((x) => x[0] === "rare" || x[0] === "part");
     if (swapOk && ai && (ai.none || ai.t)) { if (!ai.none) R.swap = { t: ai.t, s: ai.s }; }
     else if (swapOk) {
@@ -386,9 +390,9 @@
     return R;
   }
   function nrGoal() {
-    if (!S.plan || manualOn()) return null;
+    if (!S.plan || manualOn() || brkOn()) return null;
     const pi = planInfo(); if (!pi || (!pi.forecast && !pi.reached)) return null;
-    const ws = Object.keys(S.weights).sort(), tk = todayKey(); if (!ws.length || ws[ws.length - 1] < dkey(addDays(new Date(), -10))) return null;
+    const ws = weightDates(), tk = todayKey(); if (!ws.length || ws[ws.length - 1] < dkey(addDays(new Date(), -10))) return null;
     const cur = +S.weights[ws[ws.length - 1]], old = ws.filter((k) => k <= dkey(addDays(new Date(), -12)) && k >= dkey(addDays(new Date(), -21))).pop();
     const dec = (x) => String(r1(Math.abs(x))).replace(".", ",");
     let s; if (old) { const dlt = r1(cur - S.weights[old]); s = Math.abs(dlt) < 0.1 ? "Вес почти не изменился за 2 недели" : `${dlt > 0 ? "+" : "−"}${dec(dlt)} кг за 2 недели`; } else s = `Сейчас ${dec(cur)} кг`;
@@ -590,13 +594,16 @@
     for (const k of Object.keys(o.weights)) { const w = +o.weights[k]; if (o.weights[k] === null || !isFinite(w) || w < 20 || w > 400) delete o.weights[k]; else o.weights[k] = w; }
     delete o.planOff; // отложенная цель (2.1.170) больше не используется
     const pl = o.plan;
-    const dateOK = (k) => typeof k === "string" && /^\d{4}-\d\d-\d\d$/.test(k) && dkey(fromKey(k)) === k;
+    const dateOK = dateKeyOK;
     const kgOK = (v) => Number.isFinite(+v) && +v >= 20 && +v <= 400;
     if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !kgOK(pl.start) || !kgOK(pl.target) || !dateOK(pl.startDate))) delete o.plan;
     else if (pl) {
       pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2));
       if (!dateOK(pl.since)) delete pl.since;
-      if (pl.brk && (typeof pl.brk !== "object" || !dateOK(pl.brk.from) || !dateOK(pl.brk.to) || pl.brk.from >= pl.brk.to)) delete pl.brk;
+      const validBreak = (b) => !!b && dateOK(b.from) && dateOK(b.to) && b.from < b.to;
+      if (!validBreak(pl.brk)) delete pl.brk;
+      if (Array.isArray(pl.brks)) pl.brks = pl.brks.filter(validBreak);
+      else delete pl.brks;
     }
     if (o.game && o.game.frozen != null && !Array.isArray(o.game.frozen)) o.game.frozen = [];
     return o;
@@ -913,9 +920,10 @@
   const TTYPES = { strength: { n: "Силовые", met: 4 }, cardio: { n: "Кардио", met: 7 }, mixed: { n: "Смешанные", met: 5.5 } };
   // 2.1.347 (владелец): прошлые дни считаются по старому расчёту тренировок (до 2.1.346), чтобы зелёные дни не стали жёлтыми задним числом; новый расчёт с этого дня
   const TR_CUT = "2026-12-01", TR_OLD = { strength: 5, cardio: 7.5, mixed: 6 };
-  const calorieFloor = (p, bmr) => Math.ceil(Math.max(bmr * 0.9, p.sex === "f" ? 1200 : 1500) / 10) * 10;
+  const basalRate = (p) => 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
+  const calorieFloor = (p, bmr = basalRate(p)) => Math.ceil(Math.max(bmr * 0.9, p.sex === "f" ? 1200 : 1500) / 10) * 10;
   function calcNorm(p = S.profile, plan = p === S.profile ? S.plan : null, day) {
-    const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
+    const bmr = basalRate(p);
     const base = bmr * 1.2;
     const t = p.train || { n: 0, min: 0, type: "strength" };
     const old = (day || todayKey()) < TR_CUT, met = old ? TR_OLD[t.type] || TR_OLD.strength : (TTYPES[t.type] || TTYPES.strength).met - 1;
@@ -946,15 +954,35 @@
   // неделя на поддержании посреди похудения: норма без дефицита, график плана сдвигается на эти дни
   // при ручной норме цель по весу скрыта (не удалена): этапы, советы и проверки цели не показываем (решение владельца 26.11)
   const manualOn = () => !!(S.profile && S.profile.manual && S.profile.manual.on);
-  const brkOn = (pl = S.plan, k = todayKey()) => !!(pl && pl.brk && k >= pl.brk.from && k < pl.brk.to);
-  const brkMs = (pl, until) => { if (!pl || !pl.brk) return 0; const a = Math.max(+fromKey(pl.brk.from), +fromKey(pl.startDate)), b = Math.min(+fromKey(pl.brk.to), until); return Math.max(0, b - a); };
+  const breakWindows = (pl) => {
+    const windows = [...(Array.isArray(pl?.brks) ? pl.brks : []), pl?.brk].filter(b => b && dateKeyOK(b.from) && dateKeyOK(b.to) && b.from < b.to).sort((a,b) => a.from.localeCompare(b.from));
+    const merged = [];
+    for (const b of windows) {
+      const q = merged[merged.length - 1];
+      if (q && q.to >= b.from) { if (q.to < b.to) q.to = b.to; }
+      else merged.push({ from: b.from, to: b.to });
+    }
+    return merged;
+  };
+  const brkOn = (pl = S.plan, k = todayKey()) => !!(pl && ((pl.brk && k >= pl.brk.from && k < pl.brk.to) || (pl.brks || []).some(b => k >= b.from && k < b.to)));
+  const breakDays = (windows, start, until) => windows.reduce((n, b) => n + Math.max(0, Math.min(dayIndex(b.to), until) - Math.max(dayIndex(b.from), start)), 0);
+  function postponed(date, windows, start) {
+    let d = date;
+    for (const b of windows) {
+      const from = Math.max(dayIndex(b.from), start);
+      if (dayIndex(dkey(d)) <= from) break;
+      d = addDays(d, Math.max(0, dayIndex(b.to) - from));
+    }
+    return d;
+  }
   const planAdj = (pl, p = S.profile) => (pl.type === "lose" ? -1 : 1.2) * (planKgWeek(pl, p) * 7700) / 7;
-  const curWeight = () => { const e = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0])); return e.length ? e[e.length - 1][1] : S.profile.weight; };
+  const weightDates = () => { const tk = todayKey(); return Object.keys(S.weights).filter(k => k <= tk && dateKeyOK(k)).sort(); };
+  const curWeight = () => { const keys = weightDates(); return keys.length ? S.weights[keys[keys.length - 1]] : S.profile.weight; };
   // ---------- тренд веса: сглаживание дневных скачков (вода, соль) ----------
   // ежедневный ряд с интерполяцией между взвешиваниями и экспоненциальное сглаживание (α = 0,2)
   let trendCache = null;
   function trendSeries() {
-    const ent = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
+    const ent = weightDates().map(k => [k, S.weights[k]]);
     const sig = todayKey() + ":" + JSON.stringify(ent); // синхронизация может исправить старый вес, не меняя последний
     if (trendCache && trendCache.sig === sig) return trendCache.map;
     const map = {};
@@ -965,7 +993,7 @@
         const k = dkey(d);
         while (i < ent.length - 1 && ent[i + 1][0] <= k) i++;
         let v = ent[i][1];
-        if (i < ent.length - 1 && ent[i][0] < k) { const a = fromKey(ent[i][0]), b = fromKey(ent[i + 1][0]); v = ent[i][1] + ((ent[i + 1][1] - ent[i][1]) * (d - a)) / (b - a); }
+        if (i < ent.length - 1 && ent[i][0] < k) { const a = dayIndex(ent[i][0]), b = dayIndex(ent[i + 1][0]); v = ent[i][1] + ((ent[i + 1][1] - ent[i][1]) * (dayIndex(k) - a)) / (b - a); }
         t = k === ent[0][0] ? v : t + 0.2 * (v - t);
         map[k] = t;
       }
@@ -975,7 +1003,7 @@
   }
   // тренд надёжен, если за 4 недели не меньше 3 взвешиваний
   function weightTrend() {
-    const ent = Object.keys(S.weights), since = dkey(addDays(new Date(), -28));
+    const ent = weightDates(), since = dkey(addDays(new Date(), -28));
     if (ent.filter((k) => k >= since).length < 3) return null;
     const m = trendSeries(), tk = todayKey(), wk = dkey(addDays(new Date(), -7));
     if (m[tk] == null || m[wk] == null) return null;
@@ -986,10 +1014,10 @@
     const N = 28, end = addDays(new Date(), -off), start = addDays(end, -(N - 1)), sk = dkey(start), ek = dkey(end);
     const keys = []; for (let d = new Date(start); dkey(d) <= ek; d = addDays(d, 1)) { const k = dkey(d); if (isLogged(k)) keys.push(k); }
     if (keys.length < 20) return null; // нужны почти все дни, иначе недозапись исказит расчёт
-    const wk = Object.keys(S.weights).filter((k) => k >= dkey(addDays(start, -3)) && k <= dkey(addDays(end, 1))).sort();
-    if (wk.length < 4 || (fromKey(wk[wk.length - 1]) - fromKey(wk[0])) / 864e5 < 14) return null;
+    const wk = weightDates().filter((k) => k >= dkey(addDays(start, -3)) && k <= dkey(addDays(end, 1)));
+    if (wk.length < 4 || dayIndex(wk[wk.length - 1]) - dayIndex(wk[0]) < 14) return null;
     // сглаживанию тренда нужно время разогнаться: окно не раньше чем через 10 дней после первого взвешивания
-    const first = Object.keys(S.weights).sort()[0]; if (!first || sk < dkey(addDays(fromKey(first), 10))) return null;
+    const first = weightDates()[0]; if (!first || sk < dkey(addDays(fromKey(first), 10))) return null;
     const TS = trendSeries(); if (TS[sk] == null || TS[ek] == null) return null;
     const dW = TS[ek] - TS[sk], slope = dW / (N - 1), avg = keys.reduce((a, k) => a + totals(k).k, 0) / keys.length;
     return { dW, slope, avg, real: avg - slope * 7700, days: keys.length };
@@ -999,7 +1027,7 @@
   // и у людей, которые всё делали правильно, норма «прыгала» туда-обратно. Теперь 4 недели, порог 200 ккал или 10%,
   // и вывод должен подтвердиться и неделю назад (то же направление), иначе это вода
   function adaptInfo() {
-    if (S.profile.manual.on) return null;
+    if (manualOn() || brkOn() || (S.plan && planInfo().reached)) return null;
     const P = S.plan, goal = P ? P.type : S.profile.goal, w = adaptWin(1), w2 = adaptWin(8); if (!w || !w2) return null;
     const n = calcNorm();
     if (w.avg < n.bmr * 0.85) return null; // явно записано не всё (норма на похудении бывает около 0,9 базового обмена)
@@ -1022,13 +1050,14 @@
   }
   // ---------- плато: 3 недели вес не идёт к цели ----------
   function plateauInfo() {
-    if (manualOn() || (S.plan && planEnergyGap(S.plan) <= 0)) return null; // не советуем пересчитать неработающий план
+    const pi = S.plan && planInfo();
+    if (manualOn() || brkOn() || (pi && (!pi.forecast || pi.reached))) return null;
     const goal = S.plan ? S.plan.type : S.profile.goal; if (goal !== "lose" && goal !== "gain") return null;
-    const first = Object.keys(S.weights).sort()[0]; if (!first || (new Date() - fromKey(first)) / 864e5 < 28) return null;
-    if (S.plan && (new Date() - fromKey(S.plan.startDate)) / 864e5 < 21) return null;
-    if ((new Date() - fromKey(first)) / 864e5 < 42) return null; // первые 6 недель расхождение с планом решает уточнение нормы, «организм привык к дефициту» рано
+    const dates = weightDates(), first = dates[0], today = dayIndex(todayKey());
+    if (!first || today - dayIndex(first) < 42) return null; // первые 6 недель не называем плато
+    if (S.plan && today - dayIndex(planSince(S.plan)) < 21) return null;
     const TS = trendSeries(), a = TS[dkey(addDays(new Date(), -21))], b = TS[todayKey()];
-    if (a == null || b == null || Object.keys(S.weights).filter((k) => k >= dkey(addDays(new Date(), -21))).length < 3) return null;
+    if (a == null || b == null || dates.filter((k) => k >= dkey(addDays(new Date(), -21))).length < 3) return null;
     const dW = b - a, stuck = goal === "lose" ? dW > -0.2 : dW < 0.15;
     if (!stuck) return null;
     let logged = 0; for (let i = 1; i <= 21; i++) if (isLogged(dkey(addDays(new Date(), -i)))) logged++;
@@ -1038,7 +1067,8 @@
   function breakInfo() {
     const P = S.plan; if (!P || P.type !== "lose" || S.profile.manual.on) return null;
     const tk = todayKey(); if (S.settings.brkSkip && S.settings.brkSkip > tk) return null;
-    const since = P.brk && P.brk.to > P.startDate ? P.brk.to : P.startDate, d = (fromKey(tk) - fromKey(since)) / 864e5;
+    const windows = breakWindows(P), last = windows[windows.length - 1], started = planSince(P);
+    const since = last && last.to > started ? last.to : started, d = dayIndex(tk) - dayIndex(since);
     if (d < 84) return null;
     const pi = planInfo(); if (!pi || !pi.forecast || pi.reached || Math.abs(P.target - pi.tw) < 1.5) return null; // у цели паузу не предлагаем
     const ws = weightAt(since), kg = ws != null ? r1(ws - pi.tw) : 0;
@@ -1049,7 +1079,7 @@
   const addMonths = (d, m) => { const x = new Date(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + m); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
   // реальный темп: если калорийность упёрлась в безопасный минимум, темп ниже выбранного
   function planEnergyGap(pl, p = S.profile) {
-    const n = calcNorm(p, Object.assign({}, pl, { brk: null }));
+    const n = calcNorm(p, Object.assign({}, pl, { brk: null, brks: [] }));
     return pl.type === "lose" ? n.tdee - n.k : n.k - n.tdee;
   }
   function planKgWeekEff(pl, p = S.profile) {
@@ -1069,7 +1099,7 @@
   // настоящее начало цели: отметка since (ставит planSlip), иначе дата старта, но не раньше первого взвешивания
   function planSince(pl) {
     if (pl.since && /^\d{4}-\d\d-\d\d$/.test(pl.since)) return pl.since > pl.startDate ? pl.since : pl.startDate;
-    let f = null; Object.keys(S.weights || {}).forEach((k) => { if (!f || k < f) f = k; }); // первое взвешивание: вес записывается в анкете, до цели
+    const f = weightDates()[0]; // первое взвешивание: вес записывается в анкете, до цели
     return f && f > pl.startDate ? f : pl.startDate;
   }
   function planSlip() {
@@ -1093,21 +1123,21 @@
     const pastMs = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? pl.ms : null;
     const done = clamp((sign * (cur - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
     // После подтверждения цели такой же гистерезис, как у обычного этапа: одно колебание весов не открывает её снова.
-    const reached = done >= 1 && near >= 0 || !!(pastMs && pastMs.finish && near >= -0.5);
+    const reached = done >= 1 && sign * (r1(tw) - pl.target) >= 0 || !!(pastMs && pastMs.finish && near >= -0.5);
     // Не рисуем этапы и даты, если расчётная норма не ведёт вес в нужную сторону.
     if (sign * (pl.target - pl.start) <= 0 || planEnergyGap(pl) <= 0) return { forecast: false, stage: null, sign, total, kw: 0, km: 0, weeks: 0, end: null, expected: null, cur, done: reached ? 1 : Math.min(done, 0.99), diff: 0, ms: [], hid: 0, msFrom: pl.start, since, reached, wk: 0, tw, trend: T, wrong: false };
     const kw = planKgWeekEff(pl);
-    const now = new Date(), sd0 = fromKey(pl.startDate), sd = new Date(+sd0 + brkMs(pl, Infinity)); // старт с учётом недели на поддержании
-    const weeks = Math.max(1, total / kw), end = addDays(sd, Math.round(weeks * 7));
-    const wElapsed = Math.max(0, (now - sd0 - brkMs(pl, +now)) / 6048e5);
+    const now = new Date(), tk = todayKey(), sd = fromKey(pl.startDate), start = dayIndex(pl.startDate), day = dayIndex(tk), windows = breakWindows(pl);
+    const weeks = Math.max(1, total / kw), end = postponed(addDays(sd, Math.round(weeks * 7)), windows, start);
+    const wElapsed = Math.max(0, (day - start - breakDays(windows, start, day)) / 7);
     const expected = pl.start + sign * Math.min(total, kw * wElapsed), diff = sign * (tw - expected);
     const milestone = (d, exp) => { const past = d <= now; return { d, exp, past, cur: false, w: past ? weightAt(dkey(d)) : null }; };
     const ms = [];
     // 20–400 кг и минимум 0,05 кг в неделю укладываются в 1800 месяцев; не крутимся на битых датах.
     for (let i = 1; i <= 1800; i++) {
-      const d = addMonths(sd, i);
+      const due = addMonths(sd, i), d = postponed(due, windows, start);
       if (!Number.isFinite(+d) || !Number.isFinite(+end) || d >= end) break;
-      const exp = r1(pl.start + sign * kw * ((d - sd) / 6048e5));
+      const exp = r1(pl.start + sign * kw * ((dayIndex(dkey(due)) - start) / 7));
       if (sign * (pl.target - exp) <= 0) break; // округление не создаёт второй «финиш»
       ms.push(milestone(d, exp));
     }
@@ -1117,7 +1147,7 @@
     let hid = 0;
     while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
     const was = pastMs ? +(pastMs.c != null ? pastMs.c : pastMs.n) || 0 : 0;
-    ms.forEach((m, i) => { const g = sign * (tw - m.exp); m.ok = i === ms.length - 1 ? reached : (g >= 0 || (i - hid < was && g >= -0.5)); });
+    ms.forEach((m, i) => { const g = sign * (tw - m.exp); m.ok = i === ms.length - 1 ? reached : (sign * (r1(tw) - m.exp) >= 0 || (i - hid < was && g >= -0.5)); });
     const nx = ms.find((m) => !m.ok); if (nx) nx.cur = true;
     // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
     if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
@@ -1156,7 +1186,8 @@
     return { bal, days };
   }
   // норма дня с переносом недобора/перебора прошлых дней недели (до 25%)
-  function dayNorm(k) { const nm = normFor(k).k; if (!S.settings.carry) return nm; const wb = weekBalance(k), c = calcNorm(), lo = Math.min(nm, calorieFloor(S.profile, c.bmr)); // перенос перебора не опускает норму ниже безопасного минимума (как и сама расчётная норма)
+  const carryOn = (k) => !!S.settings.carry && (manualOn() || !brkOn(S.plan, k));
+  function dayNorm(k) { const nm = normFor(k).k; if (!carryOn(k)) return nm; const wb = weekBalance(k), lo = Math.min(nm, calorieFloor(S.profile)); // перенос перебора не опускает норму ниже безопасного минимума (как и сама расчётная норма)
     return Math.round(Math.max(lo, nm + clamp(wb.bal, -nm * 0.25, nm * 0.25))); }
   // серия: дни подряд, в которых есть хотя бы одна запись
   // ---------- серия, заморозки, очки, достижения ----------
@@ -1223,7 +1254,7 @@
     const fatRun = runs(all, (k) => has(k) && T[k].f <= nm.f * 1.1);
     const noOver = runs(all, (k) => has(k) && T[k].k <= dayNorm(k) * 1.1);
     const surplus = runs(all, (k) => has(k) && T[k].k >= dayNorm(k) * 0.95);
-    const wk = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
+    const wk = weightDates().map(k => [k, S.weights[k]]);
     const w0 = S.plan ? S.plan.start : wk.length ? wk[0][1] : S.profile.weight, wc = curWeight();
     const pi = S.plan ? planInfo() : null;
     const wks = {}; keys.forEach((k) => { const w = dkey(monday(fromKey(k))); if (Math.abs(T[k].k - dayNorm(k)) <= dayNorm(k) * 0.1) wks[w] = (wks[w] || 0) + 1; });
@@ -1886,8 +1917,8 @@
     lb.previousElementSibling.querySelector(".qm").dataset.st = left > -0.5 ? "left" : "over";
     const wb = weekBalance(selDay);
     const wl = $("#v-week").previousElementSibling.querySelector(".lbl");
-    wl.nextElementSibling.dataset.st = S.settings.carry && wb.days ? "carry" : wb.days ? (wb.bal >= 0 ? "res" : "wover") : "none";
-    if (S.settings.carry && wb.days) { wl.textContent = "Перенос недели"; countUp($("#v-week"), kN - nm.k, { key: "wk", sign: true }); }
+    wl.nextElementSibling.dataset.st = carryOn(selDay) && wb.days ? "carry" : wb.days ? (wb.bal >= 0 ? "res" : "wover") : "none";
+    if (carryOn(selDay) && wb.days) { wl.textContent = "Перенос недели"; countUp($("#v-week"), kN - nm.k, { key: "wk", sign: true }); }
     else if (wb.days) { wl.textContent = wb.bal >= 0 ? "Запас недели" : "Перебор недели"; countUp($("#v-week"), r0(Math.abs(wb.bal)), { key: "wk" }); }
     else { wl.textContent = "Запас недели"; $("#v-week").textContent = "—"; lastVals.delete("wk"); }
     ["p", "c", "f"].forEach((k) => {
@@ -1912,14 +1943,14 @@
     const box = $("#t-smart"); if (!box) return;
     let html = "";
     const st = S.settings, tk = todayKey(), isToday = selDay === tk;
-    const P = S.plan, brk = isToday && brkOn(), afterBrk = P && P.brk && tk < dkey(addDays(fromKey(P.brk.to), 14)); // после паузы вес ещё колеблется
+    const P = manualOn() ? null : S.plan, brk = isToday && P && brkOn(P), afterBrk = P && P.brk && tk < dkey(addDays(fromKey(P.brk.to), 14)); // после паузы вес ещё колеблется
     const ad = isToday && !afterBrk && !(st.adaptSkip && st.adaptSkip > tk) ? adaptInfo() : null;
     const pl = isToday && !afterBrk && !ad && !(st.platSkip && st.platSkip > tk) ? plateauInfo() : null;
     const db = isToday && !ad && !pl ? breakInfo() : null;
     if (brk) {
-      const left = Math.round((fromKey(P.brk.to) - fromKey(tk)) / 864e5);
+      const left = dayIndex(P.brk.to) - dayIndex(tk);
       html = `<div class="gap"></div><div class="card tip c-carb smart"><div class="tip-h"><span class="tip-ic">${icon("sofa")}</span><b>Неделя на поддержании</b></div>
-        <p>Норма ${fmt(norm().k)} ккал, без дефицита. ${left > 1 ? `Осталось ${left} ${plural(left, "день", "дня", "дней")}.` : "Сегодня последний день."} Вес может немного подрасти за счёт воды и гликогена, это нормально и уйдёт в первую неделю после паузы. План сдвинут на эти дни.</p>
+        <p>Норма ${fmt(dayNorm(tk))} ккал, без дефицита. ${left > 1 ? `Осталось ${left} ${plural(left, "день", "дня", "дней")}.` : "Сегодня последний день."} Вес может немного подрасти за счёт воды и гликогена, это нормально и уйдёт в первую неделю после паузы. План сдвинут на эти дни.</p>
         <div class="tip-acts"><button class="btn sm ghost" id="sm-brk-end">Закончить раньше</button></div></div>`;
     } else if (db) {
       html = `<div class="gap"></div><div class="card tip c-carb smart"><div class="tip-h"><span class="tip-ic">${icon("sofa")}</span><b>${db.w} ${plural(db.w, "неделя", "недели", "недель")} на дефиците</b></div>
@@ -1950,9 +1981,11 @@
       S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
       toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
-    if ($("#sm-brk")) $("#sm-brk").onclick = () => { haptic("ok"); S.plan.brk = { from: tk, to: dkey(addDays(new Date(), 7)) }; save(); lastVals.clear(); refreshAll(); toast(`Неделя на поддержании: ${fmt(norm().k)} ккал`); };
+    if ($("#sm-brk")) $("#sm-brk").onclick = () => { haptic("ok");
+      if (S.plan.brk && S.plan.brk.from < S.plan.brk.to) S.plan.brks = breakWindows(S.plan);
+      S.plan.brk = { from: tk, to: dkey(addDays(fromKey(tk), 7)) }; save(); lastVals.clear(); refreshAll(); toast(`Неделя на поддержании: ${fmt(dayNorm(tk))} ккал`); };
     if ($("#sm-brk-no")) $("#sm-brk-no").onclick = () => { haptic("light"); later("brkSkip", 60); };
-    if ($("#sm-brk-end")) $("#sm-brk-end").onclick = () => { haptic("light"); S.plan.brk.to = tk; save(); lastVals.clear(); refreshAll(); toast(`Дефицит возвращён: ${fmt(norm().k)} ккал`); };
+    if ($("#sm-brk-end")) $("#sm-brk-end").onclick = () => { haptic("light"); S.plan.brk.to = tk; save(); lastVals.clear(); refreshAll(); toast(`Дефицит возвращён: ${fmt(dayNorm(tk))} ккал`); };
     if ($("#sm-hide")) $("#sm-hide").onclick = () => { haptic("light"); later("platSkip", 60); };
     if ($("#sm-re")) $("#sm-re").onclick = () => { haptic("ok"); planSlip(); save(); later("platSkip", 21); toast("План пересчитан, прогресс сохранён"); refreshAll(); };
   }
@@ -2001,9 +2034,9 @@
   // 2.1.283: темп изменения веса за последние 4 недели (кг в неделю, по наклону прямой), только если взвешиваний 3+ на отрезке 14+ дней
   // и с первого взвешивания прошло 3 недели (в начале похудения уходит вода, это не опасно)
   function wRate() {
-    const all = Object.keys(S.weights).sort(); if (all.length < 3) return null;
+    const all = weightDates(); if (all.length < 3) return null;
     const tk = todayKey(); if (tk < dkey(addDays(fromKey(all[0]), 21))) return null;
-    const since = dkey(addDays(new Date(), -28)), pts = all.filter((k) => k >= since && k <= tk).map((k) => [(fromKey(k) - fromKey(since)) / 864e5, +S.weights[k]]).filter((x) => x[1] > 0);
+    const since = dkey(addDays(new Date(), -28)), pts = all.filter((k) => k >= since && k <= tk).map((k) => [dayIndex(k) - dayIndex(since), +S.weights[k]]).filter((x) => x[1] > 0);
     if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 14) return null;
     const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
     const sxx = pts.reduce((a, x) => a + (x[0] - mx) ** 2, 0); if (!sxx) return null;
@@ -2037,13 +2070,14 @@
       else if (wr && wr.pct >= 0.5 && goal !== "lose") add({ key: "fastw", cd: 14, ic: "up-trend", col: "carb", t: "Вес растёт очень быстро", x: `Последние недели вес растёт примерно на ${kg} кг в неделю. ${manualOn() ? "Проверь свою ручную норму калорий." : "Следи за самочувствием и обсуди резкие изменения веса со специалистом."}` });
     }
     // день тренировки: объясняем один раз для выбранных дней, дальше норма видна в карточке калорий
-    if (trainSet() && isTrainDay(tk) && h < 18) {
-      const d = trainDelta(tk);
+    const trainPlus = trainSet() && isTrainDay(tk) ? trainRest().plus : 0;
+    if (trainPlus > 0 && h < 18) {
+      const d = trainPlus;
       add({ key: "train" + (S.profile.train.days || []).join(""), cd: 36500, ic: "dumbbell", col: "carb", t: "Сегодня тренировка", x: `Сегодня норма калорий составляет ${fmt(nm.k)} ккал, на ${fmt(d)} ккал больше обычной. Она учитывает тренировку.` });
     }
     // давно не взвешивался
     if (S.plan && !manualOn()) {
-      const lw = Object.keys(S.weights).sort().pop(), dd = lw ? Math.round((fromKey(tk) - fromKey(lw)) / 864e5) : 99;
+      const lw = weightDates().pop(), dd = lw ? dayIndex(tk) - dayIndex(lw) : 99;
       if (dd >= 7) add({ key: "weigh", cd: 7, ic: "scale", col: "fat", t: "Пора взвеситься", x: `${lw ? `Последний вес записан ${dd} ${plural(dd, "день", "дня", "дней")} назад. ` : ""}Записи веса помогают Nomi уточнять норму калорий.`, act: "Записать вес", fn: () => weightSheet() }); // каждые 7 дней без веса (решение владельца 26.11)
     }
     // темп относительно плана
@@ -2063,11 +2097,13 @@
     if (pi && pi.stage && !brk && pi.stage.frac >= 0.5 && pi.stage.frac < 1 && pi.diff > -0.5)
       add({ key: "half" + pid, cd: 36500, ic: "flag", col: "carb", t: "Половина этапа плана позади", x: `До следующей отметки веса (${dec(pi.stage.to)} кг) осталось ${dec(r1(Math.abs(pi.stage.to - pi.cur)))} кг. Срок по плану: ${fmtDY(pi.stage.d)}.` });
     // белок за неделю
-    if ((goal === "lose" || goal === "gain") && r7.length >= 5) {
-      const p = avg(r7, (d) => d.t.p), np = avg(r7, (d) => d.nm.p);
+    const proteinDays = r7.filter((d) => reviewDay(dayEntries(d.k), d.t.k, dayNorm(d.k)));
+    if (!brk && !manualOn() && (goal === "lose" || goal === "gain") && proteinDays.length >= 5) {
+      const p = avg(proteinDays, (d) => d.t.p), np = avg(proteinDays, (d) => d.nm.p);
+      const isOver = avg(proteinDays, (d) => d.t.k / dayNorm(d.k)) > 1.1;
       if (p < np * 0.8) {
         const f = myProteinFoods()[0];
-        add({ key: "prot", cd: 14, ic: "protein", col: "pro", t: "Белок ниже нормы за неделю", x: `В среднем за неделю ${r0(p)} г белка в день при норме ${r0(np)} г. ${f && (I18N.LANG === "ru" || (window.FOODS || []).some((x) => x.n.toLowerCase() === f.n.toLowerCase())) ? `Из того, что ты ешь, больше всего белка даёт ${f.n.toLowerCase()}: добавь его ещё раз в течение дня.` : "Проще всего добавить его в завтрак: творог, яйца или йогурт."}` });
+        add({ key: "prot", cd: 14, ic: "protein", col: "pro", t: "Белок ниже нормы за неделю", x: `В среднем за неделю ${r0(p)} г белка в день при норме ${r0(np)} г. ${isOver ? "Замени часть гарнира белковым." : f && (I18N.LANG === "ru" || (window.FOODS || []).some((x) => x.n.toLowerCase() === f.n.toLowerCase())) ? `Из того, что ты ешь, больше всего белка даёт ${f.n.toLowerCase()}: добавь его ещё раз в течение дня.` : "Проще всего добавить его в завтрак: творог, яйца или йогурт."}` });
       }
     }
     // хорошая неделя
@@ -2541,22 +2577,30 @@
     }).filter((x) => x.dens >= 0.07).sort((a, b) => b.dens - a.dens);
   }
   // наблюдения по истории (без нейросети)
-  function patternInsight(nm) {
+  function patternInsight() {
     const end = new Date(), days = [];
-    for (let i = 1; i <= 28; i++) { const k = dkey(addDays(end, -i)); if (isLogged(k)) days.push({ d: fromKey(k), t: totals(k), list: dayEntries(k) }); }
+    for (let i = 1; i <= 28; i++) {
+      const k = dkey(addDays(end, -i)), list = dayEntries(k), t = totals(k), nk = dayNorm(k);
+      if (reviewDay(list, t.k, nk)) days.push({ d: fromKey(k), t, list, nk, np: normFor(k).p });
+    }
     if (days.length < 7) return null;
     const we = days.filter((x) => x.d.getDay() === 0 || x.d.getDay() === 6), wd = days.filter((x) => x.d.getDay() > 0 && x.d.getDay() < 6);
     const avg = (arr, f) => arr.reduce((a, x) => a + f(x), 0) / Math.max(1, arr.length);
-    if (we.length >= 2 && wd.length >= 4) { const diff = avg(we, (x) => x.t.k) - avg(wd, (x) => x.t.k); if (diff >= 250) return { ic: "cal", col: "cal", t: `По выходным на ${fmt(diff)} ккал больше`, x: "За последние 4 недели в субботу и воскресенье ты ешь заметно больше, чем в будни. Можно заранее оставить запас в пятницу или не добирать до нормы в понедельник." }; }
-    const pClosed = days.filter((x) => x.t.p >= nm.p * 0.95).length;
+    const ratio = (x) => x.t.k / x.nk, mean = avg(days, ratio);
+    if (!brkOn() && we.length >= 2 && wd.length >= 4) {
+      const wr = avg(we, ratio), diff = avg(we, (x) => x.t.k) - avg(wd, (x) => x.t.k);
+      if (diff >= 250 && wr > 1.1 && wr - avg(wd, ratio) > 0.1 && mean >= 0.9)
+        return { ic: "cal", col: "cal", t: `По выходным на ${fmt(diff)} ккал больше`, x: "В выходные калорий больше нормы. Старайся держаться своей нормы." };
+    }
+    const pClosed = days.filter((x) => x.t.p >= x.np * 0.95).length;
     if (pClosed / days.length < 0.5) {
       const withBf = days.filter((x) => x.list.some((e) => e.meal === "breakfast")), noBf = days.filter((x) => !x.list.some((e) => e.meal === "breakfast"));
       const tail = withBf.length >= 3 && noBf.length >= 3 && avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p) > 15 ? ` В дни с завтраком белка у тебя в среднем на ${r0(avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p))} г больше.` : " Проще всего добирать его за завтраком и на перекусе.";
-      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${days.length} дней`, x: `Белок важнее всего для результата, а его чаще всего не хватает.${tail}` };
+      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${days.length} дней`, x: mean > 1.1 ? "Белка часто не хватает. Замени часть гарнира белковым." : `Белок важнее всего для результата, а его чаще всего не хватает.${tail}` };
     }
     const din = avg(days, (x) => x.list.filter((e) => e.meal === "dinner").reduce((a, e) => a + e.k, 0) / Math.max(1, x.t.k));
     if (din > 0.45) return { ic: "dinner", col: "cal", t: `${Math.round(din * 100)}% калорий на ужин`, x: "Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед." };
-    const inN = days.filter((x) => Math.abs(x.t.k - nm.k) <= nm.k * 0.1).length;
+    const inN = days.filter((x) => Math.abs(x.t.k - x.nk) <= x.nk * 0.1).length;
     // 2.1.287: похвала «в норме» не рядом с подсказкой «Норму можно уточнить» / «Вес стоит» (там норма как раз не подходит, вместе читается как противоречие)
     const st_ = S.settings, tk_ = todayKey(), smartOn = (() => { try { return (!(st_.adaptSkip && st_.adaptSkip > tk_) && !!adaptInfo()) || (!(st_.platSkip && st_.platSkip > tk_) && !!plateauInfo()); } catch (e) { return false; } })();
     if (!smartOn && inN / days.length >= 0.6) return { ic: "calok", key: "checkcarb", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
@@ -2742,11 +2786,11 @@
     let sug = [];
     const wb = weekBalance(selDay);
     let ic = "bulb", col = "cal", title = "", text = "";
-    const pat = () => { const p = isToday ? patternInsight(nm) : null; if (!p) return false;
+    const pat = () => { const p = isToday ? patternInsight() : null; if (!p) return false;
       // наблюдение показываем только в тот день, когда оно появилось впервые
       const seen = (S.settings.patSeen = S.settings.patSeen || {}), tk = todayKey(), key = p.key || p.ic + p.col;
       if (seen[key] && seen[key] !== tk) return false; if (!seen[key]) { seen[key] = tk; save(); } ic = p.ic; col = p.col; title = p.t; text = p.x; return true; };
-    const goal = manualOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме режим не используется: без текстов и подбора «для набора»
+    const goal = manualOn() || brkOn() ? "keep" : S.profile.goal, tk = todayKey(); // при ручной норме или паузе режим не используется: без текстов и подбора «для набора»
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
     const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noBf = isToday && !mlT.has("breakfast") && h < 12, noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
@@ -2787,17 +2831,18 @@
       const lowP = pLeft <= 10, lowC = cLeft <= 15; // если добирать уже нечем (углеводы тоже закрыты), не советуем «углеводами»
       text = lowP && lowC ? "Калории ещё остались, остаток лучше добрать чем-то лёгким и нежирным." : lowP ? "Калории ещё остались, их лучше добрать углеводами почти без жира." : lowC ? "Калории ещё остались, их лучше добрать нежирным белком." : "Калории ещё остались, их лучше добрать белком и углеводами почти без жира.";
       if (h >= 12 && !(lowP && lowC) && sg(kLeft, lowP ? 0 : Math.max(0, pLeft), 0, lowC ? 0 : Math.max(0, cLeft), h >= 21, false, null, 40, lowC && !lowP ? 0.3 : 0)) text += " Отлично подойдёт:";
-    } else if (isToday && trainSet() && isTrainDay(tk) && kLeft > 300 && h >= 11 && h < 18) {
+    } else if (isToday && trainSet() && isTrainDay(tk) && trainRest().plus > 0 && kLeft > 300 && h >= 11 && h < 18) {
       col = "carb"; ic = "dumbbell"; title = "Сегодня тренировка";
       text = `Норма сегодня выше на ${fmt(Math.max(0, trainRest().plus))} ккал. Перед тренировкой съешь углеводы для энергии, а\u00a0после неё белок для восстановления.`;
       if (sg(kLeft, Math.max(0, pLeft), Math.max(0, fLeft), Math.max(0, cLeft), false)) text += " Отлично подойдёт:";
     } else if (isToday && pLeft > 20 && h >= 12 && !(noLunch && kLeft > nm.k * 0.5)) { // пока обед впереди и осталось больше половины нормы, «добери» рано: ниже общий совет про обед
       col = "pro"; ic = "protein"; title = "Добери " + r0(pLeft) + " г белка";
-      const cDone = cLeft <= 10;
-      if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(220, pLeft, 0, 0, h >= 21, true, null, 40, 0.3); }
+      const cDone = cLeft <= 10, noBudget = goal !== "gain" && kLeft <= 0;
+      if (noBudget) { title = `Белка не хватает ${r0(pLeft)} г.`; text = "В следующий раз замени часть гарнира белковым."; }
+      else if (kLeft < 200) { text = kLeft <= 0 ? "Калории уже закрыты, поэтому лучше что-то лёгкое и белковое." : "Калории почти закрыты, поэтому лучше что-то лёгкое и белковое."; sg(goal === "gain" ? 220 : kLeft, pLeft, 0, 0, h >= 21, true, null, 40, 0.3); }
       else { const fOver = fLeft < -5; // жиры немного выше нормы: белок советуем нежирный
         text = cDone && fOver ? "Углеводы уже закрыты, а жиры немного выше нормы, поэтому лучше нежирный белок почти без углеводов." : fOver ? "Жиры уже немного выше нормы, поэтому белок лучше нежирный." : cDone ? "Углеводы уже закрыты, поэтому белок лучше почти без углеводов." : `На оставшиеся ${fmt(kLeft)} ккал лучше что-то белковое.`; sg(kLeft, pLeft, Math.min(Math.max(0, fLeft), 5), cDone ? 0 : Math.min(Math.max(0, cLeft), pLeft * 0.3), h >= 21, false, null, kLeft > 600 && pLeft > 40 ? 150 : 40, 0.3); }
-      text += sug.length ? " Отлично подойдёт:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : fLeft < -5 ? " Подойдут курица, индейка, рыба или нежирный творог." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
+      if (!noBudget) text += sug.length ? " Отлично подойдёт:" : kLeft < 200 ? " Подойдут творог, йогурт или яйца." : fLeft < -5 ? " Подойдут курица, индейка, рыба или нежирный творог." : cDone ? " Подойдут мясо, рыба, яйца или творог." : " Подойдут мясо, рыба, яйца, творог или йогурт.";
     } else if (isToday && pLeft <= 10 && cLeft <= 15 && fLeft > 8 && kLeft > 100) {
       col = "fat"; ic = "fat"; title = "Не хватает " + r0(fLeft) + " г жиров";
       text = (pLeft <= 3 && cLeft <= 10 ? "Белок и углеводы уже закрыты." : "Белок и углеводы почти закрыты.") + " Остаток закроет немного орехов, сыра или авокадо.";
@@ -3138,7 +3183,7 @@
     const back = () => { closeSheet(); if (after) after(); };
     planTop = true; if (S.plan) planDetail(back); else planEdit(back);
   }
-  const weighDue = () => { if (!S.plan || manualOn()) return false; const e = Object.keys(S.weights).sort(); const last = e.length ? fromKey(e[e.length - 1]) : null; return !last || (new Date() - last) / 864e5 >= 7; };
+  const weighDue = () => { if (!S.plan || manualOn()) return false; const last = weightDates().pop(); return !last || dayIndex(todayKey()) - dayIndex(last) >= 7; };
   function goalCardHTML() {
     const pi = planInfo();
     if (!pi) return `<button class="card goal-cta" id="goal-open"><span class="gc-ic">${icon("flag")}</span><span class="gc-t"><b>Поставь цель по весу</b><span>Посчитаю норму под цель и разобью путь на месячные этапы</span></span>${icon("right", "chev")}</button>`;
@@ -3256,6 +3301,7 @@
       // После отката новая цель бывает правильной от текущего веса, но в обратную сторону от прежнего старта.
       if (ex && ex.type === st.type && (st.type === "lose" ? st.target < ex.start : st.target > ex.start)) {
         S.plan.start = ex.start; S.plan.startDate = ex.startDate; if (ex.since) S.plan.since = ex.since;
+        if (ex.brk) S.plan.brk = ex.brk; if (ex.brks) S.plan.brks = ex.brks;
       }
       S.profile.goal = st.type; S.profile.manual.on = false; save(); haptic("ok"); toast("Цель поставлена");
       const a = checkAch(); if (a) celebrate(a);
@@ -3266,21 +3312,30 @@
   function recentEat(n) {
     const ks = []; for (let d = addDays(new Date(), -1), i = 0; i < n; i++, d = addDays(d, -1)) { const k = dkey(d); if (isLogged(k)) ks.push(k); }
     if (ks.length < 4) return null;
-    return { n: ks.length, avg: Math.round(ks.reduce((a, k) => a + totals(k).k, 0) / ks.length / 10) * 10 };
+    // Сравниваем еду с нормами тех же записанных дней, а не сегодняшней общей цифрой.
+    return { n: ks.length, avg: ks.reduce((a, k) => a + totals(k).k, 0) / ks.length, norm: ks.reduce((a, k) => a + dayNorm(k), 0) / ks.length };
   }
   function planCheck() {
-    const pi = planInfo(), pl = S.plan, lose = pl.type === "lose";
+    const pi = planInfo(), pl = S.plan; if (!pi || manualOn()) return;
+    const lose = pl.type === "lose", wr = wRate(), rapidLoss = !!(lose && wr && wr.pct <= -1);
     let ic = "check", tone = "ok", t = "", txt = "", acts = "";
     if (pi.reached) { ic = "trophy"; t = "Цель достигнута"; txt = `Можно поставить новую цель или перейти на поддержание: норма пересчитается без ${lose ? "дефицита" : "профицита"}.`; acts = `<button class="btn ghost" data-pc="keep">Поддерживать вес</button><button class="btn" data-pc="new">Новая цель</button>`; }
+    else if (rapidLoss && (pi.diff < 0.6 || brkOn())) {
+      // Недавний резкий спад важнее отставания за весь срок: не предлагаем менять план ради скорости.
+      ic = "info"; tone = "warn"; t = "Вес уходит очень быстро";
+      txt = `Недавний тренд: около ${dec(r1(Math.abs(wr.kgw)))} кг в неделю. Если быстрый спад продолжается или самочувствие ухудшается, стоит обсудить это с врачом.`;
+      acts = `<button class="btn" data-pc="ok">Понятно</button>`;
+    }
+    else if (brkOn()) { ic = "sofa"; t = "Неделя на поддержании"; txt = "План сдвинут на эти дни."; acts = `<button class="btn" data-pc="ok">Понятно</button>`; }
     else if (!pi.forecast) { ic = "info"; tone = "warn"; t = "Срок не рассчитан"; txt = NO_GOAL_ETA; acts = `<button class="btn" data-pc="ok">Понятно</button>`; }
     else if (pi.wk < 2 && Math.abs(pi.diff) >= 0.6) { t = "Вес записан"; txt = `Сейчас ${dec(pi.cur)} кг. В первые две недели вес заметно колеблется из-за воды и соли, поэтому темп оцениваем позже. Держись нормы и взвешивайся утром натощак.`; acts = `<button class="btn" data-pc="ok">Понятно</button>`; }
     else if (pi.diff <= -0.6) {
       ic = "info"; tone = "warn";
-      const wrong = pi.wrong, eat = recentEat(14), nk = norm().k;
-      const over = eat && (lose ? eat.avg > nk * 1.05 : eat.avg < nk * 0.95);
+      const wrong = pi.wrong, eat = recentEat(14), nk = eat?.norm || norm().k;
+      const over = eat && (lose ? eat.avg > nk * 1.05 : eat.avg < nk * 0.95), lowLog = lose && eat && eat.avg < nk * 0.9;
       // 27.11: на похудении отставание объясняем спокойно и подстраиваемся, а не просим ускориться.
       // Небольшое отставание (до 1,2 кг) это обычные колебания воды; если норма уже на безопасном минимуме, предлагаем сдвинуть срок
-      const small = !wrong && !over && pi.diff > -1.2, cn = calcNorm(), atFloor = lose && !manualOn() && cn.k <= Math.max(cn.bmr * 0.9, S.profile.sex === "f" ? 1200 : 1500) + 10;
+      const small = !wrong && !over && !lowLog && pi.diff > -1.2, cn = calcNorm(), atFloor = lose && !manualOn() && cn.k <= Math.max(cn.bmr * 0.9, S.profile.sex === "f" ? 1200 : 1500) + 10;
       t = wrong ? "Вес идёт в другую сторону" : `Отстаёшь на ${dec(-pi.diff)} кг`;
       txt = (wrong ? `${lose ? "+" : "−"}${dec(Math.abs(pi.tw - pl.start))} кг от старта, по плану сейчас ${dec(pi.expected)} кг. ` : `По плану сейчас ${dec(pi.expected)} кг. `)
         + (over ? `За последние ${eat.n} ${plural(eat.n, "день", "дня", "дней")} в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}. ${lose ? "Поэтому вес и не снижается. Держись нормы, и он пойдёт вниз." : "Добирай норму каждый день, иначе массе не из чего расти."}`
@@ -3289,14 +3344,15 @@
           : eat && lose ? `Калории в норме, а вес идёт медленнее плана. Так бывает: расход у всех разный. Проверь, что записываешь всё, включая масло, соусы и напитки. ${adaptInfo() ? "Nomi уже может уточнить норму по твоим данным: подсказка на главном экране." : "Если отставание сохранится, Nomi предложит уточнить норму по твоим данным."}`
           : eat ? "Калории в норме, значит часть еды не попадает в дневник. Пересчитай план, чтобы этапы снова стали реальными."
           : "Записывай питание каждый день, тогда станет видно, в чём причина.");
-      acts = small ? `<button class="btn" data-pc="ok">Понятно</button>`
+      if (lowLog) txt = "В дневнике меньше калорий, чем по плану. Проверь, все ли приёмы пищи записаны. По неполным записям нельзя судить о питании.";
+      acts = small || lowLog ? `<button class="btn" data-pc="ok">Понятно</button>`
         : `<button class="btn ghost" data-pc="shift">Пересчитать план</button>${!lose && !over && pl.pace < 2 && !wrong ? `<button class="btn" data-pc="faster">Ускорить темп</button>` : `<button class="btn" data-pc="ok">Понятно</button>`}`;
     }
     else if (pi.diff >= 0.6) {
       // 2.1.314 (владелец): если опережаем план безопасно и калории в норме, можно пересчитать план вперёд.
       // Безопасно = не быстрее 1% веса в неделю на похудении и 0,5% на наборе (те же пределы, что у совета fastw), 3+ недели с начала цели, тренд по 3+ взвешиваниям за 14+ дней (wRate)
       ic = "rocket"; t = `Впереди на ${dec(pi.diff)} кг`;
-      const eat = recentEat(14), nk = norm().k, wr = wRate(), man = manualOn();
+      const eat = recentEat(14), nk = eat?.norm || norm().k, man = manualOn();
       const offEat = !!eat && !man && (lose ? eat.avg < nk * 0.9 : eat.avg > nk * 1.1);
       const fast = !!wr && (lose ? wr.pct <= -1 : wr.pct >= 0.5);
       const kw = wr ? dec(r1(Math.abs(wr.kgw))) : "";
@@ -3396,7 +3452,7 @@
       const seen = new Set(); arr.forEach((e) => { const id = nameKey(e.n); if (!id || seen.has(id)) return; seen.add(id); const x = (dish[id] = dish[id] || { n: e.n.trim(), c: 0, k: 0, L: [] }); x.c++; }); arr.forEach((e) => { const x = dish[nameKey(e.n)]; if (x) { x.k += e.k; x.L.push(e); } }); // как в «Главных источниках»: порядок слов, регистр, отварная/варёная не важны
     });
     const top = Object.values(dish).sort((a, b) => b.c - a.c || b.k - a.k).slice(0, 5).map((x) => ({ n: nameOf(x.L) || x.n, c: x.c, k: x.k })); // показываем название, которое записывали чаще
-    const ws = Object.entries(S.weights).filter(([k]) => k >= keys[0] && k <= keys[dim - 1]).sort((a, b) => a[0].localeCompare(b[0]));
+    const ws = weightDates().filter(k => k >= keys[0] && k <= keys[dim - 1]).map(k => [k, S.weights[k]]);
     const before = weightAt(dkey(new Date(y, m, 0)));
     const wPts = (before != null && ws.length ? [[dkey(new Date(y, m, 0)), before]] : []).concat(ws);
     const w = wPts.length >= 2 ? { from: wPts[0][1], to: wPts[wPts.length - 1][1], pts: wPts.map((x) => x[1]) } : null;
@@ -3869,7 +3925,7 @@
   // 2.1.376: Nomi в окнах Белки/Углеводы/Жиры: одна короткая реплика внизу окна. Если за 2 недели (полные дни без сегодня)
   // есть перекос, говорит о нём, иначе совет под цель (похудение / набор / поддержание) и тренировки. 2.1.377: одно облачко, коротко
   function macroNomi(k) {
-    const P = S.profile, g = manualOn() ? "keep" : S.plan ? S.plan.type : P.goal === "lose" || P.goal === "gain" ? P.goal : "keep";
+    const P = S.profile, g = manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : P.goal === "lose" || P.goal === "gain" ? P.goal : "keep";
     const tr = !!(P.train && P.train.n > 0 && Array.isArray(P.train.days) && P.train.days.length);
     const D = [];
     for (let i = 1; i <= 14; i++) { const kk = dkey(addDays(new Date(), -i)), L = dayEntries(kk); if (!L.length) continue;
@@ -4123,7 +4179,9 @@
   function weekSum(mon, n = 7) { // 2.1.427: итоги за календарную неделю с понедельника (mon), n дней от него
     let days = 0, k = 0, p = 0, inN = 0, ov = 0, un = 0;
     for (let i = 0; i < n; i++) { const d = dkey(addDays(mon, i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; else if (t.k > nk) ov++; else un++; }
-    return { w: dkey(mon), days, avgK: days ? r0(k / days) : 0, avgP: days ? r0(p / days) : 0, inNorm: inN, o: ov, u: un }; // o/u = дни выше/ниже нормы
+    // Десятые грамма при сложении не должны превращать ровно 137,5 в 137,49999999999997.
+    const avg = (v) => days ? r0(Math.round(v / days * 1e8) / 1e8) : 0;
+    return { w: dkey(mon), days, avgK: avg(k), avgP: avg(p), inNorm: inN, o: ov, u: un }; // o/u = дни выше/ниже нормы
   }
   // 2.1.427 (владелец): итоги недели бот шлёт в понедельник утром за прошлую неделю целиком (пн–вс). Приложение шлёт прошлую неделю (wkp) и текущую до сегодня (wkc):
   // если человек последний раз открывал приложение в воскресенье, на сервере лежит wkc той недели, если уже в понедельник — wkp
@@ -4165,7 +4223,7 @@
   }
   function serverSync() {
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
-    const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
+    const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = weightDates();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
       goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, ...weekPair(), wk: wkSum(), ...(svCan() && !SM.dirty && SM.rev > 0 ? { weekRev: SM.rev } : {}), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u, overDays: x.overDays }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
@@ -5224,7 +5282,7 @@
   }
   function drawWeight() {
     const box = $("#w-card");
-    const ent = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
+    const ent = weightDates().map(k => [k, S.weights[k]]);
     const last = ent.length ? ent[ent.length - 1][1] : S.profile.weight;
     const m30 = ent.filter(([k]) => fromKey(k) >= addDays(new Date(), -30));
     const delta = m30.length > 1 ? last - m30[0][1] : 0, wT = weightTrend();
@@ -5260,8 +5318,7 @@
   // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
   function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }
   function weightSheet() {
-    const ent = Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
-    const st = { w: ent.length ? ent[ent.length - 1][1] : S.profile.weight };
+    const st = { w: curWeight() };
     openSheet("Вес сегодня", `<div class="portion" style="display:flex;flex-direction:column;align-items:center;padding:30px 22px">
         ${stepperHTML("w", st.w, "кг", 0.1, "big")}
         <div class="ws-bmi" id="ws-bmi">${bmiTxt(st.w)}</div>
@@ -5470,7 +5527,7 @@
   function trainSpread(day) {
     const n = S.profile.train.n, base = calcNorm(S.profile, S.plan, day), avg = base.train;
     const r10 = (x) => Math.round(x / 10) * 10, usual = r10(-avg);
-    const rest = Math.max(usual, calorieFloor(S.profile, base.bmr) - base.k);
+    const rest = Math.max(usual, calorieFloor(S.profile) - base.k);
     const train = rest === usual ? r10(avg * 7 / n - avg) : r10(Math.max(0, -rest * (7 - n) / n));
     return { rest, train };
   }

@@ -1014,7 +1014,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
       if (k < nk * 0.5) return R.forgot[l](Math.round(k), nk);
       if (s.goal === "gain" && k < nk * 0.8) return R.gain[l](nk - Math.round(k));
       // Не предлагаем дополнительно есть белок сегодня, если дневная цель по калориям уже достигнута.
-      if (k < nk && np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
+      if (k < nk && np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p), s.goal === "lose"); }
     }
     // 2.1.292 (решение владельца: дневник ежедневный, 1–2 сообщения в день): короткий итог дня тем, кто сегодня записывал еду,
     // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). С 2.1.427 и в воскресенье: итоги недели переехали на понедельник
@@ -1102,7 +1102,10 @@ const H = {
     if (req.method === "OPTIONS") {
       const headers = cors(env);
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
-      if (url.pathname === "/sync") headers["X-Nomi-Week-Revision"] = "1";
+      if (url.pathname === "/sync") {
+        headers["X-Nomi-Week-Revision"] = "1";
+        headers["X-Nomi-Advice-Revision"] = "2"; // проверка выкладки без данных пользователя
+      }
       return new Response(null, { headers });
     }
     // огромное тело отсекаем до разбора: разбор съел бы лимит процессора бесплатного тарифа (самое большое законное: фото ~1,5 МБ, дневник за годы)

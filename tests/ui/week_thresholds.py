@@ -30,7 +30,14 @@ RUN = """(cases) => {
     [tk]:[meal(['dinner', 2200, 120, 90, 0],2)],
     [day(1)]:[meal(['dinner', 9000, 500, 100, 0],3)]
   };
-  return { got, today:tk, pair:P.weekPair() };
+  const pair=P.weekPair();
+  const between=day(-wd+2);
+  S.days = {
+    [day(-wd)]:[meal(['lunch', 1800, 110.1, 70, 0],1)],
+    [between]:[meal(['lunch', 2000, 170.2, 80, 0],2)],
+    [tk]:[meal(['dinner', 2200, 132.2, 90, 0],3)]
+  };
+  return { got, today:tk, pair, protein:P.weekPair().wkc.avgP };
 }"""
 ZONES = [
     ("Asia/Tashkent", datetime(2026, 12, 13, 17, 45, tzinfo=timezone.utc), "2026-12-13", "2026-12-07"),
@@ -52,6 +59,7 @@ with sync_playwright() as p:
         curr, prev = r["pair"]["wkc"], r["pair"]["wkp"]
         assert [curr[k] for k in ["w", "days", "avgK", "avgP", "inNorm"]] == [expected_monday, 2, 2000, 100, 2], curr
         assert [prev[k] for k in ["days", "avgK", "avgP", "inNorm"]] == [1, 2000, 100, 1], prev
+        assert r["protein"] == 138, (zone, r["protein"])
         print(zone, len(CASES), "task checks and weekly totals passed")
         page.close()
     browser.close()
