@@ -393,21 +393,25 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .preview .scan { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: linear-gradient(to bottom, transparent 0%, rgba(203,202,251,.0) 35%, rgba(203,202,251,.35) 50%, transparent 65%); opacity: 0; transform: translateY(-100%); }
 .preview.scanning .scan { opacity: 1; animation: scan 2.2s var(--ease) infinite; }
 @keyframes scan { to { transform: translateY(100%); } }
-/* 2.1.478: проба мягкого блика при анализе еды, без яркой дуги. */
+/* 2.1.479: переливающееся поле мелких точек, проба у аккаунта А.
+   Неподвижные текстура и маска; движется только один слой. */
 .preview .scan.food-wave {
-  left: -15%; right: -15%; height: 88%; pointer-events: none;
+  left: -25%; right: -25%; top: -33%; height: 166%; pointer-events: none;
   background:
-    radial-gradient(ellipse 62% 32% at 32% 43%, rgba(255, 255, 255, .13), transparent 85%),
-    linear-gradient(166deg, transparent 21%, rgba(185, 165, 246, .04) 33%, rgba(206, 189, 252, .14) 42%, rgba(242, 236, 255, .26) 49%, rgba(222, 207, 255, .13) 57%, rgba(181, 157, 250, .03) 67%, transparent 78%);
-  transform: translate3d(0, -100%, 0);
+    radial-gradient(circle, rgba(243, 238, 255, .95) 0 .8px, rgba(181, 162, 252, .85) 1px, transparent 1.7px) 0 0 / 6px 6px,
+    radial-gradient(circle, rgba(109, 172, 242, .86) 0 .65px, rgba(177, 225, 251, .42) 1px, transparent 1.6px) 3px 3px / 6px 6px;
+  -webkit-mask-image: radial-gradient(ellipse 64% 52% at 50% 50%, transparent 16%, rgba(0,0,0,.08) 30%, rgba(0,0,0,.65) 46%, #000 56%, rgba(0,0,0,.84) 65%, rgba(0,0,0,.36) 79%, transparent 96%);
+  mask-image: radial-gradient(ellipse 64% 52% at 50% 50%, transparent 16%, rgba(0,0,0,.08) 30%, rgba(0,0,0,.65) 46%, #000 56%, rgba(0,0,0,.84) 65%, rgba(0,0,0,.36) 79%, transparent 96%);
+  transform: translate3d(18%, -14%, 0) rotate(-18deg);
+  transition: opacity .3s ease;
 }
-.preview.scanning:has(.food-wave) img { filter: brightness(.88) saturate(.98); }
-.preview.scanning .scan.food-wave { animation: foodWave 2.5s linear infinite; }
+.preview.scanning:has(.food-wave) img { filter: brightness(.89) saturate(.96); }
+.preview.scanning .scan.food-wave { animation: foodWave 6.4s ease-in-out infinite; }
 @keyframes foodWave {
-  0% { transform: translate3d(0, -100%, 0); opacity: 0; }
-  18% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { transform: translate3d(0, 115%, 0); opacity: 0; }
+  0%, 100% { transform: translate3d(18%, -14%, 0) rotate(-18deg); opacity: .78; }
+  25% { transform: translate3d(16%, 16%, 0) rotate(9deg); opacity: .94; }
+  50% { transform: translate3d(-18%, 14%, 0) rotate(26deg); opacity: .82; }
+  75% { transform: translate3d(-16%, -16%, 0) rotate(3deg); opacity: .94; }
 }
 @media (prefers-reduced-motion: reduce) {
   .preview.scanning .scan.food-wave { animation: none; opacity: 0; }
