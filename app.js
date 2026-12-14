@@ -4245,7 +4245,8 @@
   async function onFile(file) {
     if (!file) return;
     try {
-      const { full, thumb } = await compress(file, 1024, 120);
+      // 2.1.476 (владелец, экономия): фото еды 768 px (меньше токенов у нейросети), этикетка из сканера штрихкода по-прежнему 1024
+      const { full, thumb } = await compress(file, sheetOpen && add && add.label ? 1024 : 768, 120);
       const wasOpen = sheetOpen;
       if (!sheetOpen) { add = newAdd("photo"); openSheet("Фото еды", ""); }
       anReq++; // новое фото: ответ по прежнему фото, если он ещё идёт, уже не показываем
