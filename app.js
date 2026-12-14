@@ -4148,7 +4148,7 @@
     const b = $("#a-body");
     if (!add.photo) { add.tab = "home"; renderAdd(0); return; }
     const has = add.items.length > 0;
-    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
+    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan${add.label ? "" : " food-wave"}" aria-hidden="true"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
       <div class="hint-box">
         <label for="p-hint">${add.label ? "Подсказка" : has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
         <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>

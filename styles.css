@@ -393,6 +393,24 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .preview .scan { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: linear-gradient(to bottom, transparent 0%, rgba(203,202,251,.0) 35%, rgba(203,202,251,.35) 50%, transparent 65%); opacity: 0; transform: translateY(-100%); }
 .preview.scanning .scan { opacity: 1; animation: scan 2.2s var(--ease) infinite; }
 @keyframes scan { to { transform: translateY(100%); } }
+/* Волна анализа еды: мягкий свет движется по фото, этикетки без изменений. */
+.preview .scan.food-wave {
+  left: -18%; right: -18%; height: 66%; pointer-events: none;
+  background:
+    radial-gradient(ellipse 73% 100% at 48% -12%, transparent 52%, rgba(111, 65, 241, .06) 62%, rgba(145, 101, 255, .26) 76%, rgba(190, 161, 255, .52) 86%, rgba(242, 232, 255, .85) 89%, rgba(197, 172, 255, .22) 93%, transparent 100%),
+    radial-gradient(ellipse 72% 100% at 60% -36%, transparent 67%, rgba(166, 120, 255, .1) 81%, rgba(215, 191, 255, .22) 88%, transparent 98%);
+  transform: translate3d(0, -110%, 0);
+}
+.preview.scanning .scan.food-wave { animation: foodWave 2.8s linear infinite; }
+@keyframes foodWave {
+  0% { transform: translate3d(0, -108%, 0); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate3d(0, 160%, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview.scanning .scan.food-wave { animation: none; opacity: 0; }
+}
 .preview .status { position: absolute; left: 14px; bottom: 14px; background: rgba(20,20,22,.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #fff; border-radius: 99px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 9px; opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .4s var(--ease-out); }
 .preview.scanning .status { opacity: 1; transform: none; }
 .preview .retake { position: absolute; right: 12px; top: 12px; height: 34px; padding: 0 12px; border-radius: 99px; background: rgba(20,20,22,.5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #fff; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
