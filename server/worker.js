@@ -406,9 +406,23 @@ async function sync(req, env, user) {
     if (o && o.nk != null) return json(env, { ok: true, kept: 1 });
     s = { tz: s.tz, lang: s.lang, ob };
   }
+  // Только подтверждённый снимок дневника заменяет снимок заданий с более новой версией.
+  // Остальные поля /sync всегда обновляем: настройки и дневные напоминания работают как раньше.
+  const useWeekRev = diaryOn(env, user.id);
+  if (useWeekRev && Number.isSafeInteger(s.weekRev) && s.weekRev > 0 && /^\d{4}-\d\d-\d\d$/.test(s.day || "")) s.weekDay = s.day;
+  else { delete s.weekRev; delete s.weekDay; }
   await env.DB.prepare(`INSERT INTO users (uid, name, tz, summary, updated, created) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, summary = excluded.summary, updated = excluded.updated`)
-    .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now()).run();
+    ON CONFLICT(uid) DO UPDATE SET name = excluded.name, tz = excluded.tz, updated = excluded.updated,
+    summary = CASE WHEN ? AND json_valid(users.summary) THEN
+      CASE WHEN json_type(users.summary, '$.weekRev') = 'integer'
+        AND json_extract(users.summary, '$.weekRev') > COALESCE(json_extract(excluded.summary, '$.weekRev'), 0)
+      THEN json_set(excluded.summary,
+        '$.weekRev', json_extract(users.summary, '$.weekRev'), '$.weekDay', json_extract(users.summary, '$.weekDay'),
+        '$.wkp', json_extract(users.summary, '$.wkp'), '$.wkc', json_extract(users.summary, '$.wkc'),
+        '$.wk', json_extract(users.summary, '$.wk'))
+      ELSE excluded.summary END
+    ELSE excluded.summary END`)
+    .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now(), useWeekRev ? 1 : 0).run();
   const ref = await refDone(env, user, s).catch((e) => { logErr(env, "ref done: " + String(e && e.message || e), "sync"); return false; });
   return json(env, ref ? { ok: true, ref: 1 } : { ok: true });
 }
@@ -943,7 +957,8 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   // Приложение шлёт прошлую неделю (wkp) и текущую до сегодня (wkc); берём ту, что про прошлую неделю. Записать еду без открытия приложения нельзя,
   // а каждое открытие шлёт сводку, поэтому сводка из субботы или воскресенья уже полная. Сводка старше трёх дней: человек ушёл, не пишем.
   const fresh = (n) => s.day && (Date.parse(L.day) - Date.parse(s.day)) / 864e5 <= n;
-  if (L.dow === 1 && L.h === 10 && fresh(2)) {
+  const weekAge = s.weekDay ? (Date.parse(L.day) - Date.parse(s.weekDay)) / 864e5 : null;
+  if (L.dow === 1 && L.h === 10 && (weekAge === null ? fresh(2) : weekAge >= 0 && weekAge <= 2)) {
     const pw = new Date(Date.parse(L.day) - 7 * 864e5).toISOString().slice(0, 10), w = [s.wkp, s.wkc].find((x) => x && x.w === pw && Number.isInteger(x.days));
     if (w && w.days >= 3) { s._kind = "week"; return R.week(l, w, s.pace, s.stage, Array.isArray(w.t) ? { it: w.t.slice(0, 3), today: false } : null); }
   }
@@ -1087,6 +1102,7 @@ const H = {
     if (req.method === "OPTIONS") {
       const headers = cors(env);
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
+      if (url.pathname === "/sync") headers["X-Nomi-Week-Revision"] = "1";
       return new Response(null, { headers });
     }
     // огромное тело отсекаем до разбора: разбор съел бы лимит процессора бесплатного тарифа (самое большое законное: фото ~1,5 МБ, дневник за годы)

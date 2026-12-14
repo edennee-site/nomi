@@ -820,7 +820,7 @@
       if (st !== 200) return "fail";
       const wiped = !!(j.data && j.data.wiped); // на другом телефоне нажали «Удалить всё»
       if (!j.data || !j.rev || (wiped && SM.rev === 0)) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
-      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; if (!SM.b) setBase(j.data); } return "same"; }
+      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; if (!SM.b) setBase(j.data); serverSync(); } return "same"; }
       if (sheetOpen) { svPend = "pull"; return "later"; }
       if (wiped) { svGotWipe(j.rev); return "wiped"; }
       const both = (SM.rev === 0 ? S.onboarded : SM.dirty) || svChg !== chg0; // данные на обоих концах или правки, пока шёл запрос
@@ -830,6 +830,7 @@
       svRedraw(was);
       svBusy = false;
       if (both) svPush(true);
+      else if (!SM.dirty) serverSync();
       return "got";
     } finally { svBusy = false; }
   }
@@ -841,9 +842,9 @@
     svBusy = true; const chg = svChg;
     try {
       const lite = liteS(S), str = JSON.stringify(lite);
-      if (str === svSent && SM.rev === svSentRev) { if (svChg === chg) { SM.dirty = false; smSave(); } return; } // ничего не изменилось: запрос не нужен
+      if (str === svSent && SM.rev === svSentRev) { if (svChg === chg) { SM.dirty = false; smSave(); serverSync(); } return; } // ничего не изменилось: запрос не нужен
       const { st, j } = await svCall(CSOK ? { op: "put", base: SM.rev, gz: await gzB64(str) } : { op: "put", base: SM.rev, data: lite });
-      if (st === 200 && j.rev) { SM.rev = j.rev; svSent = str; svSentRev = j.rev; svFail = 0; if (svChg === chg) SM.dirty = false; SM.b = svFp(lite); smSave(); return; }
+      if (st === 200 && j.rev) { SM.rev = j.rev; svSent = str; svSentRev = j.rev; svFail = 0; if (svChg === chg) SM.dirty = false; SM.b = svFp(lite); smSave(); if (!SM.dirty) serverSync(); return; }
       // нет связи или сервер ответил ошибкой: повторим сами через 20 с, 40 с … до 5 минут, даже если человек больше ничего не трогает
       if (st === 0 || st >= 500) { svFail = Math.min(svFail + 1, 5); clearTimeout(svT); svT = setTimeout(() => svPush(), Math.min(300000, 20000 * 2 ** (svFail - 1))); return; }
       if (st === 409 && tries < 3) {
@@ -927,7 +928,7 @@
     let k = tdee * (1 + g.adj);
     if (p.goal === "lose") k = Math.max(k, tdee - 600);
     if (plan) { const adj = planAdj(plan, p); k = clamp(tdee + adj, tdee * 0.75, tdee * 1.2); }
-    if (plan && brkOn(plan)) k = tdee;
+    if (plan && brkOn(plan, day || todayKey())) k = tdee;
     k = Math.max(Math.round(k / 10) * 10, calorieFloor(p, bmr)); // округление тоже не опускает ниже минимума
     const hM = p.height / 100, refW = Math.min(p.weight, 25 * hM * hM); // при лишнем весе белок считаем от нормального веса
     const pr = Math.min(220, Math.round(refW * g.pk));
@@ -1139,7 +1140,13 @@
   }
   function normFor(k) { const b = norm(k), d = trainDelta(k); return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b; }
   const dayEntries = (k) => S.days[k] || [];
-  const totals = (k) => dayEntries(k).reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
+  const totals = (k) => {
+    const t = dayEntries(k).reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
+    // Записи содержат целые ккал и десятые грамма. Убираем погрешность сложения, не округляя до целых.
+    for (const f of ["k", "p", "f", "c"]) t[f] = Math.round(t[f] * 1e8) / 1e8;
+    return t;
+  };
+  const percentOf = (v, n) => n > 0 ? Math.round(v * 100 / n) : 0;
   const scaleFood = (f, g) => ({ k: (f.k * g) / 100, p: (f.p * g) / 100, f: (f.f * g) / 100, c: (f.c * g) / 100 });
   // баланс недели: сумма (норма − съедено) за прошедшие дни недели с записями
   function weekBalance(k) {
@@ -1865,7 +1872,7 @@
   }
   function updateToday(first) {
     if (cur !== "today" || !$("#v-k")) return;
-    const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), left = kN - t.k, pct = kN ? Math.round((t.k / kN) * 100) : 0;
+    const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), left = kN - t.k, pct = percentOf(t.k, kN);
     const isToday = selDay === todayKey();
     setMonthLabel(weekAnchor || fromKey(selDay));
     const st = streakInfo(), sp = $("#t-streak");
@@ -2179,7 +2186,7 @@
       // не получилось: остаёмся на слабом месте, но на день легче; два раза подряд не вышло даже на 2 днях — другая тема.
       // получилось: на этой неделе другая тема, чтобы не было однообразно
       const stay = !except && last && !last.ok && prevM && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2)
-        && ((prevM !== "fat" && prevM !== "sweet") || (st.avg[prevM] != null && st.avg[prevM] <= 4.5));
+        && st.avg[prevM] != null && st.avg[prevM] <= 4.5;
       m = stay ? prevM : pool.find((x) => !lastMs.includes(x)) || pool[0] || null;
       // 2.1.269 (владелец): слабых мест нет — неделя без задания, на карточке похвала (раньше выдавалось запасное задание на калории)
       if (!m) { S.wk.w = mon; S.wk.from = from; S.wk.it = []; S.wk.bx = null; return; }
@@ -2191,19 +2198,29 @@
     }
     S.wk.w = mon; S.wk.from = from; S.wk.it = it; S.wk.bx = null;
   }
+  // Итоги фиксируются при закрытии недели: поздние правки дневника не меняют уже выданный итог.
+  function wkSavedItem(w, x) {
+    const from = x.from || w.from || w.w, tk = todayKey();
+    const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkPass(x.m, k) ? "ok" : "miss");
+    return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks };
+  }
   function wkFinish() {
     const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
-    const it = w.it.map((x) => ({ m: x.m, n: x.n, g: wkGot(w.w, w.from || w.w, x.m, true) })), ok = it.every((x) => x.g >= x.n);
+    const it = w.it.map((x) => wkSavedItem(w, x)), ok = it.every((x) => x.g >= x.n);
     it.forEach((x) => {
       // короткая неделя (задание урезано оставшимися днями) лесенку не опускает: при удаче уровень не ниже прежнего, при неудаче −1 от выданного
       const L = w.lv[x.m] || (w.lv[x.m] = { n: Math.max(2, x.n), w: 0, f: 0 });
       if (x.g >= x.n) { L.n = Math.max(2, L.n, x.n); L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
-      else { L.f++; L.w = 0; L.n = Math.max(2, Math.min(L.n, x.n) - 1); }
+      else {
+        L.f++; L.w = 0;
+        const span = x.marks.filter((v) => v !== "pre").length;
+        if (!(x.n === span && x.n < L.n)) L.n = Math.max(2, Math.min(L.n, x.n) - 1);
+      }
     });
     // дополнительное задание: удача засчитывается в лесенку темы, неудача ничего не меняет
     let bx = null;
-    if (w.bx && w.bx.m) {
-      bx = { m: w.bx.m, n: w.bx.n, g: wkGot(w.w, w.bx.from, w.bx.m, true) };
+    if (ok && w.bx && w.bx.m) {
+      bx = wkSavedItem(w, w.bx);
       if (bx.g >= bx.n) { const L = w.lv[bx.m] || (w.lv[bx.m] = { n: Math.max(2, bx.n), w: 0, f: 0 }); L.n = Math.max(2, L.n); L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
     }
     w.st = ok ? (w.st || 0) + 1 : 0; w.best = Math.max(+w.best || 0, w.st);
@@ -2251,7 +2268,7 @@
   // состояние пункта на сегодня
   function wkItem(x) {
     const w = S.wk, tk = todayKey(), fr = x.from || w.from || w.w, g = wkGot(w.w, fr, x.m), days = wkDays(w.w);
-    const todayOk = tk >= fr && wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
+    const todayOk = days.includes(tk) && tk >= fr && wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
     const leftDays = days.filter((k) => k >= tk && k >= fr).length - (cntToday ? 1 : 0);
     const done = g >= x.n, lost = !done && g + leftDays < x.n;
     const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k) ? "ok" : "miss");
@@ -2273,9 +2290,9 @@
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
-    else if (x.m === "fat") a = t.f <= nf.f ? `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.` : t.f <= nf.f * 1.1 ? "Сегодня жиров чуть больше нормы, но день пока засчитывается." : "Сегодня жиров уже больше нормы."; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
+    else if (x.m === "fat") a = t.f > nf.f * 1.1 ? "Сегодня жиров уже больше нормы." : t.k < nk * 0.7 ? "Голодать не нужно: полупустой день не засчитается" : t.f > nf.f ? "Сегодня жиров чуть больше нормы." : `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.`; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
-    else if (x.m === "sweet") { const sk = sweetK(L); a = sk <= nk * 0.1 ? `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.` : "Сладкого сегодня уже многовато."; }
+    else if (x.m === "sweet") { const sk = sweetK(L); a = sk > nk * 0.1 ? "Сладкого сегодня уже многовато." : t.k < nk * 0.6 ? "Голодать не нужно: полупустой день не засчитается" : `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.`; }
     else if (x.m === "pro") a = !s.todayOk ? `Сегодня <b>${r0(t.p)} из ${r0(nf.p)} г</b> белка.` : t.p < nf.p - 2 ? `День уже засчитан, до полной нормы белка осталось ${r0(nf.p - t.p)} г.` : "Сегодня белка уже хватает."; // 2.1.444: как у калорий, показываем саму норму, засчитывается с 90%
     else if (x.m === "enough") a = !s.todayOk ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : t.k < nk - 5 ? `День уже засчитан, до полной нормы осталось ${fmt(nk - t.k)} ккал.` : "Сегодня калорий уже хватает."; // 2.1.443 (владелец): показываем саму норму, засчитывается молча с 90%
     if (short) return s.done ? "" : a;
@@ -2358,8 +2375,14 @@
     pro: "Добавь белок в завтрак: яйца, творог или йогурт", fat: "Меньше масла при жарке, соусов и сыра", sweet: "Сладкое лучше после еды, а не вместо неё" };
   function wkNext(x, bonus) {
     if (bonus) return "Это по желанию: не получится, ничего не изменится. Новое задание будет в понедельник";
-    const left = wkDays(S.wk.w).filter((k) => k >= todayKey()).length;
-    if (wkItem(x).done || left < 3) return "Новое задание будет в понедельник";
+    const w = S.wk, tk = todayKey(), days = wkDays(w.w);
+    // Бонус можно выдать не позже пятницы: у лимитов результат дня известен только на следующее утро.
+    const canUnlock = w.it.every((item) => {
+      const s = wkItem(item), from = item.from || w.from || w.w, lim = WK[item.m].lim;
+      const available = days.slice(0, lim ? 4 : 5).filter((k) => k >= tk && k >= from).length - (!lim && s.todayOk && tk <= days[4] ? 1 : 0);
+      return s.done || s.need <= available;
+    });
+    if (wkItem(x).done || !canUnlock) return "Новое задание будет в понедельник";
     return "Выполнишь раньше воскресенья, и откроется дополнительное задание";
   }
   // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
@@ -2405,16 +2428,23 @@
     wkResT = 0; const w = S.wk; if (!w || !w.res || w.rs === w.res) return;
     if (sheetOpen || stageBusy || coachClose || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkResN < 60) wkResT = setTimeout(wkResult, 1500); return; }
     const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
-    const p = h.it[0], T = WK[p.m], cur0 = w.it[0] || null, marks = wkDays(h.w).map((k) => (k < (h.from || h.w) ? "pre" : wkPass(p.m, k) ? "ok" : "miss"));
+    const p = (!h.ok && h.it.find((x) => x.g < x.n)) || h.it[0], T = WK[p.m], cur0 = w.it[0] || null;
+    const from = p.from || h.from || h.w, days = wkDays(h.w), span = days.filter((k) => k >= from).length;
+    const validMarks = (a) => Array.isArray(a) && a.length === 7
+      && a.every((v, i) => days[i] < from ? v === "pre" : v === "ok" || v === "miss")
+      && a.filter((v) => v === "ok").length === p.g;
+    const live = () => days.map((k) => k < from ? "pre" : wkPass(p.m, k) ? "ok" : "miss");
+    // У старых итогов нет снимка. Не рисуем противоречащие сохранённому числу галочки.
+    const marks = validMarks(p.marks) ? p.marks : live();
     const L = w.lv[p.m], lowered = L && L.n < p.n;
     const bxOk = !!(h.ok && ((h.bx && h.bx.g >= h.bx.n) || h.it.length > 1)); // выполнены все задания: основное + дополнительное или два основных
     const g0 = cur0 ? wkGoalTxt(cur0.m)[0].split(",")[0] : ""; let sub = cur0 ? "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1) : "";
     if (cur0 && cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? (bxOk ? "Отличная неделя!" : "Задание выполнено!") : "Неделя не задалась"}</h4>
-      <p>${h.ok ? (bxOk ? "Все задания выполнены. Так\u00a0держать!" : (p.g > p.n ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!` : `${T.lbl} ${wkDn(p.g)}, как и нужно было. Так держать!`)) : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
+      <p>${h.ok ? (bxOk ? "Все задания выполнены. Так\u00a0держать!" : (p.g > p.n ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!` : `${T.lbl} ${wkDn(p.g)}, как и нужно было. Так держать!`)) : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0 && cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
       ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
-      <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${7 - marks.filter((x) => x === "pre").length} ${plural(7 - marks.filter((x) => x === "pre").length, "дня", "дней", "дней")}</b></h6>${wkCircles(marks)}</div>
+      <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${span} ${plural(span, "дня", "дней", "дней")}</b></h6>${validMarks(marks) ? wkCircles(marks) : ""}</div>
       <div class="wk-nh">Задание на новую неделю</div>
       ${cur0 ? `<div class="wk-nx c-${WK[cur0.m].c}"><span class="wk-bd">${icon(WK[cur0.m].ic)}</span><div><b>${WK[cur0.m].t(cur0.n)}</b><em>${sub}</em></div></div>` : `<div class="wk-nx c-carb"><span class="wk-bd">${icon("trophy")}</span><div><b>На этой неделе без задания</b><em>Слабых мест нет, так держать</em></div></div>`}`;
     openSheet("Итоги недели", wkNb(body), `<button class="btn" id="wk-go">${cur0 ? "Начать" : "Понятно"}</button>`);
@@ -2831,24 +2861,23 @@
   // ---------- meals ----------
   const fresh = new Set();
   function renderMeals() {
-    const box = $("#meals"); const list = dayEntries(selDay);
+    const box = $("#meals"), day = selDay, list = dayEntries(day);
+    const m = day === todayKey() ? mealByTime() : "", prev = dkey(addDays(fromKey(day), -1));
+    const ys = m && !list.length ? dayEntries(prev).filter((e) => e.meal === m) : [];
     // если записи дня не менялись, список не перерисовываем: иначе он мигает при любом обновлении экрана
-    const sig = selDay + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + (selDay === todayKey() ? mealByTime() : "") + "|" + fresh.size + "|" + savedSig(list);
+    const sig = day + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + m + "|" + ys.length + "|" + fresh.size + "|" + savedSig(list);
     if (box._sig === sig && box.children.length) return;
     const dayChanged = box._day !== selDay; box._sig = sig; box._day = selDay;
     if (dayChanged) { box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw"); }
     if (!list.length) {
-      let rep = "";
-      if (selDay === todayKey()) {
-        const m = mealByTime(), ys = dayEntries(dkey(addDays(new Date(), -1))).filter((e) => e.meal === m);
-        if (ys.length) rep = `<button class="btn sm ghost" id="rep-btn">${icon("refresh")}Повторить вчерашний ${meal(m).n.toLowerCase()}</button>`;
-      }
+      const rep = ys.length ? `<button class="btn sm ghost" id="rep-btn">${icon("refresh")}Повторить вчерашний ${meal(m).n.toLowerCase()}</button>` : "";
       box.innerHTML = `<div class="meal-group"><div class="empty"><div class="em">${icon("dish")}</div><b>${selDay === todayKey() ? "Пока пусто" : "В этот день записей нет"}</b><p>Сфотографируй тарелку или добавь блюдо вручную.</p>${rep || `<button class="btn sm" id="empty-add">${icon("plus")}Добавить еду</button>`}</div></div>`;
       if ($("#empty-add")) $("#empty-add").onclick = () => { haptic("medium"); openAdd(); };
       if ($("#rep-btn")) $("#rep-btn").onclick = () => {
-        const m = mealByTime(), ys = dayEntries(dkey(addDays(new Date(), -1))).filter((e) => e.meal === m);
-        addEntries(ys.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m);
-        afterAdd(ys.reduce((a, e) => a + e.k, 0));
+        const arr = dayEntries(prev).filter((e) => e.meal === m);
+        if (!arr.length) { renderMeals(); return; }
+        addEntries(arr.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m, day);
+        afterAdd(arr.reduce((a, e) => a + e.k, 0), day);
       };
       return;
     }
@@ -2948,11 +2977,20 @@
     toast("Запись удалена", () => { (S.days[f.k] = S.days[f.k] || []).push(copy); fresh.add(copy.id); save(); refreshAll(); });
   }
   function refreshAll() { if (cur === "today") { renderWeek(); updateToday(); } else if (cur === "history") renderHistory(); else if (cur === "calendar") renderCalendar(); }
+  const foodNumber = (value) => {
+    const n = parseFloat(String(value).replace(",", "."));
+    return Number.isFinite(n) ? clamp(n, 0, 99999) : 0;
+  };
   function editEntry(id) {
     const f = findEntry(id); if (!f) return;
     const e = f.e;
-    const byQ = !e.g, q0 = e.q || 1;
-    const per = e.g ? { k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, f: (e.f / e.g) * 100, c: (e.c / e.g) * 100 } : { k: e.k / q0, p: e.p / q0, f: e.f / q0, c: e.c / q0 };
+    const byQ = !e.g, q0 = e.q || 1, g0 = byQ ? q0 * 100 : e.g;
+    // Запоминаем исходную пищевую ценность для повторного пересчёта, иначе каждый «Сохранить» копит погрешность.
+    // Игнорируем основу, если старый клиент или импорт изменил цифры независимо от неё.
+    const oldBase = e.macBase, ks = ["k", "p", "f", "c"];
+    const scaled = oldBase && ks.every((k) => Number.isFinite(oldBase[k]) && oldBase[k] >= 0) ? roundM(scaleFood(oldBase, g0)) : null;
+    const per = scaled && ks.every((k) => scaled[k] === e[k]) ? Object.fromEntries(ks.map((k) => [k, oldBase[k]]))
+      : Object.fromEntries(ks.map((k) => [k, (e[k] / g0) * 100]));
     const st = { g: e.g || 100, q: q0, meal: e.meal };
     const body = `<div class="portion">
       <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label><span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span></div></div>
@@ -2967,11 +3005,11 @@
     const upd = () => { const v = scaleFood(per, byQ ? st.q * 100 : st.g); $("#pe-k").textContent = fmt(v.k); $("#pe-m").innerHTML = macroTags(v, true); $$("[data-pv]").forEach((inp) => { if (document.activeElement !== inp) inp.value = r0(v[inp.dataset.pv]); }); const r = $("#pe-r"); if (r) { r.value = st.g; setRangeFill(r); } };
     upd();
     $("#pe-mb").onclick = () => { haptic("sel"); $("#pe-ed").classList.toggle("open"); $("#pe-mb").classList.toggle("on"); };
-    $$("[data-pv]").forEach((inp) => (inp.oninput = () => { const v = Math.max(0, parseFloat(inp.value.replace(",", ".")) || 0); per[inp.dataset.pv] = v / (mult() || 1); upd(); }));
+    $$("[data-pv]").forEach((inp) => (inp.oninput = () => { const v = foodNumber(inp.value); per[inp.dataset.pv] = v / (mult() || 1); upd(); }));
     bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd);
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
-    $("#pe-save").onclick = () => { if (byQ) Object.assign(e, roundM(scaleFood(per, st.q * 100)), { q: st.q }); else Object.assign(e, roundM(scaleFood(per, st.g)), { g: st.g }); const nn = $("#pe-n").value.trim();
+    $("#pe-save").onclick = () => { Object.assign(e, roundM(scaleFood(per, byQ ? st.q * 100 : st.g)), byQ ? { q: st.q } : { g: st.g }, { macBase: per }); const nn = $("#pe-n").value.trim();
       if (nn && nn !== e.n) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
         const f0 = favCur(), c0 = st.meal === e.meal ? comboOf(dayEntries(f.k).filter((x) => x.meal === e.meal)) : null;
         if (f0 && !S.my.some((x) => x !== f0 && x.n === nn)) { f0.n = nn; f0.cat = catOf(nn); }
@@ -3048,7 +3086,7 @@
       `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="cb-del" aria-label="Удалить набор">${icon("trash")}</button><button class="btn" id="cb-add">Добавить · ${fmt(t.k)} ккал</button></div>`, () => renderAdd(-1));
     bindMealLine("cb-meal", (v) => (add.meal = v));
     { const cn = $("#cb-n"); cn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); cn.blur(); } }; cn.onblur = () => { const v = cn.value.replace(/\s+/g, " ").trim(); if (!v) { cn.value = c.n; return; } if (v !== c.n) { c.n = v; save(); } }; }
-    $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal); afterAdd(t.k); };
+    $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal, add.day); afterAdd(t.k, add.day); };
     $("#cb-del").onclick = () => { const i = S.combos.indexOf(c); S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); renderAdd(-1);
       toast("Набор удалён", () => { if (!S.combos.some((x) => x.id === id)) S.combos.splice(Math.max(0, i), 0, c); save(); refreshAll(); if (sheetOpen && add.tab === "home") renderAdd(0); }); };
   }
@@ -3786,7 +3824,7 @@
     const wb = weekBalance(selDay);
     const body = `
       <div class="d-hero g-cal">
-        <div class="c-head"><span class="c-title"><span class="ic">${aIcon("flame")}</span>${dayLabel(selDay)}</span><span class="chip">${nm.k ? Math.round((t.k / nm.k) * 100) : 0}% нормы</span></div>
+        <div class="c-head"><span class="c-title"><span class="ic">${aIcon("flame")}</span>${dayLabel(selDay)}</span><span class="chip">${percentOf(t.k, nm.k)}% нормы</span></div>
         <div class="big"><span class="num">${fmt(t.k)}</span><span class="of">из ${fmt(nm.k)} ккал</span></div>
         ${dotRow(24)}
       </div>
@@ -3887,10 +3925,10 @@
     const srcs = list.filter((e) => e[k] > 0.5).sort((a, b) => b[k] - a[k]).slice(0, 5);
     const rest = Math.max(0, nm[k] - t[k]);
     // 7 дней
-    const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], has: isLogged(kk) }; });
-    const logged = days.filter((x) => x.has), avg = logged.length ? logged.reduce((a, x) => a + x.v, 0) / logged.length : 0;
-    const okDays = logged.filter((x) => (k === "f" ? Math.abs(x.v - nm[k]) <= nm[k] * 0.2 : k === "c" ? x.v >= nm[k] * 0.85 && x.v <= nm[k] * 1.12 : x.v >= nm[k] * 0.9)).length; // 2.1.376: углеводы сильно сверх нормы больше не считаются «в норме» (как у Nomi)
-    const rows = 10, unit = (nm[k] * 1.3) / rows, nRow = Math.round(nm[k] / unit);
+    const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], n: normFor(kk)[k], has: isLogged(kk) }; });
+    const logged = days.filter((x) => x.has), avg = (prop) => logged.length ? r0(logged.reduce((a, x) => a + x[prop], 0) / logged.length) : 0;
+    const okDays = logged.filter(({v,n}) => (k === "f" ? Math.abs(v - n) <= n * 0.2 : k === "c" ? v >= n * 0.85 && v <= n * 1.12 : v >= n * 0.9)).length;
+    const rows = 10, unit = Math.max(1, ...days.map((x) => x.n * 1.3)) / rows;
     // главные источники за 30 дней
     const agg = {};
     for (let i = 0; i < 30; i++) { const kk = dkey(addDays(end, -i)); dayEntries(kk).forEach((e) => { const n = e.n.trim(), key = nameKey(n); if (!agg[key]) agg[key] = { n, v: 0, times: 0, img: e.img, L: [] }; const g = agg[key]; g.v += e[k]; g.times++; g.L.push(e); }); }
@@ -3899,15 +3937,15 @@
     const top = Object.values(agg).filter((x) => x.v > 1).sort((a, b) => b.v - a.v).slice(0, 5);
     const body = `
       <div class="d-hero g-${M.kind}">
-        <div class="c-head"><span class="c-title"><span class="ic">${aIcon(M.i)}</span>${dayLabel(selDay)}</span><span class="chip">${nm[k] ? Math.round((t[k] / nm[k]) * 100) : 0}% нормы</span></div>
+        <div class="c-head"><span class="c-title"><span class="ic">${aIcon(M.i)}</span>${dayLabel(selDay)}</span><span class="chip">${percentOf(t[k], nm[k])}% нормы</span></div>
         <div class="big"><span class="num">${r0(t[k])}</span><span class="of">из ${nm[k]} г</span></div>
         ${dotRow(24)}
-        <div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / S.profile.weight)} г</b></div></div>
+        <div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / (weightAt(selDay) || S.profile.weight))} г</b></div></div>
       </div>
       <div class="gap"></div>
       <div class="card"><div class="c-head"><span class="card-t">7 дней</span><span class="muted">${logged.length ? `в норме ${okDays} из ${logged.length}` : "нет записей"}</span></div>
-        <div class="card-s" style="margin-top:4px">${logged.length ? `В среднем ${r0(avg)} г в день, норма ${nm[k]} г` : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
-        <div class="wbal mw k-${M.kind}" id="mw">${days.map((x, i) => { const on = Math.min(rows, Math.round(x.v / unit)); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= nRow ? "ov" : "on") : r < nRow ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.02).toFixed(3)}s"></i>`; return `<div class="wb ${x.kk === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
+        <div class="card-s" style="margin-top:4px">${logged.length ? `В среднем ${avg("v")} г в день, норма ${avg("n")} г` : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
+        <div class="wbal mw k-${M.kind}" id="mw">${days.map((x, i) => { const on = Math.min(rows, Math.round(x.v / unit)), nRow = Math.round(x.n / unit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= nRow ? "ov" : "on") : r < nRow ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.02).toFixed(3)}s"></i>`; return `<div class="wb ${x.kk === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
       </div>
       <div class="gap"></div>
       ${srcs.length ? `<div class="card"><div class="card-t">${selDay === todayKey() ? "Источники сегодня" : "Источники за день"}</div><div class="card-s" style="margin-top:2px">По количеству ${M.g}, доля от съеденного</div>
@@ -3927,7 +3965,7 @@
   // =====================================================================
   // 2.1.442 (владелец): с 11 до 12, если завтрак сегодня ещё не записан, по умолчанию «Завтрак»
   const addMeal = () => { const d = new Date(), m = mealByTime(d); return m === "lunch" && d.getHours() < 12 && !dayEntries(todayKey()).some((e) => e.meal === "breakfast") ? "breakfast" : m; };
-  const newAdd = (tab) => ({ tab: tab || "home", meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
+  const newAdd = (tab) => ({ tab: tab || "home", day: selDay, meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
   function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); }
   const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод" };
@@ -4091,20 +4129,24 @@
   // если человек последний раз открывал приложение в воскресенье, на сервере лежит wkc той недели, если уже в понедельник — wkp
   function weekPair() {
     const cur = monday(new Date()), prev = addDays(cur, -7), cw = dkey(cur), pw = dkey(prev);
-    const wkc = Object.assign(weekSum(cur, ((new Date().getDay() + 6) % 7) + 1), { t: S.wk && S.wk.w === cw ? (wkSum() || {}).it || [] : [] });
+    const wkc = Object.assign(weekSum(cur, ((new Date().getDay() + 6) % 7) + 1), { t: S.wk && S.wk.w === cw ? (wkSum(true) || {}).it || [] : [] });
     let pt = [];
     try {
-      if (S.wk && S.wk.w === pw) pt = (wkSum() || {}).it || [];
-      else { const h = S.wk && Array.isArray(S.wk.h) ? S.wk.h.find((x) => x && x.w === pw) : null; if (h) pt = (h.it || []).map((x) => ({ m: x.m, n: x.n, g: Math.min(x.g, 7), ok: x.g >= x.n ? 1 : 0, bx: 0 })).concat(h.bx ? [{ m: h.bx.m, n: h.bx.n, g: Math.min(h.bx.g, 7), ok: h.bx.g >= h.bx.n ? 1 : 0, bx: 1 }] : []); }
+      if (S.wk && S.wk.w === pw) pt = (wkSum(true) || {}).it || [];
+      else { const h = S.wk && Array.isArray(S.wk.h) ? S.wk.h.find((x) => x && x.w === pw) : null; if (h) pt = (h.it || []).map((x) => ({ m: x.m, n: x.n, g: Math.min(x.g, 7), ok: x.g >= x.n ? 1 : 0, bx: 0 })).concat(h.ok && h.bx ? [{ m: h.bx.m, n: h.bx.n, g: Math.min(h.bx.g, 7), ok: h.bx.g >= h.bx.n ? 1 : 0, bx: 1 }] : []); }
     } catch (e) { pt = []; }
     const wkp = Object.assign(weekSum(prev, 7), { t: wkOn() ? pt : [] });
     return { wkp, wkc };
   }
   // задание недели для итогов бота: неделя (понедельник), сколько заданий и сколько выполнено; без задания — пустой список
-  function wkSum() {
+  function wkSum(final = false) {
     try {
       const w = S.wk; if (!wkOn() || !w || !w.w || !Array.isArray(w.it)) return null;
-      const it = w.it.concat(w.bx ? [w.bx] : []).map((x) => { const r = wkItem(x); return { m: x.m, n: x.n, g: Math.min(r.g, 7), ok: r.done ? 1 : 0, bx: x === w.bx ? 1 : 0 }; });
+      // В /sync отправляем и живой прогресс, и снимок для понедельника. В снимке
+      // считаем воскресенье по последним данным, даже если приложение открывали до полуночи.
+      const one = (x, bx) => { const g = Math.min(final ? wkGot(w.w, x.from || w.from || w.w, x.m, true) : wkItem(x).g, 7); return { m: x.m, n: x.n, g, ok: g >= x.n ? 1 : 0, bx }; };
+      const it = w.it.map((x) => one(x, 0));
+      if (w.bx && it.length && it.every((x) => x.ok)) it.push(one(w.bx, 1));
       return { w: w.w, it };
     } catch (e) { return null; }
   }
@@ -4125,7 +4167,7 @@
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = Object.keys(S.weights).sort();
     const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
-      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, ...weekPair(), wk: wkSum(), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u, overDays: x.overDays }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
+      goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, ...weekPair(), wk: wkSum(), ...(svCan() && !SM.dirty && SM.rev > 0 ? { weekRev: SM.rev } : {}), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u, overDays: x.overDays }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
@@ -4137,7 +4179,7 @@
       ...(nmOn() ? { nm: 1, g: nrGoalType(), ff: nrFreq() } : {}) }); // 2.1.366: частые блюда для ночной «простой замены» от Nomi AI
     if (body === lastSync) return;
     lastSync = body;
-    fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).then((r) => r.json()).then((j) => { if (j && j.ref) loadMe(); }).catch(() => { lastSync = ""; }); // ref: только что начислен подарок за приглашение
+    fetch(API.replace(/\/$/, "") + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body, keepalive: true }).then((r) => { if (!r.ok) throw new Error("sync"); return r.json(); }).then((j) => { if (j && j.ref) loadMe(); }).catch(() => { if (lastSync === body) lastSync = ""; }); // ref: только что начислен подарок за приглашение
   }
   // ----- доступ к Gemini: бесплатный или платный (подписка через Telegram Stars) -----
   // PREM = ответ /me: premium, owner, until, limit, left, stars, free, max. null — неизвестно (демо, браузер, нет связи)
@@ -4662,7 +4704,7 @@
     });
     $$("[data-edit]", box).forEach((b) => (b.onclick = () => { haptic("sel"); $("#re-" + b.dataset.edit).classList.toggle("open"); b.classList.toggle("on"); }));
     $$("[data-mv]", box).forEach((inp) => (inp.oninput = () => {
-      const [i, k] = inp.dataset.mv.split(":"), x = add.items[+i], v = Math.max(0, parseFloat(inp.value.replace(",", ".")) || 0);
+      const [i, k] = inp.dataset.mv.split(":"), x = add.items[+i], v = foodNumber(inp.value);
       x.per[k] = (v / x.g) * 100; if (k !== "k") { /* калории остаются как есть, пользователь может поправить отдельно */ }
       const vv = scaleFood(x.per, x.g); Object.assign(x, vv); $("#rm-" + i).innerHTML = macroTags(vv); $("#r-sum").textContent = fmt(add.items.reduce((a, y) => a + y.k, 0)); renderFoot();
     }));
@@ -4675,8 +4717,10 @@
     }));
     upd();
   }
-  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal); afterAdd(arr.reduce((a, x) => a + x.k, 0)); }
-  function afterAdd(k) {
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal, add.day); afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
+  function afterAdd(k, day = selDay) {
+    // Если день сменился в открытом окне, покажем дату, в которую действительно сохранили запись.
+    if (selDay !== day) { selDay = day; weekAnchor = fromKey(day); }
     closeSheet(); haptic("ok"); if (cur !== "today") show("today"); else { renderWeek(); updateToday(); }
     const bump = streakBump; streakBump = 0;
     const gotFz = bump ? awardFreeze() : false;
@@ -5046,7 +5090,7 @@
     bindMealLine("po-meal", (v) => (add.meal = v));
     // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal, add.day); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
     upd();
   }
 
@@ -5078,7 +5122,7 @@
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: "manual" }], add.meal); afterAdd(v.k); };
+    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: "manual" }], add.meal, add.day); afterAdd(v.k, add.day); };
     upd();
   }
   // ----- manual -----
@@ -5094,7 +5138,7 @@
       </div>
       <div class="list" style="margin-top:12px"><button class="prow" id="m-save"><span class="pl"><b>Сохранить в «Мои блюда»</b><span>Чтобы потом добавлять в одно касание</span></span><span class="toggle ${m.save ? "on" : ""}"></span></button></div>
       <p class="note">Если знаешь только белки, жиры и углеводы, калории посчитаются сами. Данные можно взять с упаковки.</p>`;
-    const num = (v) => Math.min(99999, Math.max(0, parseFloat(String(v).replace(",", ".")) || 0)); // без минусов и нелепых чисел
+    const num = foodNumber; // без минусов и нелепых чисел
     const upd = () => {
       ["n", "k", "g", "p", "f", "c"].forEach((k) => (m[k] = $("#m-" + k).value));
       let k = num(m.k); if (!k && (num(m.p) || num(m.f) || num(m.c))) k = num(m.p) * 4 + num(m.f) * 9 + num(m.c) * 4;
@@ -5107,7 +5151,7 @@
           const i = S.my.findIndex((x) => x.n === it.n);
           if (i > -1) S.my.splice(i, 1, Object.assign({}, S.my[i], nw, { t: S.my[i].t || [] })); else S.my.unshift(nw);
         }
-        it.src = "manual"; addEntries([it], add.meal); add.man = null; afterAdd(k);
+        it.src = "manual"; addEntries([it], add.meal, add.day); add.man = null; afterAdd(k, add.day);
       };
     };
     $$("input", b).forEach((i) => (i.oninput = upd));
@@ -5173,7 +5217,7 @@
     if (filled.length) { countUp($("#st-a"), r0(avg("k")), { from: 0 }); countUp($("#st-p"), r0(avg("p")), { from: 0 }); }
     const list = days.slice().reverse().filter((k) => dayEntries(k).length);
     $("#h-days").innerHTML = list.length ? `<div class="list">${list.map((k) => {
-      const v = totals(k), dn = dayNorm(k), pc = dn ? Math.round((v.k / dn) * 100) : 0, st = status(k), dl = dayLabel(k);
+      const v = totals(k), dn = dayNorm(k), pc = percentOf(v.k, dn), st = status(k), dl = dayLabel(k);
       return `<button class="prow" data-k="${k}"><span class="pi ${st === "ov" ? "t-pro" : st === "in" ? "t-cal" : "t-n"} pd">${fromKey(k).getDate()}</span><span class="pl"><b>${dl === "Сегодня" || dl === "Вчера" ? dl : cap(WDF[fromKey(k).getDay()])}</b><span>${dayEntries(k).length} ${plural(dayEntries(k).length, "запись", "записи", "записей")} · белок&nbsp;${r0(v.p)}&nbsp;г</span></span><span class="pv pv2"><b>${fmt(v.k)}</b><span>${pc}% нормы</span></span></button>`;
     }).join("")}</div>` : `<div class="card"><div class="empty"><div class="em">${icon("chart")}</div><b>Здесь появится статистика</b><p>Добавляй еду каждый день, и тут будет видно, сколько ты ешь в среднем.</p></div></div>`;
     $$("#h-days [data-k]").forEach((b) => (b.onclick = () => { selDay = b.dataset.k; weekAnchor = fromKey(selDay); show("today"); }));
@@ -5288,7 +5332,7 @@
     if (!calSel) { box.innerHTML = ""; return; }
     const k = calSel, t = totals(k), dn = dayNorm(k), n = dayEntries(k).length, d = fromKey(k);
     box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw");
-    box.innerHTML = `<div class="card"><div class="c-head cd-head"><div><div class="cd-date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="card-s" style="margin-top:3px">${cap(WDF[d.getDay()])} · ${n ? n + " " + plural(n, "запись", "записи", "записей") : "записей нет"}</div></div>${n ? `<span class="mtag k">${dn ? Math.round((t.k / dn) * 100) : 0}% нормы</span>` : ""}</div>
+    box.innerHTML = `<div class="card"><div class="c-head cd-head"><div><div class="cd-date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="card-s" style="margin-top:3px">${cap(WDF[d.getDay()])} · ${n ? n + " " + plural(n, "запись", "записи", "записей") : "записей нет"}</div></div>${n ? `<span class="mtag k">${percentOf(t.k, dn)}% нормы</span>` : ""}</div>
       ${n ? `<div class="mid"><span class="num">${fmt(t.k)}</span><span class="u muted">ккал</span></div><div class="macros">${macroTags(t, true)}</div>${dotRow(24, "ink")}` : ""}
       <div class="btn-row" style="margin-top:20px"><button class="btn ${n ? "" : "ghost"}" id="cal-open">${n ? "Открыть день" : "Добавить еду в этот день"}</button></div></div>`;
     if (n) setDots($(".drow", box), t.k, dn);

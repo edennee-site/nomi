@@ -351,6 +351,11 @@ function wkLine(l, wk) {
   const D = { ru: (n) => `${n} ${plural(n, "дня", "дней", "дней")}`, en: (n) => `${n} ${n === 1 ? "day" : "days"}`, kk: (n) => `${n} күн`, uz: (n) => `${n} kun` }[l];
   const allOk = main.every((x) => x.ok) && (!bx || bx.ok);
   if (allOk && (bx || main.length > 1)) return { ru: "✅ Все задания недели выполнены.", en: "✅ All weekly tasks completed.", kk: "✅ Апта тапсырмаларының бәрі орындалды.", uz: "✅ Hafta vazifalarining barchasi bajarildi." }[l];
+  // При нескольких основных заданиях не выдаём счётчик одного пункта за общий итог недели.
+  if (main.length > 1) {
+    const g = main.filter((x) => x.ok).length, n = main.length; // незакрытый бонус не делает неделю хуже
+    return { ru: `Задания недели: выполнено ${g} из ${n}.`, en: `Weekly tasks: ${g} of ${n} completed.`, kk: `Апта тапсырмалары: ${n} тапсырмадан ${g} орындалды.`, uz: `Hafta vazifalari: ${n} tadan ${g} tasi bajarildi.` }[l];
+  }
   if (main.every((x) => x.ok)) return { ru: "✅ Задание недели выполнено.", en: "✅ Weekly task completed.", kk: "✅ Апта тапсырмасы орындалды.", uz: "✅ Hafta vazifasi bajarildi." }[l];
   const x = main.find((y) => !y.ok), g = Math.max(0, Math.min(x.g | 0, x.n | 0)), n = x.n | 0;
   const a = { ru: `Задание недели: выполнено ${g} из ${D(n)}.`, en: `Weekly task: ${g} of ${D(n)} done.`, kk: `Апта тапсырмасы: ${g} / ${D(n)} орындалды.`, uz: `Hafta vazifasi: ${g} / ${D(n)} bajarildi.` }[l];
