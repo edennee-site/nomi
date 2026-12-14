@@ -2437,3 +2437,19 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .gk-w > span { position: relative; padding-top: 16px; }
 .gk-w > span em { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 16px; }
 .gk-w > span:last-child em { left: auto; right: 0; }
+
+/* 2.1.472 (владелец, референс Lull): фон цветных карточек на главной и «Норма» в профиле из нескольких мягких пятен вместо ровного градиента */
+.grad.g-cal { --ma: var(--cal-a); --mb: var(--cal-b); --mc: var(--cal-c); }
+.grad.g-pro { --ma: var(--pro-a); --mb: var(--pro-b); --mc: var(--pro-c); }
+.grad.g-carb { --ma: var(--carb-a); --mb: var(--carb-b); --mc: var(--carb-c); }
+.grad.g-fat { --ma: var(--fat-a); --mb: var(--fat-b); --mc: var(--fat-c); }
+.grad.g-cal, .grad.g-pro, .grad.g-carb, .grad.g-fat {
+  background:
+    radial-gradient(38% 55% at 100% 0%, color-mix(in srgb, var(--mc) 75%, #fff) 0%, transparent 100%),
+    radial-gradient(45% 70% at 88% 62%, color-mix(in srgb, var(--mc) 70%, transparent) 0%, transparent 100%),
+    radial-gradient(55% 70% at 70% 112%, color-mix(in srgb, var(--mc) 85%, transparent) 0%, transparent 100%),
+    radial-gradient(52% 75% at 8% 4%, color-mix(in srgb, var(--ma) 92%, #000) 0%, transparent 100%),
+    radial-gradient(50% 70% at 22% 92%, color-mix(in srgb, var(--mb) 70%, var(--ma)) 0%, transparent 100%),
+    radial-gradient(40% 55% at 52% 30%, color-mix(in srgb, var(--ma) 60%, transparent) 0%, transparent 100%),
+    linear-gradient(140deg, var(--ma) 0%, var(--mb) 62%, color-mix(in srgb, var(--mb) 55%, var(--mc)) 100%);
+}
