@@ -4190,9 +4190,16 @@
             const a = sin(wx * 2.8 + wy * 2.2 - t * .84), b = sin(wx * 2 - wy * 3.1 + t * .63), c = sin(wx * 4.1 + wy * 2 + t * .41);
             const q = unit((.64 * a + .29 * b + .17 * c + .19) / .99), body = q * q * (3 - 2 * q);
             const fold = unit((1 - Math.abs(sin(wx * 3.2 - wy * 2.1 + t * .52 + .62 * b)) - .20) / .80), silk = fold * fold * (3 - 2 * fold);
-            const alpha = unit(body * (.88 + .22 * silk) + .20 * 4 * q * (1 - q) * silk);
+            let alpha = unit(body * (.88 + .22 * silk) + .20 * 4 * q * (1 - q) * silk);
+            if (fx2) {
+              // 2.1.489: вместо крупных пятен тонкие шёлковые ленты света, которые текут и гаснут по длине
+              let r1 = 1 - Math.abs(sin(wx * 1.7 + wy * 1.05 - t * .55)); r1 *= r1; r1 *= r1 * r1;
+              let r2 = 1 - Math.abs(sin(wx * 1.15 - wy * 1.9 + t * .42 + .8 * a)); r2 *= r2; r2 *= r2 * r2;
+              const m = .5 + .5 * sin(wx * 1.3 + wy * .7 + t * .35), m2 = .5 + .5 * sin(wy * 1.6 - wx * .5 - t * .3);
+              alpha = unit(r1 * (.25 + .85 * m) + .7 * r2 * (.2 + .8 * m2) + .07 * body);
+            }
             pix[p] = pix[p + 1] = pix[p + 2] = 255; pix[p + 3] = alpha * 255;
-            if (shadowPix) shadowPix[p + 3] = body * 43;
+            if (shadowPix) shadowPix[p + 3] = (fx2 ? alpha * .9 : body) * 43;
           }
         }
         if (shadeCtx && shadeImage) shadeCtx.putImageData(shadeImage, 0, 0);
