@@ -69,6 +69,15 @@ async def main():
         nm=await pg.evaluate("[...document.querySelectorAll('.res-item textarea')].map(x=>x.value)")
         print("для всех", nm, "запросов", len(seen)-n0)
         if nm!=["Творог 5%"] or len(seen)!=n0: issues.append("для всех")
+        # Дробное количество не должно тихо превращаться в целую порцию.
+        for text in ("½ банана", "яблоко -100 г"):
+            n,req,dt,k=await run("ru",1,text)
+            print("в запасной путь", text, n, "запросов", req)
+            if n!=["ИИ-блюдо"] or req!=1: issues.append("неверное количество: "+text)
+        n,req,dt,k=await run("ru",1,"молоко .5 л")
+        g=await pg.evaluate("window.TFOOD.match('молоко .5 л', 'ru')?.items[0].grams")
+        print("дробь без нуля", n, "запросов", req, "граммов", g)
+        if n!=["Молоко"] or req!=0 or g!=500: issues.append("потеряна десятичная точка")
         if errs: issues.append("ошибки "+"; ".join(errs[:3]))
         print("ISSUES", issues or "none")
         await b.close()

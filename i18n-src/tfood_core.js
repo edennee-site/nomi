@@ -132,7 +132,10 @@
     return { i: hit.i, g: Math.round(g) };
   }
   function match(text, lang) {
-    const s = String(text || "").trim().replace(/(\d),(\d)/g, "$1.$2");
+    const raw = String(text || "").trim();
+    // Не терять знак или знак дроби при разбиении на слова: сомнительный вес отдаём нейросети.
+    if (/[¼-¾⅐-⅟⁄]/u.test(raw) || /(?:^|[^\d])[-−]\s*(?=\d|\.\d)/u.test(raw)) return null;
+    const s = raw.replace(/(\d),(\d)/g, "$1.$2").replace(/(^|[^\d])\.(?=\d)/g, (_, lead) => lead + "0.");
     if (s.length < 2 || s.length > 300) return null;
     const segs = s.split(SPLIT).map((x) => x.trim()).filter(Boolean);
     if (!segs.length || segs.length > 12) return null;

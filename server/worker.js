@@ -219,7 +219,9 @@ async function paid(env, m) {
   const extra = Math.max(0, cu - Math.max(cp, now)); // подарочные дни сверх оплаченного срока не сгорают
   const paidEnd = Math.max(sp.subscription_expiration_date ? sp.subscription_expiration_date * 1000 : Math.max(now, cp) + 30 * 864e5, cp);
   const until = Math.max(paidEnd + extra, cu);
-  await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge, paid_until = excluded.paid_until").bind(uid, until, ch, paidEnd).run();
+  // Повтор может прийти одновременно с первым запросом. Дедупликация в UPDATE защищает и уведомления.
+  const saved = await env.DB.prepare("INSERT INTO premium (uid, until, charge, paid_until) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET until = excluded.until, charge = excluded.charge, paid_until = excluded.paid_until WHERE excluded.charge = '' OR premium.charge IS NOT excluded.charge RETURNING uid").bind(uid, until, ch, paidEnd).first();
+  if (!saved) return;
   const l = await userLang(env, uid, m.from.language_code), dd = dateL(l, until);
   const renew = sp.is_recurring && !sp.is_first_recurring;
   await tg(env, "sendMessage", { chat_id: uid, text: renew ? T.renewed[l](dd) : T.activated[l](dd, env.DAILY_LIMIT || 50), reply_markup: openBtn(env, T.open[l]) });
@@ -932,6 +934,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   const today = s.day === L.day, logged = (today && s.logged) || s.last === L.day;
   const RH = s.rh >= 19 && s.rh <= 23 ? s.rh : 21;
   if (s.pat && s.pat.g === "man") s.goal = "keep"; // ручная норма: режим не используется, тексты про набор и похудение не шлём
+  const repeatedOver = s.pat && (s.pat.o >= 2 || s.pat.overDays >= 2 || s.pat.sw);
   const daysSince = s.last ? Math.round((Date.parse(L.day) - Date.parse(s.last)) / 864e5) : 99;
   const active = ctx.updated && Date.now() - ctx.updated < 45 * 60000; // только что пользовался приложением
   const k = today ? s.k || 0 : 0, p = today ? s.p || 0 : 0, nk = s.nk || 0, np = s.np || 0;
@@ -970,7 +973,7 @@ function pick(s, L, created, tz = 300, ctx = {}) {
     // 2.1.291: порог под привычку человека (h17 от приложения: обычная доля калорий и белка к 17:00 в дни, которые закончились в норме).
     // Обычно к 17:00 записано 35% → пишем, только если сегодня меньше 70% от его обычного. Строже, чем было, не делаем
     const H = s.h17 && s.h17.n >= 3 ? s.h17 : null, thr = (v, d) => (H && v != null && isFinite(+v) ? Math.min(d, +v * 0.7) : d);
-    const lowK = s.goal !== "lose" && k < nk * thr(H && H.k, 0.5), lowP = np && p < np * thr(H && H.p, 0.4);
+    const lowK = s.goal !== "lose" && k < nk * thr(H && H.k, 0.5), lowP = k < nk && np && p < np * thr(H && H.p, 0.4);
     if (lowK) { s._kind = "half"; return R.halfK[l](Math.round((k / nk) * 100)); }
     // белок днём не чаще раза в 3 дня (общая отметка с вечерним белком): кому белка не хватает всегда, получал это каждый день
     if (lowP && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "halfp"; return R.halfP[l](Math.round(p), np); }
@@ -987,19 +990,20 @@ function pick(s, L, created, tz = 300, ctx = {}) {
       return pt.o >= 5 && pt.o >= pt.u ? R.patOver[l](g, pt.o | 0) : R.patUnder[l](g, pt.u | 0);
     }
     // похудение, сегодня заметно больше нормы: спокойное сообщение, не чаще раза в 4 дня; только если перебор разовый (за прошлую неделю не больше одного такого дня), иначе «это нормально» было бы неправдой
-    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && !(s.pat && (s.pat.o >= 2 || s.pat.sw)) && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
+    if (logged && today && s.goal === "lose" && nk && k > nk * 1.3 && !active && !repeatedOver && (!s._ol || (Date.parse(L.day) - Date.parse(s._ol)) / 864e5 >= 4)) { s._kind = "over"; return R.overLose[l]; }
     // вчера пропуск, сегодня тоже пусто: зовём начать новую серию
     if (!logged && daysSince === 2) return R.miss[l];
     // дальше подсказки по сегодняшней еде: не дублируем дневную и не мешаем, если человек в приложении
     if (logged && nk && !active && s._hd !== L.day) {
       if (k < nk * 0.5) return R.forgot[l](Math.round(k), nk);
       if (s.goal === "gain" && k < nk * 0.8) return R.gain[l](nk - Math.round(k));
-      if (np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
+      // Не предлагаем дополнительно есть белок сегодня, если дневная цель по калориям уже достигнута.
+      if (k < nk && np && p < np * 0.8 && (!s._lp || (Date.parse(L.day) - Date.parse(s._lp)) / 864e5 >= 3)) { s._kind = "prot"; return R.prot[l](Math.round(np - p)); }
     }
     // 2.1.292 (решение владельца: дневник ежедневный, 1–2 сообщения в день): короткий итог дня тем, кто сегодня записывал еду,
     // если других вечерних сообщений нет. Можно и после дневного (всего не больше 2 в день). С 2.1.427 и в воскресенье: итоги недели переехали на понедельник
     if (logged && today && nk && !active && k >= nk * 0.5) {
-      const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 && !(s.pat && (s.pat.o >= 2 || s.pat.sw)) ? "hig" : "hi"; // «для набора не страшно» только если перебор не постоянный
+      const t = Math.abs(k - nk) <= nk * 0.1 ? "ok" : k < nk ? "lo" : s.goal === "gain" && k <= nk * 1.25 && !repeatedOver ? "hig" : "hi"; // «для набора не страшно» только если перебор не постоянный
       s._kind = "day"; return R.dayRes[l](t, Math.round(k), Math.round(nk), Math.round(p), Math.round(np));
     }
   }

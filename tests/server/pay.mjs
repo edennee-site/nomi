@@ -24,6 +24,12 @@ ok("оплата → Plus на 30 дней", Math.abs(until() - exp1 * 1000) < 1
 out = []; await pay("c1", { subscription_expiration_date: exp1 + 9999, is_recurring: true, is_first_recurring: true });
 ok("тот же платёж второй раз → ничего", Math.abs(until() - exp1 * 1000) < 1000 && out.length === 0);
 const exp2 = exp1 + 30 * 86400;
+out = [];
+await Promise.all(Array.from({ length: 8 }, () => pay("parallel_c2", { subscription_expiration_date: exp2, is_recurring: true })));
+const parallelBuyer = out.filter((x) => x.m === "sendMessage" && String(x.b.chat_id) === "7");
+const parallelOwner = out.filter((x) => x.m === "sendMessage" && String(x.b.chat_id) === "1");
+ok("одинаковый одновременный платёж → по одному уведомлению", parallelBuyer.length === 1 && parallelOwner.length === 1, [parallelBuyer.length, parallelOwner.length]);
+
 out = []; await pay("c2", { subscription_expiration_date: exp2, is_recurring: true }); ok("продление", Math.abs(until() - exp2 * 1000) < 1000 && out.some((x) => /продлён/.test(x.b.text || "")));
 out = []; await pay("c3", { subscription_expiration_date: exp1 }); ok("срок не укорачивается", Math.abs(until() - exp2 * 1000) < 1000);
 out = []; await send({ message: { from: { id: 7 }, chat: { id: 7, type: "private" }, refunded_payment: { currency: "XTR", total_amount: 100, invoice_payload: "premium_30d", telegram_payment_charge_id: "c1" } } });

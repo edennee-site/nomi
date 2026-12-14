@@ -96,7 +96,7 @@ for(let d=0; d<P.days; d++){
     (t.match(/Выполнено (\d+) из (\d+)/g)||[]).forEach(x=>{ const [a,b]=x.match(/\d+/g).map(Number); if(a<0||b<1||b>7) bad('счёт '+x); });
     if(w.bx){ out._bx=(out._bx||0)+1; if(w.it.some(x=>x.m===w.bx.m)) bad('дополнительное той же темы'); if(!(w.bx.n>=1&&w.bx.n<=6)) bad('доп n '+w.bx.n); }
     const op=document.querySelector('#wk-open');
-    if(op && d%9===2){ op.click(); await new Promise(r=>setTimeout(r,0)); const sh=(document.querySelector('#sh-body')||{}).innerText||''; if(/undefined|NaN|null|Infinity/.test(sh)) bad('мусор в окне '+sh.slice(0,80)); if(!/Почему именно|Цель на день/.test(sh)) bad('окно задания пустое'); __porsiya.closeSheet(); }
+    if(op && d%9===2){ op.click(); await new Promise(r=>setTimeout(r,0)); const sh=(document.querySelector('#sh-body')||{}).innerText||''; if(/undefined|NaN|null|Infinity/.test(sh)) bad('мусор в окне '+sh.slice(0,80)); if(!/Почему именно|Цель\s+на\s+день/.test(sh)) bad('окно задания пустое'); __porsiya.closeSheet(); }
     if(d%21===2) texts.push('КАРТОЧКА '+t.slice(0,160));
   }
   if(dow===6 && w.bx){ out.bonus++; if(w.h && 0){} }
