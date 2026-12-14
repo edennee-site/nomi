@@ -391,7 +391,8 @@
     let s; if (old) { const dlt = r1(cur - S.weights[old]); s = Math.abs(dlt) < 0.1 ? "Вес почти не изменился за 2 недели" : `${dlt > 0 ? "+" : "−"}${dec(dlt)} кг за 2 недели`; } else s = `Сейчас ${dec(cur)} кг`;
     const t = pi.reached ? "Цель достигнута" : Math.abs(pi.diff) <= 1 || pi.wk < 2 ? "Вес идёт по плану" : pi.diff > 0 ? "Вес идёт быстрее плана" : "Вес идёт медленнее плана";
     const st = pi.reached ? null : pi.stage;
-    return { t, s, frac: st ? st.frac : 1, l: `Сейчас ${dec(cur)} кг`, // 2.1.434 (владелец): слева текущий вес, а не начало этапа
+    const avg = !!(st && pi.trend && Math.abs(pi.tw - cur) >= 0.05);
+    return { t, s, frac: st ? st.frac : 1, l: avg ? `В среднем ${dec(pi.tw)} кг` : `Сейчас ${dec(cur)} кг`, // 2.1.434 (владелец): слева текущий вес, а не начало этапа
       r: st ? `Этап ${st.n}: ${dec(st.to)} кг к ${st.d.getDate()} ${MON[st.d.getMonth()]}` : "" };
     void tk;
   }
@@ -3012,12 +3013,12 @@
   function goalCardHTML() {
     const pi = planInfo();
     if (!pi) return `<button class="card goal-cta" id="goal-open"><span class="gc-ic">${icon("flag")}</span><span class="gc-t"><b>Поставь цель по весу</b><span>Посчитаю норму под цель и разобью путь на месячные этапы</span></span>${icon("right", "chev")}</button>`;
-    const pl = S.plan, st = pi.reached ? null : pi.stage;
+    const pl = S.plan, st = pi.reached ? null : pi.stage, avg = !!(st && pi.trend && Math.abs(pi.tw - pi.cur) >= 0.05); // 2.1.467: процент этапа по тренду, поэтому и вес слева средний
     return `<button class="card goal-card" id="goal-open">
       <div class="gk-row"><span class="gk-ic">${icon(pl.type === "lose" ? "down-trend" : "muscle")}</span>
         <span class="gk-t"><b>${pl.type === "lose" ? "Похудение" : "Набор массы"}</b><span>${st ? `Этап ${st.n} · до ${fmtDY(st.d)}` : `до ${fmtDY(pi.end)}`}</span></span>
         <span class="gk-p num">${Math.round((st ? st.frac : pi.done) * 100)}<small>%</small></span></div>
-      <div class="gk-w"><span><em>Сейчас</em><b class="num">${dec(pi.cur)} кг</b></span>${dotRow(14, "ink gc-dots")}<span style="text-align:right"><em>${st && !st.last ? "Этап" : "Цель"}</em><b class="num">${dec(st ? st.to : pl.target)} кг</b></span></div>
+      <div class="gk-w"><span><em>${avg ? "В среднем" : "Сейчас"}</em><b class="num">${dec(avg ? pi.tw : pi.cur)} кг</b></span>${dotRow(14, "ink gc-dots")}<span style="text-align:right"><em>${st && !st.last ? "Этап" : "Цель"}</em><b class="num">${dec(st ? st.to : pl.target)} кг</b></span></div>
       ${pi.reached ? `<div class="gc-m gc-done">${icon("trophy")}<span>Цель достигнута</span><span class="gc-btn" data-next>Что дальше</span></div>` : weighDue() ? `<div class="gc-m gc-due">${icon("scale")}<span>Пора взвеситься</span><span class="gc-btn" data-weigh>Записать</span></div>` : pi.wrong ? `<div class="gc-m gc-due">${icon("info")}<span>Вес ${pi.sign < 0 ? "выше" : "ниже"} старта на ${dec(Math.abs(pi.tw - pl.start))} кг</span><span class="gc-btn" data-check>Что делать</span></div>` : `<div class="gc-m">${icon("flag")}<span>${st && st.last ? `Последний этап, финиш к ${fmtDY(pi.end)}` : `Цель: ${dec(pl.target)} кг к ${fmtDY(pi.end)}`}</span></div>`}
     </button>`;
   }
