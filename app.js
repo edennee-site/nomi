@@ -1015,7 +1015,14 @@
     return "Отмечай вес раз в несколько дней утром, чтобы прогресс считался точнее.";
   }
   // 2.1.423: при отставании план не начинается заново, а сдвигается на отставание: старт и пройденный путь сохраняются, срок цели позже
+  // настоящее начало цели: отметка since (ставит planSlip), иначе дата старта, но не раньше первого взвешивания
+  function planSince(pl) {
+    if (pl.since && /^\d{4}-\d\d-\d\d$/.test(pl.since)) return pl.since > pl.startDate ? pl.since : pl.startDate;
+    let f = null; Object.keys(S.weights || {}).forEach((k) => { if (!f || k < f) f = k; }); // первое взвешивание: вес записывается в анкете, до цели
+    return f && f > pl.startDate ? f : pl.startDate;
+  }
   function planSlip() {
+    if (S.plan) S.plan.since = planSince(S.plan); // до сдвига: дальше старт уедет в прошлое, а этапы до этой даты не показываем
     // отставание или опережение по тренду переводим в дни и двигаем дату старта (две итерации из‑за недели на поддержании).
     // если сдвиг ушёл бы позже сегодняшнего дня, пройденного пути нет (вес у старта или ушёл в другую сторону): тогда старт = текущий вес
     for (let i = 0; i < 2; i++) {
@@ -1038,11 +1045,19 @@
     const T = weightTrend(), tw = T ? T.now : cur;
     const diff = sign * (tw - expected);
     const months = Math.max(1, Math.ceil(weeks / 4.345));
-    const ms = Array.from({ length: months }, (_, i) => { const d = addMonths(sd, i + 1), exp = pl.start + sign * Math.min(total, kw * ((d - sd) / 6048e5)); const past = d <= now; const w = past ? weightAt(dkey(d)) : null; return { d, exp: r1(exp), past, cur: false, ok: (past && w != null && sign * (w - exp) >= -0.3) || sign * (tw - exp) >= 0, w }; });
-    const nx = ms.find((m) => !m.ok && !m.past) || ms.find((m) => !m.ok); if (nx) nx.cur = true;
+    const ms = Array.from({ length: months }, (_, i) => { const d = addMonths(sd, i + 1), exp = pl.start + sign * Math.min(total, kw * ((d - sd) / 6048e5)); const past = d <= now; const w = past ? weightAt(dkey(d)) : null; return { d, exp: r1(exp), past, cur: false, w }; });
+    // 2.1.470: этап пройден, если до него дошёл средний вес; откат возвращает на прежний этап,
+    // но пройденный этап (pl.ms.c, ставит checkStage) снимается, только если средний вес ушёл назад больше чем на 0,5 кг, а снятый снова засчитывается только по полному весу (иначе номер этапа дёргался бы от воды)
+    const since = planSince(pl); let hid = 0;
+    while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
+    const core = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|"), was = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? +(pl.ms.c != null ? pl.ms.c : pl.ms.n) || 0 : 0;
+    ms.forEach((m, i) => { const g = sign * (tw - m.exp); m.ok = g >= 0 || (i - hid < was && g >= -0.5); });
+    const nx = ms.find((m) => !m.ok); if (nx) nx.cur = true;
+    // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
+    if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
     let stage = null;
-    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (tw - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
-    return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms, reached: done >= 1, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
+    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1 - hid, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (tw - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
+    return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms: ms.slice(hid), hid, msFrom: hid ? ms[hid - 1].exp : pl.start, since, reached: done >= 1 && sign * (tw - pl.target) >= 0, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
   // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
   function norm(day) { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(S.profile, S.plan, day); }
@@ -1154,7 +1169,7 @@
     return { early, lightEve, sweetOk, proMeals, weekends, variety: names.size, comeback, stableW, goodWeeks, precise, balanced, proKg, weighWeeks: Math.max(weighWeeks, bestWW), clean, w0,
       lostPct: Math.max(0, ((w0 - wc) / w0) * 100), gainedPct: Math.max(0, ((wc - w0) / w0) * 100),
       wkSer: wkSerBest(), own: S.my.length + S.combos.length, days: keys.length, photos, entries, inNorm, proDays, bfDays, fullDays, weights: wk.length, combos: S.combos.length,
-      proRun, carbRun, fatRun, noOver, surplus, planMs: pi ? pi.ms.filter((m) => m.ok).length : 0, planDone: pi && pi.reached ? 1 : 0, todayXp: 0 };
+      proRun, carbRun, fatRun, noOver, surplus, planMs: pi ? pi.ms.filter((m) => m.ok).length + pi.hid : 0, planDone: pi && pi.reached ? 1 : 0, todayXp: 0 };
   }
   // бесконечные этапы: дальше ряд продолжается ×1,5
   // 2.1.281: лучшая серия недель подряд с выполненным заданием недели (недели без задания серию не рвут и не продлевают: их нет в истории)
@@ -3016,7 +3031,7 @@
     const pl = S.plan, st = pi.reached ? null : pi.stage, avg = !!(st && pi.trend && Math.abs(pi.tw - pi.cur) >= 0.05); // 2.1.467: процент этапа по тренду, поэтому и вес слева средний
     return `<button class="card goal-card" id="goal-open">
       <div class="gk-row"><span class="gk-ic">${icon(pl.type === "lose" ? "down-trend" : "muscle")}</span>
-        <span class="gk-t"><b>${pl.type === "lose" ? "Похудение" : "Набор массы"}</b><span>${st ? `Этап ${st.n} · до ${fmtDY(st.d)}` : `до ${fmtDY(pi.end)}`}</span></span>
+        <span class="gk-t"><b>${pl.type === "lose" ? "Похудение" : "Набор массы"}</b><span>${st ? (st.d < new Date() && pi.diff <= -0.1 ? `Этап ${st.n} · отстаёшь на ${dec(r1(-pi.diff))} кг` : `Этап ${st.n} · до ${fmtDY(st.d)}`) : `до ${fmtDY(pi.end)}`}</span></span>
         <span class="gk-p num">${Math.round((st ? st.frac : pi.done) * 100)}<small>%</small></span></div>
       <div class="gk-w"><span><em>${avg ? "В среднем" : "Сейчас"}</em><b class="num">${dec(avg ? pi.tw : pi.cur)} кг</b></span>${dotRow(14, "ink gc-dots")}<span style="text-align:right"><em>${st && !st.last ? "Этап" : "Цель"}</em><b class="num">${dec(st ? st.to : pl.target)} кг</b></span></div>
       ${pi.reached ? `<div class="gc-m gc-done">${icon("trophy")}<span>Цель достигнута</span><span class="gc-btn" data-next>Что дальше</span></div>` : weighDue() ? `<div class="gc-m gc-due">${icon("scale")}<span>Пора взвеситься</span><span class="gc-btn" data-weigh>Записать</span></div>` : pi.wrong ? `<div class="gc-m gc-due">${icon("info")}<span>Вес ${pi.sign < 0 ? "выше" : "ниже"} старта на ${dec(Math.abs(pi.tw - pl.start))} кг</span><span class="gc-btn" data-check>Что делать</span></div>` : `<div class="gc-m">${icon("flag")}<span>${st && st.last ? `Последний этап, финиш к ${fmtDY(pi.end)}` : `Цель: ${dec(pl.target)} кг к ${fmtDY(pi.end)}`}</span></div>`}
@@ -3046,7 +3061,7 @@
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
         <div class="card-s" style="margin-top:6px">Темп ${["спокойный", "умеренный", "быстрый"][pl.pace] || "умеренный"}: около ${dec(pi.km)} кг в месяц. Финиш примерно ${fmtD(pi.end)} ${pi.end.getFullYear()}. Норма по плану: ${fmt(nm.k)} ккал в день.</div>
-        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.past ? "miss" : m.cur ? "cur" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em>до ${fmtDY(m.d)}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
+        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em>до ${fmtDY(m.d)}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
       </div>
       <p class="note">${planNote(pi)}</p>
       <div class="list">
@@ -3108,7 +3123,7 @@
     upd();
     $("#pe-save").onclick = () => {
       S.plan = { type: st.type, start: cw, startDate: ex && ex.start === cw ? ex.startDate : todayKey(), target: st.target, pace: st.pace };
-      if (ex && ex.type === st.type) { S.plan.start = ex.start; S.plan.startDate = ex.startDate; }
+      if (ex && ex.type === st.type) { S.plan.start = ex.start; S.plan.startDate = ex.startDate; if (ex.since) S.plan.since = ex.since; }
       S.profile.goal = st.type; S.profile.manual.on = false; save(); haptic("ok"); toast("Цель поставлена");
       const a = checkAch(); if (a) celebrate(a);
       if (S.plan) planDetail(back);
@@ -3186,11 +3201,12 @@
   // ---------- пройден месячный этап цели: короткий праздник ----------
   function checkStage() {
     const pl = S.plan; if (!pl || !S.game || manualOn()) return;
-    const pi = planInfo(), ok = pi.ms.filter((m) => m.ok).length, sig = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
+    const pi = planInfo(), ok = pi.ms.filter((m) => m.ok).length, sig = [pl.type, pl.start, pl.startDate, pl.target, pl.pace, pi.hid].join("|");
     // n не уменьшается: колебания веса вокруг границы этапа не дают повторных поздравлений
-    if (!pl.ms || pl.ms.sig !== sig) { pl.ms = { sig, n: ok }; save(); return; }
+    if (!pl.ms || pl.ms.sig !== sig) { pl.ms = { sig, n: ok, c: ok }; save(); return; }
+    if (pl.ms.c !== ok) { pl.ms.c = ok; save(); } // сейчас пройдено этапов (с учётом отката)
     if (ok <= pl.ms.n || pi.reached) { if (pi.reached && ok > pl.ms.n) { pl.ms.n = ok; save(); } return; }
-    const passed = pi.ms[ok - 1], from = ok > 1 ? pi.ms[ok - 2].exp : pl.start, dw = Math.abs(passed.exp - from);
+    const passed = pi.ms[ok - 1], from = ok > 1 ? pi.ms[ok - 2].exp : pi.msFrom, dw = Math.abs(passed.exp - from);
     pl.ms.n = ok; save();
     stageCeleb(pi, ok);
   }
@@ -3198,7 +3214,7 @@
   let stageClose = null, stageBusy = false; const afterStage = [];
   function stageCeleb(pi, ok) {
     const pl = S.plan, lose = pl.type === "lose", sg = lose ? "−" : "+", total = pi.ms.length, nx = pi.stage;
-    const done = Math.max(0, r1((lose ? -1 : 1) * (pi.cur - pl.start))), days = Math.max(1, Math.round((Date.now() - +fromKey(pl.startDate)) / 864e5));
+    const done = Math.max(0, r1((lose ? -1 : 1) * (pi.cur - pl.start))), days = Math.max(1, Math.round((Date.now() - +fromKey(pi.since)) / 864e5));
     const seg = pi.ms.map((m, i) => `<i class="${i < ok - 1 ? "on" : i === ok - 1 ? "now" : ""}"></i>`).join("");
     const burst = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg"></i>`).join("");
     if (stageBusy) return; stageBusy = true;
@@ -3210,7 +3226,7 @@
         <span class="cb-ic">${icon("flag")}</span>
         <em>${lose ? "Похудение" : "Набор массы"} · этап ${ok} из ${total}</em>
         <b>Этап пройден</b>
-        <p>${sg}${dec(r1(Math.abs(pi.ms[ok - 1].exp - (ok > 1 ? pi.ms[ok - 2].exp : pl.start))))} кг за этап. ${nx ? `Следующий этап: ${dec(nx.to)} кг к\u00a0${fmtDY(nx.d)}.` : `Остался последний шаг до цели ${dec(pl.target)} кг.`}</p>
+        <p>${sg}${dec(r1(Math.abs(pi.ms[ok - 1].exp - (ok > 1 ? pi.ms[ok - 2].exp : pi.msFrom))))} кг за этап. ${nx ? `Следующий этап: ${dec(nx.to)} кг к\u00a0${fmtDY(nx.d)}.` : `Остался последний шаг до цели ${dec(pl.target)} кг.`}</p>
         <div class="stg-seg">${seg}</div>
         <div class="stg-st"><div><em>В пути</em><b>${days} ${plural(days, "день", "дня", "дней")}</b></div><div><em>${lose ? "Сброшено" : "Набрано"}</em><b>${dec(done)} кг</b></div><div><em>До цели</em><b>${dec(Math.max(0, r1(Math.abs(pl.target - pi.cur))))} кг</b></div></div>
         <button class="btn" id="stg-ok">Продолжить</button>
@@ -3614,9 +3630,9 @@
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
     if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
+    checkStage(); // до карточки: этап на карточке и в окне цели считается по уже обновлённому счёту
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
-    checkStage();
     if (!box._bound) { box._bound = true; box.addEventListener("click", (e) => { const c = e.target.closest("#goal-open"); if (!c || sheetOpen) return; if (e.target.closest("[data-weigh]")) { weightSheet(); return; } if (S.plan && (planInfo().reached || e.target.closest("[data-check]"))) { openSheet("Цель по весу", ""); planCheck(); return; } openGoal(); }); }
   }
   function streakSheet() {
@@ -5567,7 +5583,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
           return { id: uid(), n: nm, cat: "dish", g: 250, k: r0(target * f), p: r1(n.p * f * mm.p), f: r1(n.f * f * mm.f), c: r1(n.c * f * mm.c), meal, t: +t }; });
         if (arr.length) d.days[k] = arr;
       }
-      if (dsc === "stage") { const pl = d.plan; pl.ms = { sig: [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|"), n: 0 }; }
+      if (dsc === "stage") { const pl = d.plan; pl.ms = { sig: [pl.type, pl.start, pl.startDate, pl.target, pl.pace, 0].join("|"), n: 0 }; }
       localStorage.setItem(KEY, JSON.stringify(d));
       history.replaceState(null, "", location.pathname);
     } catch (e) { console.error(e); }
@@ -5607,5 +5623,5 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
-  window.__porsiya.planSlip = () => planSlip(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
+  window.__porsiya.planSlip = () => planSlip(); window.__porsiya.checkStage = () => checkStage(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
 })();
