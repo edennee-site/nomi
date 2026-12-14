@@ -2438,17 +2438,23 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .gk-w > span em { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 16px; }
 .gk-w > span:last-child em { left: auto; right: 0; }
 
-/* 2.1.472–2.1.473 (владелец, референс его кейса Lull edennee.uz/works/lull): фон цветных карточек на главной и «Норма» в профиле как в Lull: пастельные цвета, сняты пипеткой с макетов Lull, большие мягкие пятна.
-   --m1 глубокий цвет слева сверху, --m2 середина, --m3 светлый низ справа, --m4 сияние справа сверху, --m5 пятно слева снизу. */
-.grad.g-cal { --m1: #5A51CF; --m2: #8179DF; --m3: #B4B1EE; --m4: #D2D6FB; --m5: #8E87DA; }
-.grad.g-pro { --m1: #DC6D80; --m2: #E68E88; --m3: #F3BE94; --m4: #EFA096; --m5: #F1BA99; }
-.grad.g-carb { --m1: #80BB86; --m2: #8BC38C; --m3: #93C88E; --m4: #BDD67D; --m5: #68AD79; }
-.grad.g-fat { --m1: #5D77DC; --m2: #8197E7; --m3: #AFC0F2; --m4: #D3DDFC; --m5: #8293DE; }
-.grad.g-cal, .grad.g-pro, .grad.g-carb, .grad.g-fat {
+/* 2.1.472–2.1.474 (владелец, референс его кейса Lull edennee.uz/works/lull): цветные карточки на главной и «Норма» в профиле.
+   Цвета прежние (--cal-a…), поверх слой с размытыми пятнами (::before, blur), чтобы фон был «живой» без видимых кругов, и лёгкое зерно (::after). */
+.grad.g-cal { --p1: #4E3FD6; --p2: #D9DCFF; --p3: #A99CF6; --p4: #7563E6; }
+.grad.g-pro { --p1: #E8506E; --p2: #FFB98E; --p3: #F7A07F; --p4: #F07A79; }
+.grad.g-carb { --p1: #35985E; --p2: #D3E37A; --p3: #8FCB80; --p4: #4FAA6A; }
+.grad.g-fat { --p1: #4A6EE6; --p2: #D6E3FF; --p3: #A3BEF6; --p4: #6B8DEE; }
+.grad.g-cal::before, .grad.g-pro::before, .grad.g-carb::before, .grad.g-fat::before {
+  content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(48% 62% at 102% -4%, var(--m4) 0%, color-mix(in srgb, var(--m4) 0%, transparent) 100%),
-    radial-gradient(70% 80% at 85% 108%, var(--m3) 0%, color-mix(in srgb, var(--m3) 0%, transparent) 100%),
-    radial-gradient(55% 70% at 4% 104%, var(--m5) 0%, color-mix(in srgb, var(--m5) 0%, transparent) 100%),
-    radial-gradient(70% 85% at 0% 0%, var(--m1) 0%, color-mix(in srgb, var(--m1) 0%, transparent) 100%),
-    linear-gradient(150deg, var(--m1) 0%, var(--m2) 45%, var(--m3) 100%);
+    radial-gradient(closest-side at 86% 20%, var(--p2), transparent),
+    radial-gradient(34% 30% at 64% 58%, rgba(255,255,255,.32), transparent),
+    radial-gradient(closest-side at 24% 24%, var(--p1), transparent),
+    radial-gradient(closest-side at 76% 84%, var(--p3), transparent),
+    radial-gradient(closest-side at 22% 82%, var(--p4), transparent);
+  filter: blur(22px);
+}
+.grad.g-cal::after, .grad.g-pro::after, .grad.g-carb::after, .grad.g-fat::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
