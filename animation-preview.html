@@ -13,11 +13,11 @@ main{width:min(100%,420px)}
 h1{font-size:24px;letter-spacing:-.035em;font-weight:650;margin:0 0 18px}
 .preview{border-radius:24px;overflow:hidden;position:relative;isolation:isolate;aspect-ratio:4/3;background:#15151c}
 .preview img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .55s ease}
-.preview.scanning img{filter:brightness(.39) saturate(.78)}
+.preview.scanning img{filter:brightness(.80) saturate(.98)}
 .liquid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .42s ease;
-  -webkit-mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.95) 1.1px,rgba(0,0,0,.075) 1.5px);
+  -webkit-mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.92) 1.12px,rgba(0,0,0,.08) 1.55px);
   -webkit-mask-size:3.6px 3.6px;
-  mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.95) 1.1px,rgba(0,0,0,.075) 1.5px);
+  mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.92) 1.12px,rgba(0,0,0,.08) 1.55px);
   mask-size:3.6px 3.6px;
 }
 .scanning .liquid{opacity:1}
@@ -51,7 +51,7 @@ button{color:#fff;background:#24242b}
 <p id="credit" class="caption"><a href="https://commons.wikimedia.org/wiki/File:Salad_with_chicken_and_avocado.jpg">Фото: Pauloleong2002</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (затемнено для демо)</p>
 </main>
 <script>
-/* A miniature, independently deforming light field. No video, WebGL, image processing, fetch or per-dot DOM. */
+/* A miniature monochrome light field with flowing folds. No video, WebGL, image processing, fetch or per-dot DOM. */
 const pv=document.querySelector('#pv'),toggle=document.querySelector('#toggle'),photo=document.querySelector('#photo'),file=document.querySelector('#file'),flow=document.querySelector('#flow');
 const ctx=flow.getContext('2d',{alpha:true,desynchronized:true}),W=flow.width,H=flow.height;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,40 +59,40 @@ const N=2048,MASK=N-1,K=N/(2*Math.PI),S=new Float32Array(N);
 for(let i=0;i<N;i++)S[i]=Math.sin(i/K);
 // Interpolate a tiny sine table rather than computing expensive trigonometry per pixel.
 const sin=a=>{const p=a*K, i=Math.floor(p), f=p-i; return S[i&MASK]+(S[(i+1)&MASK]-S[i&MASK])*f};
-const palette=[[72,170,255],[106,99,255],[209,124,255],[106,238,230]];
 const image=ctx?.createImageData(W,H),pix=image?.data;
 const xs=Array.from({length:W},(_,i)=>-1.3+2.6*i/(W-1));
 const ys=Array.from({length:H},(_,i)=>-1+2*i/(H-1));
 const clamp=x=>Math.max(0,Math.min(1,x));
-let running=true, raf=0, lastFrame=-Infinity, origin=0, objectURL, frames=0, totalMs=0;
+let running=true, raf=0, lastFrame=-Infinity, origin=0, objectURL, frames=0, totalMs=0, avgMs=0, fps=60;
 function draw(t){
   if(!ctx||!pix)return;
   const started=performance.now();
   for(let j=0,p=0;j<H;j++){
-    const y=ys[j], yWarp=.36*sin(y*2.7+t*.8), yWarp2=.20*sin(y*3.2+t*.45);
+    const y=ys[j], yWarp=.42*sin(y*2.5+t*.77)+.07*sin(y*5.1-t*.4), yWarp2=.19*sin(y*3.0+t*.44);
     for(let i=0;i<W;i++,p+=4){
-      const x=xs[i], wx=x+yWarp+.14*sin((x+y)*3.2-t*.52);
-      const wy=y+.26*sin(x*2.9-t*.64)+yWarp2;
+      const x=xs[i], wx=x+yWarp+.18*sin((x+y)*3.1-t*.50);
+      const wy=y+.32*sin(x*2.7-t*.62)+yWarp2;
       const a=sin(wx*2.8+wy*2.2-t*.84),b=sin(wx*2-wy*3.1+t*.63),c=sin(wx*4.1+wy*2+t*.41);
-      const q=clamp((.65*a+.28*b+.15*c+.1)/.91), alpha=q*q*(3-2*q);
-      const tone=1.5+1.5*sin(wx*1.7-wy*2.4+t*.69+b*.75), idx=Math.min(2,Math.floor(tone)), f=tone-idx;
-      const lo=palette[idx],hi=palette[idx+1],lum=.60+.40*alpha;
-      pix[p]=(lo[0]+(hi[0]-lo[0])*f)*lum+30*alpha;
-      pix[p+1]=(lo[1]+(hi[1]-lo[1])*f)*lum+35*alpha;
-      pix[p+2]=(lo[2]+(hi[2]-lo[2])*f)*lum+28*alpha;
+      const q=clamp((.64*a+.29*b+.17*c+.19)/.99), body=q*q*(3-2*q);
+      // Soft folds running independently through the broad fluid field.
+      const fold=clamp((1-Math.abs(sin(wx*3.2-wy*2.1+t*.52+.62*b))-.20)/.80);
+      const silk=fold*fold*(3-2*fold);
+      const alpha=clamp(body*(.66+.34*silk)+.13*4*q*(1-q)*silk);
+      pix[p]=pix[p+1]=pix[p+2]=255;
       pix[p+3]=alpha*255;
     }
   }
   ctx.putImageData(image,0,0);
-  totalMs+=performance.now()-started;
+  const elapsed=performance.now()-started;totalMs+=elapsed;avgMs=avgMs?avgMs*.95+elapsed*.05:elapsed;
+  if(frames>60&&avgMs>2.5)fps=30;
   frames++;
-  if(frames%30===0){flow.dataset.drawMs=(totalMs/frames).toFixed(2);flow.dataset.frames=String(frames);}
+  if(frames%30===0){flow.dataset.drawMs=(totalMs/frames).toFixed(2);flow.dataset.frames=String(frames);flow.dataset.targetFps=String(fps);}
 }
 function tick(ts){
   raf=0;
   if(!running||document.hidden||reduced.matches)return;
   if(!origin)origin=ts;
-  if(ts-lastFrame>=1000/30-1){draw((ts-origin)/1000);lastFrame=ts}
+  if(ts-lastFrame>=1000/fps-1){draw((ts-origin)/1000*.82);lastFrame=ts}
   raf=requestAnimationFrame(tick);
 }
 function resume(){if(!raf&&running&&!document.hidden&&!reduced.matches&&ctx)raf=requestAnimationFrame(tick)}
