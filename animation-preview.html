@@ -14,18 +14,19 @@ h1{font-size:24px;letter-spacing:-.035em;font-weight:650;margin:0 0 18px}
 .preview{border-radius:24px;overflow:hidden;position:relative;isolation:isolate;aspect-ratio:4/3;background:#15151c}
 .preview img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .55s ease}
 .preview.scanning img{filter:brightness(.80) saturate(.98)}
-.liquid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .42s ease;
-  -webkit-mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.92) 1.12px,rgba(0,0,0,.08) 1.55px);
-  -webkit-mask-size:3.6px 3.6px;
-  mask-image:radial-gradient(circle,#000 0 .9px,rgba(0,0,0,.92) 1.12px,rgba(0,0,0,.08) 1.55px);
-  mask-size:3.6px 3.6px;
+.shade,.liquid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .42s ease}
+.liquid{
+  -webkit-mask-image:radial-gradient(circle,#000 0 1.12px,rgba(0,0,0,.94) 1.35px,rgba(0,0,0,.12) 1.85px);
+  -webkit-mask-size:4px 4px;
+  mask-image:radial-gradient(circle,#000 0 1.12px,rgba(0,0,0,.94) 1.35px,rgba(0,0,0,.12) 1.85px);
+  mask-size:4px 4px;
 }
-.scanning .liquid{opacity:1}
+.scanning .shade,.scanning .liquid{opacity:1}
 .status{position:absolute;z-index:2;left:13px;bottom:13px;display:flex;gap:9px;align-items:center;border-radius:99px;padding:10px 14px;font-size:13px;font-weight:500;line-height:16px;background:rgba(20,20,22,.72);color:#fff;opacity:0;transition:opacity .3s}
 .scanning .status{opacity:1}
 .spin{width:14px;height:14px;border:2px solid #ffffff55;border-top-color:white;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.spin{animation:none}.scanning .liquid{opacity:0}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.scanning .shade,.scanning .liquid{opacity:0}}
 .controls{display:flex;gap:10px;margin-top:16px}
 button,.upload{font:inherit;border:0;border-radius:16px;padding:14px 16px;cursor:pointer;font-size:14px;font-weight:600;text-align:center;flex:1;display:block}
 button{color:#fff;background:#24242b}
@@ -40,6 +41,7 @@ button{color:#fff;background:#24242b}
 <h1>Анимация анализа</h1>
 <div id="pv" class="preview scanning">
   <img id="photo" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Salad_with_chicken_and_avocado.jpg/960px-Salad_with_chicken_and_avocado.jpg" alt="Фото блюда" onerror="this.onerror=null;this.src='tests/ui/plate.jpg'">
+  <canvas id="shade" class="shade" width="64" height="48" aria-hidden="true"></canvas>
   <canvas id="flow" class="liquid" width="64" height="48" aria-hidden="true"></canvas>
   <span class="status"><span class="spin"></span>Смотрю на тарелку</span>
 </div>
@@ -53,13 +55,14 @@ button{color:#fff;background:#24242b}
 <script>
 /* A miniature monochrome light field with flowing folds. No video, WebGL, image processing, fetch or per-dot DOM. */
 const pv=document.querySelector('#pv'),toggle=document.querySelector('#toggle'),photo=document.querySelector('#photo'),file=document.querySelector('#file'),flow=document.querySelector('#flow');
+const shade=document.querySelector('#shade'),shadeCtx=shade.getContext('2d',{alpha:true,desynchronized:true});
 const ctx=flow.getContext('2d',{alpha:true,desynchronized:true}),W=flow.width,H=flow.height;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const N=2048,MASK=N-1,K=N/(2*Math.PI),S=new Float32Array(N);
 for(let i=0;i<N;i++)S[i]=Math.sin(i/K);
 // Interpolate a tiny sine table rather than computing expensive trigonometry per pixel.
 const sin=a=>{const p=a*K, i=Math.floor(p), f=p-i; return S[i&MASK]+(S[(i+1)&MASK]-S[i&MASK])*f};
-const image=ctx?.createImageData(W,H),pix=image?.data;
+const image=ctx?.createImageData(W,H),pix=image?.data,shadeImage=shadeCtx?.createImageData(W,H),shadowPix=shadeImage?.data;
 const xs=Array.from({length:W},(_,i)=>-1.3+2.6*i/(W-1));
 const ys=Array.from({length:H},(_,i)=>-1+2*i/(H-1));
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -77,11 +80,14 @@ function draw(t){
       // Soft folds running independently through the broad fluid field.
       const fold=clamp((1-Math.abs(sin(wx*3.2-wy*2.1+t*.52+.62*b))-.20)/.80);
       const silk=fold*fold*(3-2*fold);
-      const alpha=clamp(body*(.66+.34*silk)+.13*4*q*(1-q)*silk);
+      const alpha=clamp(body*(.88+.22*silk)+.20*4*q*(1-q)*silk);
       pix[p]=pix[p+1]=pix[p+2]=255;
       pix[p+3]=alpha*255;
+      // A subtle, localized contrast bed only beneath the flowing white light.
+      if(shadowPix)shadowPix[p+3]=body*43;
     }
   }
+  if(shadeCtx&&shadeImage)shadeCtx.putImageData(shadeImage,0,0);
   ctx.putImageData(image,0,0);
   const elapsed=performance.now()-started;totalMs+=elapsed;avgMs=avgMs?avgMs*.95+elapsed*.05:elapsed;
   if(frames>60&&avgMs>2.5)fps=30;
@@ -92,7 +98,7 @@ function tick(ts){
   raf=0;
   if(!running||document.hidden||reduced.matches)return;
   if(!origin)origin=ts;
-  if(ts-lastFrame>=1000/fps-1){draw((ts-origin)/1000*.82);lastFrame=ts}
+  if(ts-lastFrame>=1000/fps-1){draw((ts-origin)/1000*.88);lastFrame=ts}
   raf=requestAnimationFrame(tick);
 }
 function resume(){if(!raf&&running&&!document.hidden&&!reduced.matches&&ctx)raf=requestAnimationFrame(tick)}
