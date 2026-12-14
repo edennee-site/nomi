@@ -9,4 +9,6 @@ for (const [o, exp] of [["https://nomi-fit.edennee.uz", "https://nomi-fit.edenne
 }
 const one = await w.fetch(new Request("https://x/me", { method: "OPTIONS", headers: { Origin: "https://nomi-fit.edennee.uz" } }), { ALLOW_ORIGIN: "https://edennee-site.github.io" });
 ok("один адрес: как раньше", one.headers.get("Access-Control-Allow-Origin") === "https://edennee-site.github.io");
+const diary = await w.fetch(new Request("https://x/diary", { method: "OPTIONS" }), env);
+ok("версия протокола без доступа к дневнику", diary.status === 200 && diary.headers.get("X-Nomi-Diary-Version") === "2");
 console.log("ISSUES", I.length ? I : "none");

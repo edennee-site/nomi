@@ -32,7 +32,8 @@ sent = []; await bot("/help", 3); if (!sent.length || !sent[0].reply_markup) iss
 sent = []; await bot("/restore 5 1999-01-01"); if (!/нет/.test(sent[0].text)) issues.push("нет копии " + sent[0].text); else console.log("ok нет копии за дату");
 // «Удалить всё» тоже оставляет копию
 sq.exec("DELETE FROM diary_bak");
-[c, j] = await st(await call(5, { op: "del" }));
+[c, j] = await st(await call(5, { op: "del_v2", base: 4 }));
+if (c !== 200 || j.rev !== 5) issues.push("очистка по текущей версии " + c);
 if (sq.prepare("SELECT count(*) n FROM diary_bak").get().n !== 1) issues.push("копия перед удалением всего"); else console.log("ok копия перед «Удалить всё»");
 // картинка не строкой
 const rr = await w.fetch(new Request("https://nomi.test/recognize", { method: "POST", headers: { "X-Init-Data": mkInit(5) }, body: JSON.stringify({ image: { length: 5 } }) }), env);

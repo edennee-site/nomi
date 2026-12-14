@@ -414,7 +414,7 @@ async function sync(req, env, user) {
 }
 
 // ---------- дневник на сервере: одна сжатая копия на пользователя ----------
-// POST /diary {op:"get"} → {rev, data} ; {op:"put", base, data} → {rev} или 409 {rev, data}, если на сервере уже новее
+// POST /diary {op:"get"} → {rev, data}; {op:"put", base, data} и {op:"del_v2", base} меняют только указанную версию.
 // Включено для DIARY_IDS ("*" — для всех). Фото и аватар в копию не входят (их убирает приложение).
 let diaryReady = false;
 async function diaryTable(env) { if (diaryReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary (uid INTEGER PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER, data TEXT NOT NULL)").run(); await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary_bak (uid INTEGER NOT NULL, day TEXT NOT NULL, rev INTEGER, data TEXT NOT NULL, PRIMARY KEY (uid, day))").run(); diaryReady = true; }
@@ -457,20 +457,22 @@ const isGz = (z) => typeof z === "string" && z.length >= 20 && z.length <= 1.9e6
 async function diary(req, env, user) {
   if (!diaryOn(env, user.id)) return json(env, { off: true });
   const b = await req.json().catch(() => null);
-  if (!b || !["get", "put", "del"].includes(b.op)) return json(env, { error: "bad" }, 400);
+  if (!b || !["get", "put", "del", "del_v2"].includes(b.op)) return json(env, { error: "bad" }, 400);
+  // Старый клиент не сообщает, какую версию пользователь согласился удалить.
+  if (b.op === "del") return json(env, { error: "refresh" }, 409);
   await diaryTable(env);
-  const cur = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first();
-  const out = async (r, status = 200) => b.gz ? json(env, { rev: r.rev, gz: r.data }, status) : json(env, { rev: r.rev, data: JSON.parse(await gunz(r.data)) }, status);
-  if (b.op === "get") return cur ? out(cur) : json(env, { rev: 0, data: null });
-  // «Удалить всё»: оставляем отметку, чтобы второй телефон тоже очистился, а не загрузил старый дневник обратно
-  if (b.op === "del") {
-    await diaryBackup(env, user.id, cur);
-    const z = await gz('{"wiped":1}');
-    const r = await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO UPDATE SET rev = rev + 1, at = excluded.at, data = excluded.data RETURNING rev").bind(user.id, Date.now(), z).first();
-    return json(env, { ok: true, rev: r.rev });
-  }
+  const read = () => env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first();
+  const cur = await read();
+  const out = async (r, status = 200) => !r ? json(env, { rev: 0, data: null }, status) : b.gz ? json(env, { rev: r.rev, gz: r.data }, status) : json(env, { rev: r.rev, data: JSON.parse(await gunz(r.data)) }, status);
+  if (b.op === "get") return out(cur);
+  const wiping = b.op === "del_v2", base = Number.isSafeInteger(b.base) && b.base >= 0 ? b.base : -1;
+  const conflict = async (r) => wiping ? json(env, { error: "conflict", rev: r ? r.rev : 0 }, 409) : out(r, 409);
   let z;
-  if (b.gz != null && typeof b.gz === "string") {
+  if (wiping) {
+    if (base < 0) return json(env, { error: "bad" }, 400);
+    if ((cur ? cur.rev : 0) !== base) return conflict(cur);
+    z = await gz('{"wiped":1}');
+  } else if (b.gz != null && typeof b.gz === "string") {
     if (!isGz(b.gz)) return json(env, { error: b.gz.length > 1.9e6 ? "too_big" : "bad" }, b.gz.length > 1.9e6 ? 413 : 400);
     z = b.gz;
   } else {
@@ -481,15 +483,14 @@ async function diary(req, env, user) {
     z = await gz(str);
     if (z.length > 1.9e6) return json(env, { error: "too_big" }, 413); // ограничение D1 на одну строку
   }
-  const base = Number.isInteger(b.base) ? b.base : -1;
-  if ((cur ? cur.rev : 0) !== base) return cur ? out(cur, 409) : json(env, { rev: 0, data: null }, 409);
+  if ((cur ? cur.rev : 0) !== base) return conflict(cur);
   await diaryBackup(env, user.id, cur);
-  // запись только если версия не поменялась, иначе второе устройство успело раньше
+  // Запись и очистка одинаково проверяют версию прямо в запросе к БД.
   const r = cur
     ? await env.DB.prepare("UPDATE diary SET rev = rev + 1, at = ?, data = ? WHERE uid = ? AND rev = ? RETURNING rev").bind(Date.now(), z, user.id, base).first()
     : await env.DB.prepare("INSERT INTO diary (uid, rev, at, data) VALUES (?, 1, ?, ?) ON CONFLICT(uid) DO NOTHING RETURNING rev").bind(user.id, Date.now(), z).first();
-  if (!r) { const c2 = await env.DB.prepare("SELECT rev, data FROM diary WHERE uid = ?").bind(user.id).first(); return out(c2, 409); }
-  return json(env, { rev: r.rev });
+  if (!r) return conflict(await read());
+  return json(env, wiping ? { ok: true, rev: r.rev } : { rev: r.rev });
 }
 
 // ---------- картинка для сторис ----------
@@ -1083,7 +1084,11 @@ const handle = (req, env, ctx) => H.fetch(req, env, ctx);
 const H = {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
+    if (req.method === "OPTIONS") {
+      const headers = cors(env);
+      if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
+      return new Response(null, { headers });
+    }
     // огромное тело отсекаем до разбора: разбор съел бы лимит процессора бесплатного тарифа (самое большое законное: фото ~1,5 МБ, дневник за годы)
     if (req.method === "POST") {
       const cl = +(req.headers.get("Content-Length") || 0), maxB = url.pathname === "/diary" ? 9e6 : url.pathname === "/sync" || url.pathname === "/log" ? 64e3 : url.pathname === "/bot" ? 1e6 : 2.2e6;

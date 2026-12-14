@@ -864,20 +864,22 @@
   }
   // «Удалить всё»: сначала подтверждение сервера, затем локальная очистка.
   // Иначе при обрыве связи человек увидит пустой дневник, а при открытии вернутся старые данные.
-  async function svWipe() {
+  async function svWipe(base) {
     if (acctBad) return false;
     if (!svCan()) return true;
     if (svBusy) return false;
+    if (base !== SM.rev) return "changed";
     svBusy = true;
     try {
       if (SM.wipeUnclear) {
         const { st, j } = await svCall({ op: "get" });
         if (st !== 200) return false;
-        if (!j.off && ((j.rev || 0) !== SM.rev || (j.data && j.data.wiped))) return false;
+        if (!j.off && ((j.rev || 0) !== base || (j.data && j.data.wiped))) return "changed";
       }
       if (svCan()) {
-        const { st, j } = await svCall({ op: "del" });
-        if (st !== 200 || (!j.rev && !j.off)) { SM.wipeUnclear = true; smSave(); return false; }
+        const { st, j } = await svCall({ op: "del_v2", base });
+        if (st === 409 && j.error === "conflict") return "changed";
+        if (st !== 200 || (!j.off && (j.ok !== true || j.rev !== base + 1))) { SM.wipeUnclear = true; smSave(); return false; }
         SM = { rev: j.rev || 0, dirty: false, b: null }; smSave();
       } else { SM = { rev: 0, dirty: false, b: null }; smSave(); }
       clearTimeout(svT);
@@ -5598,15 +5600,18 @@
   function planRowTxt() { return manualOn() ? "Не используется при ручной норме" : !S.plan && S.profile.goal === "keep" ? "При поддержании не нужна" : S.plan ? "До " + dec(S.plan.target) + " кг · " + Math.round(planInfo().done * 100) + "% пути" : "Не задана"; }
   function goalWarnHTML(pl) { const what = `${pl.type === "lose" ? "Похудение" : "Набор массы"} до ${dec(pl.target)} кг`; return `<div class="alert"><span class="ins-ic t-pro">${icon("flag")}</span><div><b>Текущая цель будет сброшена</b>${esc(what)} и этапы удалятся. Записи еды и история веса останутся. Новую цель можно поставить в любой момент.</div></div>`; }
   function confirmReset() {
+    const base = SM.rev;
     openSheet("Удалить всё?", `<div class="alert"><span class="ins-ic t-pro">${icon("trash")}</span><div><b>Это нельзя отменить</b>Записи еды, история веса, «Мои блюда», наборы и настройки будут удалены.</div></div>`,
       `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rs-no">Отмена</button><button class="btn danger" id="rs-yes">Удалить</button></div>`);
     $("#rs-no").onclick = closeSheet;
     $("#rs-yes").onclick = async (ev) => {
       const btn = ev.currentTarget; btn.disabled = true;
-      if (!(await svWipe())) {
+      const result = await svWipe(base);
+      if (result !== true) {
         if (btn.isConnected) closeSheet();
-        haptic("err"); toast("Удаление не подтверждено. Попробуй ещё раз.");
-        if (SM.wipeUnclear) svPull(); // старый запрос мог пройти: сначала сверяем дневник, но не повторяем удаление
+        haptic("err");
+        toast(result === "changed" ? "Дневник изменился. Проверь записи и подтверди удаление снова." : "Удаление не подтверждено. Попробуй ещё раз.");
+        if (result === "changed" || SM.wipeUnclear) svPull(); // старый запрос мог пройти: сначала сверяем дневник, но не повторяем удаление
         return;
       }
       const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; S.ep = Date.now(); save();

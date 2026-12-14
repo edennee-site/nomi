@@ -4,7 +4,8 @@ import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
-const mk = (sql) => { const st = sq.prepare(sql); let args = []; const o = { bind(...a) { args = a; return o; }, async first() { return st.get(...args) ?? null; }, async run() { st.run(...args); return { success: true }; }, async all() { return { results: st.all(...args) }; } }; return o; };
+let beforeFirst = null;
+const mk = (sql) => { const st = sq.prepare(sql); let args = []; const o = { bind(...a) { args = a; return o; }, async first() { if (beforeFirst) await beforeFirst(sql, args); return st.get(...args) ?? null; }, async run() { st.run(...args); return { success: true }; }, async all() { return { results: st.all(...args) }; } }; return o; };
 const DB = { prepare: mk, async batch(list) { for (const s of list) await s.run(); return []; } };
 const env = { BOT_TOKEN: "t", WEBHOOK_SECRET: "s", DB, APP_URL: "https://a/" };
 const mkInit = (id) => { const user = JSON.stringify({ id, first_name: "U" }); const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user }); const dcs = [...p.entries()].sort().map(([k, v]) => `${k}=${v}`).join("\n"); const sec = crypto.createHmac("sha256", "WebAppData").update("t").digest(); p.set("hash", crypto.createHmac("sha256", sec).update(dcs).digest("hex")); return p.toString(); };
@@ -40,4 +41,45 @@ const D = { days: { "2026-11-25": [{ id: "z1", n: "Гречка", k: 300 }] }, p
 [c, j] = await st(await call(5, { op: "get" })); if (!j.data || j.data.profile.name !== "Тест") issues.push("old client get after gz put");
 [c, j] = await st(await call(5, { op: "put", base: 1, gz: Z })); if (c !== 409 || j.gz !== Z) issues.push("gz 409 " + c);
 for (const bad of ["H4sI@@@@@@@@@@@@@@@@@@@@", "notgzip" + "A".repeat(40), 123, "H4sI" + "A".repeat(2000000)]) { const r = await call(5, { op: "put", base: rev5 + 1, gz: bad }); if (r.status < 400) issues.push("bad gz accepted " + String(bad).slice(0, 12)); }
+// Одно устройство отложило очистку уже после чтения подтверждённой версии.
+async function saveDuringWipe(id, base, matcher) {
+  let reached, resume;
+  const ready = new Promise(r => { reached = r; }), wait = new Promise(r => { resume = r; });
+  beforeFirst = async (sql) => {
+    if (!matcher(sql)) return;
+    beforeFirst = null; reached(); await wait;
+  };
+  const wipe = call(id, { op: "del_v2", base });
+  const first = await Promise.race([ready.then(() => "paused"), wipe.then(() => "finished")]);
+  if (first !== "paused") { beforeFirst = null; resume(); issues.push("delete did not reach guarded database write"); return; }
+  const fresh = { days: { d: [{ id: "from-other-device", k: 325 }] } };
+  try {
+    const [saveCode] = await st(await call(id, { op: "put", base, data: fresh }));
+    if (saveCode !== 200) issues.push("concurrent entry was not saved: " + saveCode);
+  } finally { resume(); }
+  const [wipeCode, body] = await st(await wipe);
+  const [, visible] = await st(await call(id, { op: "get" }));
+  if (wipeCode !== 409 || body.error !== "conflict" || visible.rev !== base + 1 || visible.data?.days?.d?.[0]?.id !== "from-other-device") issues.push("concurrent entry lost: " + JSON.stringify({ wipeCode, body, visible }));
+}
+await saveDuringWipe(5, rev5 + 1, sql => sql.startsWith("UPDATE diary SET rev"));
+await saveDuringWipe(6, 0, sql => sql.startsWith("INSERT INTO diary ("));
+const current = rev5 + 2;
+[c, j] = await st(await call(5, { op: "del" }));
+if (c !== 409 || j.error !== "refresh") issues.push("legacy unguarded delete was accepted");
+for (const invalid of [undefined, null, -1, "1"]) {
+  [c, j] = await st(await call(5, { op: "del_v2", base: invalid }));
+  if (c !== 400) issues.push("unconfirmed version was accepted");
+}
+[c, j] = await st(await call(5, { op: "del_v2", base: current }));
+if (c !== 200 || j.ok !== true || j.rev !== current + 1) issues.push("fresh confirmation did not delete");
+[c, j] = await st(await call(5, { op: "get" }));
+if (c !== 200 || !j.data?.wiped) issues.push("confirmed deletion did not propagate");
+[c, j] = await st(await call(5, { op: "put", base: current, data: { days: { d: [1] } } }));
+if (c !== 409 || !j.data?.wiped) issues.push("old offline snapshot resurrected after delete");
+[c, j] = await st(await call(5, { op: "put", base: current + 1, data: { days: { d: [2] } } }));
+if (c !== 200 || j.rev !== current + 2) issues.push("new diary after reset did not save");
+[c, j] = await st(await call(5, { op: "del_v2", base: current }));
+if (c !== 409 || j.error !== "conflict") issues.push("lost-acknowledgment retry deleted again");
+[c, j] = await st(await call(5, { op: "get" }));
+if (j.data?.days?.d?.[0] !== 2) issues.push("new diary lost after old deletion retry");
 console.log("ISSUES", issues.length ? issues : "none");
