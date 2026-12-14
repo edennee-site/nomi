@@ -1033,14 +1033,14 @@
     const wElapsed = Math.max(0, (now - sd0 - brkMs(pl, +now)) / 6048e5);
     const expected = pl.start + sign * Math.min(total, kw * wElapsed), cur = curWeight();
     const done = clamp((sign * (cur - pl.start)) / (total || 1), 0, 1);
-    // отставание и «не в ту сторону» считаем по тренду, а не по одному взвешиванию
+    // отставание и «не в ту сторону» считаем по тренду, а не по одному взвешиванию; 2.1.466: этап тоже по тренду
     const T = weightTrend(), tw = T ? T.now : cur;
     const diff = sign * (tw - expected);
     const months = Math.max(1, Math.ceil(weeks / 4.345));
-    const ms = Array.from({ length: months }, (_, i) => { const d = addMonths(sd, i + 1), exp = pl.start + sign * Math.min(total, kw * ((d - sd) / 6048e5)); const past = d <= now; const w = past ? weightAt(dkey(d)) : null; return { d, exp: r1(exp), past, cur: false, ok: (past && w != null && sign * (w - exp) >= -0.3) || sign * (cur - exp) >= 0, w }; });
+    const ms = Array.from({ length: months }, (_, i) => { const d = addMonths(sd, i + 1), exp = pl.start + sign * Math.min(total, kw * ((d - sd) / 6048e5)); const past = d <= now; const w = past ? weightAt(dkey(d)) : null; return { d, exp: r1(exp), past, cur: false, ok: (past && w != null && sign * (w - exp) >= -0.3) || sign * (tw - exp) >= 0, w }; });
     const nx = ms.find((m) => !m.ok && !m.past) || ms.find((m) => !m.ok); if (nx) nx.cur = true;
     let stage = null;
-    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (cur - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
+    if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (tw - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
     return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms, reached: done >= 1, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
   // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
