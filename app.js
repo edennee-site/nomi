@@ -3576,7 +3576,7 @@
     stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; if (drg) { drg = false; drgSet(0, true); } resume(); });
     $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
     $("#wr-share", el).onclick = () => shareWrap(d);
-    fit(); updateBack(); raf2(() => { el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
+    fit(); updateBack(); raf2(() => { if (stageClose !== close) return; el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
   }
   // картинка для сторис 1080×1920 в том же стиле, что последний экран
   async function drawWrapCard(d) {
