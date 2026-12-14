@@ -4149,6 +4149,7 @@
   function startFoodWave(pv, alive) {
     const layer = pv && pv.querySelector(".food-wave");
     if (!layer) return () => {};
+    if (layer._fwStop) layer._fwStop(); // повторное «Распознать»: прежний цикл останавливаем, чтобы не было двух
     let raf = 0, ended = false, motion = null, sync = () => {};
     const pause = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
     const stop = () => {
@@ -4158,7 +4159,9 @@
       if (motion && motion.removeEventListener) motion.removeEventListener("change", sync);
       else if (motion && motion.removeListener) motion.removeListener(sync);
     };
-    const active = () => !ended && pv.isConnected && pv.classList.contains("scanning") && alive();
+    // 2.1.487: после конца распознавания ещё ~1,1 с рисуем, пока слой плавно гаснет (иначе картинка замирала и пропадала рывком)
+    let grace = 0;
+    const active = () => { if (ended || !pv.isConnected || !alive()) return false; if (pv.classList.contains("scanning")) { grace = 0; return true; } if (!grace) grace = performance.now() + 1100; return performance.now() < grace; };
     const fallback = () => { stop(); layer.classList.remove("food-wave"); layer.textContent = ""; };
     try {
       motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -4214,13 +4217,14 @@
       if (!document.hidden && !motion.matches) draw(0);
       sync();
     } catch (e) { fallback(); }
+    layer._fwStop = stop;
     return stop;
   }
   function renderPhoto() {
     const b = $("#a-body");
     if (!add.photo) { add.tab = "home"; renderAdd(0); return; }
     const has = add.items.length > 0;
-    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan nano"><i class="nl"></i><i class="nl n2"></i><i class="nl n3"></i></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
+    b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan food-wave"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
       <div class="hint-box">
         <label for="p-hint">${add.label ? "Подсказка" : has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
         <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
@@ -4379,7 +4383,7 @@
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
-    } finally { stopFoodWave(); clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
+    } finally { setTimeout(stopFoodWave, 1200); clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану

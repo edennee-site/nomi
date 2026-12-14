@@ -44,10 +44,9 @@ function clean(){assert.equal(queue.size,0);assert.equal(listeners.size,0);asser
 reset();
 for(const label of [null,"123456"]){
   add.label=label;add.auto=label?"image":null;c.renderPhoto();
-  assert.equal(nodes["#a-body"].innerHTML.includes('class="scan food-wave"'),!label);
-  if(label)assert.match(nodes["#a-body"].innerHTML,/class="scan"><\/span>/);
+  assert.equal(nodes["#a-body"].innerHTML.includes('class="scan food-wave"'),true); // 2.1.487: этикетки тоже с новой анимацией
 }
-console.log("PASS: all food-photo users receive the new effect; barcode labels retain the old markup");
+console.log("PASS: food photos and labels receive the new effect");
 reset();
 let stop=begin();assert(writes>0&&shadeWrites>0);const first=last;
 for(let i=0;i<20;i++)tick();

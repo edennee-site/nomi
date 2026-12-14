@@ -396,7 +396,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 /* 2.1.480: белый флюидный свет, одобрен владельцем для всех. */
 .preview .scan.food-wave {
   left: 0; right: 0; top: 0; height: 100%; pointer-events: none;
-  background: none; transform: none; opacity: 0; transition: opacity .42s ease;
+  background: none; transform: none; opacity: 0; transition: opacity 1s cubic-bezier(.4,0,.2,1);
 }
 .preview.scanning:has(.food-wave) img { filter: brightness(.80) saturate(.98); }
 .preview.scanning .scan.food-wave { opacity: 1; animation: none; }
@@ -2454,27 +2454,5 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .gk-w > span { position: relative; padding-top: 16px; }
 .gk-w > span em { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 16px; }
 .gk-w > span:last-child em { left: auto; right: 0; }
-
-/* 2.1.485–2.1.486 (владелец, референс Gemini «Creating your image»): анализ фото еды и этикетки. Только CSS, без JS в каждом кадре.
-   Поле мелких точек (маска на .nano) видно лишь там, где течёт мягкий свет: три изогнутые светлые «волны» (кольца эллипсов) и пятно,
-   каждая медленно плывёт и поворачивается по своей траектории, поэтому свет переливается как жидкость. Появление и исчезновение плавные. */
-.preview .scan.nano { inset: 0; height: auto; transform: none; background: none; animation: none; opacity: 0; transition: opacity .9s ease; pointer-events: none; overflow: hidden;
-  -webkit-mask-image: radial-gradient(circle, #000 0 .8px, transparent 1.25px); -webkit-mask-size: 3.5px 3.5px;
-  mask-image: radial-gradient(circle, #000 0 .8px, transparent 1.25px); mask-size: 3.5px 3.5px; }
-.preview.scanning .scan.nano { opacity: 1; animation: none; transform: none; }
-.preview.scanning:has(.nano) img { filter: brightness(.42) saturate(.7); transition: filter 1s ease; }
-.preview .nano .nl { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; margin: -75% 0 0 -75%; border-radius: 50%; will-change: transform;
-  background: radial-gradient(closest-side, transparent 52%, rgba(255,200,230,.35) 60%, rgba(255,255,255,.95) 68%, rgba(200,230,255,.45) 76%, transparent 86%);
-  animation: nanoA 7s ease-in-out infinite; }
-.preview .nano .nl.n2 { width: 120%; margin: -60% 0 0 -60%; opacity: .8;
-  background: radial-gradient(closest-side, transparent 55%, rgba(200,230,255,.3) 63%, rgba(255,255,255,.85) 70%, rgba(255,210,235,.35) 77%, transparent 86%);
-  animation: nanoB 9s ease-in-out infinite; }
-.preview .nano .nl.n3 { width: 90%; margin: -45% 0 0 -45%; opacity: .75;
-  background: radial-gradient(closest-side, rgba(255,255,255,.7), rgba(255,255,255,.25) 45%, transparent 75%);
-  animation: nanoC 6s ease-in-out infinite; }
-@keyframes nanoA { 0% { transform: translate(-48%, -40%) scale(1, .55) rotate(-20deg); } 33% { transform: translate(-10%, 28%) scale(1.1, .7) rotate(12deg); }
-  66% { transform: translate(38%, -12%) scale(.9, .5) rotate(-8deg); } 100% { transform: translate(-48%, -40%) scale(1, .55) rotate(-20deg); } }
-@keyframes nanoB { 0% { transform: translate(45%, 38%) scale(.6, 1) rotate(25deg); } 30% { transform: translate(5%, -35%) scale(.75, 1.1) rotate(-15deg); }
-  65% { transform: translate(-40%, 10%) scale(.55, .9) rotate(10deg); } 100% { transform: translate(45%, 38%) scale(.6, 1) rotate(25deg); } }
-@keyframes nanoC { 0% { transform: translate(-30%, 30%) scale(.8, .6); } 50% { transform: translate(35%, -25%) scale(1.1, .8); } 100% { transform: translate(-30%, 30%) scale(.8, .6); } }
-@media (prefers-reduced-motion: reduce) { .preview .nano .nl { animation: none; } }
+/* 2.1.487 (владелец): анимация Codex и для этикеток; фото притемняется и возвращается так же плавно, как проявляется свет */
+.preview.scanning:has(.food-wave) img, .preview:has(.food-wave) img { transition: opacity .5s var(--ease), transform 1s var(--ease-out), filter 1s cubic-bezier(.4,0,.2,1); }
