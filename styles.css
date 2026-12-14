@@ -2433,3 +2433,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @keyframes pwSp { 0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0); } 28% { opacity: 1; transform: translate(calc(var(--tx) * .4), calc(var(--ty) * .4)) scale(1.15) rotate(50deg); } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(.5) rotate(120deg); } }
 .pw-tw { animation: nlTw 5.5s ease-in-out var(--d) infinite; }
 @media (prefers-reduced-motion: reduce) { .pw-tw, .pw-gl { animation: none; } .pw-gl { opacity: .7; } }
+/* 2.1.469: отступы от чисел до точек одинаковые: подпись над числом не расширяет колонку */
+.gk-w > span { position: relative; padding-top: 16px; }
+.gk-w > span em { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 16px; }
+.gk-w > span:last-child em { left: auto; right: 0; }
