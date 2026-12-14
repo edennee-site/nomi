@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nomi Fit — анимация анализа</title>
+<style>
+  * { box-sizing:border-box }
+  html { color-scheme:light; font-family:-apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif; background:#f5f5f7; color:#17171b }
+  body { margin:0; padding:32px 18px; min-height:100dvh; display:grid; place-items:center }
+  main { width:min(100%,420px) }
+  h1 { font-size:24px; letter-spacing:-.035em; font-weight:650; margin:0 0 18px }
+  .preview { border-radius:24px; overflow:hidden; position:relative; isolation:isolate; aspect-ratio:4/3; background:#171824 }
+  .preview img { width:100%; height:100%; object-fit:cover; display:block; transition:filter .5s ease }
+  .preview.scanning img { filter:brightness(.37) saturate(.75) }
+  /* Fixed, fine-pixel screen. The light moves underneath, not the dots. */
+  .food-wave { position:absolute; inset:0; pointer-events:none; overflow:hidden; opacity:0; transition:opacity .45s ease;
+    -webkit-mask-image:radial-gradient(circle, #000 0 1px, rgba(0,0,0,.84) 1.18px, transparent 1.62px);
+    -webkit-mask-size:4px 4px;
+    mask-image:radial-gradient(circle, #000 0 1px, rgba(0,0,0,.84) 1.18px, transparent 1.62px);
+    mask-size:4px 4px;
+  }
+  .food-wave::before { content:""; position:absolute; width:176%; height:176%; top:-38%; left:-38%;
+    background:
+      radial-gradient(ellipse 36% 17% at 25% 34%, rgba(224,200,255,.98) 0%, rgba(183,141,248,.86) 27%, rgba(98,84,225,.38) 62%, transparent 100%),
+      radial-gradient(ellipse 18% 42% at 66% 46%, rgba(150,232,247,.96) 0%, rgba(86,169,245,.85) 24%, rgba(91,101,228,.24) 71%, transparent 100%),
+      radial-gradient(ellipse 43% 25% at 48% 59%, rgba(148,148,255,.92) 0%, rgba(111,89,231,.7) 36%, rgba(76,48,196,.18) 74%, transparent 100%),
+      radial-gradient(ellipse 36% 22% at 57% 26%, rgba(107,113,255,.66) 0%, rgba(85,61,195,.28) 52%, transparent 100%),
+      radial-gradient(ellipse 36% 30% at 31% 65%, rgba(91,224,218,.62) 0%, rgba(56,124,209,.24) 52%, transparent 100%);
+    transform:rotate(-25deg) translate3d(8%,-5%,0);
+  }
+  .preview.scanning .food-wave { opacity:1 }
+  .preview.scanning .food-wave::before { animation:nomiLiquidLight 8.8s linear infinite }
+  @keyframes nomiLiquidLight {
+    from { transform:rotate(-25deg) translate3d(8%,-5%,0) }
+    to { transform:rotate(335deg) translate3d(8%,-5%,0) }
+  }
+  .status { position:absolute; z-index:2; left:13px; bottom:13px; display:flex; gap:9px; align-items:center; border-radius:99px; padding:10px 14px; font-size:13px; font-weight:500; line-height:16px; background:rgba(20,20,22,.72); color:white; opacity:0; transition:opacity .3s }
+  .scanning .status { opacity:1 }
+  .spin { width:14px; height:14px; border:2px solid #ffffff55; border-top-color:white; border-radius:50%; animation:spin .8s linear infinite }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @media(prefers-reduced-motion:reduce) { .preview.scanning .food-wave::before,.spin{animation:none} }
+  .controls { display:flex; gap:10px; margin-top:16px }
+  button,.upload { font:inherit; border:0; border-radius:16px; padding:14px 16px; cursor:pointer; font-size:14px; font-weight:600; text-align:center; flex:1; display:block }
+  button { color:white; background:#24242b }
+  .upload { color:#25252b; background:#e8e8ee }
+  .upload input { position:absolute; width:1px; height:1px; opacity:0 }
+  .caption { font-size:12px; color:#73737d; margin:13px 0 0; text-align:center }
+</style>
+</head>
+<body>
+<main>
+  <h1>Анимация анализа</h1>
+  <div id="pv" class="preview scanning">
+    <img id="photo" src="https://upload.wikimedia.org/wikipedia/commons/2/2c/Salad_with_chicken_and_fried_rice.jpg" alt="Фото блюда" onerror="this.onerror=null;this.src='tests/ui/plate.jpg'">
+    <span aria-hidden="true" class="food-wave"></span>
+    <span class="status"><span class="spin"></span>Смотрю на тарелку</span>
+  </div>
+  <div class="controls">
+    <button id="toggle" type="button">Остановить</button>
+    <label class="upload">Своё фото<input id="file" type="file" accept="image/*"></label>
+  </div>
+  <p class="caption">Демо · фото не отправляются на сервер</p>
+</main>
+<script>
+const pv=document.querySelector('#pv'),toggle=document.querySelector('#toggle'),photo=document.querySelector('#photo'),file=document.querySelector('#file');
+let objectURL;
+toggle.addEventListener('click',()=>{const on=pv.classList.toggle('scanning');toggle.textContent=on?'Остановить':'Начать анализ'});
+file.addEventListener('change',()=>{if(!file.files[0])return;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(file.files[0]);photo.src=objectURL;if(!pv.classList.contains('scanning'))toggle.click()});
+</script>
+</body>
+</html>
