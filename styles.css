@@ -2456,3 +2456,10 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .gk-w > span:last-child em { left: auto; right: 0; }
 /* 2.1.487 (владелец): анимация Codex и для этикеток; фото притемняется и возвращается так же плавно, как проявляется свет */
 .preview.scanning:has(.food-wave) img, .preview:has(.food-wave) img { transition: opacity .5s var(--ease), transform 1s var(--ease-out), filter 1s cubic-bezier(.4,0,.2,1); }
+/* 2.1.488, ПРОБА у аккаунта «А» (класс fx2 ставит startFoodWave): свечение, радужный край точек, мягкие края */
+.preview .food-wave.fx2 {
+  -webkit-mask-image: radial-gradient(110% 105% at 50% 50%, #000 48%, transparent 92%);
+  mask-image: radial-gradient(110% 105% at 50% 50%, #000 48%, transparent 92%);
+  filter: drop-shadow(1px 0 0 rgba(255,120,200,.7)) drop-shadow(-1px 0 0 rgba(100,195,255,.7));
+}
+.preview .food-wave .fw-glow { filter: blur(16px); opacity: .28; mix-blend-mode: screen; transform: scale(1.04); }

@@ -4165,7 +4165,11 @@
     const fallback = () => { stop(); layer.classList.remove("food-wave"); layer.textContent = ""; };
     try {
       motion = matchMedia("(prefers-reduced-motion: reduce)");
-      layer.innerHTML = '<canvas class="fw-shade" width="64" height="48" aria-hidden="true"></canvas><canvas class="fw-light" width="64" height="48" aria-hidden="true"></canvas>';
+      // 2.1.488, ПРОБА только у аккаунта «А» (window.NOMI_FW2 = 1/0 в тестах): мягкое свечение под точками, розово-голубой край точек, свет гаснет к краям фото
+      let fx2 = false; try { fx2 = window.NOMI_FW2 != null ? !!window.NOMI_FW2 : String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) {}
+      try { layer.classList.toggle("fx2", fx2); } catch (e) {}
+      layer.innerHTML = '<canvas class="fw-shade" width="64" height="48" aria-hidden="true"></canvas>' + (fx2 ? '<canvas class="fw-glow" width="64" height="48" aria-hidden="true"></canvas>' : "") + '<canvas class="fw-light" width="64" height="48" aria-hidden="true"></canvas>';
+      const glow = fx2 && layer.querySelector(".fw-glow"), glowCtx = glow && glow.getContext && glow.getContext("2d");
       const flow = layer.querySelector(".fw-light"), shade = layer.querySelector(".fw-shade");
       const ctx = flow.getContext("2d", { alpha: true, desynchronized: true }), shadeCtx = shade.getContext("2d", { alpha: true, desynchronized: true });
       if (!ctx) { fallback(); return stop; }
@@ -4193,6 +4197,7 @@
         }
         if (shadeCtx && shadeImage) shadeCtx.putImageData(shadeImage, 0, 0);
         ctx.putImageData(image, 0, 0);
+        if (glowCtx) { glowCtx.clearRect(0, 0, W, H); glowCtx.drawImage(flow, 0, 0); }
         const elapsed = performance.now() - started; avgMs = avgMs ? avgMs * .95 + elapsed * .05 : elapsed;
         if (++frames > 60 && avgMs > 2.5) fps = 30;
       }
