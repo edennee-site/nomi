@@ -2438,18 +2438,17 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .gk-w > span em { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 16px; }
 .gk-w > span:last-child em { left: auto; right: 0; }
 
-/* 2.1.472 (владелец, референс Lull): фон цветных карточек на главной и «Норма» в профиле из нескольких мягких пятен вместо ровного градиента */
-.grad.g-cal { --ma: var(--cal-a); --mb: var(--cal-b); --mc: var(--cal-c); }
-.grad.g-pro { --ma: var(--pro-a); --mb: var(--pro-b); --mc: var(--pro-c); }
-.grad.g-carb { --ma: var(--carb-a); --mb: var(--carb-b); --mc: var(--carb-c); }
-.grad.g-fat { --ma: var(--fat-a); --mb: var(--fat-b); --mc: var(--fat-c); }
+/* 2.1.472–2.1.473 (владелец, референс его кейса Lull edennee.uz/works/lull): фон цветных карточек на главной и «Норма» в профиле как в Lull: пастельные цвета, сняты пипеткой с макетов Lull, большие мягкие пятна.
+   --m1 глубокий цвет слева сверху, --m2 середина, --m3 светлый низ справа, --m4 сияние справа сверху, --m5 пятно слева снизу. */
+.grad.g-cal { --m1: #5A51CF; --m2: #8179DF; --m3: #B4B1EE; --m4: #D2D6FB; --m5: #8E87DA; }
+.grad.g-pro { --m1: #DC6D80; --m2: #E68E88; --m3: #F3BE94; --m4: #EFA096; --m5: #F1BA99; }
+.grad.g-carb { --m1: #80BB86; --m2: #8BC38C; --m3: #93C88E; --m4: #BDD67D; --m5: #68AD79; }
+.grad.g-fat { --m1: #5D77DC; --m2: #8197E7; --m3: #AFC0F2; --m4: #D3DDFC; --m5: #8293DE; }
 .grad.g-cal, .grad.g-pro, .grad.g-carb, .grad.g-fat {
   background:
-    radial-gradient(38% 55% at 100% 0%, color-mix(in srgb, var(--mc) 75%, #fff) 0%, transparent 100%),
-    radial-gradient(45% 70% at 88% 62%, color-mix(in srgb, var(--mc) 70%, transparent) 0%, transparent 100%),
-    radial-gradient(55% 70% at 70% 112%, color-mix(in srgb, var(--mc) 85%, transparent) 0%, transparent 100%),
-    radial-gradient(52% 75% at 8% 4%, color-mix(in srgb, var(--ma) 92%, #000) 0%, transparent 100%),
-    radial-gradient(50% 70% at 22% 92%, color-mix(in srgb, var(--mb) 70%, var(--ma)) 0%, transparent 100%),
-    radial-gradient(40% 55% at 52% 30%, color-mix(in srgb, var(--ma) 60%, transparent) 0%, transparent 100%),
-    linear-gradient(140deg, var(--ma) 0%, var(--mb) 62%, color-mix(in srgb, var(--mb) 55%, var(--mc)) 100%);
+    radial-gradient(48% 62% at 102% -4%, var(--m4) 0%, color-mix(in srgb, var(--m4) 0%, transparent) 100%),
+    radial-gradient(70% 80% at 85% 108%, var(--m3) 0%, color-mix(in srgb, var(--m3) 0%, transparent) 100%),
+    radial-gradient(55% 70% at 4% 104%, var(--m5) 0%, color-mix(in srgb, var(--m5) 0%, transparent) 100%),
+    radial-gradient(70% 85% at 0% 0%, var(--m1) 0%, color-mix(in srgb, var(--m1) 0%, transparent) 100%),
+    linear-gradient(150deg, var(--m1) 0%, var(--m2) 45%, var(--m3) 100%);
 }
