@@ -31,6 +31,7 @@ const nodes={};
 const add={photo:"image",items:[],done:false,label:null,hint:"",tab:"photo"};
 let resolve,reject,rendered=0;
 const c={document,matchMedia:()=>motion,requestAnimationFrame:f=>{queue.set(++id,f);return id},cancelAnimationFrame:i=>queue.delete(i),performance:{now:()=>time},add,$:k=>nodes[k]||null,icon:()=>"",esc:s=>s,raf2:f=>f(),sheetFoot:()=>{},haptic:()=>{},canRecognize:()=>true,closeGuard:()=>{},renderResults:()=>{rendered++},labelDone:()=>{rendered++},renderAdd:()=>{},sheetOpen:true,setInterval:()=>1,clearInterval:()=>{},PREM:null,premUse:()=>false,recognize:()=>new Promise((a,b)=>{resolve=a;reject=b})};
+c.setTimeout = (f) => f(); // 2.1.487: analyze откладывает остановку анимации, в тесте выполняем сразу
 vm.createContext(c);
 vm.runInContext(render+"\n"+analyze,c);
 const reset=()=>{
