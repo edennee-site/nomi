@@ -3039,7 +3039,7 @@
     const body = `
       <div class="d-hero g-carb">
         <div class="c-head"><span class="c-title"><span class="ic">${aIcon(pi.reached ? "trophy" : pl.type === "lose" ? "down-trend" : "muscle")}</span>${pl.type === "lose" ? "Похудение" : "Набор массы"}</span><span class="chip">${st.t}</span></div>
-        <div class="big"><span class="num" id="pd-p">0</span><span class="of">% пути</span></div>
+        <div class="big"><span class="num" id="pd-p">0</span><span class="of">% всего пути</span></div>
         ${dotRow(24)}
         <div class="stats3"><div><span>Старт</span><b class="num">${dec(pl.start)} кг</b></div><div><span>Сейчас</span><b class="num">${dec(pi.cur)} кг</b></div><div><span>Цель</span><b class="num">${dec(pl.target)} кг</b></div></div>
       </div>
