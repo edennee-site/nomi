@@ -1,0 +1,43 @@
+# Всплывающие советы coach: ясные заголовки и описания (2.1.484)
+С возвращением в дневник	Welcome back to your diary	Күнделікке қайта оралуыңызбен	Kundalikka qaytganingiz bilan
+В дневнике не было записей {n} дней.	There were no diary entries for {n} {day|days}.	Күнделікте {n} күн бойы жазба болмады.	Kundalikda {n} kun yozuv bo‘lmadi.
+Начни с одного приёма пищи сегодня.	Start with one meal today.	Бүгін бір тамақтануды жазудан бастаңыз.	Bugun bitta ovqatlanishni yozishdan boshlang.
+Цель по весу близко	Your weight goal is close	Салмақ мақсаты жақын	Vazn maqsadingiz yaqin
+До целевого веса осталось {n} кг.	You are {n} kg away from your target weight.	Мақсатты салмаққа {n} кг қалды.	Maqsadli vazngacha {n} kg qoldi.
+Когда достигнешь цели, Nomi предложит перейти на поддержание веса.	When you reach your goal, Nomi will suggest switching to weight maintenance.	Мақсатқа жеткенде, Nomi салмақты сақтауға көшуді ұсынады.	Maqsadga erishganingizda, Nomi vaznni saqlashga o‘tishni taklif qiladi.
+Калории часто выше нормы	Calories are often above your target	Калория жиі нормадан жоғары	Kaloriyalar ko‘pincha me’yordan yuqori
+{n} дней из последних {n} калории были выше нормы, в среднем на {n} ккал.	Calories exceeded your target on {0} of the last {1} days, by {2} kcal on average.	Соңғы {1} күннің {0} күні калория нормадан орта есеппен {2} ккал жоғары болды.	So‘nggi {1} kunning {0} kuni kaloriyalar me’yordan o‘rtacha {2} kkal yuqori bo‘ldi.
+Твоя норма уже учитывает цель набора веса.	Your calorie target already accounts for your weight gain goal.	Нормаңыз салмақ қосу мақсатын ескереді.	Kaloriya me’yoringiz vazn olish maqsadingizni hisobga oladi.
+Калории часто ниже нормы	Calories are often below your target	Калория жиі нормадан төмен	Kaloriyalar ko‘pincha me’yordan past
+Калории были ниже нормы {n} дней из последних {n}, в среднем на {n} ккал.	Calories were below your target on {0} of the last {1} days, by {2} kcal on average.	Соңғы {1} күннің {0} күні калория нормадан орта есеппен {2} ккал төмен болды.	So‘nggi {1} kunning {0} kuni kaloriyalar me’yordan o‘rtacha {2} kkal past bo‘ldi.
+Калории сильно колеблются	Calories fluctuate considerably	Калория қатты ауытқиды	Kaloriyalar keskin o‘zgarib turibdi
+За последние {n} дней калории были заметно ниже нормы {n} дней и заметно выше нормы {n} дней.	Over the last {0} days, calories were well below your target on {1} days and well above it on {2} days.	Соңғы {0} күнде калория {1} күн нормадан едәуір төмен, ал {2} күн едәуір жоғары болды.	So‘nggi {0} kunda kaloriyalar {1} kun me’yordan ancha past, {2} kun esa ancha yuqori bo‘ldi.
+Проверь свою ручную норму калорий.	Check the calorie target you set manually.	Қолмен орнатқан калория нормаңызды тексеріңіз.	Qo‘lda belgilagan kaloriya me’yoringizni tekshiring.
+Следи за самочувствием и обсуди резкие изменения веса со специалистом.	Pay attention to how you feel and discuss rapid weight changes with a professional.	Өзіңізді қалай сезінетініңізге назар аударыңыз және салмақтың күрт өзгеруін маманмен талқылаңыз.	O‘zingizni qanday his qilayotganingizga e’tibor bering va vaznning keskin o‘zgarishini mutaxassis bilan muhokama qiling.
+Сегодня норма калорий составляет {n} ккал, на {n} ккал больше обычной.	Today's calorie target is {n} kcal, {n} kcal more than usual.	Бүгінгі калория нормасы {n} ккал, әдеттегіден {n} ккал көп.	Bugungi kaloriya me’yori {n} kkal, odatdagidan {n} kkal ko‘p.
+Она учитывает тренировку.	It accounts for your workout.	Ол жаттығуды ескереді.	U mashg‘ulotni hisobga oladi.
+Записи веса помогают Nomi уточнять норму калорий.	Weight entries help Nomi refine your calorie target.	Салмақ жазбалары Nomi-ге калория нормасын нақтылауға көмектеседі.	Vazn yozuvlari Nomi’ga kaloriya me’yorini aniqlashtirishga yordam beradi.
+Вес меняется по плану	Weight is changing as planned	Салмақ жоспар бойынша өзгеруде	Vazn rejaga muvofiq o‘zgarmoqda
+Изменение веса за {n} недель: −{n} кг.	Weight change over {n} {week|weeks}: −{n} kg.	{n} аптадағы салмақ өзгерісі: −{n} кг.	{n} haftadagi vazn o‘zgarishi: −{n} kg.
+Изменение веса за {n} недель: +{n} кг.	Weight change over {n} {week|weeks}: +{n} kg.	{n} аптадағы салмақ өзгерісі: +{n} кг.	{n} haftadagi vazn o‘zgarishi: +{n} kg.
+Это соответствует твоему плану.	This matches your plan.	Бұл жоспарыңызға сәйкес келеді.	Bu rejangizga mos keladi.
+Вес меняется быстрее плана	Weight is changing faster than planned	Салмақ жоспардан тезірек өзгеруде	Vazn rejadagidan tezroq o‘zgarmoqda
+Вес на {n} кг ниже запланированного на сегодня.	Your weight is {n} kg below today's planned weight.	Салмақ бүгінге жоспарланғаннан {n} кг төмен.	Vazn bugungi rejalashtirilgan vazndan {n} kg past.
+Вес на {n} кг выше запланированного на сегодня.	Your weight is {n} kg above today's planned weight.	Салмақ бүгінге жоспарланғаннан {n} кг жоғары.	Vazn bugungi rejalashtirilgan vazndan {n} kg yuqori.
+Следи за самочувствием.	Pay attention to how you feel.	Өзіңізді қалай сезінетініңізге назар аударыңыз.	O‘zingizni qanday his qilayotganingizga e’tibor bering.
+Вес меняется медленнее плана	Weight is changing slower than planned	Салмақ жоспардан баяу өзгеруде	Vazn rejadagidan sekinroq o‘zgarmoqda
+Разница с планом {n} кг.	The difference from the plan is {n} kg.	Жоспардан айырмашылық {n} кг.	Rejadan farq {n} kg.
+В дневнике есть записи за {n} дней из последних {n}.	Your diary has entries for {n} of the last {n} days.	Күнделікте соңғы {1} күннің {0} күніне жазбалар бар.	Kundalikda so‘nggi {1} kunning {0} kuni uchun yozuvlar bor.
+За последние {n} недель калории в среднем на {n} ккал выше нормы.	Over the last {n} {week|weeks}, calories have averaged {n} kcal above your target.	Соңғы {n} аптада калория орта есеппен нормадан {n} ккал жоғары болды.	So‘nggi {n} haftada kaloriyalar me’yordan o‘rtacha {n} kkal yuqori bo‘ldi.
+За последние {n} недель калории в среднем на {n} ккал ниже нормы.	Over the last {n} {week|weeks}, calories have averaged {n} kcal below your target.	Соңғы {n} аптада калория орта есеппен нормадан {n} ккал төмен болды.	So‘nggi {n} haftada kaloriyalar me’yordan o‘rtacha {n} kkal past bo‘ldi.
+Калории при этом в пределах нормы.	Your calories are within your target range.	Калория норма шегінде.	Kaloriyalar me’yor doirasida.
+Записывай также напитки и перекусы.	Remember to log drinks and snacks, too.	Сусындар мен тіскебасарларды да жазыңыз.	Ichimliklar va tamaddilarni ham yozing.
+Половина этапа плана позади	Halfway through this stage of the plan	Жоспар кезеңінің жартысы артта қалды	Reja bosqichining yarmi ortda qoldi
+До следующей отметки веса ({n} кг) осталось {n} кг.	You are {1} kg away from the next weight milestone ({0} kg).	Келесі салмақ белгісіне ({0} кг) {1} кг қалды.	Keyingi vazn bosqichigacha ({0} kg) {1} kg qoldi.
+Срок по плану: {d}.	Target date: {d}.	Жоспардағы мерзім: {d}.	Rejadagi sana: {d}.
+Белок ниже нормы за неделю	Weekly protein is below your target	Апталық ақуыз нормадан төмен	Haftalik oqsil me’yordan past
+В среднем за неделю {n} г белка в день при норме {n} г.	Your weekly average was {n} g of protein a day, with a target of {n} g.	Аптада күніне орта есеппен {n} г ақуыз, норма {n} г.	Haftada kuniga o‘rtacha {n} g oqsil, me’yor {n} g.
+Калории чаще всего в норме	Calories are mostly within your target	Калория көбіне нормада	Kaloriyalar ko‘pincha me’yorda
+В {n} из последних {n} дней калории были в пределах нормы.	Calories were within your target on {n} of the last {n} days.	Соңғы {1} күннің {0} күні калория норма шегінде болды.	So‘nggi {1} kunning {0} kuni kaloriyalar me’yor doirasida bo‘ldi.
+Укажи целевой вес.	Enter your target weight.	Мақсатты салмақты көрсетіңіз.	Maqsadli vazningizni kiriting.
+Nomi рассчитает норму калорий и будет отслеживать твой прогресс.	Nomi will calculate your calorie target and track your progress.	Nomi калория нормасын есептеп, ілгерілеуіңізді бақылайды.	Nomi kaloriya me’yorini hisoblab, natijalaringizni kuzatib boradi.
