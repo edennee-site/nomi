@@ -1057,7 +1057,8 @@
     if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
     let stage = null;
     if (nx) { const i = ms.indexOf(nx), from = i ? ms[i - 1].exp : pl.start; stage = { n: i + 1 - hid, from, to: nx.exp, d: nx.d, last: i === ms.length - 1, frac: clamp((sign * (tw - from)) / (Math.abs(nx.exp - from) || 1), 0, 1) }; if (DEMO && pl.dfr) stage.frac = pl.dfr; } // 2.1.463: демо для скриншота задаёт процент этапа
-    return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done, diff, ms: ms.slice(hid), hid, msFrom: hid ? ms[hid - 1].exp : pl.start, since, reached: done >= 1 && sign * (tw - pl.target) >= 0, wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
+    return { stage, sign, total, kw, km: kw * 4.345, weeks, end, expected, cur, done: done >= 1 && sign * (tw - pl.target) < 0 ? 0.99 : done, diff, ms: ms.slice(hid), hid, msFrom: hid ? ms[hid - 1].exp : pl.start, since, reached: done >= 1 && sign * (tw - pl.target) >= 0, // одно взвешивание у цели, а средний вес ещё не дошёл: 99%, не 100%
+      wk: wElapsed, tw, trend: T, wrong: wElapsed >= 2 && sign * (tw - pl.start) <= -0.5 };
   }
   // ручная норма с пустыми калориями (стёрли поле) не считается: иначе проценты делятся на ноль
   function norm(day) { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(S.profile, S.plan, day); }
