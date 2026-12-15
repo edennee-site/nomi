@@ -587,7 +587,7 @@
   const defaults = () => ({
     v: 2, onboarded: false,
     profile: { name: "", avatar: "", sex: "m", age: 26, height: 175, weight: 72, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 0, manual: { on: false, k: 0, p: 0, f: 0, c: 0 } },
-    days: {}, weights: {}, my: [], combos: [], recent: [],
+    days: {}, weights: {}, normDays: {}, my: [], combos: [], recent: [],
     settings: { theme: "auto", key: "", model: "gemini-flash-latest", carry: true }, // баланс недели у новых включён (решение владельца 26.11)
   });
   let S = defaults();
@@ -638,6 +638,8 @@
     delete o.planOff; // отложенная цель (2.1.170) больше не используется
     const pl = o.plan;
     const dateOK = dateKeyOK;
+    o.normDays = Object.fromEntries(Object.entries(o.normDays || {}).filter(([k, v]) => dateOK(k) && v && Number.isFinite(v.at)
+      && ["k", "p", "f", "c", "effective"].every(f => Number.isFinite(v[f]) && v[f] >= 0) && v.k > 0 && v.effective > 0 && typeof v.carry === "boolean"));
     const kgOK = (v) => Number.isFinite(+v) && +v >= 20 && +v <= 400;
     if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !kgOK(pl.start) || !kgOK(pl.target) || !dateOK(pl.startDate))) delete o.plan;
     else if (pl) {
@@ -667,6 +669,7 @@
   function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
   let saveT = 0;
   function save() {
+    rememberTodayNorm();
     putLocal();
     clearTimeout(saveT); saveT = setTimeout(() => { cloudPush(); serverSync(); }, 1200);
     svSoon();
@@ -785,6 +788,15 @@
     if (s !== undefined) return b !== undefined && hs(s) === b ? undefined : s; // тут удалили (а там не меняли)
     return undefined;
   }
+  function mergeNormDays(left = {}, right = {}, preferL = true) {
+    const l = left || {}, r = right || {}, out = {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      if (!dateKeyOK(k)) continue;
+      const a = l[k], b = r[k];
+      if (a || b) out[k] = !a ? b : !b ? a : a.at === b.at ? (preferL ? a : b) : a.at > b.at ? a : b;
+    }
+    return out;
+  }
   // объединение двух версий: записи еды по номеру записи, вес по дате, свои блюда по названию, наборы по номеру
   function svMerge(loc, srv) {
     // после «Удалить всё» у дневника новая отметка ep: дневник «до удаления» не подмешиваем, берём более новый целиком
@@ -814,6 +826,8 @@
     out.my = lst("my", 0, "n", B && B.m); out.combos = lst("combos", 0, "id", B && B.c);
     const W = {}; new Set([...Object.keys(loc.weights || {}), ...Object.keys(srv.weights || {})]).forEach((k) => { const v = tw((loc.weights || {})[k], (srv.weights || {})[k], B ? B.w[k] : undefined, pL); if (v !== undefined) W[k] = v; });
     out.weights = W;
+    // Нормы объединяем по датам независимо от того, с какого устройства взят профиль.
+    out.normDays = mergeNormDays(loc.normDays, srv.normDays, pL);
     out.onboarded = !!(loc.onboarded || srv.onboarded);
     if (!(out.profile || {}).avatar && (other.profile || {}).avatar) out.profile = Object.assign({}, out.profile, { avatar: other.profile.avatar });
     // Цель и режим меняются вместе. При известной общей версии новые записи
@@ -1211,7 +1225,13 @@
     const tr = trainSpread(k);
     return isTrainDay(k) ? tr.train : tr.rest;
   }
-  function normFor(k) { const b = norm(k), d = trainDelta(k); return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b; }
+  const pastNorm = (k) => k < todayKey() ? S.normDays[k] : null;
+  function normFor(k) {
+    const p = pastNorm(k);
+    if (p) return { k: p.k, p: p.p, f: p.f, c: p.c };
+    const b = norm(k), d = trainDelta(k);
+    return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b;
+  }
   const dayEntries = (k) => S.days[k] || [];
   const totals = (k) => {
     const t = dayEntries(k).reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
@@ -1229,9 +1249,20 @@
     return { bal, days };
   }
   // норма дня с переносом недобора/перебора прошлых дней недели (до 25%)
-  const carryOn = (k) => !!S.settings.carry && (manualOn() || !brkOn(S.plan, k));
-  function dayNorm(k) { const nm = normFor(k).k; if (!carryOn(k)) return nm; const wb = weekBalance(k), lo = Math.min(nm, calorieFloor(S.profile)); // перенос перебора не опускает норму ниже безопасного минимума (как и сама расчётная норма)
+  const carryOn = (k) => pastNorm(k)?.carry ?? (!!S.settings.carry && (manualOn() || !brkOn(S.plan, k)));
+  function dayNorm(k) { const saved = pastNorm(k); if (saved) return saved.effective; const nm = normFor(k).k; if (!carryOn(k)) return nm; const wb = weekBalance(k), lo = Math.min(nm, calorieFloor(S.profile)); // перенос перебора не опускает норму ниже безопасного минимума (как и сама расчётная норма)
     return Math.round(Math.max(lo, nm + clamp(wb.bal, -nm * 0.25, nm * 0.25))); }
+  function rememberTodayNorm() {
+    const k = todayKey();
+    if (!S.onboarded || !dayEntries(k).length) return false;
+    const { k: base, p, f, c } = normFor(k), effective = dayNorm(k), carry = carryOn(k);
+    const value = { k: base, p, f, c, effective, carry };
+    if (!Number.isFinite(effective) || effective <= 0 || !(base > 0)) return false;
+    const prev = S.normDays[k];
+    if (prev && Object.keys(value).every(key => value[key] === prev[key])) return false;
+    S.normDays[k] = { ...value, at: Date.now() };
+    return true;
+  }
   // серия: дни подряд, в которых есть хотя бы одна запись
   // ---------- серия, заморозки, очки, достижения ----------
   const isLogged = (k) => dayEntries(k).length > 0;
@@ -1981,6 +2012,7 @@
   }
   function updateToday(first) {
     if (cur !== "today" || !$("#v-k")) return;
+    if (rememberTodayNorm()) save();
     const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), left = kN - t.k, pct = percentOf(t.k, kN);
     const isToday = selDay === todayKey();
     setMonthLabel(weekAnchor || fromKey(selDay));
