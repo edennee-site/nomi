@@ -3335,7 +3335,7 @@
         <div class="big"><span class="num" id="pd-p">0</span><span class="of">% всего пути</span></div>
         ${dotRow(24)}
         <div class="stats3"><div><span>Старт</span><b class="num">${dec(pl.start)} кг</b></div><div><span>Сейчас</span><b class="num">${dec(pi.cur)} кг</b></div><div><span>Цель</span><b class="num">${dec(pl.target)} кг</b></div></div>
-        <div class="card-s" style="margin-top:10px;color:#fff;opacity:.9">Процент считается по среднему весу, а не по последнему взвешиванию.</div>
+        <div class="card-s" style="margin-top:10px;color:#fff;opacity:.9">Процент считается по среднему весу.</div>
       </div>
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
