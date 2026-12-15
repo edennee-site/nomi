@@ -1,5 +1,6 @@
 """Quick add: real pointer/touch dispatch, no recognition or camera network calls."""
 import os
+import datetime as dt
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import meal_rhythm as fixture
@@ -26,11 +27,13 @@ def close(page):
     page.wait_for_timeout(340)
 
 
-def ready(browser, lang, width, saved=True, reduced=False):
+def ready(browser, lang, width, saved=True, reduced=False, diary=None):
     data = fixture.fixture([(360, 630, 432, 378)] * 14, theme="dark" if lang == "kk" else "light")
     if saved:
         data["my"] = [dict(n="Омлет тест", k=120, p=10, f=7, c=4, g=180, cat="egg")]
         data["combos"] = [dict(id="cb-test", n="Завтрак тест", items=[dict(n="Овсянка", g=160, k=170, p=7, f=4, c=24)])]
+    if diary is not None:
+        data["days"] = diary
     ctx, page, errors = fixture.page_for(browser, lang, data, width=width)
     if reduced:
         page.emulate_media(reduced_motion="reduce")
@@ -63,6 +66,7 @@ def hold(page, touch):
           c.backdropFilter === 'none' && c.filter === 'none';
     }""")
     assert page.locator(".qadd-slot.on").count() == 0
+    assert page.locator(".qadd-row").evaluate_all("a=>a.every(e=>getComputedStyle(e).boxShadow==='none')")
 
 
 def slot(page, name):
@@ -73,6 +77,7 @@ def choose(page, touch, name):
     hold(page, touch)
     touch("touchMove", center(slot(page, name)))
     page.locator(f'.qadd-slot.on[data-quick="{name}"]').wait_for(timeout=1200)
+    assert slot(page, name).locator(".qadd-row").evaluate("e=>getComputedStyle(e).boxShadow") == "none"
     assert not page.locator("#sheet.open").count()
     touch("touchEnd")
     page.locator("#sheet.open").wait_for()
@@ -147,8 +152,8 @@ def main():
         choose(page, touch, "text")
         close(page)
         hold(page, touch)
-        assert page.locator(".qadd-slot.fav").get_attribute("data-quick") == "text"
-        assert page.locator(".qadd-slot.fav small").inner_text() == "Твой частый способ"
+        assert not page.locator(".qadd-slot.fav").count()  # Uncommitted text attempts never teach the menu.
+        assert page.locator(".qadd-slot").evaluate_all("a=>a.map(x=>x.dataset.quick)") == ["text", "mine", "photo"]
         touch("touchCancel")
         choose(page, touch, "mine")
         assert page.locator("#sh-title").inner_text() == "Мои блюда"
@@ -171,12 +176,12 @@ def main():
         page.locator("#fab").wait_for()
         page.wait_for_timeout(420)
         hold(page, touch)
-        assert page.locator(".qadd-slot.fav").get_attribute("data-quick") == "text"
+        assert not page.locator(".qadd-slot.fav").count()
         touch("touchCancel")
         gone(page)
         assert not errors, errors
         ctx.close()
-        print("Text and camera route once, saved dishes and portions are preserved, frequent action survives reload")
+        print("Text and camera route once, saved dishes and portions are preserved, cancelled or preview-only actions do not count")
 
         for lang, label in (("en", "Take a photo"), ("kk", "Фото түсіру"), ("uz", "Suratga olish")):
             c, p2, errors = ready(browser, lang, 320, saved=False, reduced=(lang == "uz"))
@@ -195,6 +200,47 @@ def main():
             assert not errors, errors
             c.close()
         print("No overflow at 320px; EN, KK, UZ and reduced motion checked")
+        # Lots of foods in one photo/manual-free batch do not beat multiple saved barcodes.
+        def entries(day, modes):
+            base = int((fixture.NOW - dt.timedelta(days=day)).timestamp() * 1000) - 5000
+            return [dict(id=f"{day}-{i}", n=f"Запись {i}", k=120, g=100, p=10, f=3, c=13,
+                         meal="lunch", src=mode, t=base+i, **({"b": group} if group else {}))
+                    for i, (mode, group) in enumerate(modes)]
+
+        key = lambda day: (fixture.NOW - dt.timedelta(days=day)).date().isoformat()
+        diary = {key(0): entries(0, [("manual", None)]),
+                 key(1): entries(1, [("text", None)] + [("photo", "one-photo")] * 12
+                                 + [("label", None), ("barcode", None)]),
+                 key(2): entries(2, [("manual", None)] * 3),
+                 key(14): entries(14, [("mine", None)] * 20)}
+        c, p2, errors = ready(browser, "ru", 390, diary=diary)
+        t2 = Touch(c, p2)
+        hold(p2, t2)
+        ids = lambda: p2.locator(".qadd-slot").evaluate_all("a=>a.map(x=>x.dataset.quick)")
+        assert ids() == ["manual", "barcode", "photo"]
+        assert p2.locator(".qadd-slot.fav").get_attribute("data-quick") == "manual"
+        t2("touchCancel")
+        gone(p2)
+        choose(p2, t2, "barcode")
+        assert p2.locator("#bc-cam").is_visible()
+        close(p2)
+        choose(p2, t2, "manual")
+        p2.locator("#m-n").fill("Тест ручного ввода")
+        p2.locator("#m-k").fill("105")
+        p2.locator("#m-add").click()
+        p2.locator("#sheet.open").wait_for(state="detached")
+        assert p2.evaluate("""()=>Object.values(__porsiya.state.days).flat().some(
+            e=>e.n==='Тест ручного ввода' && e.src==='manual')""")
+        p2.reload()
+        p2.locator("#fab").wait_for()
+        p2.wait_for_timeout(420)
+        hold(p2, t2)
+        assert ids() == ["manual", "barcode", "photo"]
+        t2("touchCancel")
+        gone(p2)
+        assert not errors, errors
+        c.close()
+        print("Exactly three personalized actions; real manual and barcode paths; batch de-duplication, recency and cut-off checked")
         browser.close()
     print("ISSUES none")
 

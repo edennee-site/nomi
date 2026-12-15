@@ -4194,16 +4194,15 @@
     };
   }
   function bindShot() {
-    if ($("#h-cam")) $("#h-cam").onclick = () => { quickUse("photo"); openCamera(); };
+    if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
     if ($("#h-gal")) $("#h-gal").onclick = () => $("#f-gal").click();
     if ($("#h-plus")) $("#h-plus").onclick = () => premiumSheet();
     bindAi("h");
   }
-  function bindAddMine(count) {
+  function bindAddMine(full = false) {
     const root = $("#sh-body");
-    $$(".stagger > *", root).forEach((el, i) => (el.style.animationDelay = (count ? i : Math.min(i, 12)) * 0.03 + "s"));
+    $$(".stagger > *", root).forEach((el, i) => (el.style.animationDelay = (full ? Math.min(i, 12) : i) * 0.03 + "s"));
     $$(".fitem", root).forEach((el) => (el.onclick = () => {
-      if (count) quickUse("mine");
       if (el.dataset.combo) { haptic("light"); comboSheet(el.dataset.combo); }
       else portion(S.my[+el.dataset.mi]);
     }));
@@ -4212,7 +4211,7 @@
     const mine = addMineHTML(true), empty = `<div class="empty"><div class="em">${icon("star")}</div><b>Пока нет сохранённых блюд</b><p>Сохрани блюдо из дневника или введи его вручную.</p><button class="btn sm" id="qm-new">Ввести вручную</button></div>`;
     $("#a-body").innerHTML = `${mealLine("mp-btn", add.meal)}${mine || empty}`;
     bindMealLine("mp-btn", (v) => (add.meal = v));
-    bindAddMine(false);
+    bindAddMine(true);
     if (!mine) $("#qm-new").onclick = () => { haptic("light"); add.tab = "manual"; renderAdd(1); };
     footBtn("");
   }
@@ -4222,9 +4221,9 @@
     bindShot();
     if (premOut() && Date.now() - premT > 60000) loadMe(); // вдруг уже новый день и лимит обновился
     $("#h-man").onclick = () => go("manual");
-    $("#h-txt").onclick = () => { quickUse("text"); go("text"); };
+    $("#h-txt").onclick = () => go("text");
     $("#h-bar").onclick = () => go("barcode");
-    bindAddMine(true);
+    bindAddMine();
     footBtn("");
   }
   function renderAddBody() {
@@ -5214,7 +5213,7 @@
     bindMealLine("po-meal", (v) => (add.meal = v));
     // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : undefined }], add.meal, add.day); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : S.my.includes(f) ? "mine" : undefined }], add.meal, add.day); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
     upd();
   }
 
@@ -5246,7 +5245,7 @@
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: "manual" }], add.meal, add.day); afterAdd(v.k, add.day); };
+    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: S.my.includes(f) ? "mine" : "manual" }], add.meal, add.day); afterAdd(v.k, add.day); };
     upd();
   }
   // ----- manual -----
@@ -5792,23 +5791,37 @@
     { id: "text", text: "Описать словами", icon: "sparkles" },
     { id: "mine", text: "Мои блюда", icon: "star" },
     { id: "photo", text: "Снять фото", icon: "cam" },
+    { id: "manual", text: "Ввести вручную", icon: "edit" },
+    { id: "barcode", text: "Штрихкод", icon: "barcode" },
   ];
-  const QUICK_KEY = "nomi.quick-add.v1";
-  function quickHistory() {
-    try {
-      const a = JSON.parse(localStorage.getItem(QUICK_KEY) || "[]");
-      return Array.isArray(a) ? a.filter((id) => QUICK_ADD.some((x) => x.id === id)).slice(0, 24) : [];
-    } catch (e) { return []; }
-  }
-  function quickUse(id) {
-    if (DEMO) return;
-    try { localStorage.setItem(QUICK_KEY, JSON.stringify([id, ...quickHistory()].slice(0, 24))); } catch (e) {}
-  }
   function quickChoices() {
-    const a = quickHistory(), count = (id) => a.filter((v) => v === id).length;
-    const best = [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id));
-    const fav = count(best[0].id) >= 2 && count(best[0].id) > count(best[1].id) ? best[0] : null;
-    return { options: fav ? [fav, ...QUICK_ADD.filter((x) => x !== fav)] : QUICK_ADD, fav };
+    // Сохранили еду, а не просто открыли окно. Набор и распознанная тарелка считаются одним выбором.
+    const day = new Date(), history = [], seen = new Set();
+    const pick = (e) => {
+      switch (e.src) {
+        case "text": case "photo": case "manual": case "barcode": case "mine": return e.src;
+        case "label": return "barcode";
+        case "combo": return "mine";
+        // Старые порции из «Моих блюд» с весом сохранялись с меткой db.
+        case "db": return S.my.some((f) => f.n === e.n) ? "mine" : "";
+        default: return "";
+      }
+    };
+    for (let i = 0; i < 14 && history.length < 24; i++) {
+      const entries = [...dayEntries(dkey(addDays(day, -i)))].sort((a, b) => (b.t || 0) - (a.t || 0));
+      for (const e of entries) {
+        const id = pick(e);
+        if (!id || (e.b && seen.has(e.b))) continue;
+        if (e.b) seen.add(e.b);
+        history.push(id);
+        if (history.length === 24) break;
+      }
+    }
+    const count = (id) => history.filter((x) => x === id).length;
+    const recent = (id) => history.indexOf(id);
+    const options = [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id) || recent(x.id) - recent(y.id)).slice(0, 3);
+    const fav = count(options[0].id) >= 2 && count(options[0].id) > count(options[1].id) ? options[0] : null;
+    return { options, fav };
   }
   function quickLaunch(id) {
     if (id === "photo") {
@@ -5818,7 +5831,6 @@
       if (camera) camera.click();
       return;
     }
-    if (id !== "mine" || S.my.length || S.combos.length) quickUse(id);
     openAdd(id);
   }
 
