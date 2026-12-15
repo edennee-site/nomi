@@ -142,6 +142,22 @@ def main():
         assert not errs, errs
         c.close()
         print("Rhythm, optional food swap, weight, footer: exact DOM order and weight dots unchanged")
+        # Compare computed typography rather than selectors or screenshots.
+        for lang in TEXT:
+            with_goal["settings"]["theme"] = "dark" if lang in ("kk", "uz") else "light"
+            c, page, errs = page_for(b, lang, with_goal, width=320)
+            assert page.locator(".nr-goal .nr-row b").inner_text()
+            assert page.evaluate("""() => {
+                const props = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color'];
+                const text = s => props.map(k => getComputedStyle(document.querySelector(s))[k]).join('|');
+                return text('.nr-goal .nr-row b') === text('.nr-rhythm .card-t')
+                    && text('.nr-goal .nr-row span:not(.nr-ic)') === text('.nr-rhythm .card-s')
+                    && getComputedStyle(document.querySelector('.nr-goal .nr-dl span')).fontSize === '12px';
+            }""")
+            assert page.locator(".nr-goal").evaluate("e=>e.scrollWidth <= e.clientWidth")
+            assert not errs, errs
+            c.close()
+        print("Weight and rhythm typography matches in all four languages, light and dark")
         # Local calendar day, including at midnight and across DST; days 0 and 15 never count.
         for zone, instant, today in [
             ("Asia/Tashkent", "2026-12-14T19:05:00+00:00", "2026-12-15"),
