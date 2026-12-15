@@ -5498,8 +5498,101 @@
     box.innerHTML = `<div class="c-head"><span class="c-title"><span class="ins-ic t-fat sm">${icon("scale")}</span>Вес</span><button class="btn sm ghost" id="w-add">${icon("plus")}Записать</button></div>
       <div class="mid" style="margin-top:14px"><span class="num">${dec(last)}</span><span class="u muted">кг</span></div>
       <div class="w-meta">${wT ? `<div><em>Тренд за неделю</em><b class="${Math.abs(wT.perWeek) < 0.05 || S.profile.goal === "keep" ? "" : (wT.perWeek > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${Math.abs(wT.perWeek) < 0.05 ? "0 кг" : (wT.perWeek > 0 ? "+" : "−") + dec(Math.abs(r1(wT.perWeek))) + " кг"}</b></div>` : delta ? `<div><em>За 30 дней</em><b class="${(delta > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${delta > 0 ? "+" : "−"}${dec(Math.abs(delta))} кг</b></div>` : ""}${S.plan ? `<div><em>Цель</em><b>${dec(S.plan.target)} кг</b></div><div><em>Пройдено</em><b>${Math.round(planInfo().done * 100)}%</b></div>` : ""}</div>${chart}`;
-    if ($("#wch")) raf2(() => { $("#wch").classList.add("go"); $("#wch .wline").style.strokeDashoffset = 0; });
+    const plot = $("#wch");
+    if (plot) {
+      bindWeightReadout(plot, pts);
+      raf2(() => { plot.classList.add("go"); $(".wline", plot).style.strokeDashoffset = 0; });
+    }
     $("#w-add").onclick = weightSheet;
+  }
+  function bindWeightReadout(plot, pts) {
+    const dots = $$(".wdot", plot);
+    const dates = new Intl.DateTimeFormat(I18N.LANG, { day: "numeric", month: "short" });
+    const numbers = new Intl.NumberFormat(I18N.LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const labels = pts.map(([k, weight]) => [numbers.format(weight) + " " + tr("кг"), dates.format(fromKey(k))]);
+    plot.classList.add("w-inspect");
+    plot.tabIndex = 0;
+    plot.setAttribute("role", "slider");
+    plot.setAttribute("aria-label", tr("Вес"));
+    plot.setAttribute("aria-valuemin", "1");
+    plot.setAttribute("aria-valuemax", String(pts.length));
+    plot.insertAdjacentHTML("beforeend", '<span class="w-focus" aria-hidden="true"></span><span class="w-read" aria-hidden="true" data-notr><span class="w-read-value"></span><i></i><span class="w-read-date"></span></span>');
+    const mark = $(".w-focus", plot), tip = $(".w-read", plot);
+    const value = $(".w-read-value", tip), date = $(".w-read-date", tip);
+    let selected = -1, gesture = null, hold = 0;
+    const choose = (i, visible = true) => {
+      if (selected !== i) {
+        selected = i;
+        [value.textContent, date.textContent] = labels[i];
+        plot.setAttribute("aria-valuenow", String(i + 1));
+        plot.setAttribute("aria-valuetext", labels[i].join(" · "));
+      }
+      if (!visible) return;
+      const x = plot.clientWidth * parseFloat(dots[i].style.left) / 100;
+      const y = plot.clientHeight * parseFloat(dots[i].style.top) / 100;
+      const half = tip.offsetWidth / 2 + 1;
+      const alreadyOpen = tip.classList.contains("on");
+      // On the first contact jump to the target while hidden, then fade in.
+      if (!alreadyOpen) { tip.classList.remove("glide"); tip.getBoundingClientRect(); }
+      tip.style.left = clamp(x, half, Math.max(half, plot.clientWidth - half)) + "px";
+      tip.style.top = (y - 8) + "px";
+      mark.style.left = dots[i].style.left;
+      mark.style.top = dots[i].style.top;
+      if (!alreadyOpen) { tip.getBoundingClientRect(); tip.classList.add("glide", "on"); mark.classList.add("on"); }
+    };
+    choose(pts.length - 1, false);
+    const nearest = (clientX) => {
+      const r = plot.getBoundingClientRect(), percent = (clientX - r.left) * 100 / (r.width || 1);
+      let index = 0, best = Infinity;
+      dots.forEach((dot, i) => {
+        const d = Math.abs(parseFloat(dot.style.left) - percent);
+        if (d < best) { index = i; best = d; }
+      });
+      choose(index);
+    };
+    const finish = () => {
+      clearTimeout(hold);
+      const id = gesture?.id;
+      gesture = null;
+      tip.classList.remove("on");
+      mark.classList.remove("on");
+      if (id != null && plot.hasPointerCapture?.(id)) plot.releasePointerCapture(id);
+    };
+    const activate = (g) => {
+      if (g !== gesture || !plot.isConnected) return;
+      clearTimeout(hold);
+      g.active = true;
+      nearest(g.last);
+    };
+    plot.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary) { if (gesture) finish(); return; }
+      if (e.button !== 0 || gesture) return;
+      const g = gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, active: false };
+      // Keep native vertical scrolling and pinch zoom; don't claim a normal swipe.
+      try { plot.setPointerCapture(e.pointerId); } catch (_) {}
+      if (e.pointerType === "mouse") activate(g);
+      else hold = setTimeout(() => activate(g), 120);
+    });
+    plot.addEventListener("pointermove", (e) => {
+      const g = gesture;
+      if (!g || e.pointerId !== g.id) return;
+      g.last = e.clientX;
+      const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y);
+      if (dy >= 8 && dy > dx) { finish(); return; }
+      if (g.active) nearest(e.clientX);
+      else if (dx >= 6 && dx >= dy) activate(g);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((type) => {
+      plot.addEventListener(type, (e) => { if (gesture?.id === e.pointerId) finish(); });
+    });
+    plot.addEventListener("blur", finish);
+    plot.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+      if (e.key === "Escape") { if (tip.classList.contains("on")) { finish(); e.preventDefault(); e.stopPropagation(); } return; }
+      if (step == null && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault();
+      choose(e.key === "Home" ? 0 : e.key === "End" ? pts.length - 1 : clamp(selected + step, 0, pts.length - 1));
+    });
   }
   // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
   function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }

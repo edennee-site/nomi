@@ -623,6 +623,16 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .wdot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--card); border: 2px solid var(--fat-a); transform: scale(0); transition: transform .45s var(--spring); }
 .wchart.go .wdot { transform: scale(1); }
 .wdot.last { background: var(--fat-a); box-shadow: 0 0 0 5px color-mix(in srgb, var(--fat-b) 25%, transparent); }
+.w-inspect { touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.w-inspect:focus-visible { outline: 1px solid var(--fat-a); outline-offset: 6px; border-radius: 12px; }
+.w-focus, .w-read { position: absolute; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+.w-focus { z-index: 2; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--card); background: var(--fat-a); transform: translate(-50%, -50%); }
+.w-read { z-index: 3; display: flex; align-items: center; gap: 7px; height: 29px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 99px; background: var(--card); color: var(--ink); white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; transform: translate(-50%, -100%); }
+.w-read.glide { transition: left .14s var(--ease-out), top .14s var(--ease-out), opacity .15s ease; }
+.w-focus.on, .w-read.on { opacity: 1; }
+.w-read i { width: 2px; height: 2px; border-radius: 50%; background: var(--g40); }
+.w-read-date { color: var(--g70); }
+
 
 /* ---------- Profile ---------- */
 .p-card { padding: 20px; }
