@@ -1,0 +1,60 @@
+"""Actual Nomi bubbles on all three detail screens, with mixed local and historical records."""
+import os
+from datetime import datetime,timedelta,timezone
+from playwright.sync_api import sync_playwright
+from meal_rhythm import fixture,page_for
+
+NOW=datetime(2026,12,28,12,tzinfo=timezone.utc)
+DAY=NOW.date().isoformat()
+OLD=(NOW-timedelta(days=5)).date().isoformat()
+def dataset(theme):
+    data=fixture([],theme=theme)
+    data["profile"].update(goal="keep",manual={"on":True,"k":2000,"p":120,"f":62,"c":240})
+    data["normDays"]={}
+    data["days"]={}
+    for i in range(1,15):
+        d=(NOW-timedelta(days=i)).date().isoformat()
+        a=[("Рис",26,22,100,"lunch","grain"),("Суп",28,24,105,"dinner","soup"),("Омлет & зелень",17,4,4,"breakfast","egg")]
+        data["days"][d]=[dict(id=f"{d}-{j}",n=n,p=p,f=f,c=c,k=p*4+f*9+c*4,g=180,t=int((NOW-timedelta(days=i)).timestamp()*1000)+j,meal=meal,cat=cat) for j,(n,p,f,c,meal,cat) in enumerate(a)]
+        data["normDays"][d]=dict(at=1,k=2000,p=120,f=62,c=240,effective=2000,carry=False)
+    return data
+
+def main():
+    exe=os.environ.get("NOMI_TEST_CHROMIUM")
+    opts=dict(executable_path=exe,args=["--no-sandbox","--no-zygote","--disable-gpu"]) if exe else {}
+    with sync_playwright() as w:
+        b=w.chromium.launch(**opts)
+        for lang,width,theme,word in [("ru",320,"light","Белка"),("en",390,"light","Protein"),("kk",390,"dark","ақуыз"),("uz",390,"dark","oqsil")]:
+            ctx,p,errors=page_for(b,lang,dataset(theme),width=width,now=NOW)
+            p.locator("#sh-close").click()
+            lines=[]
+            for macro in ("p","f","c"):
+                p.locator("#c-"+macro).click()
+                bubble=p.locator("#sh-body .nm-tip .nm-say-b")
+                bubble.wait_for()
+                text=bubble.inner_text()
+                assert 12<len(text)<450 and "undefined" not in text,text
+                if macro=="p":
+                    assert word.lower() in text.lower(),(lang,text)
+                    assert "Омлет & зелень" in text,text
+                    assert bubble.locator("span[data-notr]").count()==1
+                lines.append(text)
+                p.locator("#sh-close").click()
+            assert len(set(lines))==3
+            p.evaluate("""d=>{__porsiya.show('history',{force:true}); document.querySelector('#h-days [data-k="'+d+'"]').click()}""",OLD)
+            p.locator("#c-f").click()
+            bubble=p.locator("#sh-body .nm-tip .nm-say-b")
+            before=bubble.inner_text()
+            assert "Омлет" not in before,before
+            p.locator("#sh-close").click()
+            # Same historical comment after today's records and target change.
+            p.evaluate("""d=>{const a=__porsiya,s=a.S();s.profile.manual.k=4000;
+                s.days[d]=[{id:'new',n:'Сегодня',k:3000,p:45,f:120,c:250,g:450,t:Date.now(),meal:'dinner'}]}""",DAY)
+            p.locator("#c-f").click()
+            assert bubble.inner_text()==before,(lang,before,bubble.inner_text())
+            assert not errors,errors
+            ctx.close()
+        b.close()
+    print("All 3 real cards, 4 languages, narrow/dark, escaped name and historical isolation: ISSUES none")
+
+if __name__=="__main__": main()
