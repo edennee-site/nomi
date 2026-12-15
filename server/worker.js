@@ -1135,18 +1135,11 @@ const voiceB64 = (bytes) => {
   return out.join("");
 };
 const voiceText = (value) => typeof value === "string" ? value.trim().slice(0, 12000) : "";
-const VOICE_CHECK = "voicecheck_4a98661cb4ddbd60", VOICE_CHECK_END = Date.parse("2026-12-15T13:30:00Z");
 const voiceQuota = (e) => Number(e?.code) === 3036 || /\b3036\b|daily free allocation|daily.{0,24}neuron/i.test(String(e?.message || ""));
 async function transcribeVoice(req, env, user) {
   const reply = (data, status = 200) => {
     const r = json(env, data, status); r.headers.set("Cache-Control", "no-store"); return r;
   };
-  const check = new URL(req.url).searchParams.has("probe");
-  if (check) {
-    const start = new URLSearchParams(req.headers.get("X-Init-Data")).get("start_param");
-    if (String(user.id) !== VOICE_METER || start !== VOICE_CHECK || Date.now() >= VOICE_CHECK_END)
-      return reply({ error: "voice_check_closed" }, 403);
-  }
   const type = req.headers.get("Content-Type"), zipped = type === "application/gzip";
   try {
     if (!(await premiumOf(env, user.id)).on) return reply({ error: "voice_plus" }, 403);
@@ -1154,10 +1147,9 @@ async function transcribeVoice(req, env, user) {
     const wav = await readVoice(req, zipped);
     if (!wav) return reply({ error: "voice_audio" }, 400);
     const seconds = Math.ceil((wav.length - 44) / (VOICE_RATE * 2));
-    if (check && seconds > 15) return reply({ error: "voice_check_long" }, 400);
-    if ((!check && !env.AI?.run) || req.signal.aborted) return reply({ error: "voice_unavailable" }, 503);
+    if (!env.AI?.run || req.signal.aborted) return reply({ error: "voice_unavailable" }, 503);
     const audio = voiceB64(wav);
-    if (!check && await spentVoice(env, "cf", seconds, 12000)) {
+    if (await spentVoice(env, "cf", seconds, 12000)) {
       try {
         const data = await env.AI.run(VOICE_MODEL, { audio, language: "ru", task: "transcribe", vad_filter: true, beam_size: 2 });
         return reply({ text: voiceText(data?.text) });
@@ -1168,15 +1160,8 @@ async function transcribeVoice(req, env, user) {
     // Only the quota path can spend on Gemini, one attempt, no spill into photo/text counters.
     // Dedicated secret takes priority; a tightly bounded shared voice reserve also works with the existing account.
     const key = env.VOICE_OPENROUTER_KEY || env.OPENROUTER_KEY;
-    if (check) {
-      if (!key) return reply({ error: "voice_check_no_key" }, 503);
-      // One paid request total, even if the first provider response fails. No diary/audio storage or quota reset.
-      const once = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO NOTHING RETURNING n")
-        .bind(VOICE_METER, "fbv:" + VOICE_CHECK).first();
-      if (!once) return reply({ error: "voice_check_used" }, 409);
-    } else if (!key || req.signal.aborted || !await spentVoice(env, "or", seconds, 600)) {
+    if (!key || req.signal.aborted || !await spentVoice(env, "or", seconds, 600))
       return reply({ error: "voice_quota" }, 429);
-    }
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST", signal: AbortSignal.timeout(22000),
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Nomi Fit voice" },
@@ -1190,11 +1175,9 @@ async function transcribeVoice(req, env, user) {
         ],
       }),
     });
-    if (!r.ok) return reply(check ? { error: "voice_check_provider", status: r.status } : { error: "voice_unavailable" }, 503);
+    if (!r.ok) return reply({ error: "voice_unavailable" }, 503);
     const data = await r.json();
-    const text = voiceText(data?.choices?.[0]?.message?.content);
-    if (check) return text ? reply({ text, check: "gemini" }) : reply({ error: "voice_check_empty" }, 502);
-    return reply({ text });
+    return reply({ text: voiceText(data?.choices?.[0]?.message?.content) });
   } catch {
     // Не записываем ни голос, ни расшифровку, ни сырые ошибки сервиса.
     return reply({ error: "voice_unavailable" }, 503);
@@ -1220,10 +1203,7 @@ const H = {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") {
       const headers = cors(env);
-      if (url.pathname === "/voice/transcribe") {
-        headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
-        if (Date.now() < VOICE_CHECK_END) headers["X-Nomi-Voice-Check"] = "1";
-      }
+      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
       if (url.pathname === "/sync") {
         headers["X-Nomi-Week-Revision"] = "1";
