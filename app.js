@@ -1179,7 +1179,9 @@
     const sign = pl.type === "lose" ? -1 : 1, total = Math.abs(pl.target - pl.start), since = planSince(pl);
     const cur = curWeight(), T = weightTrend(), tw = T ? T.now : cur;
     // 2.1.539: этап и цель засчитываются, только если средний вес не хуже отметки 7 дней подряд: один день воды или редкие взвешивания ничего не решают
-    const holds = (exp) => { if (!T) return false; for (let i = 0; i < 7; i++) { const v = T.at(dkey(addDays(new Date(), -i))); if (v == null || !(sign * (v - exp) >= 0)) return false; } return true; };
+    // 2.1.549: этап отмечается сразу, как средний вес дошёл до отметки (в пределах его периода), и не снимается от воды: достаточно одного дня, когда тренд был у отметки
+    const reachedSince = (exp, from) => { if (!T || !from) return false; const now0 = new Date(); let d = new Date(from), n = 0; for (; d <= now0 && n < 400; d = addDays(d, 1), n++) { const v = T.at(dkey(d)); if (v != null && sign * (v - exp) >= 0) return true; } return false; };
+    const holds = (exp) => !!T && sign * (T.now - exp) >= 0;
     const core = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
     const pastMs = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? pl.ms : null;
     const done = clamp((sign * ((sign > 0 ? Math.min(tw, cur) : Math.max(tw, cur)) - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
@@ -1207,7 +1209,7 @@
     // но пройденный этап (pl.ms.c, ставит checkStage) снимается, только если средний вес ушёл назад больше чем на 0,5 кг, а снятый снова засчитывается только по полному весу (иначе номер этапа дёргался бы от воды)
     let hid = 0;
     while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
-    ms.forEach((m, i) => { m.ok = i === ms.length - 1 ? reached : holds(m.exp); });
+    ms.forEach((m, i) => { m.ok = i === ms.length - 1 ? reached : reachedSince(m.exp, i ? ms[i - 1].d : sd); });
     { let gap = false; for (let i = 0; i < ms.length - 1; i++) { if (!ms[i].ok) gap = true; else if (gap) ms[i].ok = false; } if (gap && ms.length) ms[ms.length - 1].ok = false; } // 2.1.537: пройденные этапы идут подряд с начала
     // 2.1.543: в текущем месяце показываем этап этого месяца, даже если прошлый ещё ждёт подтверждения веса
     const nx0 = ms.find((m) => !m.ok), ps = ms.find((m) => m.d > now), nx = nx0 && ps && nx0.d <= now && ps !== nx0 ? ps : nx0; if (nx) nx.cur = true;
