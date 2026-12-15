@@ -69,10 +69,12 @@ def main():
         wait_at(page, 3)
         page.wait_for_timeout(170)
         pill = plot.locator(".w-read").bounding_box()
-        assert pill["y"] + pill["height"] <= dot_y - 44
+        assert abs(dot_y - (pill["y"] + pill["height"]) - 30) < 1
         for dy in (16, 38, 67, 93):
             touch("touchMove", middle, dot_y + dy)
         wait_at(page, 3)
+        page.wait_for_timeout(170)
+        assert plot.locator(".w-read").bounding_box() == pill
         assert abs(plot.bounding_box()["y"] - before) < 1
         # A diagonal drag still uses the horizontal coordinate, even when most movement is vertical.
         touch("touchMove", right, dot_y + 141)
@@ -81,14 +83,13 @@ def main():
         touch("touchEnd")
         assert plot.locator(".w-read.on").count() == 0
 
-        # An upward drift won't cover the label or dismiss a point gesture.
+        # An upward drift must not move the label at all or dismiss a point gesture.
         touch("touchStart", middle, dot_y)
         wait_at(page, 3)
         touch("touchMove", middle, dot_y - 76)
         wait_at(page, 3)
         page.wait_for_timeout(175)
-        pill = plot.locator(".w-read").bounding_box()
-        assert pill["y"] + pill["height"] <= dot_y - 76 - 44
+        assert plot.locator(".w-read").bounding_box() == pill
         assert abs(plot.bounding_box()["y"] - before) < 1
         touch("touchCancel")
         assert plot.locator(".w-read.on").count() == 0
@@ -148,7 +149,7 @@ def main():
             assert not errors, errors
             ctx.close()
         browser.close()
-    print("Point lock, diagonal drag, thumb clearance, ordinary vertical scroll, keyboard and four locales: ISSUES none")
+    print("Point lock, diagonal drag, fixed label position, ordinary vertical scroll, keyboard and four locales: ISSUES none")
 
 
 if __name__ == "__main__":

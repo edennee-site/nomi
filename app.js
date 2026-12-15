@@ -5530,7 +5530,8 @@
       plot.appendChild(target);
     });
     let selected = -1, gesture = null, hold = 0;
-    const choose = (i, visible = true, fingerY = null, bounds = null) => {
+    const choose = (i, visible = true) => {
+      if (selected === i && tip.classList.contains("on")) return;
       if (selected !== i) {
         selected = i;
         [value.textContent, date.textContent] = labels[i];
@@ -5545,27 +5546,20 @@
       // On the first contact jump to the target while hidden, then fade in.
       if (!alreadyOpen) { tip.classList.remove("glide"); tip.getBoundingClientRect(); }
       tip.style.left = clamp(x, half, Math.max(half, plot.clientWidth - half)) + "px";
-      // Keep the whole pill clear of the contact area even while the thumb drifts vertically.
-      let tipBottom = y - 8;
-      if (fingerY != null) {
-        tipBottom = Math.min(y - 14, fingerY - bounds.top - 46);
-        const fitAbove = tipBottom + bounds.top - tip.offsetHeight >= 8;
-        if (!fitAbove) tipBottom = fingerY - bounds.top + 46 + tip.offsetHeight;
-      }
-      tip.style.top = tipBottom + "px";
+      tip.style.top = (y - 30) + "px";
       mark.style.left = dots[i].style.left;
       mark.style.top = dots[i].style.top;
       if (!alreadyOpen) { tip.getBoundingClientRect(); tip.classList.add("glide", "on"); mark.classList.add("on"); }
     };
     choose(pts.length - 1, false);
-    const nearest = (clientX, fingerY = null) => {
+    const nearest = (clientX) => {
       const r = plot.getBoundingClientRect(), percent = (clientX - r.left) * 100 / (r.width || 1);
       let index = 0, best = Infinity;
       dots.forEach((dot, i) => {
         const d = Math.abs(parseFloat(dot.style.left) - percent);
         if (d < best) { index = i; best = d; }
       });
-      choose(index, true, fingerY, r);
+      choose(index);
     };
     const finish = () => {
       clearTimeout(hold);
@@ -5579,13 +5573,13 @@
       if (g !== gesture || !plot.isConnected) return;
       clearTimeout(hold);
       g.active = true;
-      nearest(g.lastX, g.touch ? g.lastY : null);
+      nearest(g.lastX);
     };
     plot.addEventListener("pointerdown", (e) => {
       if (!e.isPrimary) { if (gesture) finish(); return; }
       if (e.button !== 0 || gesture) return;
-      const g = gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY,
-        touch: e.pointerType !== "mouse", locked: e.target.classList.contains("w-touch-point"), active: false };
+      const g = gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX,
+        locked: e.target.classList.contains("w-touch-point"), active: false };
       // Point gestures scrub horizontally; the rest of the plot still allows vertical scrolling.
       try { plot.setPointerCapture(e.pointerId); } catch (_) {}
       if (e.pointerType === "mouse") activate(g);
@@ -5595,10 +5589,9 @@
       const g = gesture;
       if (!g || e.pointerId !== g.id) return;
       g.lastX = e.clientX;
-      g.lastY = e.clientY;
       const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y);
       if (!g.locked && dy >= 8 && dy > dx) { finish(); return; }
-      if (g.active) nearest(e.clientX, g.touch ? e.clientY : null);
+      if (g.active) nearest(e.clientX);
       else if (dx >= 6 && (g.locked || dx >= dy)) activate(g);
     });
     ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((type) => {
