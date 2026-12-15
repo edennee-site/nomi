@@ -5,10 +5,12 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 env.backends.onnx.wasm.numThreads = 1;
 env.backends.onnx.wasm.proxy = false;
-const MODEL = "Xenova/whisper-tiny";
-const REVISION = "5332fcc35e32a33b86612b9a57a89be7906102b1";
+const MODELS = {
+  ru: { name: "Xenova/whisper-base", revision: "64da57285918e20ea79ea5c88eed7197933abaa8" },
+  other: { name: "Xenova/whisper-tiny", revision: "5332fcc35e32a33b86612b9a57a89be7906102b1" },
+};
 const RATE = 16000;
-let engine = null, busy = false;
+let engine = null, currentModel = null, busy = false;
 
 function regions(samples) {
   const clips = [];
@@ -52,18 +54,24 @@ self.onmessage = async ({ data }) => {
   busy = true;
   let transcript = "";
   try {
-    if (!engine) {
+    const language = { ru: "russian", en: "english", uz: "uzbek", kk: "kazakh" }[lang] || "russian";
+    const model = language === "russian" ? MODELS.ru : MODELS.other;
+    if (!engine || currentModel !== model) {
       self.postMessage({ id, type: "loading" });
-      engine = await pipeline("automatic-speech-recognition", MODEL, {
-        revision: REVISION, device: "wasm", dtype: "q8",
+      const previous = engine;
+      engine = null;
+      currentModel = null;
+      if (previous) await previous.dispose();
+      engine = await pipeline("automatic-speech-recognition", model.name, {
+        revision: model.revision, device: "wasm", dtype: "q8",
         progress_callback: (p) => {
           if (p.status === "progress" && Number.isFinite(p.progress)) {
             self.postMessage({ id, type: "progress", file: p.file, loaded: p.loaded, total: p.total });
           }
         },
       });
+      currentModel = model;
     }
-    const language = { ru: "russian", en: "english", uz: "uzbek", kk: "kazakh" }[lang] || "russian";
     const chunks = regions(pcm);
     for (let i = 0; i < chunks.length; i++) {
       const c = chunks[i];
