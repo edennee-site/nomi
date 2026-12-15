@@ -3334,13 +3334,13 @@
         <div class="c-head"><span class="c-title"><span class="ic">${aIcon(pi.reached ? "trophy" : pl.type === "lose" ? "down-trend" : "muscle")}</span>${pl.type === "lose" ? "Похудение" : "Набор массы"}</span><span class="chip">${st.t}</span></div>
         <div class="big"><span class="num" id="pd-p">0</span><span class="of">% всего пути</span></div>
         ${dotRow(24)}
+        <div class="card-s" style="margin-top:14px;color:#fff;opacity:.9">Процент считается по среднему весу.</div>
         <div class="stats3"><div><span>Старт</span><b class="num">${dec(pl.start)} кг</b></div><div><span>Сейчас</span><b class="num">${dec(pi.cur)} кг</b></div><div><span>Цель</span><b class="num">${dec(pl.target)} кг</b></div></div>
-        <div class="card-s" style="margin-top:10px;color:#fff;opacity:.9">Процент считается по среднему весу.</div>
       </div>
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
         <div class="card-s" style="margin-top:6px">${pi.forecast ? `Темп ${["спокойный", "умеренный", "быстрый"][pl.pace] || "умеренный"}: около ${dec(pi.km)} кг в месяц. Финиш примерно ${fmtD(pi.end)} ${pi.end.getFullYear()}. Норма по плану: ${fmt(nm.k)} ккал в день.` : NO_GOAL_ETA}</div>
-        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? ' style="margin-top:4px"' : ""}>${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? "вес дошёл, подтверждаем" : `до ${fmtDY(m.d)}`}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
+        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? ' style="margin-top:4px"' : ""}>${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? "вес уже дошёл" : `до ${fmtDY(m.d)}`}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
       </div>
       ${pi.forecast || pi.reached ? `<p class="note">${planNote(pi)}</p>` : ""}
       <div class="list">
@@ -3940,9 +3940,18 @@
       sib.forEach((e) => { if (!e.style.transform) return; e.style.transition = "transform .45s cubic-bezier(.22,.8,.3,1)"; e.style.transform = ""; setTimeout(() => { e.style.transition = ""; }, 480); });
     }, 260); };
   }
+  // 2.1.546: средний вес дальше 1 кг от плана: план сам пересчитывается от текущего веса (срок сдвигается, прогресс сохраняется); не чаще раза в 14 дней
+  function autoReplan() {
+    const pl = S.plan; if (!pl || manualOn()) return;
+    const pi = planInfo(); if (!pi || !pi.forecast || pi.reached) return;
+    if (Math.abs(pi.diff) < 1) return;
+    if (pl.auto && (Date.now() - +fromKey(pl.auto)) / 864e5 < 14) return;
+    planSlip(); pl.auto = todayKey(); save(); toast("План пересчитан от текущего веса, прогресс сохранён");
+  }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
     if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
+    autoReplan(); // 2.1.546: сначала план, потом этап
     checkStage(); // до карточки: этап на карточке и в окне цели считается по уже обновлённому счёту
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
