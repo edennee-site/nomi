@@ -2517,3 +2517,29 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
   .qadd-dim, .qadd-enter, .qadd-x, .qadd-x svg, .qadd-row, .qadd-row .qadd-ic { transition: none; }
   .qadd-enter, .qadd-out .qadd-enter, .qadd-x, .qadd-slot.on .qadd-row { transform: none; }
 }
+
+/* Закрытая проба диктовки: вариант B, отдельная строка под описанием. */
+.nv-row { display: flex; align-items: center; gap: 10px; min-height: 60px; margin-top: 12px; padding: 9px 12px; border-radius: 20px; color: #352451; background: #eee8fc; }
+.nv-btn { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff9; color: #6249c2; transition: background .2s ease, color .2s ease; }
+.nv-btn svg { width: 19px; height: 19px; }
+.nv-row[data-mode="idle"] { cursor: pointer; }
+.nv-row[data-mode="record"] .nv-btn { background: #6951cf; color: #fff; }
+.nv-stop { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+.nv-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-bottom-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+.nv-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.nv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; line-height: 1.25; }
+.nv-head time { flex: none; font-size: 12px; color: #62527f; }
+.nv-row:not([data-mode="idle"]) .nv-head, .nv-progress { font-size: 12px; }
+.nv-wave { height: 25px; display: flex; gap: 3px; align-items: center; justify-content: space-between; }
+.nv-wave i { width: 3px; height: var(--nv-level, 3px); max-width: 4px; flex: 1; border-radius: 99px; background: #a28adb; transition: height .12s ease; }
+.nv-wave i:nth-child(n+18) { background: #856bd6; }
+.nv-progress, .nv-note { color: var(--g70); font-size: 12px; line-height: 1.4; }
+.nv-progress:empty, .nv-wave[hidden], .nv-note[hidden] { display: none; }
+.nv-note { margin: 8px 3px 0; }
+:root[data-theme="dark"] .nv-row { color: #eadfff; background: #302846; }
+:root[data-theme="dark"] .nv-btn { color: #d9caff; background: #453867; }
+:root[data-theme="dark"] .nv-head time { color: #c5b6e0; }
+@media (prefers-reduced-motion: reduce) {
+  .nv-btn, .nv-wave i { transition: none; }
+  .nv-spinner { animation: none; }
+}

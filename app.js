@@ -4752,11 +4752,30 @@
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
     ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
+    // Закрытая проба для Telegram-аккаунта «А»: без флагов в URL, без серверной расшифровки.
+    const voiceTrial = inTg && !DEMO && !!tg.initData && meUid() === "7522707503"
+      && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
+      && !!navigator.mediaDevices?.getUserMedia && !!window.Worker;
+    if (voiceTrial) {
+      const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta;
+      import("./voice.js?v=" + (window.NOMI_V || 0)).then(({ mountVoice }) => {
+        if (!stillHere()) return;
+        mountVoice(ta, {
+          tr, lang: I18N.LANG, sheet: $("#sheet"),
+          onLock(locked) {
+            if (!stillHere()) return;
+            if (locked) $$("#sh-foot #p-re, #sh-foot #r-add").forEach((x) => { x.disabled = true; });
+            else renderFoot();
+          },
+          onText() { if (stillHere()) ta.dispatchEvent(new Event("input", { bubbles: true })); },
+        });
+      }).catch(() => { /* Ручной ввод остаётся доступен и без голосового модуля. */ });
+    }
     raf2(grow);
-    if (add.done) renderResults(); else { renderFoot(); if (!add.txt) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
+    if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !voiceTrial) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
   }
   async function analyzeText() {
-    const text = add.txt.trim(); if (text.length < 2) return;
+    const text = add.txt.trim(); if (text.length < 2 || $(".nv-row:not([data-mode='idle'])")) return;
     const my = ++anReq, ta = $("#t-in");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); 
     if (ta) ta.readOnly = true; haptic("light");

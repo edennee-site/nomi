@@ -149,3 +149,23 @@
 Твой частый способ	Your usual choice	Жиі қолданатын тәсілің	Ko‘p ishlatadigan usuling
 Пока нет сохранённых блюд	No saved dishes yet	Сақталған тағамдар әзірге жоқ	Hozircha saqlangan taomlar yo‘q
 Сохрани блюдо из дневника или введи его вручную.	Save a dish from your diary or enter one manually.	Тағамды күнделіктен сақта немесе қолмен енгіз.	Taomni kundalikdan saqla yoki qo‘lda kirit.
+
+# Локальная диктовка, проба только для аккаунта «А» (2.1.516)
+Сказать голосом	Dictate	Дауыспен айту	Ovoz bilan aytish
+Подключаю микрофон	Connecting the microphone	Микрофон қосылып жатыр	Mikrofon ulanmoqda
+Идёт запись	Recording	Жазылып жатыр	Yozilmoqda
+Остановить запись	Stop recording	Жазуды тоқтату	Yozishni to‘xtatish
+Преобразую в текст	Turning speech into text	Сөйлеуді мәтінге айналдырып жатырмын	Nutq matnga aylantirilmoqda
+Готовлю распознавание речи	Preparing speech recognition	Сөйлеуді тану дайындалып жатыр	Nutqni aniqlash tayyorlanmoqda
+Первая загрузка может занять время.	The first download can take a while.	Алғашқы жүктеу біраз уақыт алуы мүмкін.	Birinchi yuklash biroz vaqt olishi mumkin.
+Загрузка модели	Downloading the model	Модель жүктеліп жатыр	Model yuklanmoqda
+Не расслышал речь. Попробуй ещё раз.	I couldn't hear any speech. Try again.	Сөзіңді ести алмадым. Қайта көр.	Ovozingni eshita olmadim. Yana urinib ko‘r.
+Голосовой ввод не запустился. Введи текст вручную.	Dictation couldn't start. Enter the text manually.	Дауыс енгізу қосылмады. Мәтінді қолмен енгіз.	Ovozli kiritish boshlanmadi. Matnni qo‘lda kirit.
+Не удалось преобразовать запись. Попробуй ещё раз или введи текст.	Couldn't convert the recording. Try again or type it in.	Жазбаны мәтінге айналдыра алмадым. Қайта көр немесе мәтінді енгіз.	Yozuvni matnga aylantirib bo‘lmadi. Yana urinib ko‘r yoki matnni kirit.
+Поле заполнено. Освободи место для текста.	The field is full. Make room for more text.	Өріс толып тұр. Мәтінге орын босат.	Maydon to‘ldi. Matn uchun joy bo‘shat.
+Добавил часть текста: достигнут предел длины.	Added part of the text: the length limit was reached.	Мәтіннің бір бөлігін қостым: ұзындық шегіне жетті.	Matnning bir qismini qo‘shdim: uzunlik chegarasiga yetdi.
+Проверь текст перед подсчётом.	Check the text before calculating.	Есептемес бұрын мәтінді тексер.	Hisoblashdan oldin matnni tekshir.
+Запись остановилась. Нажми, чтобы начать заново.	Recording stopped. Tap to start again.	Жазу тоқтады. Қайта бастау үшін бас.	Yozuv to‘xtadi. Qayta boshlash uchun bos.
+Нажми квадрат, чтобы закончить запись.	Tap the square to stop recording.	Жазуды тоқтату үшін шаршыны бас.	Yozishni to‘xtatish uchun kvadratni bos.
+Нет доступа к микрофону. Разреши его в Telegram или введи текст.	No microphone access. Allow it in Telegram or type it in.	Микрофонға рұқсат жоқ. Telegram-да рұқсат бер немесе мәтінді енгіз.	Mikrofonga ruxsat yo‘q. Telegramda ruxsat ber yoki matnni kirit.
+Микрофон не запустился. Попробуй ещё раз или введи текст.	The microphone couldn't start. Try again or type it in.	Микрофон қосылмады. Қайта көр немесе мәтінді енгіз.	Mikrofon ishga tushmadi. Yana urinib ko‘r yoki matnni kirit.
