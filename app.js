@@ -1178,11 +1178,13 @@
     if (!pl) return null;
     const sign = pl.type === "lose" ? -1 : 1, total = Math.abs(pl.target - pl.start), since = planSince(pl);
     const cur = curWeight(), T = weightTrend(), tw = T ? T.now : cur;
+    // 2.1.539: этап и цель засчитываются, только если средний вес не хуже отметки 7 дней подряд: один день воды или редкие взвешивания ничего не решают
+    const holds = (exp) => { if (!T) return false; for (let i = 0; i < 7; i++) { const v = T.at(dkey(addDays(new Date(), -i))); if (v == null || !(sign * (v - exp) >= 0)) return false; } return true; };
     const core = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
     const pastMs = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? pl.ms : null;
     const done = clamp((sign * ((sign > 0 ? Math.min(tw, cur) : Math.max(tw, cur)) - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
     // После подтверждения цели такой же гистерезис, как у обычного этапа: одно колебание весов не открывает её снова.
-    const reached = done >= 1 && sign * (r1(tw) - pl.target) >= 0 || !!(pastMs && pastMs.finish && near >= -0.5);
+    const reached = holds(pl.target);
     // Не рисуем этапы и даты, если расчётная норма не ведёт вес в нужную сторону.
     if (sign * (pl.target - pl.start) <= 0 || planEnergyGap(pl) <= 0) return { forecast: false, stage: null, sign, total, kw: 0, km: 0, weeks: 0, end: null, expected: null, cur, done: reached ? 1 : Math.min(done, 0.99), diff: 0, ms: [], hid: 0, msFrom: pl.start, since, reached, wk: 0, tw, trend: T, wrong: false };
     const kw = planKgWeekEff(pl);
@@ -1205,11 +1207,7 @@
     // но пройденный этап (pl.ms.c, ставит checkStage) снимается, только если средний вес ушёл назад больше чем на 0,5 кг, а снятый снова засчитывается только по полному весу (иначе номер этапа дёргался бы от воды)
     let hid = 0;
     while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
-    const was = pastMs ? +(pastMs.c != null ? pastMs.c : pastMs.n) || 0 : 0;
-    // 2.1.537: этап меняется только по двум взвешиваниям за 14 дней, разделённым хотя бы 3 днями (одно взвешивание или вода ничего не решают)
-    const wkeys = weightDates().filter((k) => k >= dkey(addDays(new Date(), -14)) && Number.isFinite(+S.weights[k]));
-    const sure = (exp, below) => { const hit = wkeys.filter((k) => below ? sign * (S.weights[k] - exp) < -0.5 : sign * (S.weights[k] - exp) >= 0); for (let a = 0; a < hit.length; a++) for (let b = a + 1; b < hit.length; b++) if (dayIndex(hit[b]) - dayIndex(hit[a]) >= 3) return true; return false; };
-    ms.forEach((m, i) => { const up = sign * (r1(tw) - m.exp) >= 0 && sure(m.exp, false), kept = i - hid < was && !(sign * (r1(tw) - m.exp) < -0.5 && sure(m.exp, true)); m.ok = i === ms.length - 1 ? reached : (up || kept); });
+    ms.forEach((m, i) => { m.ok = i === ms.length - 1 ? reached : holds(m.exp); });
     { let gap = false; for (let i = 0; i < ms.length - 1; i++) { if (!ms[i].ok) gap = true; else if (gap) ms[i].ok = false; } if (gap && ms.length) ms[ms.length - 1].ok = false; } // 2.1.537: пройденные этапы идут подряд с начала
     const nx = ms.find((m) => !m.ok); if (nx) nx.cur = true;
     // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
@@ -3336,6 +3334,7 @@
         <div class="big"><span class="num" id="pd-p">0</span><span class="of">% всего пути</span></div>
         ${dotRow(24)}
         <div class="stats3"><div><span>Старт</span><b class="num">${dec(pl.start)} кг</b></div><div><span>Сейчас</span><b class="num">${dec(pi.cur)} кг</b></div><div><span>Цель</span><b class="num">${dec(pl.target)} кг</b></div></div>
+        <div class="card-s" style="margin-top:10px;opacity:.8">Процент считается по среднему весу, а не по последнему взвешиванию.</div>
       </div>
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
