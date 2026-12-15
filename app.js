@@ -4778,6 +4778,7 @@
     }
     return mapItems(j);
   }
+  const voiceCheck = () => START === "voicecheck_4a98661cb4ddbd60" && meUid() === "7522707503";
   const voiceSession = () => !!API && inTg && !DEMO && !!tg.initData;
   const hasVoicePlus = () => voiceSession() && !!PREM?.premium && (!PREM.until || PREM.until > Date.now() || !!PREM.owner);
   // Русская диктовка. Модуль можно загрузить заранее, но микрофон включается только по тапу.
@@ -4803,6 +4804,9 @@
       return;
     }
     if (existing) return;
+    if (voiceCheck() && !$("#voice-check-label")) {
+      box.insertAdjacentHTML("beforeend", '<span class="hb-note" id="voice-check-label">Проверка Gemini · одна короткая запись</span>');
+    }
     box.insertAdjacentHTML("beforeend", `<div class="nv-row nv-trial">
           <button type="button" class="nv-btn" disabled aria-label="Сказать голосом"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></button>
           <div class="nv-copy"><div class="nv-head"><span role="status">Сказать голосом</span></div></div>
@@ -4815,7 +4819,8 @@
         tr, sheet: $("#sheet"),
         onStop: () => haptic("light"),
         async transcribe(body, signal) {
-          const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
+          const check = voiceCheck();
+          const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe" + (check ? "?probe=1" : ""), {
             method: "POST", signal, headers: { "Content-Type": mime, "X-Init-Data": tg.initData }, body: bytes,
           });
           let zip = null;
@@ -4830,7 +4835,12 @@
           if (zip && r.status === 415) r = await send(body, "audio/wav");
           const data = await r.json().catch(() => ({}));
           if (data.error === "voice_plus") void loadMe();
-          if (!r.ok || typeof data.text !== "string") throw new Error(data.error || "voice_unavailable");
+          if (check && stillHere() && !signal.aborted) {
+            const label = $("#voice-check-label");
+            const messages = { voice_check_closed: "Проверка закрыта", voice_check_long: "Запиши не более 15 секунд", voice_check_used: "Разовая проверка уже использована", voice_check_empty: "Gemini ответил без текста", voice_check_no_key: "Рабочий ключ OpenRouter недоступен" };
+            if (label) label.textContent = r.ok && data.check === "gemini" ? "Gemini: расшифровка получена" : data.error === "voice_check_provider" ? "OpenRouter: ошибка " + data.status : messages[data.error] || "Не удалось подтвердить ответ Gemini";
+          }
+          if (!r.ok || typeof data.text !== "string" || check && data.check !== "gemini") throw new Error(data.error || "voice_unavailable");
           return data.text;
         },
         onLock(locked) {
