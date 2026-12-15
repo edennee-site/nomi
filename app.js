@@ -4754,8 +4754,9 @@
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
     ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
-    // Закрытая проба для Telegram-аккаунта «А»: без флагов в URL, без серверной расшифровки.
-    const voiceTrial = longVoiceText()
+    // Проба приостановлена после перезагрузки Telegram Mini App на iPhone во время расшифровки.
+    const VOICE_TRIAL_ENABLED = false;
+    const voiceTrial = VOICE_TRIAL_ENABLED && longVoiceText()
       && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
       && !!navigator.mediaDevices?.getUserMedia && !!window.Worker;
     if (voiceTrial) {

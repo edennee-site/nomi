@@ -48,7 +48,7 @@ MOCK_MIC = """()=>{
 }"""
 
 
-def fixture(br, uid, auth=True, width=390):
+def fixture(br, uid, auth=True, width=390, *, enable_trial=False):
     c = br.new_context(viewport={"width":width,"height":844},is_mobile=True,has_touch=True)
     pg = c.new_page()
     tg = fixtures.TG.replace("initData:''", "initData:'voice-fixture'" if auth else "initData:''")
@@ -60,6 +60,12 @@ def fixture(br, uid, auth=True, width=390):
         u=r.request.url;requests.append((r.request.method,u))
         if "telegram.org" in u: r.fulfill(content_type="application/javascript",body=tg)
         elif "/voice-worker.js?" in u: r.fulfill(content_type="application/javascript",body=MOCK_ASR)
+        elif enable_trial and u.startswith(fixtures.URL) and "/app.js?" in u:
+            original = r.fetch()
+            body = original.text()
+            paused = "const VOICE_TRIAL_ENABLED = false;"
+            assert body.count(paused) == 1
+            r.fulfill(response=original, body=body.replace(paused, "const VOICE_TRIAL_ENABLED = true;"))
         elif u.startswith(fixtures.URL): r.continue_()
         else: r.abort()
     pg.route("**/*",route)
@@ -87,16 +93,27 @@ def main():
     exe=os.environ.get("NOMI_TEST_CHROMIUM")
     with sync_playwright() as p:
         br=p.chromium.launch(**({"executable_path":exe,"args":["--no-sandbox","--no-zygote","--disable-gpu"]} if exe else {}))
+        c,g,net,err=fixture(br,A)
+        g.wait_for_timeout(560)
+        field=g.locator("#t-in")
+        assert field.evaluate("e=>document.activeElement===e")
+        field.fill("150 граммов гречки")
+        assert field.input_value()=="150 граммов гречки"
+        assert not g.locator("#p-re").is_disabled()
+        assert g.locator(".nv-row").count()==0 and not any("/voice" in u and fixtures.URL in u for _,u in net)
+        assert g.evaluate("voiceProbe.calls")==0 and not err,err
+        c.close()
+        print("Production pause: signed owner A can type and no voice module or microphone starts")
         for uid,auth in [(130085913,True),(123456789,True),(A,False)]:
-            c,g,net,err=fixture(br,uid,auth)
+            c,g,net,err=fixture(br,uid,auth,enable_trial=True)
             g.wait_for_timeout(560)
             assert g.locator(".nv-row").count()==0 and not any("/voice" in u and fixtures.URL in u for _,u in net)
             assert g.locator("#t-in").evaluate("e=>document.activeElement===e")
             assert not err,err
             c.close()
         print("Guest, other owner and unsigned A: no voice control/module; keyboard flow unchanged")
-        c,g,net,err=fixture(br,A,width=320)
-        assert g.locator(".nv-row").is_visible()
+        c,g,net,err=fixture(br,A,width=320,enable_trial=True)
+        g.locator(".nv-row").wait_for(state="visible",timeout=6000)
         assert g.locator(".nv-row").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert g.evaluate("voiceProbe.calls")==0
         g.locator("#t-in").fill("Завтрак.")
