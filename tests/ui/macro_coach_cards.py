@@ -1,4 +1,4 @@
-"""Actual Nomi bubbles on all three detail screens, with mixed local and historical records."""
+"""Actual Nomi bubbles on all three detail screens, with weekly verdicts in current and historical diaries."""
 import os
 from datetime import datetime,timedelta,timezone
 from playwright.sync_api import sync_playwright
@@ -36,7 +36,7 @@ def main():
                 assert 12<len(text)<450 and "undefined" not in text,text
                 if macro=="p":
                     assert word.lower() in text.lower(),(lang,text)
-                    assert "Омлет & зелень" in text,text
+                    assert "49" in text and "Омлет" not in text,text
                     assert bubble.locator("span[data-notr]").count()==1
                 lines.append(text)
                 p.locator("#sh-close").click()
@@ -45,7 +45,7 @@ def main():
             p.locator("#c-f").click()
             bubble=p.locator("#sh-body .nm-tip .nm-say-b")
             before=bubble.inner_text()
-            assert "Омлет" not in before,before
+            assert "Омлет" not in before and 12<len(before)<260,before
             p.locator("#sh-close").click()
             # Same historical comment after today's records and target change.
             p.evaluate("""d=>{const a=__porsiya,s=a.S();s.profile.manual.k=4000;
@@ -55,6 +55,6 @@ def main():
             assert not errors,errors
             ctx.close()
         b.close()
-    print("All 3 real cards, 4 languages, narrow/dark, escaped name and historical isolation: ISSUES none")
+    print("All 3 real cards, 4 languages, narrow/dark, no dish names and historical isolation: ISSUES none")
 
 if __name__=="__main__": main()

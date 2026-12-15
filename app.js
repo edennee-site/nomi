@@ -4054,42 +4054,24 @@
     c: { n: "Углеводы", g: "углеводов", i: "carbs", kind: "carb", tip: () => "Больше углеводов стоит оставлять на приёмы до и после тренировки: это энергия для подходов и восстановление." },
     f: { n: "Жиры", g: "жиров", i: "fat", kind: "fat", tip: (nm) => `Не опускай жиры ниже ${Math.round(S.profile.weight * 0.8)} г в день: они нужны для гормонов, в том числе для роста мышц.` },
   };
-  // Nomi в карточке БЖУ: устойчивое наблюдение по дневнику и максимум один следующий шаг.
-  // Не склоняем пользовательские названия и никогда не передаём их как разметку.
+  // Номи в карточках БЖУ: короткий вывод по сопоставимым дням, а не повтор списка блюд.
   const MACRO_COACH = {
-    pLow: ["Белка в последние дни меньше нормы.", "Protein has been below your target lately.", "Соңғы күндері ақуыз нормадан аз.", "Oxirgi kunlarda oqsil me’yordan kam."],
-    fLow: ["Жиров в записях обычно меньше нормы.", "Your logs usually show less fat than your target.", "Жазбаларда май әдетте нормадан аз.", "Qaydlarda yog‘ odatda me’yordan kam."],
-    cLow: ["Углеводов в записях часто меньше нормы.", "Your logs often show less carbohydrate than your target.", "Жазбаларда көмірсу жиі нормадан аз.", "Qaydlarda uglevod ko‘pincha me’yordan kam."],
-    pBalance: ["Белок можно распределить между привычными приёмами пищи, не добавляя еду только ради цифры.", "You can spread protein across your usual meals without adding food just to hit a number.", "Тек сан үшін тамақ қоспай, ақуызды үйреншікті ас арасында бөлуге болады.", "Faqat raqam uchun ovqat qo‘shmasdan, oqsilni odatdagi ovqatlarga taqsimlash mumkin."],
-    pHigh: ["Белка в записях часто больше нормы. Дополнительно добирать его не нужно.", "Your logs often show more protein than your target. There’s no need to add more just for the number.", "Жазбаларда ақуыз жиі нормадан көп. Оны әдейі көбейтудің қажеті жоқ.", "Qaydlarda oqsil ko‘pincha me’yordan ko‘p. Faqat raqam uchun uni ko‘paytirish shart emas."],
-    fHigh: ["Жиров в последние дни часто больше нормы.", "Fat has often been above your target lately.", "Соңғы күндері май жиі нормадан көп.", "Oxirgi kunlarda yog‘ ko‘pincha me’yordan ko‘p."],
-    cHigh: ["Углеводов в последние дни часто больше нормы.", "Carbs have often been above your target lately.", "Соңғы күндері көмірсу жиі нормадан көп.", "Oxirgi kunlarda uglevod ko‘pincha me’yordan ko‘p."],
-    pSwap: ["Можно выбрать привычное блюдо с большим количеством белка, не добавляя ещё один перекус.", "Try a familiar meal with more protein rather than adding another snack.", "Тағы бір тіскебасар қоспай, ақуызы көбірек таныс тағамды таңдауға болады.", "Yana bir tamaddi qo‘shmasdan, oqsili ko‘proq tanish taomni tanlash mumkin."],
-    cSwap: ["Если хочется изменить баланс, можно поменять гарнир, не добавляя ещё один приём пищи.", "If you’d like a different balance, try changing the side dish rather than adding another meal.", "Теңгерімді өзгерткің келсе, тағы бір ас қоспай, гарнирді ауыстыруға болады.", "Muvozanatni o‘zgartirmoqchi bo‘lsang, yana ovqat qo‘shmasdan, garnirni almashtirib ko‘r."],
-    fSwap: ["Если хочется изменить баланс, можно посмотреть на состав привычного блюда, не добавляя новую порцию.", "If you’d like a different balance, try adjusting a familiar meal rather than adding another portion.", "Теңгерімді өзгерткің келсе, қосымша порция қоспай, таныс тағамның құрамын қара.", "Muvozanatni o‘zgartirmoqchi bo‘lsang, yana porsiya qo‘shmasdan, tanish taom tarkibini ko‘rib chiq."],
-    noCut: ["При этом калорий в записях меньше нормы. Я бы не уменьшал порции только из-за этой цифры.", "Your logged calories are also below target. I wouldn’t cut portions just because of this number.", "Жазбадағы калория да нормадан аз. Тек осы сан үшін порцияны кішірейтудің қажеті жоқ.", "Qaydlardagi kaloriya ham me’yordan kam. Faqat shu raqam tufayli porsiyani kichraytirish shart emas."],
-    noCutNoData: ["Это не повод уменьшать всю порцию.", "This isn’t a reason to shrink the entire portion.", "Бұл бүкіл порцияны кішірейту керек деген сөз емес.", "Bu butun porsiyani kichraytirish kerak degani emas."],
-    familiar: ["Есть знакомый вариант из дневника: {dish}.", "Here’s a familiar option from your diary: {dish}.", "Күнделікте таныс нұсқа бар: {dish}.", "Kundalikda tanish variant bor: {dish}."],
-    pBreakfast: ["Если захочется добавить немного белка, можно начать с завтрака.", "If you’d like a little more protein, breakfast is a place to start.", "Ақуызды аздап көбейткің келсе, таңғы астан бастауға болады.", "Oqsilni biroz ko‘paytirmoqchi bo‘lsang, nonushtadan boshlash mumkin."],
-    source: ["По записям, заметную часть дали: {dish}.", "One substantial source in your logs: {dish}.", "Жазбалардағы негізгі көздердің бірі: {dish}.", "Qaydlardagi asosiy manbalardan biri: {dish}."],
-    sourcePair: ["Заметная доля в записях пришлась на два блюда: {dish} и {other}.", "Two dishes contributed a noticeable share: {dish} and {other}.", "Жазбаларда едәуір үлес қосқан екі тағам: {dish} және {other}.", "Qaydlardagi sezilarli ulushni ikki taom bergan: {dish} va {other}."],
-    fatSauce: ["Если хочется что-то поменять, можно попробовать подать заправку отдельно.", "If you’d like to change something, try serving the dressing on the side.", "Бірдеңені өзгерткің келсе, тұздықты бөлек беріп көр.", "Biror narsani o‘zgartirmoqchi bo‘lsang, sousni alohida qo‘yib ko‘r."],
-    carbSweet: ["Заметная часть углеводов в этих записях пришлась на сладкое. Если хочется перемен, можно начать с одного привычного перекуса.", "Sweets made up a noticeable share of carbs in those logs. If you’d like a change, start with one familiar snack.", "Осы жазбалардағы көмірсудың едәуір бөлігі тәттіден келген. Өзгеріс қаласаң, бір үйреншікті тіскебасардан баста.", "Bu qaydlardagi uglevodning sezilarli qismi shirinliklardan kelgan. O‘zgartirmoqchi bo‘lsang, bitta odatiy tamaddidan boshla."],
-    carbTrain: ["В дни по графику тренировок углеводов обычно меньше нормы. Если к тренировке не хватает энергии, попробуй оставить часть гарнира на приём перед ней.", "Carbs are often a little below target on training days. If you’re low on energy before training, try saving part of a familiar side dish for the meal beforehand.", "Жаттығу күндері көмірсу нормадан аз болады. Жаттығуға күш жетпесе, гарнирдің бір бөлігін оған дейінгі асқа қалдырып көр.", "Mashg‘ulot kunlari uglevod ko‘pincha me’yordan kam. Mashg‘ulot oldidan quvvat yetishmasa, garnirning bir qismini undan oldingi ovqatga qoldirib ko‘r."],
-    improvement: ["За последние семь дней ты чаще попадал в норму, чем за предыдущие семь.", "You landed in range more often in the last seven days than in the seven before.", "Соңғы жеті күнде нормаға алдыңғы жеті күннен жиі сай келдің.", "So‘nggi yetti kunda me’yorga oldingi yetti kundan ko‘proq mos kelding."],
-    evening: ["По записям, больше половины белка часто приходится на ужин. Если так удобно, ничего менять не нужно.", "Your logs often put over half your protein at dinner. If that works for you, there’s no need to change it.", "Жазбаларда ақуыздың жартысынан көбі жиі кешкі асқа тиесілі. Осылай ыңғайлы болса, өзгерту қажет емес.", "Qaydlarda oqsilning yarmidan ko‘pi ko‘pincha kechki ovqatga to‘g‘ri keladi. Shu qulay bo‘lsa, o‘zgartirish shart emas."],
-    pastDish: ["Среди записей за этот день больше всего {macro} было в блюде: {dish}.", "In that day’s logs, the largest source of {macro} was: {dish}.", "Сол күнгі жазбалардағы {macro} ең көп болған тағам: {dish}.", "O‘sha kundagi qaydlarda {macro} eng ko‘p bo‘lgan taom: {dish}."],
-    pastMeal: ["Больше всего {macro} по записям за этот день: {meal}.", "The meal with the most {macro} in that day’s logs: {meal}.", "Сол күнгі жазбада {macro} ең көп болған ас: {meal}.", "O‘sha kun qaydlarida {macro} eng ko‘p bo‘lgan ovqat: {meal}."],
+    pOk: ["С белком всё ровно: в большинстве дней его хватало.", "Protein was on track most days.", "Көп күндері ақуыз жеткілікті болды.", "Ko‘p kunlarda oqsil yetarli bo‘lgan."],
+    pLow: ["Белка чаще было меньше нормы, примерно на {g} г в такие дни.", "Protein was usually below target, by about {g} g on those days.", "Ақуыз көбіне нормадан аз болды: ондай күндері шамамен {g} г жетпеді.", "Oqsil ko‘pincha me’yordan kam bo‘lgan: o‘sha kunlarda taxminan {g} g yetmagan."],
+    fOk: ["По жирам неделя в целом ровная: чаще всего в норме.", "Fat stayed in range most days.", "Май мөлшері көбіне нормаға сай болды.", "Yog‘ miqdori asosan me’yorida bo‘lgan."],
+    fLow: ["Жиров чаще было меньше нормы, примерно на {g} г в такие дни.", "Fat was usually below target, by about {g} g on those days.", "Май көбіне нормадан аз болды: ондай күндері шамамен {g} г жетпеді.", "Yog‘ ko‘pincha me’yordan kam bo‘lgan: o‘sha kunlarda taxminan {g} g yetmagan."],
+    fHigh: ["Жиры чаще были выше нормы, примерно на {g} г в такие дни.", "Fat was usually above target, by about {g} g on those days.", "Май көбіне нормадан көп болды: ондай күндері шамамен {g} г артық болды.", "Yog‘ ko‘pincha me’yordan yuqori bo‘lgan: o‘sha kunlarda taxminan {g} g ortiq bo‘lgan."],
+    cOk: ["Углеводы большую часть недели оставались в пределах нормы.", "Carbs were within your target range most days.", "Көмірсу мөлшері көп күндері норма шегінде болды.", "Uglevod miqdori ko‘p kunlarda me’yor doirasida bo‘lgan."],
+    cLow: ["Углеводов обычно было меньше нормы, примерно на {g} г в такие дни.", "Carbs were usually below target, by about {g} g on those days.", "Көмірсу көбіне нормадан аз болды: ондай күндері шамамен {g} г жетпеді.", "Uglevod odatda me’yordan kam bo‘lgan: o‘sha kunlarda taxminan {g} g yetmagan."],
+    cHigh: ["Углеводов чаще было больше нормы, примерно на {g} г в такие дни.", "Carbs were usually above target, by about {g} g on those days.", "Көмірсу көбіне нормадан көп болды: ондай күндері шамамен {g} г артық болды.", "Uglevod ko‘pincha me’yordan yuqori bo‘lgan: o‘sha kunlarda taxminan {g} g ortiq bo‘lgan."],
+    pMixed: ["С белком по-разному: его хватало в {ok} из {n} дней с записями.", "Protein varied: enough on {ok} of {n} days with logs.", "Ақуыз мөлшері әртүрлі болды: жазбасы бар {n} күннің {ok} күнінде жеткілікті.", "Oqsil miqdori turlicha bo‘lgan: qaydli {n} kundan {ok} tasida yetarli."],
+    fMixed: ["По жирам дни разные: в норме {ok} из {n} дней с записями.", "Fat varied: in range on {ok} of {n} days with logs.", "Май мөлшері әртүрлі болды: жазбасы бар {n} күннің {ok} күнінде нормаға сай.", "Yog‘ miqdori turlicha bo‘lgan: qaydli {n} kundan {ok} tasida me’yorida."],
+    cMixed: ["С углеводами дни различаются: в норме {ok} из {n} дней с записями.", "Carbs varied: in range on {ok} of {n} days with logs.", "Көмірсу мөлшері әртүрлі болды: жазбасы бар {n} күннің {ok} күнінде нормаға сай.", "Uglevod miqdori turlicha bo‘lgan: qaydli {n} kundan {ok} tasida me’yorida."],
+    estimated: ["Для дней без сохранённой нормы беру текущие настройки.", "For days without a saved target, I use your current settings.", "Сақталған норма жоқ күндерге қазіргі баптауды қолдандым.", "Me’yori saqlanmagan kunlar uchun joriy sozlamalarni oldim."],
   };
   const MACRO_COACH_LANG = ["ru", "en", "kk", "uz"];
-  const MACRO_COACH_NOUN = { p: ["белка", "protein", "ақуыз", "oqsil"], f: ["жиров", "fat", "май", "yog‘"], c: ["углеводов", "carbs", "көмірсу", "uglevod"] };
   const macroCoachLang = () => Math.max(0, MACRO_COACH_LANG.indexOf(I18N.LANG));
   const macroCoachLine = (key, values = {}) => MACRO_COACH[key][macroCoachLang()].replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? ""));
-  const macroDish = (v) => {
-    const n = Array.from(String(v || "").replace(/[\u0000-\u0020\u202a-\u202e\u2066-\u2069]+/g, " ").trim());
-    if (!n.length) return "";
-    return "«" + n.slice(0, 61).join("") + (n.length > 61 ? "…" : "") + "»";
-  };
   function macroStandard(k, historical = false, canAdd = true) {
     const P = S.profile, g = historical || manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : P.goal;
     const trn = !historical && trainSet(), nm = normFor(todayKey()), W = P.weight;
@@ -4108,123 +4090,57 @@
       : g === "gain" && canAdd ? "Жиры помогут добрать калории. Лучше всего подойдут орехи, рыба и масло в салатах."
       : "Лучше всего подойдут жиры из рыбы, орехов и растительного масла. Жареного стоит есть поменьше.";
   }
-  const macroMean = (L, fn) => L.reduce((sum, item) => sum + fn(item), 0) / Math.max(1, L.length);
-  const macroEnergy = e => 4 * e.p + 9 * e.f + 4 * e.c;
-  const macroKnown = e => e.k > 0 && macroEnergy(e) >= e.k * .6 && macroEnergy(e) <= e.k * 1.45;
-  function macroCoachDay(d, offset, pastOnly = false) {
-    const L = dayEntries(d), t = totals(d), n = pastNorm(d), goal = n?.effective || (pastOnly ? 0 : dayNorm(d));
-    const counted = L.filter(macroKnown);
-    return { d, offset, L: counted, t, n, goal,
-      usable: (goal > 0 || pastOnly) && t.k >= (goal > 0 ? goal * .65 : 300) && new Set(counted.filter(e => e.k >= 60).map(e => e.meal)).size >= 2
-        && counted.reduce((s, e) => s + e.k, 0) >= t.k * .88 };
-  }
-  // Говорим «часто» только по нескольким отдельным дням, с подтверждением в последнюю неделю.
-  function macroRepeated(D, fn) {
-    const hit = D.filter(fn);
-    return D.length >= 6 && hit.length >= Math.max(4, Math.ceil(D.length * .6)) && hit.filter(x => x.offset <= 7).length >= 2;
-  }
-  function macroSources(D, k, accepts = () => true) {
-    const map = new Map(); let total = 0;
-    for (const d of D) for (const e of d.L) {
-      total += e[k];
-      const key = nameKey(e.n);
-      if (!key || !e[k] || !accepts(e)) continue;
-      if (!map.has(key)) map.set(key, { entries: [], days: new Set(), value: 0, key });
-      const item = map.get(key); item.entries.push(e); item.days.add(d.d); item.value += e[k];
-    }
-    return [...map.values()].map(x => ({ name: nameOf(x.entries), days: x.days.size, share: total > 0 ? x.value / total : 0, key: x.key }))
-      .filter(x => macroDish(x.name)).sort((a,b) => b.share - a.share || a.key.localeCompare(b.key));
-  }
   function macroCoach(k, selected = selDay) {
-    const tk = todayKey(), line = macroCoachLine, historical = selected !== tk;
-    const noun = MACRO_COACH_NOUN[k][macroCoachLang()];
-    const facts = (key, values) => ({ key, text: line(key, values) });
-    if (historical) {
-      const d = macroCoachDay(selected, 0, true);
-      if (selected < tk && d.usable && d.t[k] > 0) {
-        const top = [...d.L].filter(e => e[k] > 0 && macroDish(e.n)).sort((a,b) => b[k] - a[k])[0];
-        const lead = [...MEALS].map(m => ({ m, n: d.L.filter(e => e.meal === m.id).reduce((n,e) => n + e[k],0) })).sort((a,b) => b.n - a.n)[0];
-        // Когда одно блюдо не доминирует, показываем главный приём пищи, а не мнимый тренд.
-        if (top && top[k] >= d.t[k] * .45 && ["p","f","c"].find(x => x !== k && top[x] >= d.t[x] * .55 && d.t[x] > 0) == null)
-          return facts("pastDish", { macro: noun, dish: macroDish(top.n) });
-        if (lead && lead.n >= d.t[k] * .35) return facts("pastMeal", { macro: noun, meal: tr(lead.m.n) });
+    const tk = todayKey(), historical = selected !== tk;
+    const standard = () => ({ key: "standard", text: macroStandard(k, historical, totals(tk).k < dayNorm(tk) * .9) });
+    if (selected > tk) return standard();
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = dkey(addDays(fromKey(selected), -i - (historical ? 0 : 1)));
+      const entries = dayEntries(d);
+      if (!entries.length) continue;
+      const saved = pastNorm(d);
+      const norm = saved || normFor(d);
+      if (![norm.k, norm[k]].every(x => Number.isFinite(x) && x > 0)) continue;
+      const t = totals(d);
+      if (!Number.isFinite(t[k]) || t[k] < 0 || !Number.isFinite(t.k) ||
+          t.k < Math.max(norm.k, saved?.effective || norm.k) * .65) continue;
+      let unknown = 0;
+      const meals = new Set();
+      for (const e of entries) {
+        const energy = 4 * e.p + 9 * e.f + 4 * e.c;
+        if (e.k > 0 && [e.p, e.f, e.c].every(x => Number.isFinite(x) && x >= 0) &&
+            energy >= e.k * .6 && energy <= e.k * 1.45) {
+          if (e.k >= 60) meals.add(e.meal);
+        } else if (e.k > 0 && energy === 0) unknown += e.k;
+        else if (e.k !== 0 || energy !== 0) { unknown = Infinity; break; }
       }
-      return { key: "standard", text: macroStandard(k, true) };
-    }
-    const D = Array.from({length:14}, (_, i) => macroCoachDay(dkey(addDays(fromKey(tk), -i - 1)), i + 1)).filter(d => d.usable);
-    // У старых дней без сохранённой нормы доступны факты, но не выводы «выше/ниже нормы».
-    const T = D.filter(d => d.n && d.n.k > 0 && d.n.effective > 0);
-    const curK = totals(tk).k, cal = dayNorm(tk);
-    const roomNow = cal > 0 && curK < cal * .9;
-    const energyLow = macroRepeated(T, d => d.t.k < d.goal * .92);
-    const energyEnough = !roomNow || macroRepeated(T, d => d.t.k >= d.goal * .95);
-    const lowAt = { p: .85, f: .78, c: .82 }, highAt = { p: 1.16, f: 1.15, c: 1.15 };
-    const low = {}, high = {};
-    for (const x of ["p","f","c"]) {
-      const C = T.filter(d => d.n[x] > 0);
-      low[x] = macroRepeated(C, d => d.t[x] < d.n[x] * lowAt[x]);
-      high[x] = macroRepeated(C, d => d.t[x] > d.n[x] * highAt[x]);
-    }
-    const anyHigh = Object.values(high).some(Boolean);
-    const leadLow = ["p","f","c"].filter(x => low[x]).sort((a,b) =>
-      macroMean(T.filter(d => d.n[a] > 0), d => d.t[a] / d.n[a]) - macroMean(T.filter(d => d.n[b] > 0), d => d.t[b] / d.n[b]))[0];
-    const lowTopic = k === leadLow;
-    const top = macroSources(D, k);
-    if (high[k]) {
-      if (k === "p") return facts("pHigh");
-      let alt = "noCutNoData", opts = {};
-      if (energyLow) alt = "noCut";
-      else if (energyEnough) {
-        const list = D.flatMap(d => d.L);
-        const sauceShare = k === "f" && list.reduce((a,e)=>a+(/заправк|соус|майонез|sauce|dressing|mayonez|тұздық/i.test(e.n) ? e.f : 0),0) >= D.reduce((a,d)=>a+d.t.f,0)*.20;
-        const sugarShare = k === "c" && D.reduce((a,d) => a + sugarK(d.L.filter(e => e.sr != null && Number.isFinite(+e.sr))) / 4, 0) >= D.reduce((a,d)=>a+d.t.c,0)*.22;
-        if (sauceShare && top.some(d => d.days >= 3 && /заправк|соус|майонез|sauce|dressing|mayonez|тұздық/i.test(d.name))) alt = "fatSauce";
-        else if (sugarShare) alt = "carbSweet";
-        else if (top[0]?.days >= 3 && top[0]?.share >= .22) { alt = "source"; opts = { dish: macroDish(top[0].name) }; }
+      if (meals.size < 2 || unknown > t.k * .05) continue;
+      const v = t[k], n = norm[k];
+      // Те же границы, что у графика. Для белка достаточное количество не считается перебором.
+      const low = k === "f" ? n - v > n * .2 : v < n * (k === "p" ? .9 : .85);
+      const high = k === "f" ? v - n > n * .2 : k === "c" && v > n * 1.12;
+      // Если калории без БЖУ могли бы поменять вывод, день для этой карточки не подходит.
+      if (unknown > 0 && !high) {
+        const extra = unknown / (k === "f" ? 9 : 4);
+        if ((low && (k === "f" ? n - v - extra <= n * .2 : v + extra >= n * (k === "p" ? .9 : .85))) ||
+            (!low && (k === "f" ? v + extra - n > n * .2 : k === "c" && v + extra > n * 1.12))) continue;
       }
-      return { key: k + "High/" + alt, text: line(k + "High") + " " + line(alt, opts) };
+      days.push({ saved: !!saved, state: low ? "Low" : high ? "High" : "Ok", gap: Math.abs(v - n) });
     }
-    if (low[k]) {
-      const train = k === "c" && trainSet() && lowTopic && !anyHigh;
-      const workouts = train ? T.filter(d => d.n.c > 0 && isTrainDay(d.d)) : [];
-      const rests = train ? T.filter(d => d.n.c > 0 && !isTrainDay(d.d)) : [];
-      if (workouts.length >= 3 && rests.length >= 3 && workouts.filter(d => d.t.c < d.n.c * .86).length >= 3
-          && macroMean(workouts, d => d.t.c / d.n.c) + .12 < macroMean(rests, d => d.t.c / d.n.c)) return facts("carbTrain");
-      if (!lowTopic) return facts(k + "Low");
-      if (energyEnough || anyHigh) return { key: k + "Low/swap", text: line(k + "Low") + " " + line(k + "Swap") };
-      if (energyLow && roomNow) {
-        const candidate = macroSources(D, k, e => {
-          if (e.ok === 0 || e.k < 70 || e.k > 330 || e.g <= 0) return false;
-          if (k === "p") return e.p >= 12 && e.p * 4 / e.k >= .28 && e.f * 9 / e.k < .47;
-          if (k === "f") return e.f >= 7 && e.f <= 20 && ["fish", "nut"].includes(e.cat);
-          return e.c >= 15 && e.c * 4 / e.k >= .5 && ["grain", "fruit", "bread"].includes(e.cat) && sugarK([e]) < e.k * .18;
-        }).find(x => x.days >= 3);
-        if (candidate) return { key: k + "Low/familiar", text: line(k + "Low") + " " + line("familiar", { dish: macroDish(candidate.name) }) };
-        if (k === "p" && D.filter(d => d.L.some(e => e.meal === "breakfast")).length >= 4 &&
-            macroMean(D.filter(d => d.L.some(e => e.meal === "breakfast")), d => d.L.filter(e => e.meal === "breakfast").reduce((s,e)=>s+e.p,0) / d.t.p) < .2)
-          return { key: "pLow/breakfast", text: line("pLow") + " " + line("pBreakfast") };
-      }
-      return facts(k + "Low");
-    }
-    const w0 = T.filter(d => d.offset <= 7), w1 = T.filter(d => d.offset > 7);
-    const improvements = ["p","f","c"].filter(x => !low[x] && !high[x]).map(x => {
-      const n = d => d.n[x] > 0, ok = d => x === "p" ? d.t[x] >= d.n[x] * .9 && d.t[x] <= d.n[x] * 1.16 : Math.abs(d.t[x] / d.n[x] - 1) <= .15;
-      const a = w0.filter(n), b = w1.filter(n);
-      return [x, Math.min(a.length,b.length) >= 4 ? macroMean(a,ok) - macroMean(b,ok) : 0];
-    }).sort((a,b)=>b[1]-a[1]);
-    if (improvements[0]?.[0] === k && improvements[0][1] >= .3) return facts("improvement");
-    if (k === "p" && macroRepeated(D, d => d.t.p > 0 && d.L.filter(e => e.meal === "dinner").reduce((s,e)=>s+e.p,0) > d.t.p * .55))
-      return facts("evening");
-    // Avoid echoing the same dominant food on two cards. Prefer the stronger signal.
-    const leaders = ["p","f","c"].map(x => [x, macroSources(D,x)[0]]).filter(([,x])=>x?.days>=3).sort((a,b)=>b[1].share-a[1].share);
-    if (D.length >= 5 && top[0]?.days >= 3 && top[0]?.share >= .3 && leaders.find(([,x])=>x.key===top[0].key)?.[0] === k) {
-      if (top[1]?.days >= 3 && top[1].share >= .16 && top[0].share + top[1].share >= .52 &&
-          !leaders.some(([x,v])=>x!==k&&v.key===top[1].key && v.share>=.3))
-        return facts("sourcePair",{ dish: macroDish(top[0].name), other: macroDish(top[1].name) });
-      return facts("source",{ dish: macroDish(top[0].name) });
-    }
-    if (k === "p" && (energyEnough || anyHigh)) return facts("pBalance");
-    return { key: "standard", text: macroStandard(k, false, !energyEnough && !anyHigh) };
+    const recorded = days.filter(d => d.saved);
+    // Не выдаём расчётную норму старого дневника за сохранённую на ту дату.
+    const usable = recorded.length >= 4 ? recorded : historical ? recorded : days;
+    if (usable.length < 4) return standard();
+    const groups = ["Ok", "Low", "High"].map(state => usable.filter(d => d.state === state));
+    const winner = groups.findIndex(group => group.length >= Math.ceil(usable.length * .6));
+    const key = k + (winner < 0 ? "Mixed" : ["Ok", "Low", "High"][winner]);
+    const gaps = (groups[winner] || []).map(d => d.gap).sort((a, b) => a - b);
+    const mid = (gaps.length - 1) / 2;
+    const gap = gaps.length ? (gaps[Math.floor(mid)] + gaps[Math.ceil(mid)]) / 2 : 0;
+    const g = gap >= 1 ? Math.round(gap) : new Intl.NumberFormat(I18N.LANG, { maximumSignificantDigits: 1 }).format(gap);
+    const text = macroCoachLine(key, { g, ok: groups[0].length, n: usable.length });
+    return { key, text: text + (usable.some(d => !d.saved) ? " " + macroCoachLine("estimated") : "") };
   }
   function macroNomi(k) {
     const result = macroCoach(k);

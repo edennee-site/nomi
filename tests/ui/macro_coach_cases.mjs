@@ -27,74 +27,65 @@ function reset() { ctx.S.profile.goal='keep';ctx.S.profile.train.n=0;ctx.S.profi
 function fill(days, make, norm=base) { for(let i=1;i<=days;i++){ctx.S.days[key(i)]=make(i);if(norm)ctx.S.normDays[key(i)]={...norm};} }
 const check=(k,w,d=day)=>{const a=api.coach(k,d);assert.equal(a.key,w,JSON.stringify(a));return a.text;};
 
-reset(); for(const k of slots) check(k,'standard');
-reset(); fill(14,()=>[food('Один ужин',40,50,75)]); for(const k of slots) check(k,'standard');
-reset(); fill(14,()=>[food('Нет БЖУ',0,0,0,'breakfast',{k:1100}),food('Нет БЖУ',0,0,0,'lunch',{k:820})]);for(const k of slots)check(k,'standard');
-reset();fill(14,()=>[...two(65,45,150),food('Без БЖУ',0,0,0,'snack',{k:780})]); assert.equal(api.coach('p').key,'standard');
-reset();fill(2,()=>two(50,50,200));check('p','standard');
-reset();fill(14,()=>two(55,55,215),null);assert(!api.coach('p').key.startsWith('pLow'));
-reset();fill(14,()=>two(55,55,210),{...base,p:0});assert(!api.coach('p').key.startsWith('pLow'));
-const egg='Омлет & зелень', wings='Куриные крылышки';
-reset();fill(14,()=>[...two(54,46,205),food(egg,17,4,4,'breakfast',{cat:'egg'})]);
-assert.match(check('p','pLow/familiar'),/«Омлет & зелень»/);
-assert.match(api.render('p'),/Омлет &amp; зелень/);
-reset();fill(14,()=>[...two(58,42,196),food(wings,16,16,2,'breakfast',{cat:'meat'})]);
-assert.doesNotMatch(api.coach('p').text,/Куриные крылышки/);
-reset();fill(14,()=>[...two(50,51,200),food(wings,18,5,8,'breakfast',{cat:'meat'})]);
-assert.match(check('p','pLow/familiar'),/дневника: «Куриные крылышки»/);
-ctx.S.days[day]=two(120,70,250);
-assert.doesNotMatch(check('p','pLow/swap'),/Куриные крылышки|ещё одну порцию/);
-reset();fill(14,()=>two(75,83,160));
-assert.match(check('f','fHigh/noCut'),/не уменьшал/);
-assert.doesNotMatch(api.coach('p').text,/вариант из дневника/);
-reset();fill(14,()=>two(115,82,246,{a:'Соус сливочный'}));
-check('f','fHigh/fatSauce');
-reset();fill(14,()=>two(115,65,305,{a:'Сладкий напиток',aExtra:{sr:.65}}));check('c','cHigh/carbSweet');
-reset();fill(14,()=>two(115,65,305,{a:'Сладкий напиток'}));assert.notEqual(api.coach('c').key,'cHigh/carbSweet');
-reset();fill(14,()=>[...two(114,33,215),food('Форель',16,8,2,'snack',{cat:'fish'})]);
-assert.match(check('f','fLow/familiar'),/Форель/);
-reset();fill(14,i=>two(114,59,i<=9?175:225));ctx.S.profile.train.n=4;
-for(let i=1;i<=9;i++)ctx.training.add(key(i));check('c','carbTrain');
-ctx.training.clear();ctx.training.add(key(1));assert.notEqual(api.coach('c').key,'carbTrain');
-reset();fill(14,i=>i<=7?two(117,63,221):two(76,64,210));check('p','improvement');
-reset();fill(14,()=>[food('Яблоко',1,1,50,'lunch'),food('Рис с курицей',107,63,160,'dinner')]);check('p','evening');
-reset();fill(14,()=>two(110,65,235,{a:'Два яйца',b:'Гречка с курицей'}));
-const sourceCount=slots.filter(k=>['source','sourcePair'].includes(api.coach(k).key)).length;
-assert(sourceCount>=1 && sourceCount<3);
-reset();fill(14,i=>i===1?two(75,145,170):two(114,65,235));assert(!api.coach('f').key.startsWith('fHigh'));
-reset();fill(14,()=>two(114,65,230),null);
-const h=key(5), before=api.coach('f',h);
-assert(['pastDish','pastMeal'].includes(before.key));
-ctx.S.days[day]=two(45,160,65);ctx.S.days[key(2)]=two(15,100,200);ctx.norm={...base,k:4200};ctx.S.profile.goal='gain';
-assert.deepEqual(api.coach('f',h),before);
-assert.equal(api.coach('f','2027-01-02').key,'standard');
-ctx.S.days[h]=[];assert.equal(api.coach('f',h).key,'standard');
+let cases=0;
+function verify(fn){fn();cases++;}
+verify(()=>{reset();for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>[food('Один ужин',140,80,175)]);for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>two(20,20,60));for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>[food('Нет БЖУ',0,0,0,'breakfast',{k:1100}),food('Нет БЖУ',0,0,0,'lunch',{k:820})]);for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>[...two(100,45,215),food('Без БЖУ',0,0,0,'snack',{k:220})]);for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>[...two(100,45,215),food('Неверные БЖУ',900,0,0,'snack',{k:12})]);for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(3,()=>two(60,70,230));for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(14,i=>i<=3?two(60,90,200):i<=7?[]:two(60,90,200));for(const k of slots)check(k,'standard')});
+verify(()=>{reset();fill(7,()=>two(120,62,240));for(const k of slots)check(k,k+'Ok');assert.equal(new Set(slots.map(k=>api.coach(k).text)).size,3)});
+verify(()=>{reset();fill(7,()=>two(175,62,240));assert.doesNotMatch(check('p','pOk'),/выше|меньше|сократи/)});
+verify(()=>{reset();fill(7,()=>two(100,80,200));assert.match(check('p','pLow'),/20 г/);assert.match(check('f','fHigh'),/18 г/);assert.match(check('c','cLow'),/40 г/)});
+verify(()=>{reset();fill(7,()=>two(100,45,275));assert.match(check('f','fLow'),/17 г/);assert.match(check('c','cHigh'),/35 г/)});
+verify(()=>{reset();fill(7,i=>two(i<=2?140:i===7?25:100,62,248));assert.match(check('p','pLow'),/20 г/)});
+verify(()=>{reset();fill(7,i=>two(120,i<=3?80:i<=6?45:62,240));assert.match(check('f','fMixed'),/1 из 7/)});
+verify(()=>{reset();fill(7,i=>two(120,62,i===1?370:240));check('c','cOk')});
+verify(()=>{reset();fill(7,i=>two(120,80,i%2?202:274));assert.match(check('c','cMixed'),/0 из 7/)});
+verify(()=>{reset();fill(7,()=>two(108,72,204),{...base,f:60});for(const k of slots)check(k,k+'Ok')});
+verify(()=>{reset();fill(7,()=>two(108,48,268.8),{...base,f:60});for(const k of slots)check(k,k+'Ok')});
+verify(()=>{reset();fill(7,()=>two(107.9,72.1,268.9),{...base,f:60});check('p','pLow');check('f','fHigh');check('c','cHigh')});
+verify(()=>{reset();fill(7,()=>two(120,62,230)); for(let i=1;i<=7;i++)ctx.S.normDays[key(i)].c=i%2?240:215;check('c','cOk');ctx.norm={...base,c:400};check('c','cOk')});
+verify(()=>{reset();fill(7,()=>two(100,80,200),null);assert.match(check('p','pLow'),/текущие настройки/);assert.match(check('f','fHigh'),/18 г/)});
+verify(()=>{reset();fill(7,i=>i<=4?two(120,62,240):two(70,85,200));for(let i=5;i<=7;i++)delete ctx.S.normDays[key(i)];assert.doesNotMatch(check('p','pOk'),/текущие настройки/)});
+verify(()=>{reset();fill(7,()=>two(100,80,200),{...base,p:0});check('p','standard');check('f','fHigh')});
+verify(()=>{reset();fill(7,()=>[...two(105,62,240),food('Неизвестно',0,0,0,'snack',{k:20})]);check('p','standard');check('f','fOk')});
+verify(()=>{reset();fill(7,()=>[...two(80,62,240),food('Неизвестно',0,0,0,'snack',{k:20})]);check('p','pLow')});
+verify(()=>{reset();fill(7,()=>two(110,80,200));const before=api.coach('f');ctx.S.days[day]=two(1,900,1);assert.deepEqual(api.coach('f'),before)});
+verify(()=>{reset();fill(14,i=>i<=4?two(120,95,209):two(120,62,240));const h=key(5),before=api.coach('f',h);assert.equal(before.key,'fOk');ctx.S.days[day]=two(45,160,65);ctx.S.days[key(2)]=two(15,100,200);ctx.norm={...base,k:4200};ctx.S.profile.goal='gain';assert.deepEqual(api.coach('f',h),before);check('f','standard','2027-01-02')});
+verify(()=>{reset();fill(14,()=>two(120,62,240),null);check('f','standard',key(4));});
+verify(()=>{reset();fill(7,()=>two(120,62,240),{...base,k:4000,effective:1800});for(const k of slots)check(k,'standard')});
 
-assert(api.keys.length>=19);
 for (const v of Object.values(api.constants)) {
   assert.equal(v.length,4);
   assert(!/[а-яё]/iu.test(v[1]+v[3]));
   assert(!/[a-z]/i.test(v[2].replace(/\{\w+\}/g,'')));
 }
-for(const lang of ['ru','en','kk','uz']){
- reset();ctx.i18n.LANG=lang;fill(14,()=>[...two(54,46,205),food(egg,17,4,4,'breakfast',{cat:'egg'})]);
- assert.match(check('p','pLow/familiar'),/«Омлет & зелень»/);
- const a=api.coach('p');assert.deepEqual(a,api.coach('p'));assert(!/\{(?:dish|macro|meal|other)\}/.test(a.text));
-}
 let seed=28742;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-for(let i=0;i<1200;i++){
+const observed=new Set();
+for(let i=0;i<2400;i++){
  reset();
  const dl=1+Math.floor(rand()*14), lang=['ru','en','kk','uz'][i%4];
  ctx.i18n.LANG=lang;ctx.S.profile.goal=['lose','keep','gain'][i%3];
- const p=40+130*rand(), f=25+100*rand(), c=75+245*rand(), name=i%4?'Овсянка':'Котлеты';
- fill(dl,()=>two(p+20*rand(),f+15*rand(),c+25*rand(),{a:name}), i%7?base:null);
+ const p=40+130*rand(), f=25+100*rand(), c=75+245*rand();
+ const malicious='<script>Еда & имя</script>';
+ fill(dl,()=>two(p+20*rand(),f+15*rand(),c+25*rand(),{a:malicious}), i%7?base:null);
+ for(let j=1;j<=dl;j++){
+    if(rand()<.08)delete ctx.S.days[key(j)];
+    if(rand()<.08)delete ctx.S.normDays[key(j)];
+    if(ctx.S.normDays[key(j)] && rand()<.2)ctx.S.normDays[key(j)].c+=55;
+ }
  if(i%4===0)ctx.S.days[day]=two(110,74,250);
  for(const k of slots){
-  const v=api.coach(k);assert(v.text.length>12 && v.text.length<450,v);
-  assert(!/undefined|NaN|\{(?:dish|other|meal|macro)\}/.test(v.text),v);
-  if (ctx.S.days[day]) assert(!v.key.endsWith('/familiar'),v);
+  const v=api.coach(k);observed.add(v.key);assert(v.text.length>12 && v.text.length<260,v);
+  assert(!/undefined|NaN|Infinity|<script>|\{\w+\}/.test(v.text),v);
   assert.deepEqual(v,api.coach(k));
+  if(v.key!=='standard')assert.match(api.render(k),/^<span data-notr>/);
  }
 }
-console.log('Personalization: targeted edge cases, 4 locales and 3,600 seeded card checks; ISSUES none');
+assert.equal(observed.size,12,Array.from(observed));
+console.log('Weekly macros: '+cases+' edge cases, four locales and 7,200 seeded card checks; ISSUES none');
