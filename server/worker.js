@@ -805,6 +805,7 @@ async function stats(env) {
   const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
   // постоянные: вели дневник 2+ дня подряд и заходили на этой неделе
   const u = await one(`SELECT COUNT(*) AS all_, SUM(created > ?) AS n0, SUM(updated > ? AND COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS reg FROM users`, d0, d7);
+  const voice = await voiceTotals(env).catch(() => null);
   const v = (x) => x || 0;
   return [
     "📊 Nomi Fit",
@@ -812,6 +813,9 @@ async function stats(env) {
     `Всего пользователей: ${v(u.all_)}`,
     `Новых сегодня: ${v(u.n0)}`,
     `Постоянных: ${v(u.reg)}`,
+    "",
+    "🎙 Голосовой ввод (без админских аккаунтов)",
+    ...(voice ? [`Пользователей: ${voice.people}`, `Успешных расшифровок: ${voice.transcripts}`] : ["Статистика временно недоступна"]),
   ].join("\n");
 }
 // ---------- /pulse: как пользуются (анонимно) ----------
@@ -1136,9 +1140,36 @@ const voiceB64 = (bytes) => {
 };
 const voiceText = (value) => typeof value === "string" ? value.trim().slice(0, 12000) : "";
 const voiceQuota = (e) => Number(e?.code) === 3036 || /\b3036\b|daily free allocation|daily.{0,24}neuron/i.test(String(e?.message || ""));
-async function transcribeVoice(req, env, user) {
+let voiceStatsReady = false;
+async function voiceStatsTable(env) {
+  if (voiceStatsReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS voice_adoption (person TEXT PRIMARY KEY NOT NULL, n INTEGER NOT NULL)").run();
+  voiceStatsReady = true;
+}
+async function voiceTotals(env) {
+  await voiceStatsTable(env);
+  return await env.DB.prepare("SELECT COUNT(*) AS people, COALESCE(SUM(n), 0) AS transcripts FROM voice_adoption").first();
+}
+async function voiceSucceeded(env, uid) {
+  const id = String(uid);
+  if (owners(env).includes(id) || admins(env).includes(id)) return;
+  // One pseudonymous counter per user. Never store audio, text, name or Telegram ID here.
+  const person = hex(await hmac(env.BOT_TOKEN, "nomi:voice-adoption:v1:" + id));
+  await voiceStatsTable(env);
+  await env.DB.prepare("INSERT INTO voice_adoption (person, n) VALUES (?, 1) ON CONFLICT(person) DO UPDATE SET n = n + 1").bind(person).run();
+}
+async function transcribeVoice(req, env, user, ctx) {
   const reply = (data, status = 200) => {
     const r = json(env, data, status); r.headers.set("Cache-Control", "no-store"); return r;
+  };
+  const done = async (value) => {
+    const text = voiceText(value);
+    if (text && !req.signal.aborted) {
+      const count = voiceSucceeded(env, user.id).catch(() => {});
+      if (ctx?.waitUntil) ctx.waitUntil(count);
+      else await count;
+    }
+    return reply({ text });
   };
   const type = req.headers.get("Content-Type"), zipped = type === "application/gzip";
   try {
@@ -1152,7 +1183,7 @@ async function transcribeVoice(req, env, user) {
     if (await spentVoice(env, "cf", seconds, 12000)) {
       try {
         const data = await env.AI.run(VOICE_MODEL, { audio, language: "ru", task: "transcribe", vad_filter: true, beam_size: 2 });
-        return reply({ text: voiceText(data?.text) });
+        return done(data?.text);
       } catch (e) {
         if (!voiceQuota(e)) return reply({ error: "voice_unavailable" }, 503);
       }
@@ -1177,7 +1208,7 @@ async function transcribeVoice(req, env, user) {
     });
     if (!r.ok) return reply({ error: "voice_unavailable" }, 503);
     const data = await r.json();
-    return reply({ text: voiceText(data?.choices?.[0]?.message?.content) });
+    return done(data?.choices?.[0]?.message?.content);
   } catch {
     // Не записываем ни голос, ни расшифровку, ни сырые ошибки сервиса.
     return reply({ error: "voice_unavailable" }, 503);
@@ -1199,11 +1230,14 @@ export default {
 const SCHED = (ev, env, ctx) => H.scheduled(ev, env, ctx);
 const handle = (req, env, ctx) => H.fetch(req, env, ctx);
 const H = {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") {
       const headers = cors(env);
-      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
+      if (url.pathname === "/voice/transcribe") {
+        headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
+        headers["X-Nomi-Voice-Stats-Revision"] = "1"; // проверка выкладки без аудио, счётчиков и данных пользователя
+      }
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
       if (url.pathname === "/sync") {
         headers["X-Nomi-Week-Revision"] = "1";
@@ -1294,7 +1328,7 @@ const H = {
       : { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
-    if (url.pathname === "/voice/transcribe") return transcribeVoice(req, env, user);
+    if (url.pathname === "/voice/transcribe") return transcribeVoice(req, env, user, ctx);
     if (url.pathname === "/recognize") return recognize(req, env, user);
     if (url.pathname === "/me") return me(req, env, user);
     if (url.pathname === "/invoice") return invoice(req, env, user);
