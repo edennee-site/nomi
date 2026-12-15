@@ -2491,26 +2491,30 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .fab { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .fab.qadd-held { opacity: 0; }
 .qadd-layer { position: fixed; inset: 0; z-index: 39; pointer-events: none; }
-.qadd-dim { position: absolute; inset: 0; background: var(--overlay); animation: qadd-dim-in .2s ease-out both; }
+/* Появление и закрытие используют одни и те же слои без скачка при прерывании. */
+.qadd-dim { position: absolute; inset: 0; background: var(--overlay); opacity: 0; transition: opacity .34s cubic-bezier(.23,.62,.35,1); }
+.qadd-on .qadd-dim { opacity: 1; }
+.qadd-out .qadd-dim { transition-duration: .26s; }
 .qadd-list { position: absolute; right: var(--q-right); bottom: calc(var(--q-bottom) + 11px); display: grid; gap: 7px; justify-items: end; max-width: calc(100vw - var(--q-right) - 20px); }
 .qadd-slot { max-width: 100%; }
-.qadd-enter { animation: qadd-rise .25s cubic-bezier(.21,.8,.24,1) both; animation-delay: calc(var(--q-i) * 24ms); }
-.qadd-row { min-height: 46px; box-sizing: border-box; padding: 4px 5px 4px 16px; display: flex; align-items: center; gap: 13px; border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: 0 5px 18px #17102e20; transform-origin: right center; transition: background .14s ease, color .14s ease, transform .21s cubic-bezier(.22,.8,.22,1), box-shadow .18s ease; }
+.qadd-enter { opacity: 0; transform: translateY(8px) scale(.98); transform-origin: right bottom; transition: opacity .32s cubic-bezier(.23,.62,.35,1), transform .38s cubic-bezier(.22,.65,.29,1); }
+.qadd-on .qadd-enter { opacity: 1; transform: none; transition-delay: calc(var(--q-i) * 18ms); }
+.qadd-out .qadd-enter { transform: translateY(5px) scale(.99); transition-duration: .23s, .25s; }
+.qadd-row { min-height: 46px; box-sizing: border-box; padding: 4px 5px 4px 16px; display: flex; align-items: center; gap: 13px; border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: 0 5px 18px #17102e20; transform-origin: right center; transition: background .24s ease, color .24s ease, transform .29s cubic-bezier(.25,.65,.33,1), box-shadow .26s ease; }
 .qadd-row b { display: block; font-size: 14px; line-height: 1.25; font-weight: 500; }
 .qadd-row small { display: block; font-size: 11px; line-height: 1.2; margin-top: 3px; color: var(--g70); }
-.qadd-row .qadd-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--card-2); color: var(--g70); transition: background .14s ease, color .14s ease; }
+.qadd-row .qadd-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--card-2); color: var(--g70); transition: background .24s ease, color .24s ease; }
 .qadd-ic svg { width: 17px; height: 17px; }
 .qadd-slot.fav .qadd-row { padding-block: 6px; background: color-mix(in srgb, var(--card) 87%, var(--cal-a)); }
 .qadd-slot.fav .qadd-ic { color: var(--ink); background: color-mix(in srgb, var(--card) 79%, var(--cal-a)); }
 .qadd-slot.on .qadd-row { transform: translateX(-3px) scale(1.045); background: color-mix(in srgb, var(--card) 76%, var(--cal-a)); box-shadow: 0 7px 20px #17102e35; }
 .qadd-slot.on .qadd-ic { background: var(--cal-a); color: #fff; }
 .qadd-x { position: absolute; right: var(--q-right); bottom: calc(var(--q-bottom) - var(--q-fab)); width: var(--q-fab); height: var(--q-fab); display: grid; place-items: center; border-radius: 50%; background: var(--g-pro); color: #fff; }
-.qadd-x svg { width: 22px; height: 22px; animation: qadd-cross .24s var(--ease-out) both; }
-@keyframes qadd-dim-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes qadd-rise { from { opacity: 0; transform: translateY(9px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes qadd-cross { from { opacity: .5; transform: rotate(-45deg); } to { opacity: 1; transform: none; } }
+.qadd-x svg { width: 22px; height: 22px; opacity: 0; transform: rotate(-38deg) scale(.88); transition: opacity .26s ease, transform .34s cubic-bezier(.22,.65,.29,1); }
+.qadd-on .qadd-x svg { opacity: 1; transform: none; }
+.qadd-out .qadd-x { opacity: 0; transition: opacity .23s ease; }
+.qadd-out .qadd-x svg { transition-duration: .22s; }
 @media (prefers-reduced-motion: reduce) {
-  .qadd-dim, .qadd-enter, .qadd-x svg { animation: none; }
-  .qadd-row, .qadd-row .qadd-ic { transition: none; }
-  .qadd-slot.on .qadd-row { transform: none; }
+  .qadd-dim, .qadd-enter, .qadd-x, .qadd-x svg, .qadd-row, .qadd-row .qadd-ic { transition: none; }
+  .qadd-enter, .qadd-out .qadd-enter, .qadd-x svg, .qadd-slot.on .qadd-row { transform: none; }
 }

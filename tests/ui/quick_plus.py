@@ -46,16 +46,17 @@ def ready(browser, lang, width, saved=True, reduced=False):
 
 
 def gone(page):
-    assert page.locator(".qadd-layer").count() == 0
+    assert page.locator(".qadd-layer:not(.qadd-out)").count() == 0
+    page.locator(".qadd-layer").wait_for(state="detached", timeout=900)
     assert page.locator("#sheet.open").count() == 0
 
 
 def hold(page, touch):
     f = page.locator("#fab")
     touch("touchStart", center(f))
-    page.wait_for_timeout(280)
-    assert page.locator(".qadd-list").count() == 0
-    page.locator(".qadd-list").wait_for(timeout=1600)
+    page.wait_for_timeout(175)
+    assert page.locator(".qadd-layer:not(.qadd-out) .qadd-list").count() == 0
+    page.locator(".qadd-layer:not(.qadd-out) .qadd-list").wait_for(timeout=1600)
     assert page.locator(".qadd-slot").count() == 3
     assert page.locator(".qadd-dim").evaluate("""e => {
         const c=getComputedStyle(e); return c.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
@@ -75,7 +76,7 @@ def choose(page, touch, name):
     assert not page.locator("#sheet.open").count()
     touch("touchEnd")
     page.locator("#sheet.open").wait_for()
-    assert not page.locator(".qadd-layer").count()
+    assert not page.locator(".qadd-layer:not(.qadd-out)").count()
 
 
 def main():
@@ -85,6 +86,14 @@ def main():
         ctx, page, errors = ready(browser, "ru", 390)
         touch = Touch(ctx, page)
         xy = center(page.locator("#fab"))
+        page.evaluate("""() => {
+          const f=document.querySelector('#fab');
+          f.addEventListener('pointerdown',()=>window.holdStart=performance.now());
+          new MutationObserver(()=>{
+            const l=document.querySelector('.qadd-layer:not(.qadd-out)');
+            if(l && !l.dataset.timed) { l.dataset.timed='yes'; window.lastHold=performance.now()-window.holdStart; }
+          }).observe(document.body,{childList:true});
+        }""")
         touch("touchStart", xy)
         touch("touchEnd")
         page.locator("#h-txt").wait_for()
@@ -110,8 +119,19 @@ def main():
         touch("touchEnd")
         gone(page)
         hold(page, touch)
-        touch("touchEnd")  # release over plus does not choose
+        page.locator(".qadd-on").wait_for()
+        ms = page.evaluate("lastHold")
+        assert 280 <= ms < 420, ms
+        touch("touchEnd")  # release over plus fades without choosing
+        exiting = page.locator(".qadd-out .qadd-dim")
+        assert exiting.count() == 1
+        halfway = exiting.evaluate("""async e => {
+          await new Promise(r=>setTimeout(r,105));
+          return Number(getComputedStyle(e).opacity);
+        }""")
+        assert 0 < halfway < 1, halfway
         gone(page)
+        print(f'Hold about {ms:.0f}ms and real intermediate frames on fade-out')
         hold(page, touch)
         touch("touchMove", center(slot(page, "text")))
         touch("touchCancel")
@@ -171,7 +191,7 @@ def main():
                 assert slot(p2, "mine").locator(".qadd-row").evaluate("e=>getComputedStyle(e).transform") == "none"
             t2("touchEnd")
             p2.locator("#qm-new").wait_for()
-            assert not p2.locator(".qadd-layer").count()
+            assert not p2.locator(".qadd-layer:not(.qadd-out)").count()
             assert not errors, errors
             c.close()
         print("No overflow at 320px; EN, KK, UZ and reduced motion checked")

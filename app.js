@@ -5825,8 +5825,8 @@
   // ---------- nav ----------
   document.addEventListener("touchstart", () => {}, { passive: true }); // стили нажатия на iPhone
   {
-    const fab = $("#fab"), HOLD = 440, SLOP = 12;
-    let press = null, layer = null, active = null, mute = 0;
+    const fab = $("#fab"), HOLD = 300, SLOP = 12;
+    let press = null, layer = null, fading = null, active = null, mute = 0;
     const selectable = (x, y) => layer && ($$(".qadd-slot", layer).find((slot) => {
       const r = slot.getBoundingClientRect();
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
@@ -5845,7 +5845,18 @@
       if (swallow || layer) mute = performance.now() + 650;
       press = null;
       active = null;
-      if (layer) { layer.remove(); layer = null; }
+      if (layer) {
+        const old = layer;
+        layer = null; // Выбор отключается сразу, даже пока меню ещё видно.
+        if (!old.classList.contains("qadd-on") || matchMedia("(prefers-reduced-motion: reduce)").matches) old.remove();
+        else {
+          fading?.remove();
+          fading = old;
+          old.classList.remove("qadd-on");
+          old.classList.add("qadd-out");
+          setTimeout(() => { old.remove(); if (fading === old) fading = null; }, 290);
+        }
+      }
       fab.classList.remove("prs", "qadd-held");
       if (fab.hasPointerCapture(st.id)) try { fab.releasePointerCapture(st.id); } catch (e) {}
     };
@@ -5863,7 +5874,11 @@
       layer.style.setProperty("--q-fab", r.width + "px");
       layer.innerHTML = `<div class="qadd-dim"></div><div class="qadd-list" role="group" aria-label="Быстро добавить">${options.map((item, i) =>
         `<div class="qadd-slot${item === fav ? " fav" : ""}" data-quick="${item.id}" style="--q-i:${options.length - 1 - i}"><div class="qadd-enter"><div class="qadd-row"><div><b>${item.text}</b>${item === fav ? "<small>Твой частый способ</small>" : ""}</div><span class="qadd-ic">${icon(item.icon)}</span></div></div></div>`).join("")}</div><span class="qadd-x" aria-hidden="true">${icon("x")}</span>`;
-      document.body.appendChild(layer);
+      fading?.remove();
+      fading = null;
+      const shown = layer;
+      document.body.appendChild(shown);
+      raf2(() => { if (layer === shown) shown.classList.add("qadd-on"); });
       fab.classList.add("qadd-held");
       haptic("light");
     };
