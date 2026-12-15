@@ -5819,9 +5819,7 @@
     }
     const count = (id) => history.filter((x) => x === id).length;
     const recent = (id) => history.indexOf(id);
-    const options = [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id) || recent(x.id) - recent(y.id)).slice(0, 3);
-    const fav = count(options[0].id) >= 2 && count(options[0].id) > count(options[1].id) ? options[0] : null;
-    return { options, fav };
+    return [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id) || recent(x.id) - recent(y.id)).slice(0, 3);
   }
   function quickLaunch(id) {
     if (id === "photo") {
@@ -5866,10 +5864,16 @@
           fading = old;
           old.classList.remove("qadd-on");
           old.classList.add("qadd-out");
-          setTimeout(() => { old.remove(); if (fading === old) fading = null; }, 290);
+          setTimeout(() => {
+            old.remove();
+            if (fading !== old) return;
+            fading = null;
+            if (!layer) fab.classList.remove("qadd-held");
+          }, 430);
         }
       }
-      fab.classList.remove("prs", "qadd-held");
+      fab.classList.remove("prs");
+      if (!fading) fab.classList.remove("qadd-held");
       if (fab.hasPointerCapture(st.id)) try { fab.releasePointerCapture(st.id); } catch (e) {}
     };
     const reveal = (st) => {
@@ -5878,14 +5882,16 @@
       fab.classList.remove("prs");
       const r = fab.getBoundingClientRect();
       if (r.bottom > innerHeight + 1 || r.top < 120) { reset(true); return; }
-      const { options, fav } = quickChoices();
+      const options = quickChoices(), w = fab.offsetWidth;
+      const right = innerWidth - (r.left + r.width / 2 + w / 2), top = r.top + r.height / 2 - w / 2;
       layer = document.createElement("div");
       layer.className = "qadd-layer";
-      layer.style.setProperty("--q-right", Math.max(10, innerWidth - r.right) + "px");
-      layer.style.setProperty("--q-bottom", (innerHeight - r.top) + "px");
-      layer.style.setProperty("--q-fab", r.width + "px");
+      layer.style.setProperty("--q-right", Math.max(10, right) + "px");
+      layer.style.setProperty("--q-bottom", (innerHeight - top) + "px");
+      layer.style.setProperty("--q-fab", w + "px");
+      layer.style.setProperty("--q-start-scale", (r.width / w).toFixed(3));
       layer.innerHTML = `<div class="qadd-dim"></div><div class="qadd-list" role="group" aria-label="Быстро добавить">${options.map((item, i) =>
-        `<div class="qadd-slot${item === fav ? " fav" : ""}" data-quick="${item.id}" style="--q-i:${options.length - 1 - i}"><div class="qadd-enter"><div class="qadd-row"><div><b>${item.text}</b>${item === fav ? "<small>Твой частый способ</small>" : ""}</div><span class="qadd-ic">${icon(item.icon)}</span></div></div></div>`).join("")}</div><span class="qadd-x" aria-hidden="true">${icon("x")}</span>`;
+        `<div class="qadd-slot" data-quick="${item.id}" style="--q-i:${options.length - 1 - i}"><div class="qadd-enter"><div class="qadd-row"><b>${item.text}</b><span class="qadd-ic">${icon(item.icon)}</span></div></div></div>`).join("")}</div><span class="qadd-x" aria-hidden="true">${icon("plus")}</span>`;
       fading?.remove();
       fading = null;
       const shown = layer;

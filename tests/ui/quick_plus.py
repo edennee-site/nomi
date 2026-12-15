@@ -66,6 +66,8 @@ def hold(page, touch):
           c.backdropFilter === 'none' && c.filter === 'none';
     }""")
     assert page.locator(".qadd-slot.on").count() == 0
+    assert page.locator(".qadd-slot small").count() == 0
+    assert page.locator('.qadd-x use').get_attribute("href") == "#i-plus"
     assert page.locator(".qadd-row").evaluate_all("a=>a.every(e=>getComputedStyle(e).boxShadow==='none')")
 
 
@@ -127,7 +129,16 @@ def main():
         page.locator(".qadd-on").wait_for()
         ms = page.evaluate("lastHold")
         assert 280 <= ms < 420, ms
-        touch("touchEnd")  # release over plus fades without choosing
+        turn = "e => { const m=new DOMMatrix(getComputedStyle(e).transform); return Math.atan2(m.b,m.a)*180/Math.PI; }"
+        plus = page.locator(".qadd-x svg")
+        page.wait_for_function("""e=>{
+            const m=new DOMMatrix(getComputedStyle(e).transform);
+            const angle=Math.atan2(m.b,m.a)*180/Math.PI;
+            return angle>2 && angle<42;
+        }""",arg=plus.element_handle(),timeout=500)
+        page.wait_for_timeout(430)
+        assert 44 < plus.evaluate(turn) < 46
+        touch("touchEnd")  # rotate back during fade-out without choosing
         exiting = page.locator(".qadd-out .qadd-dim")
         assert exiting.count() == 1
         halfway = exiting.evaluate("""async e => {
@@ -135,7 +146,10 @@ def main():
           return Number(getComputedStyle(e).opacity);
         }""")
         assert 0 < halfway < 1, halfway
+        close_angle = plus.evaluate(turn)
+        assert 2 < close_angle < 44, close_angle
         gone(page)
+        assert page.locator("#fab").evaluate("e=>!e.classList.contains('qadd-held')")
         print(f'Hold about {ms:.0f}ms and real intermediate frames on fade-out')
         hold(page, touch)
         touch("touchMove", center(slot(page, "text")))
@@ -218,7 +232,7 @@ def main():
         hold(p2, t2)
         ids = lambda: p2.locator(".qadd-slot").evaluate_all("a=>a.map(x=>x.dataset.quick)")
         assert ids() == ["manual", "barcode", "photo"]
-        assert p2.locator(".qadd-slot.fav").get_attribute("data-quick") == "manual"
+        assert p2.locator(".qadd-row").evaluate_all("""a=>new Set(a.map(e=>getComputedStyle(e).backgroundColor)).size===1""")
         t2("touchCancel")
         gone(p2)
         choose(p2, t2, "barcode")
