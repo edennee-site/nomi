@@ -83,7 +83,8 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
 def owner_record(pg):
     pg.locator(".nv-row[data-mode=idle] .nv-btn").tap()
     pg.locator(".nv-row[data-mode=record]").wait_for()
-    assert pg.locator(".nv-wave i").count()==26
+    assert pg.locator(".tx-box .nv-wave i").count()==32
+    assert pg.locator(".nv-btn .nv-stop").count()==1
     assert not pg.locator(".nv-note[role=status]").is_visible()
     assert pg.locator("#t-in").evaluate("e=>e.readOnly")
     assert pg.locator("#p-re").is_disabled()
@@ -97,22 +98,38 @@ def main():
                                         (A,False,False,"ru",False),(A,True,True,"en",False)]:
             c,g,net,err=fixture(br,uid,auth,premium=prem,lang=lang)
             g.wait_for_timeout(560)
-            assert g.locator(".nv-row").count()==0 and not any("/voice" in u for _,u in net)
+            assert g.locator(".nv-row[data-mode]").count()==0 and not any("/voice" in u for _,u in net)
             assert g.locator("#voice-plus-note").is_visible()==show
-            if show:
-                assert "Plus" in g.locator("#voice-plus-note").inner_text()
             assert g.locator("#t-in").evaluate("e=>document.activeElement===e")
+            if show:
+                btn=g.get_by_role("button",name="Получить Plus",exact=True)
+                assert btn.locator("xpath=ancestor::div[contains(@class, 'tx-box')]").count()==1
+                assert btn.evaluate("e=>getComputedStyle(e).backgroundColor")== "rgb(20, 20, 22)"
+                g.locator("#t-in").fill("150 граммов гречки")
+                btn.tap()
+                assert g.locator("#pm-voice-trial").is_visible()
+                assert "не включается при покупке" in g.locator("#pm-voice-trial").inner_text()
+                assert not any("/invoice" in u for _,u in net)
+                g.locator("#sh-back").tap()
+                assert g.locator("#t-in").input_value()=="150 граммов гречки"
+                assert g.locator("#voice-plus-note").is_visible()
             assert not err,err
             c.close()
-        print("Free gets closed-test Plus note, other Plus/unsigned A no recording, English no trial")
+        print("Free Plus button opens disclosed trial terms; Back restores food draft. No recording for other Plus/unsigned A or English.")
         c,g,net,err=fixture(br,A,width=320,premium=True)
-        g.locator(".nv-row").wait_for(state="visible",timeout=6000)
-        assert g.locator(".nv-row").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        g.locator(".nv-row[data-mode]").wait_for(state="visible",timeout=6000)
+        assert g.locator(".nv-row[data-mode]").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert g.evaluate("voiceProbe.calls")==0
         assert not g.locator(".nv-note[role=status]").is_visible()
         g.locator("#t-in").fill("Завтрак.")
+        icon=g.locator(".nv-row[data-mode] .nv-btn")
+        center="e=>{const a=e.getBoundingClientRect(), p=e.parentElement.getBoundingClientRect();return [a.x+a.width/2-p.x,a.y+a.height/2-p.y]}"
+        a=icon.evaluate(center)
         owner_record(g)
+        b2=icon.evaluate(center)
+        assert max(abs(x-y) for x,y in zip(a,b2)) < 0.75,(a,b2)
         g.evaluate("feedVoice(18,.12)")
+        assert g.locator(".nv-wave i").last.evaluate("e=>Number(e.style.getPropertyValue('--nv-level'))")>.40
         g.get_by_role("button",name="Остановить запись").tap()
         g.wait_for_function("document.querySelector('#t-in').value.includes('280 граммов')")
         assert g.locator("#t-in").input_value().startswith("Завтрак. Курица")
@@ -159,11 +176,11 @@ def main():
         g.get_by_text("Диктовка временно недоступна.",exact=False).wait_for()
         assert g.locator("#t-in").input_value()=="Ручной текст" and not g.locator("#p-re").is_disabled()
         g.evaluate("voiceProbe.deny=true")
-        g.locator(".nv-row .nv-btn").tap()
+        g.locator(".nv-row[data-mode] .nv-btn").tap()
         g.get_by_text("Нет доступа к микрофону.",exact=False).wait_for()
         assert not g.locator("#t-in").evaluate("e=>e.readOnly")
         g.evaluate("voiceProbe.deny=false;voiceProbe.streamPending=true")
-        g.locator(".nv-row .nv-btn").tap()
+        g.locator(".nv-row[data-mode] .nv-btn").tap()
         g.locator(".nv-row[data-mode=permission]").wait_for()
         g.locator("#sh-close").tap()
         g.locator("#sheet.open").wait_for(state="detached")

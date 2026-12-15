@@ -1,5 +1,6 @@
 const mic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg>';
 const square = '<i class="nv-stop" aria-hidden="true"></i>';
+const pulse = '<span class="nv-pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
 const PCM_RATE = 16000, SILENCE_SECONDS = 10, MAX_DESCRIPTION = 3000, MAX_SECONDS = 120;
 const ctxType = () => window.AudioContext || window.webkitAudioContext;
 const asset = (path) => {
@@ -28,6 +29,7 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "nv-btn";
+  button.innerHTML = mic + square + pulse;
   const copy = document.createElement("div");
   copy.className = "nv-copy";
   const header = document.createElement("div");
@@ -39,26 +41,16 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
   const wave = document.createElement("div");
   wave.className = "nv-wave";
   wave.setAttribute("aria-hidden", "true");
-  const bars = Array.from({ length: 26 }, () => wave.appendChild(document.createElement("i")));
+  const bars = Array.from({ length: 32 }, () => wave.appendChild(document.createElement("i")));
   copy.append(header, wave);
-  const progress = document.createElement("div");
-  progress.className = "nv-progress";
-  const meter = document.createElement("div");
-  meter.className = "nv-meter";
-  meter.setAttribute("aria-hidden", "true");
-  meter.append(document.createElement("i"));
-  copy.append(meter, progress);
   row.append(button, copy);
   const note = document.createElement("div");
   note.className = "nv-note";
   note.setAttribute("role", "status");
-  box.after(row, note);
+  box.append(row);
+  box.after(note);
 
   let mode = "idle", alive = true, take = null, running = null, locked = false;
-  const meterTo = (part = null) => {
-    meter.classList.toggle("nv-meter-known", part !== null);
-    if (part !== null) meter.style.setProperty("--nv-part", Math.max(0, Math.min(1, part)));
-  };
   let inputWasReadonly = false;
   const inView = () => alive && row.isConnected && sheet.classList.contains("open");
   const setLabel = (s) => { const v = tr(s); if (label.textContent !== v) label.textContent = v; };
@@ -75,15 +67,10 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
     }
     button.disabled = mode === "permission" || mode === "decode";
     button.setAttribute("aria-label", tr(mode === "record" ? "Остановить запись" : "Сказать голосом"));
-    button.innerHTML = mode === "record" ? square : mode === "decode" || mode === "permission"
-      ? '<span class="nv-pulse" aria-hidden="true"><i></i><i></i><i></i></span>' : mic;
-    wave.hidden = timer.hidden = mode !== "record";
-    meter.hidden = progress.hidden = mode !== "decode";
-    meterTo();
-    progress.textContent = "";
+    timer.setAttribute("aria-hidden", String(mode !== "record"));
     if (mode === "record") {
       timer.textContent = "0:00";
-      bars.forEach((b) => b.style.setProperty("--nv-level", ".12"));
+      bars.forEach((b) => b.style.setProperty("--nv-level", ".10"));
     }
     setLabel({ idle: "Сказать голосом", permission: "Подключаю микрофон", record: "Идёт запись", decode: "Преобразую в текст" }[mode]);
   };
@@ -201,15 +188,13 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
     if (r.length >= MAX_SECONDS * r.rate) { finish(r); return; }
     if (r.length - r.painted >= r.rate * .06) {
       r.painted = r.length;
-      const target = Math.max(.12, Math.min(1, (Math.sqrt(level) - .017) * 3.3));
-      r.motion += (target - r.motion) * (target > r.motion ? .42 : .23);
+      const target = level <= threshold ? .10 : Math.max(.10, Math.min(1, (Math.sqrt(level) - .024) * 3));
+      r.motion += (target - r.motion) * (target > r.motion ? .46 : .23);
       r.wave.push(r.motion);
       r.wave.shift();
       bars.forEach((b, i) => {
         const v = (r.wave[i] * 2 + (r.wave[i - 1] ?? r.wave[i]) + (r.wave[i + 1] ?? r.wave[i])) / 4;
-        const taper = .54 + .46 * Math.sin(Math.PI * i / (bars.length - 1));
-        const height = .12 + Math.max(0, v - .12) * taper;
-        b.style.setProperty("--nv-level", height.toFixed(3));
+        b.style.setProperty("--nv-level", Math.max(.10, v).toFixed(3));
       });
     }
   };
@@ -220,8 +205,8 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
     document.activeElement?.blur();
     setNote("");
     setMode("permission");
-    const r = { chunks: [], length: 0, rate: PCM_RATE, noise: .0018, loud: 0, heard: false, last: 0, painted: 0, peak: 0, motion: .12,
-      wave: Array(bars.length).fill(.12), ctx: null, stream: null, source: null, node: null };
+    const r = { chunks: [], length: 0, rate: PCM_RATE, noise: .0018, loud: 0, heard: false, last: 0, painted: 0, peak: 0, motion: .10,
+      wave: Array(bars.length).fill(.10), ctx: null, stream: null, source: null, node: null };
     take = r;
     try {
       const Audio = ctxType();

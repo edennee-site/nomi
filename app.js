@@ -4337,19 +4337,20 @@
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
-  function premiumSheet() {
+  function premiumSheet({ voiceBack } = {}) {
     stAdd("v_plus");
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
     let sel = "pro"; // окно открывают, чтобы посмотреть или взять Plus: сразу выбран Nomi Plus и кнопка оплаты
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
+      ${voiceBack ? `<div class="why" id="pm-voice-trial"><span class="why-ic">${icon("info")}</span><div>Диктовка пока в закрытом тесте и не включается при покупке Plus.</div></div>` : ""}
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
       <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus вы получаете до\u00a0${P.max} фото в\u00a0день без\u00a0ожидания очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
-    openSheet("Доступ к Nomi AI", body, "");
+    openSheet("Доступ к Nomi AI", body, "", { back: voiceBack });
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
     const pick = (k) => {
       sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
@@ -4746,7 +4747,11 @@
   const longVoiceText = () => inTg && !DEMO && !!tg.initData && meUid() === "7522707503";
   function refreshVoicePlus() {
     const notice = $("#voice-plus-note");
-    if (notice) notice.hidden = !(PREM && !PREM.premium && !longVoiceText());
+    if (notice) {
+      notice.hidden = !(PREM && !PREM.premium && !longVoiceText());
+      const button = $("#voice-plus-open");
+      if (button) button.disabled = !PREM?.ready;
+    }
   }
   function renderText() {
     const b = $("#a-body");
@@ -4754,10 +4759,19 @@
         <label for="t-in">Что ты съел${gx("", "а")}</label>
         <textarea id="t-in" rows="3" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
+        <div id="voice-plus-note" class="nv-row nv-free" hidden>
+          <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></span>
+          <span class="nv-free-label">Сказать голосом</span>
+          <button type="button" id="voice-plus-open" class="ai-buy">Получить Plus</button>
+        </div>
       </div>
-      <div id="voice-plus-note" class="nv-note" hidden>Для диктовки нужен Nomi Plus. Пока в закрытом тесте.</div>
       <div id="p-res"></div>`;
     refreshVoicePlus();
+    $("#voice-plus-open").onclick = () => {
+      if (!PREM || PREM.premium || !PREM.ready) return;
+      document.activeElement?.blur();
+      premiumSheet({ voiceBack: () => renderAdd(-1) });
+    };
     if (!PREM && premUse()) loadMe();
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
@@ -4793,7 +4807,7 @@
     if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !voiceTrial) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
   }
   async function analyzeText() {
-    const text = add.txt.trim(); if (text.length < 2 || $(".nv-row:not([data-mode='idle'])")) return;
+    const text = add.txt.trim(); if (text.length < 2 || $(".nv-row[data-mode]:not([data-mode='idle'])")) return;
     if (longVoiceText() && text.replace(/\s+/g, " ").length > 3000) {
       toast("Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.");
       return;
