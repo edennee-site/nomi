@@ -136,18 +136,24 @@ def main():
             const angle=Math.atan2(m.b,m.a)*180/Math.PI;
             return angle>2 && angle<42;
         }""",arg=plus.element_handle(),timeout=500)
-        page.wait_for_timeout(430)
+        assert plus.evaluate("e=>getComputedStyle(e).transitionDuration") == "0.22s"
+        page.wait_for_timeout(250)
         assert 44 < plus.evaluate(turn) < 46
         touch("touchEnd")  # rotate back during fade-out without choosing
         exiting = page.locator(".qadd-out .qadd-dim")
         assert exiting.count() == 1
-        halfway = exiting.evaluate("""async e => {
-          await new Promise(r=>setTimeout(r,105));
-          return Number(getComputedStyle(e).opacity);
-        }""")
+        assert plus.evaluate("e=>getComputedStyle(e).transitionDuration") == "0.22s"
+        midway = exiting.evaluate("""e => new Promise(resolve => {
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            setTimeout(() => {
+              const m = new DOMMatrix(getComputedStyle(e.parentElement.querySelector(".qadd-x svg")).transform);
+              resolve([Number(getComputedStyle(e).opacity), Math.atan2(m.b,m.a)*180/Math.PI]);
+            }, 55);
+          }));
+        })""")
+        halfway, close_angle = midway
         assert 0 < halfway < 1, halfway
-        close_angle = plus.evaluate(turn)
-        assert 2 < close_angle < 44, close_angle
+        assert 1 < close_angle < 44, close_angle
         gone(page)
         assert page.locator("#fab").evaluate("e=>!e.classList.contains('qadd-held')")
         print(f'Hold about {ms:.0f}ms and real intermediate frames on fade-out')

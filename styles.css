@@ -2506,11 +2506,10 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .qadd-ic svg { width: 17px; height: 17px; }
 .qadd-slot.on .qadd-row { transform: translateX(-3px) scale(1.045); background: color-mix(in srgb, var(--card) 76%, var(--cal-a)); }
 .qadd-slot.on .qadd-ic { background: var(--cal-a); color: #fff; }
-.qadd-x { position: absolute; right: var(--q-right); bottom: calc(var(--q-bottom) - var(--q-fab)); width: var(--q-fab); height: var(--q-fab); display: grid; place-items: center; border-radius: 50%; background: var(--g-pro); color: #fff; transform: scale(var(--q-start-scale, 1)); transition: transform .38s cubic-bezier(.22,.65,.29,1); }
+.qadd-x { position: absolute; right: var(--q-right); bottom: calc(var(--q-bottom) - var(--q-fab)); width: var(--q-fab); height: var(--q-fab); display: grid; place-items: center; border-radius: 50%; background: var(--g-pro); color: #fff; transform: scale(var(--q-start-scale, 1)); transition: transform .22s cubic-bezier(.28,.55,.36,1); }
 .qadd-on .qadd-x, .qadd-out .qadd-x { transform: scale(1); }
-.qadd-x svg { width: 24px; height: 24px; transform-origin: center; transform: rotate(0deg); transition: transform .40s cubic-bezier(.39,.05,.23,1); }
+.qadd-x svg { width: 24px; height: 24px; transform-origin: center; transform: rotate(0deg); transition: transform .22s cubic-bezier(.28,.55,.36,1); }
 .qadd-on .qadd-x svg { transform: rotate(45deg); }
-.qadd-out .qadd-x svg { transition-duration: .38s; }
 @media (prefers-reduced-motion: reduce) {
   .qadd-dim, .qadd-enter, .qadd-x, .qadd-x svg, .qadd-row, .qadd-row .qadd-ic { transition: none; }
   .qadd-enter, .qadd-out .qadd-enter, .qadd-x, .qadd-slot.on .qadd-row { transform: none; }
