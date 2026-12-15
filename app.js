@@ -3507,6 +3507,9 @@
   function checkStage() {
     const pl = S.plan; if (!pl || !S.game || manualOn()) return;
     const pi = planInfo(); if (!pi.forecast) return;
+    // 2.1.536, разово и только для аккаунта «А»: этап, засчитанный ночью из-за сдвига тренда, снимаем по строгому порогу (без запаса 0,5 кг)
+    const fixK = "porsiya.v1.fix536";
+    try { if (!localStorage.getItem(fixK) && String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503") { const tw0 = pi.tw, strict = pi.ms.filter((m) => pi.sign * (r1(tw0) - m.exp) >= 0).length; if (pl.ms && strict < (+pl.ms.c || 0)) { pl.ms.c = strict; pl.ms.finish = false; save(); } localStorage.setItem(fixK, "1"); } } catch (e) {}
     const ok = pi.ms.filter((m) => m.ok).length, sig = [pl.type, pl.start, pl.startDate, pl.target, pl.pace, pi.hid].join("|");
     // n не уменьшается: колебания веса вокруг границы этапа не дают повторных поздравлений
     if (!pl.ms || pl.ms.sig !== sig) { pl.ms = { sig, n: ok, c: ok, finish: pi.reached }; save(); return; }
