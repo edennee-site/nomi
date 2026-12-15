@@ -248,7 +248,7 @@ svg.i { width: 20px; height: 20px; flex: none; }
   position: relative; display: flex; align-items: center; height: 58px; padding: 0 6px; border-radius: 99px;
   width: calc(var(--aw) + var(--tw) * 3 + 14px);
   background: color-mix(in srgb, var(--card) 90%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid var(--hair);
+  border: 1px solid transparent;
 }
 .navp .nk {
   position: absolute; left: 6px; top: 50%; margin-top: -23px; height: 46px; width: var(--aw); border-radius: 99px; background: var(--ink);
