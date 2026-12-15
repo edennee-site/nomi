@@ -4761,7 +4761,7 @@
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
         <div id="voice-plus-note" class="nv-row nv-free" hidden>
           <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Скоро в Nomi Plus</span></span>
+          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus</span></span>
           <button type="button" id="voice-plus-open" class="ai-buy">Получить Plus</button>
         </div>
       </div>
@@ -4785,6 +4785,7 @@
         if (!stillHere()) return;
         mountVoice(ta, {
           tr, sheet: $("#sheet"),
+          onStop: () => haptic("light"),
           async transcribe(body, signal) {
             const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
               method: "POST", signal, headers: { "Content-Type": mime, "X-Init-Data": tg.initData }, body: bytes,

@@ -20,7 +20,7 @@ function waveFile(pcm, rate) {
   return b.buffer;
 }
 
-export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
+export function mountVoice(text, { tr, sheet, onLock, onText, transcribe, onStop }) {
   if (!ctxType() || !window.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia || !transcribe) return;
   const box = text.closest(".tx-box");
   if (!box || !box.isConnected || !sheet.classList.contains("open")) return;
@@ -122,7 +122,15 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
     const current = { ctrl, timeout: setTimeout(() => ctrl.abort(), 50000) };
     running = current;
     let words;
-    try { words = await transcribe(waveFile(pcm, rate), ctrl.signal); }
+    try {
+      // Let the Stop feedback/status paint before building and compressing a long recording.
+      await new Promise((resolve) => {
+        const limit = setTimeout(resolve, 55);
+        requestAnimationFrame(() => setTimeout(() => { clearTimeout(limit); resolve(); }, 0));
+      });
+      if (!inView() || ctrl.signal.aborted) return;
+      words = await transcribe(waveFile(pcm, rate), ctrl.signal);
+    }
     catch (e) {
       if (inView() && running === current) {
         finishWith(e?.message === "voice_quota" ? "Диктовка временно недоступна. Можешь ввести текст вручную."
@@ -200,8 +208,14 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
   };
   button.onclick = async () => {
     if (!inView() || text.readOnly && mode === "idle") return;
-    if (mode === "record" && take) { finish(take); return; }
+    if (mode === "record" && take) {
+      row.classList.add("nv-stop-feedback");
+      onStop?.();
+      finish(take);
+      return;
+    }
     if (mode !== "idle") return;
+    row.classList.remove("nv-stop-feedback");
     document.activeElement?.blur();
     setNote("");
     setMode("permission");

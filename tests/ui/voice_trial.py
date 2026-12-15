@@ -45,6 +45,7 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
     pg = c.new_page()
     tg = fixtures.TG.replace("initData:''", "initData:'voice-fixture'" if auth else "initData:''")
     tg = tg.replace("user:{first_name:", f"user:{{id:{uid},first_name:")
+    tg = tg.replace("impactOccurred(){}", "impactOccurred(kind){(window.__impacts ||= []).push(kind)}")
     requests, errors = [], []
     pg.on("pageerror",lambda e:errors.append(str(e)))
     pg.clock.set_fixed_time(fixtures.NOW)
@@ -55,6 +56,10 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
             r.fulfill(json={"premium":premium,"owner":uid==A,"stars":100,"limit":50 if premium else 5,
                             "left":5,"free":5,"max":50,"ready":True})
         elif urlparse(u).path == "/voice/transcribe":
+            if pg.evaluate("voiceProbe.checkStop || false"):
+                assert pg.locator(".nv-row[data-mode=decode].nv-stop-feedback").count()==1
+                assert "Преобразую в текст" in pg.locator(".nv-row[data-mode=decode] [role=status]").inner_text()
+                assert pg.locator(".nv-row[data-mode=decode] .nv-btn").evaluate("e=>getComputedStyle(e).animationName")=="nv-stop-tap"
             raw=r.request.post_data_buffer
             mime=r.request.headers["content-type"]
             assert r.request.method=="POST" and mime in ("audio/wav","application/gzip")
@@ -114,7 +119,7 @@ def main():
                 btn=g.get_by_role("button",name="Получить Plus",exact=True)
                 assert btn.locator("xpath=ancestor::div[contains(@class, 'tx-box')]").count()==1
                 assert btn.evaluate("e=>getComputedStyle(e).backgroundColor")== "rgb(20, 20, 22)"
-                assert "Скоро в Nomi Plus" in g.locator("#voice-plus-note").inner_text()
+                assert "Доступно в Plus" in g.locator("#voice-plus-note").inner_text()
                 field=g.locator("#t-in")
                 field.fill("150 граммов гречки")
                 field.press("Enter")
@@ -146,8 +151,12 @@ def main():
         assert max(abs(x-y) for x,y in zip(a,b2)) < 0.75,(a,b2)
         g.evaluate("feedVoice(18,.12)")
         assert g.locator(".nv-wave i").last.evaluate("e=>Number(e.style.getPropertyValue('--nv-level'))")>.40
+        g.evaluate("voiceProbe.checkStop=true; window.__impacts=[]")
         g.get_by_role("button",name="Остановить запись").tap()
         g.wait_for_function("document.querySelector('#t-in').value.includes('280 граммов')")
+        assert g.evaluate("window.__impacts.join(',')")=="light"
+        g.evaluate("voiceProbe.checkStop=false; window.__impacts=[]")
+        print("Manual Stop visibly responds before the upload and sends one light haptic.")
         assert g.locator("#t-in").input_value().startswith("Завтрак. Курица")
         assert not g.locator("#p-re").is_disabled()
         assert g.evaluate("voiceProbe.stops===1 && voiceProbe.calls===1")
@@ -164,7 +173,8 @@ def main():
         assert g.locator("#t-in").input_value() == typed + " Айран, 250 мл."
         g.evaluate("voiceProbe.nextText=null; voiceProbe.legacyFormat=false")
         print("First dictation, manual edit and second dictation all kept in the same field")
-        assert g.evaluate("voiceProbe.stops===2")
+        assert g.evaluate("voiceProbe.stops===2 && window.__impacts.length===0")
+        assert not g.locator(".nv-row.nv-stop-feedback").count()
         assert not any("/recognize" in u for _,u in net)
         g.locator("#t-in").fill("")
         owner_record(g)

@@ -2535,6 +2535,11 @@ button.nv-btn:active { transform: scale(.94); }
 .nv-btn svg { width: 18px; height: 18px; }
 .nv-btn > * { grid-area: 1 / 1; transition: opacity .25s var(--nv-ease), transform .32s var(--nv-ease); }
 .nv-row[data-mode="idle"] { cursor: pointer; }
+/* Manual Stop acknowledges the tap, not the upload result. Automatic stops do not pulse. */
+.nv-row.nv-stop-feedback .nv-btn { animation: nv-stop-tap .28s cubic-bezier(.2,.7,.24,1) both; }
+.nv-row.nv-stop-feedback[data-mode="decode"] .nv-btn { background: var(--nv-key); color: var(--ink-inv); }
+.nv-row.nv-stop-feedback[data-mode="decode"] :is(.nv-wave,.nv-stop,.nv-pulse,.nv-head > span:first-child) { transition-duration: .13s; }
+@keyframes nv-stop-tap { from { transform: scale(.89); } 58% { transform: scale(1.025); } to { transform: none; } }
 .nv-row[data-mode="record"] .nv-btn { background: var(--nv-key); color: var(--ink-inv); }
 .nv-stop { width: 11px; height: 11px; border-radius: 2.5px; background: currentColor; opacity: 0; transform: scale(.66); }
 .nv-pulse { display: flex; gap: 3px; align-items: center; opacity: 0; transform: scale(.82); }
