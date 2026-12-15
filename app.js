@@ -1206,7 +1206,11 @@
     let hid = 0;
     while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
     const was = pastMs ? +(pastMs.c != null ? pastMs.c : pastMs.n) || 0 : 0;
-    ms.forEach((m, i) => { const g = sign * (tw - m.exp); m.ok = i === ms.length - 1 ? reached : (sign * (r1(tw) - m.exp) >= 0 || (i - hid < was && g >= -0.5)); });
+    // 2.1.537: этап меняется только по двум взвешиваниям за 14 дней, разделённым хотя бы 3 днями (одно взвешивание или вода ничего не решают)
+    const wkeys = weightDates().filter((k) => k >= dkey(addDays(new Date(), -14)) && Number.isFinite(+S.weights[k]));
+    const sure = (exp, below) => { const hit = wkeys.filter((k) => below ? sign * (S.weights[k] - exp) < -0.5 : sign * (S.weights[k] - exp) >= 0); for (let a = 0; a < hit.length; a++) for (let b = a + 1; b < hit.length; b++) if (dayIndex(hit[b]) - dayIndex(hit[a]) >= 3) return true; return false; };
+    ms.forEach((m, i) => { const up = sign * (r1(tw) - m.exp) >= 0 && sure(m.exp, false), kept = i - hid < was && !(sign * (r1(tw) - m.exp) < -0.5 && sure(m.exp, true)); m.ok = i === ms.length - 1 ? reached : (up || kept); });
+    { let gap = false; for (let i = 0; i < ms.length - 1; i++) { if (!ms[i].ok) gap = true; else if (gap) ms[i].ok = false; } if (gap && ms.length) ms[ms.length - 1].ok = false; } // 2.1.537: пройденные этапы идут подряд с начала
     const nx = ms.find((m) => !m.ok); if (nx) nx.cur = true;
     // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
     if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
