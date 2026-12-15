@@ -1209,7 +1209,8 @@
     while (hid < ms.length - 1 && dkey(ms[hid].d) <= since) hid++;
     ms.forEach((m, i) => { m.ok = i === ms.length - 1 ? reached : holds(m.exp); });
     { let gap = false; for (let i = 0; i < ms.length - 1; i++) { if (!ms[i].ok) gap = true; else if (gap) ms[i].ok = false; } if (gap && ms.length) ms[ms.length - 1].ok = false; } // 2.1.537: пройденные этапы идут подряд с начала
-    const nx = ms.find((m) => !m.ok); if (nx) nx.cur = true;
+    // 2.1.543: в текущем месяце показываем этап этого месяца, даже если прошлый ещё ждёт подтверждения веса
+    const nx0 = ms.find((m) => !m.ok), ps = ms.find((m) => m.d > now), nx = nx0 && ps && nx0.d <= now && ps !== nx0 ? ps : nx0; if (nx) nx.cur = true;
     // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
     if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
     let stage = null;
@@ -3339,7 +3340,7 @@
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
         <div class="card-s" style="margin-top:6px">${pi.forecast ? `Темп ${["спокойный", "умеренный", "быстрый"][pl.pace] || "умеренный"}: около ${dec(pi.km)} кг в месяц. Финиш примерно ${fmtD(pi.end)} ${pi.end.getFullYear()}. Норма по плану: ${fmt(nm.k)} ккал в день.` : NO_GOAL_ETA}</div>
-        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em${m.cur && pi.sign * (pi.tw - m.exp) >= 0 ? ' style="margin-top:4px"' : ""}>${m.cur && pi.sign * (pi.tw - m.exp) >= 0 ? "вес дошёл, подтверждаем" : `до ${fmtDY(m.d)}`}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
+        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? ' style="margin-top:4px"' : ""}>${!m.ok && pi.sign * (pi.tw - m.exp) >= 0 ? "вес дошёл, подтверждаем" : `до ${fmtDY(m.d)}`}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
       </div>
       ${pi.forecast || pi.reached ? `<p class="note">${planNote(pi)}</p>` : ""}
       <div class="list">
