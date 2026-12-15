@@ -247,7 +247,6 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
         else { take = null; release(r); finishWith("Запись остановилась. Нажми, чтобы начать заново."); }
       }, { once: true }));
       setMode("record");
-      setNote("Запись до двух минут. Для остановки нажми квадрат.");
     } catch (e) {
       release(r);
       if (take !== r) return;
@@ -259,6 +258,6 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
   };
   row.addEventListener("click", (e) => { if (mode === "idle" && !button.contains(e.target)) button.click(); });
   setMode("idle");
-  setNote("Запись отправляется на сервер для расшифровки.");
+  setNote("");
   return cancel;
 }

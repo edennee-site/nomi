@@ -63,7 +63,7 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
             if pg.evaluate("voiceProbe.reject || false"):
                 r.fulfill(status=429,json={"error":"voice_quota"})
             else:
-                text="Курица с рисом, 280 граммов, и чай без сахара."
+                text=pg.evaluate("voiceProbe.nextText || null") or "Курица с рисом, 280 граммов, и чай без сахара."
                 r.fulfill(json={"text":text*24+" Последнее блюдо: яблоко." if len(raw)==44+120*32000 else text})
         elif u.startswith(fixtures.URL): r.continue_()
         else: r.abort()
@@ -84,6 +84,7 @@ def owner_record(pg):
     pg.locator(".nv-row[data-mode=idle] .nv-btn").tap()
     pg.locator(".nv-row[data-mode=record]").wait_for()
     assert pg.locator(".nv-wave i").count()==26
+    assert not pg.locator(".nv-note[role=status]").is_visible()
     assert pg.locator("#t-in").evaluate("e=>e.readOnly")
     assert pg.locator("#p-re").is_disabled()
 
@@ -108,6 +109,7 @@ def main():
         g.locator(".nv-row").wait_for(state="visible",timeout=6000)
         assert g.locator(".nv-row").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert g.evaluate("voiceProbe.calls")==0
+        assert not g.locator(".nv-note[role=status]").is_visible()
         g.locator("#t-in").fill("Завтрак.")
         owner_record(g)
         g.evaluate("feedVoice(18,.12)")
@@ -117,12 +119,18 @@ def main():
         assert not g.locator("#p-re").is_disabled()
         assert g.evaluate("voiceProbe.stops===1 && voiceProbe.calls===1")
         assert not any("/recognize" in u for _,u in net)
-        g.locator("#t-in").fill("")
+        first = g.locator("#t-in").input_value()
+        typed = first + "\nИ ещё сырники, 2 штуки."
+        g.locator("#t-in").fill(typed)
+        g.evaluate("voiceProbe.nextText='Айран, 250 мл.'")
         owner_record(g)
         g.evaluate("feedVoice(16,.12);feedVoice(99,0)")
         assert g.locator(".nv-row[data-mode=record]").count()==1
         g.evaluate("feedVoice(1,0)")
-        g.wait_for_function("document.querySelector('#t-in').value.includes('без сахара')")
+        g.wait_for_function("document.querySelector('#t-in').value.endsWith('Айран, 250 мл.')")
+        assert g.locator("#t-in").input_value() == typed + " Айран, 250 мл."
+        g.evaluate("voiceProbe.nextText=null")
+        print("First dictation, manual edit and second dictation all kept in the same field")
         assert g.evaluate("voiceProbe.stops===2")
         assert not any("/recognize" in u for _,u in net)
         g.locator("#t-in").fill("")
