@@ -1180,7 +1180,7 @@
     const cur = curWeight(), T = weightTrend(), tw = T ? T.now : cur;
     const core = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
     const pastMs = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? pl.ms : null;
-    const done = clamp((sign * (cur - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
+    const done = clamp((sign * ((sign > 0 ? Math.min(tw, cur) : Math.max(tw, cur)) - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
     // После подтверждения цели такой же гистерезис, как у обычного этапа: одно колебание весов не открывает её снова.
     const reached = done >= 1 && sign * (r1(tw) - pl.target) >= 0 || !!(pastMs && pastMs.finish && near >= -0.5);
     // Не рисуем этапы и даты, если расчётная норма не ведёт вес в нужную сторону.
