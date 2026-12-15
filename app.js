@@ -3339,7 +3339,7 @@
       <div class="gap"></div>
       <div class="card"><div class="card-t">План</div>
         <div class="card-s" style="margin-top:6px">${pi.forecast ? `Темп ${["спокойный", "умеренный", "быстрый"][pl.pace] || "умеренный"}: около ${dec(pi.km)} кг в месяц. Финиш примерно ${fmtD(pi.end)} ${pi.end.getFullYear()}. Норма по плану: ${fmt(nm.k)} ккал в день.` : NO_GOAL_ETA}</div>
-        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em>до ${fmtDY(m.d)}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
+        <div class="msl">${pi.ms.map((m, i) => `<div class="${m.ok ? "ok" : m.cur ? "cur" : m.past ? "miss" : ""}"><span class="mk">${m.ok ? icon("check") : m.cur ? icon("target") : i + 1}</span><span class="ml"><b>${cap(MONN[m.d.getMonth()])}</b><em>${m.cur && pi.sign * (pi.tw - m.exp) >= 0 ? "средний вес уже дошёл, подтверждаем" : `до ${fmtDY(m.d)}`}</em></span><span class="mv">${dec(m.exp)} кг${m.past && m.w != null ? `<em>было ${dec(m.w)}</em>` : ""}</span></div>`).join("")}</div>
       </div>
       ${pi.forecast || pi.reached ? `<p class="note">${planNote(pi)}</p>` : ""}
       <div class="list">
