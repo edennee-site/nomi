@@ -476,13 +476,13 @@
   function nomiSheet() {
     haptic("light"); stAdd("v_nomi");
     const R = nomiReview(), rhythm = nrRhythm(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
-    const card = (x) => `<div class="card nr-card"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
+    const card = (x, extra = "") => `<div class="card nr-card${extra}"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
     const gl = R.goal;
     const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
     const body = `<div class="nr-top"><div class="nr-bub">${nrGreet(R)}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
       <div class="nr-h">${R.head.t}</div><div class="nr-s">${R.head.s}</div></div>
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
-      ${R.prob ? card(R.prob) : ""}
+      ${R.prob ? card(R.prob, " nr-prob") : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${nrRhythmHTML(rhythm)}
       ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}

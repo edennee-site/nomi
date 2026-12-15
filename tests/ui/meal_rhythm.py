@@ -158,6 +158,32 @@ def main():
             assert not errs, errs
             c.close()
         print("Weight and rhythm typography matches in all four languages, light and dark")
+        # A real low-protein review, not a forced DOM card: only its typography changes.
+        finding = fixture([(360, 630, 432, 378)] * 14)
+        for day in finding["days"].values():
+            for e in day:
+                e["p"] = 12
+            day[1]["n"] = "Рис с майонезом"  # Ensure the optional swap is also visible.
+        for lang in TEXT:
+            finding["settings"]["theme"] = "dark" if lang in ("kk", "uz") else "light"
+            c, page, errs = page_for(b, lang, finding, width=320)
+            card = page.locator(".nr-prob")
+            assert card.count() == 1 and card.locator(".nr-ic").count() == 1
+            if lang == "ru":
+                assert card.locator("b").inner_text() == "Белка часто не хватает"
+                assert card.locator("div span").inner_text() == "Ниже нормы почти каждый день."
+            assert page.evaluate("""() => {
+                const props = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color'];
+                const css = s => getComputedStyle(document.querySelector(s));
+                const text = s => props.map(k => css(s)[k]).join('|');
+                return text('.nr-prob b') === text('.nr-rhythm .card-t')
+                    && text('.nr-prob div span') === text('.nr-rhythm .card-s')
+                    && css('.nr-card:not(.nr-prob,.nr-goal) b').fontWeight === '600'
+                    && css('.nr-act .nr-at').fontWeight === '600';
+            }""")
+            assert card.evaluate("e=>e.scrollWidth <= e.clientWidth") and not errs
+            c.close()
+        print("Finding and rhythm typography matches; original copy, advice and swap unchanged")
         # Local calendar day, including at midnight and across DST; days 0 and 15 never count.
         for zone, instant, today in [
             ("Asia/Tashkent", "2026-12-14T19:05:00+00:00", "2026-12-15"),
@@ -185,7 +211,7 @@ def main():
             def old_blocks(code=None):
                 c, page, errs = page_for(b, "ru", sample, old=code)
                 x = page.evaluate("""()=>[...document.querySelector('#sh-body').children]
-                           .filter(x=>!x.classList.contains('nr-rhythm')).map(x=>[x.className,x.innerText])""")
+                           .filter(x=>!x.classList.contains('nr-rhythm')).map(x=>[x.className.replace(/ nr-prob$/, ''),x.innerText])""")
                 assert not errs, errs
                 c.close()
                 return x
