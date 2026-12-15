@@ -523,6 +523,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span { line-height: 16px; }
 .legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; transform: translateY(.5px); }
+#h-card .legend > span > i, #w-card .w-leg > span > i { transform: translateY(1px); }
 .legend i.ln { width: 14px; height: 0; border-radius: 0; border-top: 1.5px solid var(--g40); }
 .mbar { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
 .mbar + .mbar { border-top: 1px solid var(--line); }
