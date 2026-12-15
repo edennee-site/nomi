@@ -350,11 +350,11 @@ async function recognize(req, env, user) {
 const textLimit = (env, prem) => (prem.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 10));
 async function recognizeText(env, user, body) {
   const normalized = body.text.replace(/\s+/g, " ").trim();
-  const voiceTrial = String(user.id) === "7522707503";
-  if (voiceTrial && normalized.length > 3000) return json(env, { error: "text_too_long" }, 400);
-  const text = voiceTrial ? normalized : normalized.slice(0, 500);
+  const prem = await premiumOf(env, user.id);
+  if (normalized.length > (prem.on ? 3000 : 500)) return json(env, { error: "text_too_long" }, 400);
+  const text = normalized;
   if (text.length < 2) return json(env, { error: "bad_text" }, 400);
-  const day = "t:" + new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = textLimit(env, prem);
+  const day = "t:" + new Date().toISOString().slice(0, 10), limit = textLimit(env, prem);
   const row = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(user.id, day).first();
   const used = (row ? row.n : 1) - 1;
   const refund = () => env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(user.id, day).run();
@@ -1085,15 +1085,15 @@ async function remind(env) {
   return { checked: results.length, sent: sentN, over };
 }
 
-// Независимая закрытая проба: только подписанный Telegram-аккаунт «А».
-const VOICE_OWNER = "7522707503", VOICE_RATE = 16000, VOICE_MAX = 120;
+// Русская диктовка для Nomi Plus. Ключ бюджета сохраняем с теста, чтобы не сбрасывать счётчик в день релиза.
+const VOICE_METER = "7522707503", VOICE_RATE = 16000, VOICE_MAX = 120;
 const VOICE_LIMIT = 44 + VOICE_RATE * 2 * VOICE_MAX;
 const VOICE_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const spentVoice = async (env, channel, seconds, cap) => {
   const day = "fbv:" + channel + ":" + new Date().toISOString().slice(0, 10);
   // Префикс fb исключает счётчик из существующей аналитики фото и текста.
   return !!(await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, ?) ON CONFLICT(uid, day) DO UPDATE SET n = n + excluded.n WHERE n + excluded.n <= ? RETURNING n")
-    .bind(VOICE_OWNER, day, seconds, cap).first());
+    .bind(VOICE_METER, day, seconds, cap).first());
 };
 async function readVoice(req, zipped) {
   let stream = req.body;
@@ -1140,10 +1140,10 @@ async function transcribeVoice(req, env, user) {
   const reply = (data, status = 200) => {
     const r = json(env, data, status); r.headers.set("Cache-Control", "no-store"); return r;
   };
-  if (String(user.id) !== VOICE_OWNER) return reply({ error: "voice_trial" }, 403);
   const type = req.headers.get("Content-Type"), zipped = type === "application/gzip";
-  if (type !== "audio/wav" && !zipped) return reply({ error: "voice_audio" }, 415);
   try {
+    if (!(await premiumOf(env, user.id)).on) return reply({ error: "voice_plus" }, 403);
+    if (type !== "audio/wav" && !zipped) return reply({ error: "voice_audio" }, 415);
     const wav = await readVoice(req, zipped);
     if (!wav) return reply({ error: "voice_audio" }, 400);
     const seconds = Math.ceil((wav.length - 44) / (VOICE_RATE * 2));
@@ -1158,13 +1158,13 @@ async function transcribeVoice(req, env, user) {
       }
     }
     // Only the quota path can spend on Gemini, one attempt, no spill into photo/text counters.
-    // Dedicated secret takes priority; a tightly bounded owner-only reserve also works with the existing account.
+    // Dedicated secret takes priority; a tightly bounded shared voice reserve also works with the existing account.
     const key = env.VOICE_OPENROUTER_KEY || env.OPENROUTER_KEY;
     if (!key || req.signal.aborted || !await spentVoice(env, "or", seconds, 600))
       return reply({ error: "voice_quota" }, 429);
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST", signal: AbortSignal.timeout(22000),
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Nomi Fit voice trial" },
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Title": "Nomi Fit voice" },
       body: JSON.stringify({
         model: "google/gemini-3.1-flash-lite", temperature: 0, max_tokens: 1200,
         reasoning: { effort: "none", exclude: true },
@@ -1203,7 +1203,7 @@ const H = {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") {
       const headers = cors(env);
-      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "2" : "0";
+      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
       if (url.pathname === "/sync") {
         headers["X-Nomi-Week-Revision"] = "1";

@@ -1714,7 +1714,7 @@
     const show = STEP_FMT[field] ? STEP_FMT[field](val) : dec(val);
     return `<div class="stepper ${cls}" data-step="${field}" data-inc="${step}" data-unit="${unit}"><button data-d="-1" aria-label="Меньше">${icon("minus")}</button><span class="val"><span data-v>${show}</span>${unit ? " " + unit : ""}</span><button data-d="1" aria-label="Больше">${icon("plus")}</button></div>`;
   }
-  function bindSteppers(root, obj, limits, onChange) {
+  function bindSteppers(root, obj, limits, onChange, { touchTapOnly = false } = {}) {
     $$("[data-step]", root).forEach((st) => {
       const f = st.dataset.step, inc = parseFloat(st.dataset.inc) || 1;
       if (!(f in limits) || st._sb) return; // поле привязывает свой обработчик (например, тренировки), второй не нужен
@@ -1722,14 +1722,49 @@
       const L = () => limits[f] || [0, 99999];
       const out = $("[data-v]", st);
       const show = () => { out.textContent = STEP_FMT[f] ? STEP_FMT[f](obj[f]) : dec(obj[f]); };
-      let hold, rep;
+      let stopPress;
       const bump = (dir) => { const [mn, mx] = L(); const nv = clamp(Math.round((obj[f] + dir * inc) * 10) / 10, mn, mx); if (nv === obj[f]) return; obj[f] = nv; show(); haptic("sel"); onChange && onChange(f, obj[f]); };
       $$("button", st).forEach((b) => {
         const dir = +b.dataset.d;
-        const start = (e) => { e.preventDefault(); bump(dir); hold = setTimeout(() => { rep = setInterval(() => bump(dir), 70); }, 380); };
-        const stop = () => { clearTimeout(hold); clearInterval(rep); };
-        b.addEventListener("pointerdown", start);
-        ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, stop));
+        b.addEventListener("pointerdown", (e) => {
+          if (!e.isPrimary || e.button !== 0 || b.disabled) return;
+          stopPress?.();
+          // Не меняем значение на pointerdown: этот же жест может начать прокрутку.
+          const { pointerId, clientX: x, clientY: y } = e, ctrl = new AbortController();
+          const opts = { capture: true, passive: true, signal: ctrl.signal };
+          let hold, rep, repeated = false;
+          const stop = () => { clearTimeout(hold); clearInterval(rep); ctrl.abort(); if (stopPress === stop) stopPress = null; };
+          stopPress = stop;
+          const hit = (ev) => b.contains(document.elementFromPoint(ev.clientX, ev.clientY));
+          const connected = () => b.isConnected && !b.disabled && !!b.getClientRects().length;
+          const step = () => { if (connected()) bump(dir); else stop(); };
+          window.addEventListener("pointermove", (ev) => {
+            if (ev.pointerId === pointerId && (Math.hypot(ev.clientX - x, ev.clientY - y) > 8 || !hit(ev))) stop();
+          }, opts);
+          window.addEventListener("pointerup", (ev) => {
+            if (ev.pointerId !== pointerId) return;
+            const tap = !repeated && Math.hypot(ev.clientX - x, ev.clientY - y) <= 8 && hit(ev);
+            stop();
+            if (tap) step();
+          }, opts);
+          for (const name of ["pointercancel", "lostpointercapture"]) {
+            window.addEventListener(name, (ev) => { if (ev.pointerId === pointerId) stop(); }, opts);
+          }
+          window.addEventListener("scroll", stop, opts);
+          window.addEventListener("blur", (ev) => { if (ev.target === window) stop(); }, opts);
+          window.addEventListener("pagehide", stop, opts);
+          document.addEventListener("visibilitychange", stop, opts);
+          if (!(touchTapOnly && e.pointerType !== "mouse")) {
+            hold = setTimeout(() => {
+              if (!connected()) return stop();
+              repeated = true;
+              step();
+              if (!ctrl.signal.aborted) rep = setInterval(step, 70);
+            }, 380);
+          }
+        });
+        // Клавиатура и ассистивные устройства не посылают pointerup.
+        b.addEventListener("click", (e) => { if (e.detail === 0 && !e.pointerType && !b.disabled) bump(dir); });
       });
       const val = $(".val", st);
       val.addEventListener("click", () => {
@@ -3096,7 +3131,7 @@
     upd();
     $("#pe-mb").onclick = () => { haptic("sel"); $("#pe-ed").classList.toggle("open"); $("#pe-mb").classList.toggle("on"); };
     $$("[data-pv]").forEach((inp) => (inp.oninput = () => { const v = foodNumber(inp.value); per[inp.dataset.pv] = v / (mult() || 1); upd(); }));
-    bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd);
+    bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd, { touchTapOnly: true });
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
     $("#pe-save").onclick = () => { Object.assign(e, roundM(scaleFood(per, byQ ? st.q * 100 : st.g)), byQ ? { q: st.q } : { g: st.g }, { macBase: per }); const nn = $("#pe-n").value.trim();
@@ -4337,7 +4372,7 @@
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
-  function premiumSheet({ voiceBack } = {}) {
+  function premiumSheet() {
     stAdd("v_plus");
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
@@ -4349,7 +4384,7 @@
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
-    openSheet("Доступ к Nomi AI", body, "", { back: voiceBack });
+    openSheet("Доступ к Nomi AI", body, "");
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
     const pick = (k) => {
       sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
@@ -4743,91 +4778,96 @@
     }
     return mapItems(j);
   }
-  const longVoiceText = () => inTg && !DEMO && !!tg.initData && meUid() === "7522707503";
-  function refreshVoicePlus() {
-    const notice = $("#voice-plus-note");
-    if (notice) {
-      notice.hidden = !(PREM && !PREM.premium && !longVoiceText());
-      const button = $("#voice-plus-open");
-      if (button) button.disabled = !PREM?.ready;
-    }
-  }
-  // Загружаем код заранее только для «А». Сам микрофон открывается только по тапу.
-  const voiceTrialEnabled = () => !!API && I18N.LANG === "ru" && longVoiceText()
+  const voiceSession = () => !!API && inTg && !DEMO && !!tg.initData;
+  const hasVoicePlus = () => voiceSession() && !!PREM?.premium && (!PREM.until || PREM.until > Date.now() || !!PREM.owner);
+  // Русская диктовка. Модуль можно загрузить заранее, но микрофон включается только по тапу.
+  const voiceSupported = () => voiceSession() && I18N.LANG === "ru"
     && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
     && !!navigator.mediaDevices?.getUserMedia;
   let voiceModule;
   const prepareVoice = () => voiceModule ||= import("./voice.js?v=" + (window.NOMI_V || 0));
+  function refreshVoicePlus() {
+    const supported = voiceSupported(), plus = hasVoicePlus();
+    if (supported && plus) prepareVoice().catch(() => {});
+    const notice = $("#voice-plus-note"), ta = $("#t-in"), box = ta?.closest(".tx-box");
+    if (!notice || !box) return;
+    const enabled = supported && plus, existing = box.querySelector(".nv-trial");
+    notice.hidden = !(supported && PREM && !plus);
+    ta.maxLength = plus ? 3000 : 500;
+    if (!enabled) {
+      if (existing) {
+        existing.cancelVoice?.();
+        existing.remove();
+        if (box.nextElementSibling?.classList.contains("nv-note")) box.nextElementSibling.remove();
+      }
+      return;
+    }
+    if (existing) return;
+    box.insertAdjacentHTML("beforeend", `<div class="nv-row nv-trial">
+          <button type="button" class="nv-btn" disabled aria-label="Сказать голосом"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></button>
+          <div class="nv-copy"><div class="nv-head"><span role="status">Сказать голосом</span></div></div>
+        </div>`);
+    const row = box.querySelector(".nv-trial");
+    const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta && row.isConnected;
+    prepareVoice().then(({ mountVoice }) => {
+      if (!stillHere()) return;
+      row.cancelVoice = mountVoice(ta, {
+        tr, sheet: $("#sheet"),
+        onStop: () => haptic("light"),
+        async transcribe(body, signal) {
+          const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
+            method: "POST", signal, headers: { "Content-Type": mime, "X-Init-Data": tg.initData }, body: bytes,
+          });
+          let zip = null;
+          if (body.byteLength >= 48000 && typeof CompressionStream === "function") {
+            try {
+              const packed = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+              if (packed.byteLength < body.byteLength * .92) zip = packed;
+            } catch { /* Legacy WebView keeps the exact same raw WAV path. */ }
+          }
+          let r = zip ? await send(zip, "application/gzip") : await send(body, "audio/wav");
+          // During a rolling deployment an old Worker rejects the MIME before saving quota or calling a provider.
+          if (zip && r.status === 415) r = await send(body, "audio/wav");
+          const data = await r.json().catch(() => ({}));
+          if (data.error === "voice_plus") void loadMe();
+          if (!r.ok || typeof data.text !== "string") throw new Error(data.error || "voice_unavailable");
+          return data.text;
+        },
+        onLock(locked) {
+          if (!stillHere()) return;
+          if (locked) $$("#sh-foot #p-re, #sh-foot #r-add").forEach((x) => { x.disabled = true; });
+          else renderFoot();
+        },
+        onText() { if (stillHere()) ta.dispatchEvent(new Event("input", { bubbles: true })); },
+      });
+    }).catch(() => {
+      if (!stillHere()) return;
+      const status = row.querySelector("[role=status]");
+      if (status) status.textContent = tr("Диктовка временно недоступна. Можешь ввести текст вручную.");
+    });
+  }
   function renderText() {
-    const b = $("#a-body"), voiceTrial = voiceTrialEnabled();
+    const b = $("#a-body");
     b.innerHTML = `<div class="hint-box tx-box">
         <label for="t-in">Что ты съел${gx("", "а")}</label>
-        <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
+        <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${hasVoicePlus() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
         <div id="voice-plus-note" class="nv-row nv-free" hidden>
           <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus · закрытый тест</span></span>
-          <button type="button" id="voice-plus-open" class="ai-buy">Получить Plus</button>
+          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus</span></span>
         </div>
-        ${voiceTrial ? `<div class="nv-row nv-trial">
-          <button type="button" class="nv-btn" disabled aria-label="Сказать голосом"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></button>
-          <div class="nv-copy"><div class="nv-head"><span role="status">Сказать голосом</span></div></div>
-        </div>` : ""}
       </div>
       <div id="p-res"></div>`;
-    refreshVoicePlus();
-    $("#voice-plus-open").onclick = () => {
-      if (!PREM || PREM.premium || !PREM.ready) return;
-      document.activeElement?.blur();
-      premiumSheet({ voiceBack: () => renderAdd(-1) });
-    };
-    if (!PREM && premUse()) loadMe();
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
-    if (voiceTrial) {
-      const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta;
-      prepareVoice().then(({ mountVoice }) => {
-        if (!stillHere()) return;
-        mountVoice(ta, {
-          tr, sheet: $("#sheet"),
-          onStop: () => haptic("light"),
-          async transcribe(body, signal) {
-            const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
-              method: "POST", signal, headers: { "Content-Type": mime, "X-Init-Data": tg.initData }, body: bytes,
-            });
-            let zip = null;
-            if (body.byteLength >= 48000 && typeof CompressionStream === "function") {
-              try {
-                const packed = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-                if (packed.byteLength < body.byteLength * .92) zip = packed;
-              } catch { /* Legacy WebView keeps the exact same raw WAV path. */ }
-            }
-            let r = zip ? await send(zip, "application/gzip") : await send(body, "audio/wav");
-            // During a rolling deployment an old Worker rejects the MIME before saving quota or calling a provider.
-            if (zip && r.status === 415) r = await send(body, "audio/wav");
-            const data = await r.json().catch(() => ({}));
-            if (!r.ok || typeof data.text !== "string") throw new Error(data.error || "voice_unavailable");
-            return data.text;
-          },
-          onLock(locked) {
-            if (!stillHere()) return;
-            if (locked) $$("#sh-foot #p-re, #sh-foot #r-add").forEach((x) => { x.disabled = true; });
-            else renderFoot();
-          },
-          onText() { if (stillHere()) ta.dispatchEvent(new Event("input", { bubbles: true })); },
-        });
-      }).catch(() => {
-        if (!stillHere()) return;
-        const status = $(".nv-trial [role=status]");
-        if (status) status.textContent = tr("Диктовка временно недоступна. Можешь ввести текст вручную.");
-      });
-    }
+    refreshVoicePlus();
+    if (!PREM && premUse()) loadMe();
     raf2(grow);
-    if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !voiceTrial) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
+    if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !(voiceSupported() && hasVoicePlus())) setTimeout(() => { if (add.tab === "text" && $("#t-in") === ta && !(voiceSupported() && hasVoicePlus()) && document.activeElement !== ta) ta.focus(); }, 380); }
   }
   async function analyzeText() {
     const text = add.txt.trim(); if (text.length < 2 || $(".nv-row[data-mode]:not([data-mode='idle'])")) return;
-    if (longVoiceText() && text.replace(/\s+/g, " ").length > 3000) {
+    if (text.replace(/\s+/g, " ").length > (hasVoicePlus() ? 3000 : 500)) {
       toast("Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.");
       return;
     }
@@ -4891,7 +4931,7 @@
     };
     const lim = {}; add.items.forEach((x, i) => (lim["g" + i] = [5, 3000]));
     const proxy = new Proxy({}, { get: (_, k) => add.items[+String(k).slice(1)].g, set: (_, k, v) => { add.items[+String(k).slice(1)].g = v; return true; } });
-    bindSteppers(box, proxy, lim, upd);
+    bindSteppers(box, proxy, lim, upd, { touchTapOnly: true });
     // длинное название переносится на новые строки, поле растёт по высоте; Enter закрывает клавиатуру
     const fitName = (inp) => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
     $$("[data-name]", box).forEach((inp) => {
@@ -5281,7 +5321,7 @@
       $$("[data-pm]").forEach((b) => b.classList.toggle("on", Math.round(f.g * +b.dataset.pm) === st.g));
       $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`;
     };
-    bindSteppers($("#sh-body"), st, { g: [5, 3000] }, upd);
+    bindSteppers($("#sh-body"), st, { g: [5, 3000] }, upd, { touchTapOnly: true });
     $("#po-r").oninput = (e) => { st.g = +e.target.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     $$("[data-pm]").forEach((b) => (b.onclick = () => { st.g = Math.round(f.g * +b.dataset.pm); $('[data-step="g"] [data-v]').textContent = st.g; haptic("sel"); upd(); }));
     bindMealLine("po-meal", (v) => (add.meal = v));
@@ -5316,7 +5356,7 @@
     if (sheetOpen) setSheet("Порция", body, poFoot(f), back, 1); else openSheet("Порция", body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
     bindPoDel(f);
     const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
-    bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd);
+    bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd, { touchTapOnly: true });
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
     $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: S.my.includes(f) ? "mine" : "manual" }], add.meal, add.day); afterAdd(v.k, add.day); };
@@ -5737,7 +5777,7 @@
   // выбор языка: «как в Telegram» или один из четырёх; названия языков не переводятся
   const LANG_NAMES = { ru: "Русский", en: "English", kk: "Қазақша", uz: "O‘zbekcha" };
   // конфиденциальность прямо в приложении (privacy.html остаётся для BotFather)
-  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Приглашения", "Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."], ["Материалы", "Анимированные эмодзи: Noto Emoji, Google, лицензия CC BY 4.0."]];
+  const PRIV = [["Где хранятся данные", "Дневник питания, вес, цели, настройки и фото профиля хранятся на устройстве пользователя и на сервере Nomi. Серверная копия обеспечивает доступ к дневнику с разных устройств и его сохранность при смене устройства. Резервная копия без фотографий хранится в облачном хранилище Telegram. Данные не продаются и не передаются третьим лицам."],["Фото и описание еды", "Фотографии и текстовые описания еды передаются на сервер исключительно для распознавания и направляются в нейросеть Google Gemini напрямую или через сервис OpenRouter. На сервере они не сохраняются. Уменьшенные копии фотографий блюд хранятся только на устройстве, на котором они сделаны. При сканировании штрихкода его номер отправляется в открытую базу Open Food Facts для получения пищевой ценности продукта, другие данные пользователя при этом не передаются."],["Голосовой ввод", "При диктовке голос передаётся в Cloudflare Workers AI для перевода в текст. Если исчерпан лимит Cloudflare, запись может быть обработана Google Gemini через OpenRouter. Nomi не сохраняет аудио. Текст можно проверить и отредактировать перед добавлением в дневник."],["Напоминания", "Для отправки напоминаний сервер хранит имя пользователя в Telegram и краткую сводку дня: язык, пол, часовой пояс, калории и белок за день, серию, цель, дату последнего взвешивания, дни тренировок и обычное время записей. Пользователь может отказаться от напоминаний командой /stop в чате с ботом."],["Оплата", "Оплата Nomi Plus производится звёздами Telegram. Платёж обрабатывает Telegram, платёжные данные пользователя Nomi недоступны. Сервер хранит только срок действия подписки и идентификатор платежа."],["Приглашения", "Если пользователь пришёл по приглашению, сервер хранит, кто его пригласил, чтобы начислить подарочные дни Nomi Plus."],["Итоги месяца", "При публикации итогов месяца в сторис изображение временно хранится на сервере не более 3 дней для загрузки в Telegram."],["Ошибки", "При сбоях в работе приложения сервер сохраняет текст ошибки, версию приложения и тип устройства. Имя пользователя и записи дневника при этом не сохраняются."],["Удаление", "Функция «Удалить все данные» в профиле удаляет дневник с устройства, сервера и облачного хранилища Telegram."], ["Материалы", "Анимированные эмодзи: Noto Emoji, Google, лицензия CC BY 4.0."]];
   // поддержка: окно с пояснением, «Написать» → бот присылает приветствие в чат, приложение открывает чат с ботом и сворачивается
   function supSheet() {
     stAdd("v_sup");
@@ -6206,7 +6246,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     } catch (e) { console.error(e); }
   }
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
-  if (voiceTrialEnabled()) prepareVoice().catch(() => {});
+  if (voiceSupported() && hasVoicePlus()) prepareVoice().catch(() => {});
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");

@@ -1,4 +1,4 @@
-"""Owner-only, simulated microphone/ASR to test UI, timing and cleanup without recording anyone."""
+"""Plus-only, simulated microphone/ASR to test UI, timing and cleanup without recording anyone."""
 import json
 import os
 from playwright.sync_api import sync_playwright
@@ -41,21 +41,23 @@ MOCK_MIC = """()=>{
 }"""
 
 
-def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru", hold_module=False):
-    c = br.new_context(viewport={"width":width,"height":844},is_mobile=True,has_touch=True)
+def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru", hold_module=False, cached=False, hold_me=False, mobile=True):
+    c = br.new_context(viewport={"width":width,"height":844},is_mobile=mobile,has_touch=mobile)
     pg = c.new_page()
     tg = fixtures.TG.replace("initData:''", "initData:'voice-fixture'" if auth else "initData:''")
     tg = tg.replace("user:{first_name:", f"user:{{id:{uid},first_name:")
     tg = tg.replace("impactOccurred(){}", "impactOccurred(kind){(window.__impacts ||= []).push(kind)}")
     requests, errors = [], []
+    me_routes=[]
+    me_data={"premium":premium,"owner":uid==A,"stars":100,"limit":50 if premium else 5, "left":5,"free":5,"max":50,"ready":True, "until": 0}
     pg.on("pageerror",lambda e:errors.append(str(e)))
     pg.clock.set_fixed_time(fixtures.NOW)
     def route(r):
         u=r.request.url;requests.append((r.request.method,u))
         if "telegram.org" in u: r.fulfill(content_type="application/javascript",body=tg)
         elif urlparse(u).path.rstrip("/") == "/me":
-            r.fulfill(json={"premium":premium,"owner":uid==A,"stars":100,"limit":50 if premium else 5,
-                            "left":5,"free":5,"max":50,"ready":True})
+            if hold_me: me_routes.append(r)
+            else: r.fulfill(json=me_data)
         elif urlparse(u).path == "/voice/transcribe":
             if pg.evaluate("voiceProbe.checkStop || false"):
                 assert pg.locator(".nv-row[data-mode=decode].nv-stop-feedback").count()==1
@@ -90,11 +92,15 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru", hold_mod
     data["profile"]["name"]="А"
     pg.add_init_script("localStorage.setItem('porsiya.v1',"+json.dumps(json.dumps(data))+");")
     pg.add_init_script("("+MOCK_MIC+")();")
+    if cached:
+        snap=json.dumps({"u":str(uid),"t":None,"p":me_data})
+        pg.add_init_script("(()=>{const c="+snap+"; c.t=Date.now();localStorage.setItem('porsiya.v1.me',JSON.stringify(c));})();")
     pg.goto(fixtures.URL+"?lang="+lang)
     pg.locator("#s-today.active #fab, #s-today.active #t-ava").first.wait_for()
-    pg.locator("#fab").tap()
-    pg.locator("#h-txt").tap()
+    for selector in ("#fab","#h-txt"):
+        (pg.locator(selector).tap if mobile else pg.locator(selector).click)()
     pg.locator("#t-in").wait_for()
+    if hold_me: return c,pg,requests,errors,me_routes,me_data
     return c,pg,requests,errors
 
 
@@ -112,18 +118,20 @@ def main():
     exe=os.environ.get("NOMI_TEST_CHROMIUM")
     with sync_playwright() as p:
         br=p.chromium.launch(**({"executable_path":exe,"args":["--no-sandbox","--no-zygote","--disable-gpu"]} if exe else {}))
-        for uid,auth,prem,lang,show in [(130085913,True,True,"ru",False),(123456789,True,False,"ru",True),
+        for uid,auth,prem,lang,show in [(130085913,True,False,"ru",True),(123456789,True,False,"ru",True),
                                         (A,False,False,"ru",False),(A,True,True,"en",False)]:
             c,g,net,err=fixture(br,uid,auth,premium=prem,lang=lang)
             g.wait_for_timeout(560)
-            assert g.locator(".nv-row[data-mode]").count()==0 and not any("/voice" in u for _,u in net)
+            assert g.locator(".nv-trial").count()==0 and not any("/voice" in u for _,u in net)
             assert g.locator("#voice-plus-note").is_visible()==show
             assert g.locator("#t-in").evaluate("e=>document.activeElement===e")
             if show:
-                btn=g.get_by_role("button",name="Получить Plus",exact=True)
-                assert btn.locator("xpath=ancestor::div[contains(@class, 'tx-box')]").count()==1
-                assert btn.evaluate("e=>getComputedStyle(e).backgroundColor")== "rgb(20, 20, 22)"
-                assert g.locator("#voice-plus-note .nv-free-sub").inner_text()=="Доступно в Plus · закрытый тест"
+                row=g.locator("#voice-plus-note")
+                assert row.get_by_role("button").count()==0
+                assert row.locator(".nv-free-sub").inner_text()=="Доступно в Plus"
+                assert 0.6 < row.locator(".nv-free-label").evaluate("e=>+getComputedStyle(e).opacity") < 1
+                row.tap()
+                assert g.locator("#t-in").is_visible() and not any("/invoice" in u for _,u in net)
                 field=g.locator("#t-in")
                 field.fill("150 граммов гречки")
                 field.press("Enter")
@@ -131,18 +139,26 @@ def main():
                 assert field.input_value()=="150 граммов гречки\nи чай"
                 assert not any("/recognize" in u for _,u in net)
                 assert g.locator("#p-res").inner_text()==""
-                btn.tap()
-                assert g.locator("#pm-voice-trial").count()==0
-                assert g.locator("#sh-body .tier").count()==2
-                assert "закрытом тесте" not in g.locator("#sh-body").inner_text()
-                assert not any("/invoice" in u for _,u in net)
-                g.locator("#sh-back").tap()
-                assert g.locator("#t-in").input_value()=="150 граммов гречки\nи чай"
-                assert g.locator("#voice-plus-note").is_visible()
+                assert g.evaluate("voiceProbe.calls")==0
             assert not err,err
             c.close()
-        print("Free states the closed trial inline; the Plus sheet has no voice banner; Back restores food draft. No recording for other Plus/unsigned A or English.")
-        c,g,net,err=fixture(br,A,width=320,premium=True,hold_module=True)
+        print("Free has a muted noninteractive voice label; no purchases, mic access, or Enter submission.")
+        c,g,net,err,pending,data=fixture(br,424242,premium=True,hold_me=True)
+        field=g.locator("#t-in")
+        field.fill("Мой черновик")
+        g.wait_for_timeout(150)
+        assert pending and g.locator(".nv-trial").count()==0
+        for r in pending[:]:
+            r.fulfill(json=data)
+            pending.remove(r)
+        g.locator(".nv-trial[data-mode=idle]").wait_for()
+        assert field.input_value()=="Мой черновик" and field.get_attribute("maxlength")=="3000"
+        assert g.evaluate("voiceProbe.calls")==0
+        assert not err,err
+        for r in pending: r.fulfill(json=data)
+        c.close()
+        print("On a cold start, active Plus arriving while editing enables the mic without replacing the draft.")
+        c,g,net,err=fixture(br,424242,width=320,premium=True,hold_module=True,cached=True)
         row=g.locator(".nv-trial")
         mic=row.get_by_role("button",name="Сказать голосом")
         assert row.is_visible() and mic.is_disabled()
@@ -158,8 +174,8 @@ def main():
         assert g.evaluate("voiceProbe.calls")==0
         assert not err,err
         c.close()
-        print("Owner mic appears with the text field even while voice.js is pending, without layout shift or mic prompt.")
-        c,g,net,err=fixture(br,A,width=320,premium=True)
+        print("Cached Plus mic appears with the text field even while voice.js is pending, without layout shift or mic prompt.")
+        c,g,net,err=fixture(br,424242,width=320,premium=True,cached=True)
         g.locator(".nv-row[data-mode]").wait_for(state="visible",timeout=6000)
         assert g.locator(".nv-row[data-mode]").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert g.evaluate("voiceProbe.calls")==0

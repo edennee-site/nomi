@@ -13,7 +13,8 @@ globalThis.fetch = async (url, init) => {
   return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(items) }] } }] });
 };
 const DB = { prepare(sql) {
-  const statement = { bind() { return statement; }, async first() {
+  let uid; const statement = { bind(id) { uid=id; return statement; }, async first() {
+    if (sql.startsWith("SELECT until, paid_until FROM premium") && uid===321) return {until:Date.now()+86400000,paid_until:Date.now()+86400000};
     if (sql.startsWith("INSERT INTO usage")) return { n: 1 };
     return null;
   }, async run() { return {}; } };
@@ -37,11 +38,14 @@ const phrase="Овсянка 180 г. ".repeat(95)+end;
 assert.equal((await request(phrase)).status,401);
 assert.equal((await request(phrase,A)).status,200);
 assert.ok(prompts.at(-1).includes(end));
-assert.equal((await request(phrase,130085913)).status,200);
-assert.ok(!prompts.at(-1).includes(end));
+assert.equal((await request(phrase,321)).status,200);
+assert.ok(prompts.at(-1).includes(end));
+assert.equal((await request(phrase,130085913)).status,400);
+assert.equal((await request("Кофе 150 мл",130085913)).status,200);
+assert.ok(prompts.at(-1).includes("Кофе 150 мл"));
 const n=prompts.length;
 const r=await request("а".repeat(3001),A);
 assert.equal(r.status,400);
 assert.equal((await r.json()).error,"text_too_long");
 assert.equal(prompts.length,n);
-console.log("Signed A: complete long text; another owner: prior 500 chars; too long rejected before model; ISSUES none");
+console.log("Owner and active Plus: complete long text; Free: 500 chars, no silent truncation; oversized rejected before model; ISSUES none");
