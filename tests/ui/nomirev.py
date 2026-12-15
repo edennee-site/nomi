@@ -102,9 +102,9 @@ with sync_playwright() as p:
                 if sum("в норме" in c for c in chips) > 1: bad("дважды «в норме»")
                 if len(set(chips)) < len(chips): bad("повтор")
                 if pk == "we" and "Удачные выходные" in chips: bad("выходные и проблема, и успех")
-                if ht == "Калорий чаще больше нормы" and ("Неделя в норме" in chips or "Сладкое в меру" in chips): bad("перебор и неделя в норме")
+                if ht == "Калории часто выше нормы" and ("Неделя в норме" in chips or "Сладкое в меру" in chips): bad("перебор и неделя в норме")
                 for c in chips: CH[c.split(" ")[0] if c.startswith("Серия") else c] = CH.get(c.split(" ")[0] if c.startswith("Серия") else c, 0) + 1
-                if ht in ("Калорий чаще больше нормы", "Калории сильно скачут") and ("Без переборов" in chips or "Калории в норме" in chips): bad("перебор и успех по калориям")
+                if ht in ("Калории часто выше нормы", "Калории сильно скачут") and ("Без переборов" in chips or "Калории в норме" in chips): bad("перебор и успех по калориям")
                 if "набора" in " ".join(T) and goal != "gain": bad("про набор не на наборе")
                 if R.get("swap") and goal == "gain": bad("замена на наборе")
                 if goal == "man" and R.get("goal"): bad("цель при ручной норме")
@@ -113,12 +113,12 @@ with sync_playwright() as p:
                     for a, c in re.findall(r"(\d+) из (\d+) дней", t):
                         if int(a) > int(c): bad(f"{a} из {c}")
                 # ожидаемое по типу (только на чистых типах, без шума)
-                exp = {"over": lambda: ht in ("Калорий чаще больше нормы",) or pk in ("we", "din"),
+                exp = {"over": lambda: ht in ("Калории часто выше нормы",) or pk in ("we", "din"),
                        "weekend": lambda: pk == "we" or goal == "gain",
-                       "dinner": lambda: pk == "din" or goal == "gain" or ht == "Калорий чаще больше нормы",
+                       "dinner": lambda: pk == "din" or goal == "gain" or ht == "Калории часто выше нормы",
                        "lowpro": lambda: pk == "pro",
                        "fatty": lambda: pk in ("fat", "pro"),
-                       "swing": lambda: ht in ("Калории сильно скачут", "Калорий чаще больше нормы") or R["mode"] == "under",
+                       "swing": lambda: ht in ("Калории сильно скачут", "Калории часто выше нормы") or R["mode"] == "under",
                        "rare": lambda: pk == "rare" or R.get("empty") or R["logged"] >= 7,
                        "partial": lambda: pk in ("part", "rare") or R.get("empty") or (R["logged"] - R["F"]) < 0.4 * R["logged"],
                        "newbie": lambda: R.get("empty"),
