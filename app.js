@@ -484,9 +484,9 @@
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
       ${R.prob ? card(R.prob) : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
-      ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
-      ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
       ${nrRhythmHTML(rhythm)}
+      ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
+      ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });

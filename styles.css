@@ -2369,7 +2369,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nr-dots i.on { background: var(--cal-a); }
 .nr-dl { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--g60); margin-top: 12px; }
 .nr-card .nr-dl span { display: inline; margin: 0; font-size: 12px; color: var(--g60); }
-/* Ритм питания: вариант Б, самостоятельная карточка внизу разбора. */
+/* Ритм питания: самостоятельная карточка перед блоком цели. */
 .nr-rhythm.card { margin-top: 10px; padding: 17px 19px 19px; color: var(--ink); }
 .nr-rhythm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .nr-rhythm-head .card-t { font-size: 16px; font-weight: 500; line-height: 1.25; margin: 0; }

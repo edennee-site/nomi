@@ -43,11 +43,11 @@ def fixture(pattern, invalid=False, theme="light"):
                 settings=dict(theme=theme, carry=False, coachDay=keys(0)))
 
 
-def page_for(browser, lang, data, width=390, old=None):
+def page_for(browser, lang, data, width=390, old=None, *, now=NOW, zone="UTC"):
     ctx = browser.new_context(viewport={"width": width, "height": 844}, is_mobile=True, has_touch=True,
-                              timezone_id="UTC")
+                              timezone_id=zone)
     page = ctx.new_page()
-    page.clock.set_fixed_time(NOW)
+    page.clock.set_fixed_time(now)
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
 
@@ -127,6 +127,41 @@ def main():
         assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["25%", "25%", "25%"] and not errs
         assert page.locator(".nr-rhythm-rule").evaluate("e=>getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'")
         c.close()
+        # The lower cards swap slots, with the optional food swap still between them.
+        with_goal = fixture([(360, 630, 432, 378)] * 14)
+        with_goal["profile"].update(goal="lose", manual={"on": False})
+        with_goal["plan"] = dict(type="lose", start=80, target=75, pace=1, startDate="2026-12-04")
+        with_goal["weights"] = {"2026-12-04": 80, "2026-12-15": 79.5}
+        for entries in with_goal["days"].values():
+            entries[1]["n"] = "Рис с майонезом"
+        c, page, errs = page_for(b, "ru", with_goal)
+        assert page.locator(".nr-rhythm + .nr-card:not(.nr-goal) + .nr-goal + .nr-end").count() == 1
+        assert page.locator(".nr-goal .nr-dots i").count() == 24
+        assert page.locator(".nr-rhythm-focus b").inner_text() == "35%"
+        assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["20%", "24%", "21%"]
+        assert not errs, errs
+        c.close()
+        print("Rhythm, optional food swap, weight, footer: exact DOM order and weight dots unchanged")
+        # Local calendar day, including at midnight and across DST; days 0 and 15 never count.
+        for zone, instant, today in [
+            ("Asia/Tashkent", "2026-12-14T19:05:00+00:00", "2026-12-15"),
+            ("America/New_York", "2026-11-05T05:05:00+00:00", "2026-11-05"),
+            ("Pacific/Honolulu", "2026-12-15T09:55:00+00:00", "2026-12-14"),
+        ]:
+            date = dt.date.fromisoformat(today)
+            sample_dates = [1, 3, 7, 9, 14, 0, 15, -1]
+            date_case = fixture([(300, 900, 400, 200)] * 5 + [(50, 50, 50, 1650)] * 3)
+            date_case["days"] = {(date - dt.timedelta(days=i)).isoformat(): entries
+                                 for i, entries in zip(sample_dates, date_case["days"].values())}
+            date_case["settings"]["coachDay"] = today
+            c, page, errs = page_for(b, "ru", date_case, now=dt.datetime.fromisoformat(instant), zone=zone)
+            box = page.locator(".nr-rhythm")
+            assert box.locator(".nr-rhythm-days").inner_text() == "5 из 14 дней"
+            assert box.locator(".nr-rhythm-focus b").inner_text() == "50%"
+            assert box.locator(".nr-rhythm-meals b").all_inner_texts() == ["17%", "22%", "11%"]
+            assert not errs, errs
+            c.close()
+            print(zone, "local days 1 and 14 included; today, future and day 15 excluded")
         # Optional exact baseline: prior review blocks and text remain in the same order.
         baseline = os.environ.get("NOMI_RHYTHM_BASE")
         if baseline:
