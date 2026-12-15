@@ -431,9 +431,51 @@
     const ph = ok ? ["Всё идёт хорошо.", "Есть чему порадоваться.", "Хорошие две недели."] : ["Посмотрим, что можно улучшить.", "Вот как прошли две недели.", "Свежий разбор готов."];
     return `${hi} ${ph[doy % 3]}`;
   }
+  const NR_RHYTHM_MEALS = [
+    ["breakfast", "Завтрак", "калорий приходится на завтрак"],
+    ["lunch", "Обед", "калорий приходится на обед"],
+    ["dinner", "Ужин", "калорий приходится на ужин"],
+    ["snack", "Перекусы", "калорий приходится на перекусы"]
+  ];
+  function nrRhythm() {
+    const sums = [0, 0, 0, 0], now = new Date();
+    let days = 0;
+    for (let i = 1; i <= 14; i++) {
+      const k = dkey(addDays(now, -i)), L = dayEntries(k);
+      if (!L.length) continue;
+      const meals = [0, 0, 0, 0];
+      let ok = true;
+      for (const e of L) {
+        const j = NR_RHYTHM_MEALS.findIndex((m) => m[0] === e.meal), n = +e.k;
+        if (!Number.isFinite(n) || n < 0 || (j < 0 && n > 0)) { ok = false; break; }
+        if (j >= 0) meals[j] += n;
+      }
+      const total = meals.reduce((a, n) => a + n, 0);
+      if (!ok || !reviewDay(L, total, dayNorm(k))) continue;
+      // Среднее долей по дням: день с большей калорийностью не получает больший вес.
+      days++;
+      meals.forEach((n, j) => { sums[j] += n / total; });
+    }
+    if (days < 5) return null;
+    const raw = sums.map((n) => 100 * n / days), pct = raw.map(Math.floor);
+    const ranked = raw.map((n, i) => ({ i, rest: n - pct[i] })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+    // Распределяем остаток округления так, чтобы четыре показанные доли всегда давали 100%.
+    ranked.slice(0, 100 - pct.reduce((a, n) => a + n, 0)).forEach(({ i }) => { pct[i]++; });
+    const lead = raw.reduce((best, n, i) => n > raw[best] ? i : best, 0);
+    return { days, pct, lead };
+  }
+  function nrRhythmHTML(r) {
+    if (!r) return "";
+    return `<section class="card nr-rhythm" aria-label="Ритм питания">
+      <div class="nr-rhythm-head"><div><div class="card-t">Ритм питания</div><div class="card-s">Средняя доля калорий</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
+      <div class="nr-rhythm-focus"><b class="num">${r.pct[r.lead]}<small>%</small></b><span>${NR_RHYTHM_MEALS[r.lead][2]}</span></div>
+      ${dotRow(24, "ink nr-rhythm-dots").replace('<div class=', '<div aria-hidden="true" class=')}
+      <div class="nr-rhythm-meals">${NR_RHYTHM_MEALS.map((m, i) => i === r.lead ? "" : `<div><span>${m[1]}</span><b class="num">${r.pct[i]}%</b></div>`).join("")}</div>
+    </section>`;
+  }
   function nomiSheet() {
     haptic("light"); stAdd("v_nomi");
-    const R = nomiReview(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
+    const R = nomiReview(), rhythm = nrRhythm(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
     const card = (x) => `<div class="card nr-card"><span class="nr-ic g-${x.c}">${icon(x.ic)}</span><div><b>${x.t}</b><span>${x.s}</span></div></div>`;
     const gl = R.goal;
     const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
@@ -444,9 +486,11 @@
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
       ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }) : ""}
+      ${nrRhythmHTML(rhythm)}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
+    if (rhythm) setDots($(".nr-rhythm-dots"), rhythm.pct[rhythm.lead], 100);
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
