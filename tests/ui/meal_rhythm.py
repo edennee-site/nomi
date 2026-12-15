@@ -15,7 +15,7 @@ MEALS = ("breakfast", "lunch", "dinner", "snack")
 TG = next(n.value.value for n in ast.parse((DIR / "t5.py").read_text()).body
           if isinstance(n, ast.Assign) and n.targets[0].id == "TG_STUB")
 TEXT = {
-    "ru": ("Ритм питания", "11 из 14 дней", "калорий приходится на ужин"),
+    "ru": ("Ритм питания", "11 из 14 дней", "ккал приходится на ужин"),
     "en": ("Meal patterns", "11 of 14 days", "of calories come from dinner"),
     "kk": ("Тамақтану ырғағы", "11 / 14 күн", "калория кешкі асқа тиесілі"),
     "uz": ("Ovqatlanish ritmi", "11 / 14 kun", "kaloriya kechki ovqatga to‘g‘ri keladi"),
@@ -88,6 +88,9 @@ def main():
             for sel, expect in zip((".card-t", ".nr-rhythm-days", ".nr-rhythm-focus span"), TEXT[lang]):
                 page.wait_for_function("([s,t])=>document.querySelector(s)?.textContent.trim()===t",
                                        arg=[".nr-rhythm " + sel, expect])
+            subtitles = {"ru": "Средняя доля ккал", "en": "Average calorie share",
+                         "kk": "Калорияның орташа үлесі", "uz": "Kaloriyalarning o‘rtacha ulushi"}
+            assert box.locator(".card-s").inner_text() == subtitles[lang]
             assert box.locator(".nr-rhythm-focus b").inner_text() == "38%"
             assert box.locator(".nr-rhythm-meals b").all_inner_texts() == ["19%", "31%", "12%"]
             assert box.locator(".nr-rhythm-dots, .drow").count() == 0
@@ -123,7 +126,7 @@ def main():
         assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["26%", "12%", "10%"] and not errs
         c.close()
         c, page, errs = page_for(b, "ru", ties)
-        assert page.locator(".nr-rhythm-focus span").inner_text() == "калорий приходится на завтрак"
+        assert page.locator(".nr-rhythm-focus span").inner_text() == "ккал приходится на завтрак"
         assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["25%", "25%", "25%"] and not errs
         assert page.locator(".nr-rhythm-rule").evaluate("e=>getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'")
         c.close()
@@ -138,6 +141,7 @@ def main():
         assert page.locator(".nr-rhythm + .nr-card:not(.nr-goal) + .nr-goal + .nr-end").count() == 1
         assert page.locator(".nr-goal .nr-dots i").count() == 24
         assert page.locator(".nr-rhythm-focus b").inner_text() == "35%"
+        assert page.locator(".nr-rhythm-focus span").inner_text() == "ккал приходится на обед"
         assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["20%", "24%", "21%"]
         assert not errs, errs
         c.close()

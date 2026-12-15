@@ -432,10 +432,10 @@
     return `${hi} ${ph[doy % 3]}`;
   }
   const NR_RHYTHM_MEALS = [
-    ["breakfast", "Завтрак", "калорий приходится на завтрак"],
-    ["lunch", "Обед", "калорий приходится на обед"],
-    ["dinner", "Ужин", "калорий приходится на ужин"],
-    ["snack", "Перекусы", "калорий приходится на перекусы"]
+    ["breakfast", "Завтрак", "ккал приходится на завтрак"],
+    ["lunch", "Обед", "ккал приходится на обед"],
+    ["dinner", "Ужин", "ккал приходится на ужин"],
+    ["snack", "Перекусы", "ккал приходится на перекусы"]
   ];
   function nrRhythm() {
     const sums = [0, 0, 0, 0], now = new Date();
@@ -467,7 +467,7 @@
   function nrRhythmHTML(r) {
     if (!r) return "";
     return `<section class="card nr-rhythm" aria-label="Ритм питания">
-      <div class="nr-rhythm-head"><div><div class="card-t">Ритм питания</div><div class="card-s">Средняя доля калорий</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
+      <div class="nr-rhythm-head"><div><div class="card-t">Ритм питания</div><div class="card-s">Средняя доля ккал</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
       <div class="nr-rhythm-focus"><b class="num">${r.pct[r.lead]}<small>%</small></b><span>${NR_RHYTHM_MEALS[r.lead][2]}</span></div>
       <div class="nr-rhythm-rule" aria-hidden="true"></div>
       <div class="nr-rhythm-meals">${NR_RHYTHM_MEALS.map((m, i) => i === r.lead ? "" : `<div><span>${m[1]}</span><b class="num">${r.pct[i]}%</b></div>`).join("")}</div>
