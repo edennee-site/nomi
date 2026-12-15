@@ -7,34 +7,55 @@ env.backends.onnx.wasm.numThreads = 1;
 env.backends.onnx.wasm.proxy = false;
 const MODEL = "Xenova/whisper-tiny";
 const REVISION = "5332fcc35e32a33b86612b9a57a89be7906102b1";
+const RATE = 16000;
 let engine = null, busy = false;
 
-function samples16k(input, rate) {
-  if (rate === 16000) return input;
-  const ratio = rate / 16000;
-  const out = new Float32Array(Math.floor(input.length / ratio));
-  // Average samples over each output interval (also handles fractional ratios).
-  for (let i = 0; i < out.length; i++) {
-    const lo = i * ratio, hi = (i + 1) * ratio, end = Math.min(input.length, Math.ceil(hi));
-    let weighted = 0;
-    for (let j = Math.floor(lo); j < end; j++) weighted += input[j] * (Math.min(hi, j + 1) - Math.max(lo, j));
-    out[i] = weighted / ratio;
+function regions(samples) {
+  const clips = [];
+  for (let start = 0; start < samples.length;) {
+    if (samples.length - start <= 14 * RATE) {
+      clips.push({ start, end: samples.length, overlap: clips.length && clips.at(-1).end > start });
+      break;
+    }
+    const preferred = start + 11 * RATE, step = RATE / 10;
+    let quiet = -1, score = Infinity;
+    for (let i = preferred - RATE; i <= preferred + RATE; i += step) {
+      let sum = 0;
+      // Evaluate 0.2s surrounding each possible cut (a pause, not a single quiet sample).
+      for (let m = i - step; m < i + step; m += 8) sum += samples[m] * samples[m];
+      const rms = Math.sqrt(sum / (step / 4));
+      const cost = rms + Math.abs(i - preferred) / RATE * .001;
+      if (rms < .009 && cost < score) { quiet = i; score = cost; }
+    }
+    const end = quiet >= 0 ? quiet : preferred;
+    clips.push({ start, end, overlap: clips.length && clips.at(-1).end > start });
+    start = quiet >= 0 ? quiet : end - Math.round(.85 * RATE);
   }
-  return out;
+  return clips;
+}
+const word = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function stitch(left, right, overlap) {
+  if (!left || !right) return left || right;
+  const a = left.split(/\s+/), b = right.split(/\s+/);
+  if (overlap) {
+    for (let n = Math.min(5, a.length, b.length); n > 0; n--) {
+      if (a.slice(-n).every((x, i) => word(x) && word(x) === word(b[i]))) return [...a, ...b.slice(n)].join(" ");
+    }
+  }
+  return left + " " + right;
 }
 
 self.onmessage = async ({ data }) => {
   if (busy) return;
   const { id, pcm, rate, lang } = data || {};
-  if (!(pcm instanceof Float32Array) || !Number.isFinite(rate) || rate < 8000 || rate > 192000 || !pcm.length || pcm.length > rate * 66) return;
+  if (!(pcm instanceof Float32Array) || rate !== RATE || !pcm.length) return;
   busy = true;
+  let transcript = "";
   try {
     if (!engine) {
       self.postMessage({ id, type: "loading" });
       engine = await pipeline("automatic-speech-recognition", MODEL, {
-        revision: REVISION,
-        device: "wasm",
-        dtype: "q8",
+        revision: REVISION, device: "wasm", dtype: "q8",
         progress_callback: (p) => {
           if (p.status === "progress" && Number.isFinite(p.progress)) {
             self.postMessage({ id, type: "progress", file: p.file, loaded: p.loaded, total: p.total });
@@ -42,14 +63,22 @@ self.onmessage = async ({ data }) => {
         },
       });
     }
-    self.postMessage({ id, type: "working" });
     const language = { ru: "russian", en: "english", uz: "uzbek", kk: "kazakh" }[lang] || "russian";
-    const answer = await engine(samples16k(pcm, rate), {
-      language, task: "transcribe", chunk_length_s: 24, stride_length_s: 3,
-    });
-    self.postMessage({ id, type: "done", text: String(answer?.text || "").trim() });
+    const chunks = regions(pcm);
+    for (let i = 0; i < chunks.length; i++) {
+      const c = chunks[i];
+      self.postMessage({ id, type: "working", index: i, total: chunks.length, partial: transcript });
+      const duration = (c.end - c.start) / RATE;
+      const answer = await engine(pcm.subarray(c.start, c.end), {
+        language, task: "transcribe", max_new_tokens: Math.max(18, Math.ceil(duration * 5 + 10)),
+        repetition_penalty: 1.07,
+      });
+      const part = String(answer?.text || "").trim();
+      transcript = stitch(transcript, part, c.overlap);
+    }
+    self.postMessage({ id, type: "done", text: transcript });
   } catch (e) {
-    self.postMessage({ id, type: "error" });
+    self.postMessage({ id, type: "error", partial: transcript });
   } finally {
     busy = false;
   }

@@ -349,7 +349,10 @@ async function recognize(req, env, user) {
 // еда текстом: свой дневной лимит (в интерфейсе о нём не пишем), тот же порядок: Gemini, потом запасной платный канал
 const textLimit = (env, prem) => (prem.on ? +(env.TEXT_PLUS || 100) : +(env.TEXT_FREE || 10));
 async function recognizeText(env, user, body) {
-  const text = body.text.replace(/\s+/g, " ").trim().slice(0, 500);
+  const normalized = body.text.replace(/\s+/g, " ").trim();
+  const voiceTrial = String(user.id) === "7522707503";
+  if (voiceTrial && normalized.length > 3000) return json(env, { error: "text_too_long" }, 400);
+  const text = voiceTrial ? normalized : normalized.slice(0, 500);
   if (text.length < 2) return json(env, { error: "bad_text" }, 400);
   const day = "t:" + new Date().toISOString().slice(0, 10), prem = await premiumOf(env, user.id), limit = textLimit(env, prem);
   const row = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(user.id, day).first();
@@ -1186,7 +1189,9 @@ const H = {
       const bin = Uint8Array.from(atob(r.img), (c) => c.charCodeAt(0));
       return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
     }
-    if (req.method !== "POST") return new Response("Nomi", { status: 200 });
+    if (req.method !== "POST") return new Response("Nomi", url.pathname === "/"
+      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2" } }
+      : { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
     if (url.pathname === "/recognize") return recognize(req, env, user);

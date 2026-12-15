@@ -8,11 +8,13 @@ import quick_plus as q
 A = 7522707503
 REMOTE = []
 MOCK_ASR = """self.onmessage=({data})=>{
- const {id, pcm, rate, lang}=data; if (rate!==16000 || lang!=='ru' || pcm.length<1000 || pcm.length>16000*12)
+ const {id, pcm, rate, lang}=data; if (rate!==16000 || lang!=='ru' || pcm.length<1000)
   return self.postMessage({id,type:'error'});
  self.postMessage({id,type:'loading'});
- self.postMessage({id,type:'working'});
- setTimeout(()=>self.postMessage({id,type:'done',text:'Курица с рисом, 280 граммов, и чай без сахара.'}),75);
+ self.postMessage({id,type:'working',index:0,total:pcm.length>16000*60?6:1});
+ const text='Курица с рисом, 280 граммов, и чай без сахара.';
+ const long=pcm.length>16000*120;
+ setTimeout(()=>self.postMessage({id,type:'done',text:long?text.repeat(24)+' Последнее блюдо: яблоко.':text}),75);
 };"""
 MOCK_MIC = """()=>{
  window.voiceProbe={calls:0,stops:0,deny:false,contextCloses:0, sent:[], streamPending:false};
@@ -116,11 +118,22 @@ def main():
         assert not any("/recognize" in u for _,u in net)
         g.locator("#t-in").fill("")
         owner_record(g)
+        for _ in range(13):
+            g.evaluate("feedVoice(100,.10)")
+            assert g.locator(".nv-row[data-mode=record]").count()==1
+        g.get_by_role("button",name="Остановить запись").tap()
+        g.wait_for_function("document.querySelector('#t-in').value.endsWith('яблоко.')")
+        assert len(g.locator("#t-in").input_value())>500
+        assert g.locator("#t-in").get_attribute("maxlength")=="3000"
+        assert g.evaluate("voiceProbe.stops===3")
+        print("130 seconds kept before Stop; text past the old 500-char cap and its ending remain editable.")
+        g.locator("#t-in").fill("")
+        owner_record(g)
         g.evaluate("feedVoice(100,0)")
         g.locator(".nv-row[data-mode=idle]").wait_for()
         assert g.locator("#t-in").input_value()==""
         assert "Не расслышал речь" in g.locator(".nv-note").inner_text()
-        assert g.evaluate("voiceProbe.stops===3")
+        assert g.evaluate("voiceProbe.stops===4")
         g.evaluate("voiceProbe.deny=true")
         g.locator(".nv-row .nv-btn").tap()
         g.get_by_text("Нет доступа к микрофону.",exact=False).wait_for()
@@ -131,7 +144,7 @@ def main():
         g.locator("#sh-close").tap()
         g.locator("#sheet.open").wait_for(state="detached")
         g.evaluate("voiceProbe.allow()")
-        g.wait_for_function("voiceProbe.stops===4")
+        g.wait_for_function("voiceProbe.stops===5")
         assert not err,err
         print("A: actual UI routes, 10s silence, manual stop, blank recording, denied permission and late stream cleanup; never auto-counts")
         c.close()

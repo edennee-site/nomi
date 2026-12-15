@@ -169,3 +169,10 @@
 Нажми квадрат, чтобы закончить запись.	Tap the square to stop recording.	Жазуды тоқтату үшін шаршыны бас.	Yozishni to‘xtatish uchun kvadratni bos.
 Нет доступа к микрофону. Разреши его в Telegram или введи текст.	No microphone access. Allow it in Telegram or type it in.	Микрофонға рұқсат жоқ. Telegram-да рұқсат бер немесе мәтінді енгіз.	Mikrofonga ruxsat yo‘q. Telegramda ruxsat ber yoki matnni kirit.
 Микрофон не запустился. Попробуй ещё раз или введи текст.	The microphone couldn't start. Try again or type it in.	Микрофон қосылмады. Қайта көр немесе мәтінді енгіз.	Mikrofon ishga tushmadi. Yana urinib ko‘r yoki matnni kirit.
+
+# Длинная диктовка (закрытая проба)
+Запускаю модель	Starting the model	Модель іске қосылып жатыр	Model ishga tushmoqda
+Фрагмент	Segment	Бөлік	Bo‘lak
+Вставил распознанную часть. Не удалось обработать всю запись.	Inserted the part I could transcribe. The recording could not be fully processed.	Танылған бөлігін енгіздім. Жазбаны толық өңдеу мүмкін болмады.	Aniqlangan qismni kiritdim. Yozuvni to‘liq qayta ishlay olmadim.
+Вставил весь текст. Для подсчёта разбей его на несколько описаний.	Inserted the full text. Split it into a few descriptions to calculate.	Мәтінді толық енгіздім. Есептеу үшін бірнеше сипаттамаға бөл.	Matnni to‘liq kiritdim. Hisoblash uchun uni bir nechta tavsifga bo‘l.
+Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.	The description is too long. Split it into parts so nothing gets left out.	Сипаттама тым ұзын. Ештеңе жоғалмауы үшін оны бөліктерге бөл.	Tavsif juda uzun. Hech narsa yo‘qolmasligi uchun uni qismlarga bo‘l.

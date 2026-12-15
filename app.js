@@ -4735,17 +4735,19 @@
     finally { clearTimeout(to); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
+      if (j.error === "text_too_long") throw new Error("Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.");
       if (r.status === 429 && j.error === "text_limit") { const e = new Error("Завтра снова можно описывать еду словами, а сейчас добавь блюдо вручную."); e.lim = 1; throw e; }
       if (r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw busyErr(r.status === 429 && j.day);
     }
     return mapItems(j);
   }
+  const longVoiceText = () => inTg && !DEMO && !!tg.initData && meUid() === "7522707503";
   function renderText() {
     const b = $("#a-body");
     b.innerHTML = `<div class="hint-box tx-box">
         <label for="t-in">Что ты съел${gx("", "а")}</label>
-        <textarea id="t-in" rows="3" maxlength="500" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
+        <textarea id="t-in" rows="3" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
       </div>
       <div id="p-res"></div>`;
@@ -4753,7 +4755,7 @@
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
     ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
     // Закрытая проба для Telegram-аккаунта «А»: без флагов в URL, без серверной расшифровки.
-    const voiceTrial = inTg && !DEMO && !!tg.initData && meUid() === "7522707503"
+    const voiceTrial = longVoiceText()
       && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
       && !!navigator.mediaDevices?.getUserMedia && !!window.Worker;
     if (voiceTrial) {
@@ -4776,6 +4778,10 @@
   }
   async function analyzeText() {
     const text = add.txt.trim(); if (text.length < 2 || $(".nv-row:not([data-mode='idle'])")) return;
+    if (longVoiceText() && text.replace(/\s+/g, " ").length > 3000) {
+      toast("Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.");
+      return;
+    }
     const my = ++anReq, ta = $("#t-in");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); 
     if (ta) ta.readOnly = true; haptic("light");
