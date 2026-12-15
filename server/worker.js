@@ -1095,8 +1095,17 @@ const spentVoice = async (env, channel, seconds, cap) => {
   return !!(await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, ?) ON CONFLICT(uid, day) DO UPDATE SET n = n + excluded.n WHERE n + excluded.n <= ? RETURNING n")
     .bind(VOICE_OWNER, day, seconds, cap).first());
 };
-async function readVoice(req) {
-  const reader = req.body?.getReader();
+async function readVoice(req, zipped) {
+  let stream = req.body;
+  if (zipped && stream) {
+    let compressed = 0;
+    stream = stream.pipeThrough(new TransformStream({ transform(chunk, ctrl) {
+      compressed += chunk.byteLength;
+      if (compressed > VOICE_LIMIT) ctrl.error(new Error("voice_upload_size"));
+      else ctrl.enqueue(chunk);
+    }})).pipeThrough(new DecompressionStream("gzip"));
+  }
+  const reader = stream?.getReader();
   if (!reader) return null;
   const chunks = []; let n = 0;
   try {
@@ -1107,7 +1116,7 @@ async function readVoice(req) {
       if (n > VOICE_LIMIT) { reader.cancel().catch(() => {}); return null; }
       chunks.push(value);
     }
-  } finally { reader.releaseLock(); }
+  } catch { return null; } finally { reader.releaseLock(); }
   if (n < 44 + 8000 * 2 || n % 2) return null;
   const bytes = new Uint8Array(n);
   let at = 0;
@@ -1132,9 +1141,10 @@ async function transcribeVoice(req, env, user) {
     const r = json(env, data, status); r.headers.set("Cache-Control", "no-store"); return r;
   };
   if (String(user.id) !== VOICE_OWNER) return reply({ error: "voice_trial" }, 403);
-  if (req.headers.get("Content-Type") !== "audio/wav") return reply({ error: "voice_audio" }, 415);
+  const type = req.headers.get("Content-Type"), zipped = type === "application/gzip";
+  if (type !== "audio/wav" && !zipped) return reply({ error: "voice_audio" }, 415);
   try {
-    const wav = await readVoice(req);
+    const wav = await readVoice(req, zipped);
     if (!wav) return reply({ error: "voice_audio" }, 400);
     const seconds = Math.ceil((wav.length - 44) / (VOICE_RATE * 2));
     if (!env.AI?.run || req.signal.aborted) return reply({ error: "voice_unavailable" }, 503);
@@ -1193,7 +1203,7 @@ const H = {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") {
       const headers = cors(env);
-      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "1" : "0";
+      if (url.pathname === "/voice/transcribe") headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "2" : "0";
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
       if (url.pathname === "/sync") {
         headers["X-Nomi-Week-Revision"] = "1";

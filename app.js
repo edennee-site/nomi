@@ -4757,11 +4757,11 @@
     const b = $("#a-body");
     b.innerHTML = `<div class="hint-box tx-box">
         <label for="t-in">Что ты съел${gx("", "а")}</label>
-        <textarea id="t-in" rows="3" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
+        <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
         <div id="voice-plus-note" class="nv-row nv-free" hidden>
-          <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></span>
-          <span class="nv-free-label">Сказать голосом</span>
+          <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
+          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Скоро в Nomi Plus</span></span>
           <button type="button" id="voice-plus-open" class="ai-buy">Получить Plus</button>
         </div>
       </div>
@@ -4775,7 +4775,6 @@
     if (!PREM && premUse()) loadMe();
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
-    ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
     // Серверная проба русской диктовки только для «А». Микрофон не включается сам.
     const voiceTrial = !!API && I18N.LANG === "ru" && longVoiceText()
       && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
@@ -4787,9 +4786,19 @@
         mountVoice(ta, {
           tr, sheet: $("#sheet"),
           async transcribe(body, signal) {
-            const r = await fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
-              method: "POST", signal, headers: { "Content-Type": "audio/wav", "X-Init-Data": tg.initData }, body,
+            const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
+              method: "POST", signal, headers: { "Content-Type": mime, "X-Init-Data": tg.initData }, body: bytes,
             });
+            let zip = null;
+            if (body.byteLength >= 48000 && typeof CompressionStream === "function") {
+              try {
+                const packed = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+                if (packed.byteLength < body.byteLength * .92) zip = packed;
+              } catch { /* Legacy WebView keeps the exact same raw WAV path. */ }
+            }
+            let r = zip ? await send(zip, "application/gzip") : await send(body, "audio/wav");
+            // During a rolling deployment an old Worker rejects the MIME before saving quota or calling a provider.
+            if (zip && r.status === 415) r = await send(body, "audio/wav");
             const data = await r.json().catch(() => ({}));
             if (!r.ok || typeof data.text !== "string") throw new Error(data.error || "voice_unavailable");
             return data.text;

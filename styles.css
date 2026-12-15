@@ -2566,6 +2566,7 @@ button.nv-btn:active { transform: scale(.94); }
 .nv-note { margin: 8px 3px 0; color: var(--g70); font-size: 12px; line-height: 1.4; animation: nv-show .25s ease both; }
 .nv-text-ready textarea { animation: nv-arrive .36s var(--nv-ease) both; }
 .nv-free-label { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.18; font-weight: 500; }
+.nv-free-sub { display: block; margin-top: 4px; font-size: 11px; color: var(--g70); line-height: 1.15; }
 .nv-free > .ai-buy { border: 0; white-space: nowrap; }
 .nv-free > .ai-buy:disabled { opacity: .45; }
 @keyframes nv-show { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }

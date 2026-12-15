@@ -4,6 +4,7 @@ import os
 from playwright.sync_api import sync_playwright
 import meal_rhythm as fixtures
 import struct
+import gzip
 from urllib.parse import urlparse
 
 A = 7522707503
@@ -55,7 +56,15 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
                             "left":5,"free":5,"max":50,"ready":True})
         elif urlparse(u).path == "/voice/transcribe":
             raw=r.request.post_data_buffer
-            assert r.request.method=="POST" and r.request.headers["content-type"]=="audio/wav"
+            mime=r.request.headers["content-type"]
+            assert r.request.method=="POST" and mime in ("audio/wav","application/gzip")
+            if mime=="application/gzip":
+                if pg.evaluate("voiceProbe.legacyFormat || false"):
+                    r.fulfill(status=415,json={"error":"voice_audio"})
+                    return
+                size=len(raw)
+                raw=gzip.decompress(raw)
+                assert size<len(raw)
             assert raw[:4]==b"RIFF" and raw[8:16]==b"WAVEfmt " and raw[36:40]==b"data"
             assert struct.unpack_from("<I",raw,24)[0]==16000
             assert struct.unpack_from("<I",raw,40)[0]==len(raw)-44
@@ -105,13 +114,20 @@ def main():
                 btn=g.get_by_role("button",name="Получить Plus",exact=True)
                 assert btn.locator("xpath=ancestor::div[contains(@class, 'tx-box')]").count()==1
                 assert btn.evaluate("e=>getComputedStyle(e).backgroundColor")== "rgb(20, 20, 22)"
-                g.locator("#t-in").fill("150 граммов гречки")
+                assert "Скоро в Nomi Plus" in g.locator("#voice-plus-note").inner_text()
+                field=g.locator("#t-in")
+                field.fill("150 граммов гречки")
+                field.press("Enter")
+                field.press_sequentially("и чай")
+                assert field.input_value()=="150 граммов гречки\nи чай"
+                assert not any("/recognize" in u for _,u in net)
+                assert g.locator("#p-res").inner_text()==""
                 btn.tap()
                 assert g.locator("#pm-voice-trial").is_visible()
                 assert "не включается при покупке" in g.locator("#pm-voice-trial").inner_text()
                 assert not any("/invoice" in u for _,u in net)
                 g.locator("#sh-back").tap()
-                assert g.locator("#t-in").input_value()=="150 граммов гречки"
+                assert g.locator("#t-in").input_value()=="150 граммов гречки\nи чай"
                 assert g.locator("#voice-plus-note").is_visible()
             assert not err,err
             c.close()
@@ -139,14 +155,14 @@ def main():
         first = g.locator("#t-in").input_value()
         typed = first + "\nИ ещё сырники, 2 штуки."
         g.locator("#t-in").fill(typed)
-        g.evaluate("voiceProbe.nextText='Айран, 250 мл.'")
+        g.evaluate("voiceProbe.nextText='Айран, 250 мл.'; voiceProbe.legacyFormat=true")
         owner_record(g)
         g.evaluate("feedVoice(16,.12);feedVoice(99,0)")
         assert g.locator(".nv-row[data-mode=record]").count()==1
         g.evaluate("feedVoice(1,0)")
         g.wait_for_function("document.querySelector('#t-in').value.endsWith('Айран, 250 мл.')")
         assert g.locator("#t-in").input_value() == typed + " Айран, 250 мл."
-        g.evaluate("voiceProbe.nextText=null")
+        g.evaluate("voiceProbe.nextText=null; voiceProbe.legacyFormat=false")
         print("First dictation, manual edit and second dictation all kept in the same field")
         assert g.evaluate("voiceProbe.stops===2")
         assert not any("/recognize" in u for _,u in net)
@@ -187,7 +203,7 @@ def main():
         g.evaluate("voiceProbe.allow()")
         g.wait_for_function("voiceProbe.stops===6")
         assert not err,err
-        assert len([u for _,u in net if "/voice/transcribe" in u])==4
+        assert len([u for _,u in net if "/voice/transcribe" in u])==5
         assert not any("voice-worker" in u or "huggingface" in u or "cdn.jsdelivr" in u or "/recognize" in u for _,u in net)
         print("A: actual UI routes, 10s silence, manual stop, blank recording, denied permission and late stream cleanup; never auto-counts")
         c.close()
