@@ -15,7 +15,7 @@ MEALS = ("breakfast", "lunch", "dinner", "snack")
 TG = next(n.value.value for n in ast.parse((DIR / "t5.py").read_text()).body
           if isinstance(n, ast.Assign) and n.targets[0].id == "TG_STUB")
 TEXT = {
-    "ru": ("Ритм питания", "11 из 14 дней", "ккал приходится на ужин"),
+    "ru": ("Режим питания", "11 из 14 дней", "ккал приходится на ужин"),
     "en": ("Meal patterns", "11 of 14 days", "of calories come from dinner"),
     "kk": ("Тамақтану ырғағы", "11 / 14 күн", "калория кешкі асқа тиесілі"),
     "uz": ("Ovqatlanish ritmi", "11 / 14 kun", "kaloriya kechki ovqatga to‘g‘ri keladi"),
@@ -91,6 +91,8 @@ def main():
             subtitles = {"ru": "Средняя доля ккал", "en": "Average calorie share",
                          "kk": "Калорияның орташа үлесі", "uz": "Kaloriyalarning o‘rtacha ulushi"}
             assert box.locator(".card-s").inner_text() == subtitles[lang]
+            if lang == "ru":
+                assert box.get_attribute("aria-label") == "Режим питания"
             assert box.locator(".nr-rhythm-focus b").inner_text() == "38%"
             assert box.locator(".nr-rhythm-meals b").all_inner_texts() == ["19%", "31%", "12%"]
             assert box.locator(".nr-rhythm-dots, .drow").count() == 0

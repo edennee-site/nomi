@@ -466,8 +466,8 @@
   }
   function nrRhythmHTML(r) {
     if (!r) return "";
-    return `<section class="card nr-rhythm" aria-label="Ритм питания">
-      <div class="nr-rhythm-head"><div><div class="card-t">Ритм питания</div><div class="card-s">Средняя доля ккал</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
+    return `<section class="card nr-rhythm" aria-label="Режим питания">
+      <div class="nr-rhythm-head"><div><div class="card-t">Режим питания</div><div class="card-s">Средняя доля ккал</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
       <div class="nr-rhythm-focus"><b class="num">${r.pct[r.lead]}<small>%</small></b><span>${NR_RHYTHM_MEALS[r.lead][2]}</span></div>
       <div class="nr-rhythm-rule" aria-hidden="true"></div>
       <div class="nr-rhythm-meals">${NR_RHYTHM_MEALS.map((m, i) => i === r.lead ? "" : `<div><span>${m[1]}</span><b class="num">${r.pct[i]}%</b></div>`).join("")}</div>
