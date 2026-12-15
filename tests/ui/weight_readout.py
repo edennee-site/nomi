@@ -62,15 +62,44 @@ def main():
         assert plot.locator(".w-read.on").count() == 0
         assert plot.locator(".w-focus.on").count() == 0
 
-        # Cancellation and vertical scrolling keep native behavior and don't edit measurements.
-        touch("touchStart", middle)
+        # Start on the actual dot: vertical motion cannot scroll or change the date.
+        dot_y = points[2]["y"] + points[2]["height"] / 2
+        before = plot.bounding_box()["y"]
+        touch("touchStart", middle, dot_y)
         wait_at(page, 3)
+        page.wait_for_timeout(170)
+        pill = plot.locator(".w-read").bounding_box()
+        assert pill["y"] + pill["height"] <= dot_y - 44
+        for dy in (16, 38, 67, 93):
+            touch("touchMove", middle, dot_y + dy)
+        wait_at(page, 3)
+        assert abs(plot.bounding_box()["y"] - before) < 1
+        # A diagonal drag still uses the horizontal coordinate, even when most movement is vertical.
+        touch("touchMove", right, dot_y + 141)
+        wait_at(page, 5)
+        assert abs(plot.bounding_box()["y"] - before) < 1
+        touch("touchEnd")
+        assert plot.locator(".w-read.on").count() == 0
+
+        # An upward drift won't cover the label or dismiss a point gesture.
+        touch("touchStart", middle, dot_y)
+        wait_at(page, 3)
+        touch("touchMove", middle, dot_y - 76)
+        wait_at(page, 3)
+        page.wait_for_timeout(175)
+        pill = plot.locator(".w-read").bounding_box()
+        assert pill["y"] + pill["height"] <= dot_y - 76 - 44
+        assert abs(plot.bounding_box()["y"] - before) < 1
         touch("touchCancel")
         assert plot.locator(".w-read.on").count() == 0
-        before = plot.bounding_box()["y"]
-        touch("touchStart", middle)
+
+        # Starting away from a dot preserves the usual vertical swipe and reads no weight.
+        empty_x = middle - 28
+        empty_y = box["y"] + 18
+        assert page.evaluate("([x,y])=>!document.elementFromPoint(x,y)?.closest('.w-touch-point')", [empty_x, empty_y])
+        touch("touchStart", empty_x, empty_y)
         for dy in (12, 35, 63, 95):
-            touch("touchMove", middle + 1, y - dy)
+            touch("touchMove", empty_x + 1, empty_y - dy)
         touch("touchEnd")
         page.wait_for_function("y=>document.querySelector('#wch').getBoundingClientRect().y < y-10", arg=before)
         assert plot.locator(".w-read.on").count() == 0
@@ -119,7 +148,7 @@ def main():
             assert not errors, errors
             ctx.close()
         browser.close()
-    print("Actual touch drag, cancellation and vertical scroll; keyboard, 4 locales, reduced motion, missing data and unchanged graph: ISSUES none")
+    print("Point lock, diagonal drag, thumb clearance, ordinary vertical scroll, keyboard and four locales: ISSUES none")
 
 
 if __name__ == "__main__":

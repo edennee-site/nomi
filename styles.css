@@ -624,6 +624,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .wchart.go .wdot { transform: scale(1); }
 .wdot.last { background: var(--fat-a); box-shadow: 0 0 0 5px color-mix(in srgb, var(--fat-b) 25%, transparent); }
 .w-inspect { touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.w-touch-point { position: absolute; z-index: 1; width: 32px; height: 32px; border-radius: 50%; transform: translate(-50%, -50%); touch-action: none; touch-action: pinch-zoom; }
 .w-inspect:focus-visible { outline: 1px solid var(--fat-a); outline-offset: 6px; border-radius: 12px; }
 .w-focus, .w-read { position: absolute; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
 .w-focus { z-index: 2; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--card); background: var(--fat-a); transform: translate(-50%, -50%); }
