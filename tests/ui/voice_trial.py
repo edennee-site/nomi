@@ -6,6 +6,7 @@ import meal_rhythm as fixtures
 import struct
 import gzip
 from urllib.parse import urlparse
+from pathlib import Path
 
 A = 7522707503
 MOCK_MIC = """()=>{
@@ -40,7 +41,7 @@ MOCK_MIC = """()=>{
 }"""
 
 
-def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
+def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru", hold_module=False):
     c = br.new_context(viewport={"width":width,"height":844},is_mobile=True,has_touch=True)
     pg = c.new_page()
     tg = fixtures.TG.replace("initData:''", "initData:'voice-fixture'" if auth else "initData:''")
@@ -79,6 +80,9 @@ def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
             else:
                 text=pg.evaluate("voiceProbe.nextText || null") or "Курица с рисом, 280 граммов, и чай без сахара."
                 r.fulfill(json={"text":text*24+" Последнее блюдо: яблоко." if len(raw)==44+120*32000 else text})
+        elif urlparse(u).path.endswith("/voice.js") and hold_module:
+            src=(Path(__file__).resolve().parents[2]/"voice.js").read_text()
+            r.fulfill(content_type="application/javascript",body="await new Promise(r=>window.releaseVoiceModule=r);\n"+src)
         elif u.startswith(fixtures.URL): r.continue_()
         else: r.abort()
     pg.route("**/*",route)
@@ -119,7 +123,7 @@ def main():
                 btn=g.get_by_role("button",name="Получить Plus",exact=True)
                 assert btn.locator("xpath=ancestor::div[contains(@class, 'tx-box')]").count()==1
                 assert btn.evaluate("e=>getComputedStyle(e).backgroundColor")== "rgb(20, 20, 22)"
-                assert "Доступно в Plus" in g.locator("#voice-plus-note").inner_text()
+                assert g.locator("#voice-plus-note .nv-free-sub").inner_text()=="Доступно в Plus · закрытый тест"
                 field=g.locator("#t-in")
                 field.fill("150 граммов гречки")
                 field.press("Enter")
@@ -128,15 +132,33 @@ def main():
                 assert not any("/recognize" in u for _,u in net)
                 assert g.locator("#p-res").inner_text()==""
                 btn.tap()
-                assert g.locator("#pm-voice-trial").is_visible()
-                assert "не включается при покупке" in g.locator("#pm-voice-trial").inner_text()
+                assert g.locator("#pm-voice-trial").count()==0
+                assert g.locator("#sh-body .tier").count()==2
+                assert "закрытом тесте" not in g.locator("#sh-body").inner_text()
                 assert not any("/invoice" in u for _,u in net)
                 g.locator("#sh-back").tap()
                 assert g.locator("#t-in").input_value()=="150 граммов гречки\nи чай"
                 assert g.locator("#voice-plus-note").is_visible()
             assert not err,err
             c.close()
-        print("Free Plus button opens disclosed trial terms; Back restores food draft. No recording for other Plus/unsigned A or English.")
+        print("Free states the closed trial inline; the Plus sheet has no voice banner; Back restores food draft. No recording for other Plus/unsigned A or English.")
+        c,g,net,err=fixture(br,A,width=320,premium=True,hold_module=True)
+        row=g.locator(".nv-trial")
+        mic=row.get_by_role("button",name="Сказать голосом")
+        assert row.is_visible() and mic.is_disabled()
+        assert g.evaluate("voiceProbe.calls")==0
+        assert g.locator(".nv-wave").count()==0
+        g.wait_for_function("typeof window.releaseVoiceModule==='function'")
+        assert any(urlparse(u).path.endswith("/voice.js") for _,u in net)
+        width=row.evaluate("e=>e.clientWidth")
+        height=row.evaluate("e=>e.clientHeight")
+        g.evaluate("window.releaseVoiceModule()")
+        g.wait_for_function("!document.querySelector('.nv-trial button').disabled")
+        assert row.evaluate("e=>[e.clientWidth,e.clientHeight]")==[width,height]
+        assert g.evaluate("voiceProbe.calls")==0
+        assert not err,err
+        c.close()
+        print("Owner mic appears with the text field even while voice.js is pending, without layout shift or mic prompt.")
         c,g,net,err=fixture(br,A,width=320,premium=True)
         g.locator(".nv-row[data-mode]").wait_for(state="visible",timeout=6000)
         assert g.locator(".nv-row[data-mode]").evaluate("e=>e.scrollWidth<=e.clientWidth")

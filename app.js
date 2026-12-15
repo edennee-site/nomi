@@ -4344,7 +4344,6 @@
     let sel = "pro"; // окно открывают, чтобы посмотреть или взять Plus: сразу выбран Nomi Plus и кнопка оплаты
     const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
-      ${voiceBack ? `<div class="why" id="pm-voice-trial"><span class="why-ic">${icon("info")}</span><div>Диктовка пока в закрытом тесте и не включается при покупке Plus.</div></div>` : ""}
       <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
       <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus вы получаете до\u00a0${P.max} фото в\u00a0день без\u00a0ожидания очереди.</div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
@@ -4753,17 +4752,27 @@
       if (button) button.disabled = !PREM?.ready;
     }
   }
+  // Загружаем код заранее только для «А». Сам микрофон открывается только по тапу.
+  const voiceTrialEnabled = () => !!API && I18N.LANG === "ru" && longVoiceText()
+    && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
+    && !!navigator.mediaDevices?.getUserMedia;
+  let voiceModule;
+  const prepareVoice = () => voiceModule ||= import("./voice.js?v=" + (window.NOMI_V || 0));
   function renderText() {
-    const b = $("#a-body");
+    const b = $("#a-body"), voiceTrial = voiceTrialEnabled();
     b.innerHTML = `<div class="hint-box tx-box">
         <label for="t-in">Что ты съел${gx("", "а")}</label>
         <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
         <div id="voice-plus-note" class="nv-row nv-free" hidden>
           <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus</span></span>
+          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus · закрытый тест</span></span>
           <button type="button" id="voice-plus-open" class="ai-buy">Получить Plus</button>
         </div>
+        ${voiceTrial ? `<div class="nv-row nv-trial">
+          <button type="button" class="nv-btn" disabled aria-label="Сказать голосом"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg></button>
+          <div class="nv-copy"><div class="nv-head"><span role="status">Сказать голосом</span></div></div>
+        </div>` : ""}
       </div>
       <div id="p-res"></div>`;
     refreshVoicePlus();
@@ -4775,13 +4784,9 @@
     if (!PREM && premUse()) loadMe();
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
-    // Серверная проба русской диктовки только для «А». Микрофон не включается сам.
-    const voiceTrial = !!API && I18N.LANG === "ru" && longVoiceText()
-      && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
-      && !!navigator.mediaDevices?.getUserMedia;
     if (voiceTrial) {
       const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta;
-      import("./voice.js?v=" + (window.NOMI_V || 0)).then(({ mountVoice }) => {
+      prepareVoice().then(({ mountVoice }) => {
         if (!stillHere()) return;
         mountVoice(ta, {
           tr, sheet: $("#sheet"),
@@ -4811,7 +4816,11 @@
           },
           onText() { if (stillHere()) ta.dispatchEvent(new Event("input", { bubbles: true })); },
         });
-      }).catch(() => { /* Ручной ввод остаётся доступен и без голосового модуля. */ });
+      }).catch(() => {
+        if (!stillHere()) return;
+        const status = $(".nv-trial [role=status]");
+        if (status) status.textContent = tr("Диктовка временно недоступна. Можешь ввести текст вручную.");
+      });
     }
     raf2(grow);
     if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !voiceTrial) setTimeout(() => { if (add.tab === "text" && document.activeElement !== ta) ta.focus(); }, 380); }
@@ -6197,6 +6206,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
     } catch (e) { console.error(e); }
   }
   if (/[?&]dev\b/.test(location.search)) { try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); d.settings = Object.assign(d.settings || {}, { dev: true }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  if (voiceTrialEnabled()) prepareVoice().catch(() => {});
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
