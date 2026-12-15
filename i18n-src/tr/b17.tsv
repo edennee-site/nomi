@@ -2,6 +2,7 @@
 С возвращением в дневник	Welcome back to your diary	Күнделікке қайта оралуыңызбен	Kundalikka qaytganingiz bilan
 В дневнике не было записей {n} дней.	There were no diary entries for {n} {day|days}.	Күнделікте {n} күн бойы жазба болмады.	Kundalikda {n} kun yozuv bo‘lmadi.
 Начни с одного приёма пищи сегодня.	Start with one meal today.	Бүгін бір тамақтануды жазудан бастаңыз.	Bugun bitta ovqatlanishni yozishdan boshlang.
+Прошлые дни заполнять не нужно.	No need to fill in past days.	Өткен күндерді толтырудың қажеті жоқ.	O‘tgan kunlarni to‘ldirish shart emas.
 Цель по весу близко	Your weight goal is close	Салмақ мақсаты жақын	Vazn maqsadingiz yaqin
 До целевого веса осталось {n} кг.	You are {n} kg away from your target weight.	Мақсатты салмаққа {n} кг қалды.	Maqsadli vazngacha {n} kg qoldi.
 Когда достигнешь цели, Nomi предложит перейти на поддержание веса.	When you reach your goal, Nomi will suggest switching to weight maintenance.	Мақсатқа жеткенде, Nomi салмақты сақтауға көшуді ұсынады.	Maqsadga erishganingizda, Nomi vaznni saqlashga o‘tishni taklif qiladi.

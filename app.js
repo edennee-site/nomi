@@ -2051,7 +2051,9 @@
     // возвращение после перерыва
     const lastK = Object.keys(S.days).filter((k) => k < tk && isLogged(k)).sort().pop();
     const gap = lastK ? Math.round((fromKey(tk) - fromKey(lastK)) / 864e5) - 1 : 0;
-    if (gap >= 3) add({ key: "back", cd: 30, ic: "refresh", col: "cal", t: "С возвращением в дневник", x: `В дневнике не было записей ${gap} ${plural(gap, "день", "дня", "дней")}. Начни с одного приёма пищи сегодня.` });
+    if (gap >= 3 && !isLogged(tk)) add({ key: "back", cd: 30, ic: "refresh", col: "cal", t: "С возвращением в дневник",
+      x: "Начни с одного приёма пищи сегодня. Прошлые дни заполнять не нужно.", act: "Добавить еду",
+      fn: () => { const day = todayKey(); if (cur === "today" && selDay === day && !sheetOpen && !isLogged(day)) openAdd(); } });
     // у самой цели
     if (pi && !pi.reached && Math.abs(S.plan.target - pi.tw) <= 1) add({ key: "near" + pid, cd: 36500, ic: "flag", col: "carb", t: "Цель по весу близко", x: `До целевого веса осталось ${dec(r1(Math.abs(S.plan.target - pi.tw)))} кг. Когда достигнешь цели, Nomi предложит перейти на поддержание веса.` });
     // как человек держится нормы последние 2 недели (normPat): разовые отклонения нормальны, о повторяющихся говорим прямо и коротко
