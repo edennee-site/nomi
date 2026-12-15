@@ -1045,9 +1045,11 @@
     const map = {};
     if (ent.length) {
       let i = 0, t = ent[0][1];
-      const end = todayKey();
+      const end = todayKey(), last = ent[ent.length - 1][0];
       for (let d = fromKey(ent[0][0]); dkey(d) <= end; d = addDays(d, 1)) {
         const k = dkey(d);
+        // 2.1.536: после последнего взвешивания тренд не сдвигается сам: меняется только от новых записей веса
+        if (k > last) { map[k] = t; continue; }
         while (i < ent.length - 1 && ent[i + 1][0] <= k) i++;
         let v = ent[i][1];
         if (i < ent.length - 1 && ent[i][0] < k) { const a = dayIndex(ent[i][0]), b = dayIndex(ent[i + 1][0]); v = ent[i][1] + ((ent[i + 1][1] - ent[i][1]) * (dayIndex(k) - a)) / (b - a); }
