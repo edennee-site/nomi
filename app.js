@@ -3178,7 +3178,7 @@
     { const cn = $("#cb-n"); cn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); cn.blur(); } }; cn.onblur = () => { const v = cn.value.replace(/\s+/g, " ").trim(); if (!v) { cn.value = c.n; return; } if (v !== c.n) { c.n = v; save(); } }; }
     $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal, add.day); afterAdd(t.k, add.day); };
     $("#cb-del").onclick = () => { const i = S.combos.indexOf(c); S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); renderAdd(-1);
-      toast("Набор удалён", () => { if (!S.combos.some((x) => x.id === id)) S.combos.splice(Math.max(0, i), 0, c); save(); refreshAll(); if (sheetOpen && add.tab === "home") renderAdd(0); }); };
+      toast("Набор удалён", () => { if (!S.combos.some((x) => x.id === id)) S.combos.splice(Math.max(0, i), 0, c); save(); refreshAll(); if (sheetOpen && (add.tab === "home" || add.tab === "mine")) renderAdd(0); }); };
   }
 
   // ---------- выбор приёма пищи ----------
@@ -4069,7 +4069,7 @@
   const newAdd = (tab) => ({ tab: tab || "home", day: selDay, meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
   function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); }
-  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод" };
+  const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод", mine: "Мои блюда" };
   function renderAdd(dir = 0) {
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
@@ -4080,15 +4080,19 @@
     else { $("#sh-title").textContent = ttl; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     if (home) bindAddHome(); else renderAddBody(false);
   }
+  function addMineHTML(full = false) {
+    const mine = full ? S.my : S.my.slice(0, 12);
+    const combos = full ? S.combos : S.combos.slice(0, 5);
+    return combos.length || mine.length ? `<div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : "";
+  }
   function addHomeHTML() {
-    const mine = S.my.slice(0, 12);
-    const combos = S.combos.slice(0, 5);
+    const mine = addMineHTML();
     return `${mealLine("mp-btn", add.meal)}
       <div id="hs-box">${shotHTML()}</div>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
-      ${combos.length || mine.length ? `<div class="subh">Мои блюда</div><div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : ""}`;
+      ${mine ? `<div class="subh">Мои блюда</div>${mine}` : ""}`;
   }
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание
   const premOut = () => !!(PREM && !PREM.premium && PREM.left <= 0);
@@ -4190,10 +4194,27 @@
     };
   }
   function bindShot() {
-    if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
+    if ($("#h-cam")) $("#h-cam").onclick = () => { quickUse("photo"); openCamera(); };
     if ($("#h-gal")) $("#h-gal").onclick = () => $("#f-gal").click();
     if ($("#h-plus")) $("#h-plus").onclick = () => premiumSheet();
     bindAi("h");
+  }
+  function bindAddMine(count) {
+    const root = $("#sh-body");
+    $$(".stagger > *", root).forEach((el, i) => (el.style.animationDelay = (count ? i : Math.min(i, 12)) * 0.03 + "s"));
+    $$(".fitem", root).forEach((el) => (el.onclick = () => {
+      if (count) quickUse("mine");
+      if (el.dataset.combo) { haptic("light"); comboSheet(el.dataset.combo); }
+      else portion(S.my[+el.dataset.mi]);
+    }));
+  }
+  function renderAddMine() {
+    const mine = addMineHTML(true), empty = `<div class="empty"><div class="em">${icon("star")}</div><b>Пока нет сохранённых блюд</b><p>Сохрани блюдо из дневника или введи его вручную.</p><button class="btn sm" id="qm-new">Ввести вручную</button></div>`;
+    $("#a-body").innerHTML = `${mealLine("mp-btn", add.meal)}${mine || empty}`;
+    bindMealLine("mp-btn", (v) => (add.meal = v));
+    bindAddMine(false);
+    if (!mine) $("#qm-new").onclick = () => { haptic("light"); add.tab = "manual"; renderAdd(1); };
+    footBtn("");
   }
   function bindAddHome() {
     const go = (t) => { haptic("light"); add.tab = t; renderAdd(1); };
@@ -4201,15 +4222,15 @@
     bindShot();
     if (premOut() && Date.now() - premT > 60000) loadMe(); // вдруг уже новый день и лимит обновился
     $("#h-man").onclick = () => go("manual");
-    $("#h-txt").onclick = () => go("text");
+    $("#h-txt").onclick = () => { quickUse("text"); go("text"); };
     $("#h-bar").onclick = () => go("barcode");
-    $$(".stagger > *", $("#sh-body")).forEach((el, i) => (el.style.animationDelay = i * 0.03 + "s"));
-    $$("#sh-body .fitem").forEach((el) => (el.onclick = () => (el.dataset.combo ? (haptic("light"), comboSheet(el.dataset.combo)) : portion(S.my[+el.dataset.mi]))));
+    bindAddMine(true);
     footBtn("");
   }
   function renderAddBody() {
     if (add.tab !== "barcode") bcStop();
     if (add.tab === "barcode") { renderBarcode(); pinSheet(true); return; }
+    if (add.tab === "mine") { renderAddMine(); return; }
     if (add.tab === "photo") renderPhoto(); else if (add.tab === "text") renderText(); else if (add.tab === "search") renderSearch(); else renderManual();
     pinSheet(true); // во вкладках окна «Добавить еду» поля появляются позже (результаты фото), поэтому закрепляем сразу
   }
@@ -4894,7 +4915,7 @@
     b.onclick = () => {
       const i = S.my.indexOf(f); if (i < 0) return;
       S.my.splice(i, 1); save(); haptic("medium");
-      toast("Блюдо удалено", () => { S.my.splice(i, 0, f); save(); if (sheetOpen && add.tab === "home") renderAdd(0); });
+      toast("Блюдо удалено", () => { S.my.splice(i, 0, f); save(); if (sheetOpen && (add.tab === "home" || add.tab === "mine")) renderAdd(0); });
       renderAdd(-1);
     };
   }
@@ -5766,11 +5787,126 @@
     };
   }
 
+  // ---------- быстрые действия «+»: одно касание, удержание и выбор одним движением ----------
+  const QUICK_ADD = [
+    { id: "text", text: "Описать словами", icon: "sparkles" },
+    { id: "mine", text: "Мои блюда", icon: "star" },
+    { id: "photo", text: "Снять фото", icon: "cam" },
+  ];
+  const QUICK_KEY = "nomi.quick-add.v1";
+  function quickHistory() {
+    try {
+      const a = JSON.parse(localStorage.getItem(QUICK_KEY) || "[]");
+      return Array.isArray(a) ? a.filter((id) => QUICK_ADD.some((x) => x.id === id)).slice(0, 24) : [];
+    } catch (e) { return []; }
+  }
+  function quickUse(id) {
+    if (DEMO) return;
+    try { localStorage.setItem(QUICK_KEY, JSON.stringify([id, ...quickHistory()].slice(0, 24))); } catch (e) {}
+  }
+  function quickChoices() {
+    const a = quickHistory(), count = (id) => a.filter((v) => v === id).length;
+    const best = [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id));
+    const fav = count(best[0].id) >= 2 && count(best[0].id) > count(best[1].id) ? best[0] : null;
+    return { options: fav ? [fav, ...QUICK_ADD.filter((x) => x !== fav)] : QUICK_ADD, fav };
+  }
+  function quickLaunch(id) {
+    if (id === "photo") {
+      openAdd();
+      // Use the normal entry point, including the existing limit, camera, and fallback.
+      const camera = $("#h-cam");
+      if (camera) camera.click();
+      return;
+    }
+    if (id !== "mine" || S.my.length || S.combos.length) quickUse(id);
+    openAdd(id);
+  }
+
   // ---------- nav ----------
-  $("#fab").onclick = () => { haptic("medium"); openAdd(); };
-  document.addEventListener("touchstart", () => {}, { passive: true }); // чтобы на iPhone срабатывали стили нажатия (:active)
-  // лёгкое «нажатие» кнопки «+»: чуть уменьшается под пальцем (на iPhone :active срабатывает не всегда)
-  { const f = $("#fab"), up = () => f.classList.remove("prs"); f.addEventListener("pointerdown", () => f.classList.add("prs")); ["pointerup", "pointercancel", "pointerleave"].forEach((e) => f.addEventListener(e, up)); }
+  document.addEventListener("touchstart", () => {}, { passive: true }); // стили нажатия на iPhone
+  {
+    const fab = $("#fab"), HOLD = 440, SLOP = 12;
+    let press = null, layer = null, active = null, mute = 0;
+    const selectable = (x, y) => layer && ($$(".qadd-slot", layer).find((slot) => {
+      const r = slot.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }) || null);
+    const highlight = (x, y) => {
+      const next = selectable(x, y);
+      if (next === active) return;
+      if (active) active.classList.remove("on");
+      active = next;
+      if (active) { active.classList.add("on"); haptic("sel"); }
+    };
+    const reset = (swallow = false) => {
+      const st = press;
+      if (!st) return;
+      clearTimeout(st.timer);
+      if (swallow || layer) mute = performance.now() + 650;
+      press = null;
+      active = null;
+      if (layer) { layer.remove(); layer = null; }
+      fab.classList.remove("prs", "qadd-held");
+      if (fab.hasPointerCapture(st.id)) try { fab.releasePointerCapture(st.id); } catch (e) {}
+    };
+    const reveal = (st) => {
+      if (press !== st) return;
+      if (sheetOpen || camClose || $("#tabbar").classList.contains("hide") || document.hidden) { reset(true); return; }
+      fab.classList.remove("prs");
+      const r = fab.getBoundingClientRect();
+      if (r.bottom > innerHeight + 1 || r.top < 120) { reset(true); return; }
+      const { options, fav } = quickChoices();
+      layer = document.createElement("div");
+      layer.className = "qadd-layer";
+      layer.style.setProperty("--q-right", Math.max(10, innerWidth - r.right) + "px");
+      layer.style.setProperty("--q-bottom", (innerHeight - r.top) + "px");
+      layer.style.setProperty("--q-fab", r.width + "px");
+      layer.innerHTML = `<div class="qadd-dim"></div><div class="qadd-list" role="group" aria-label="Быстро добавить">${options.map((item, i) =>
+        `<div class="qadd-slot${item === fav ? " fav" : ""}" data-quick="${item.id}" style="--q-i:${options.length - 1 - i}"><div class="qadd-enter"><div class="qadd-row"><div><b>${item.text}</b>${item === fav ? "<small>Твой частый способ</small>" : ""}</div><span class="qadd-ic">${icon(item.icon)}</span></div></div></div>`).join("")}</div><span class="qadd-x" aria-hidden="true">${icon("x")}</span>`;
+      document.body.appendChild(layer);
+      fab.classList.add("qadd-held");
+      haptic("light");
+    };
+    fab.onclick = (e) => {
+      if ((e.detail !== 0 || e.pointerType) && performance.now() < mute) { e.preventDefault(); return; }
+      if (press) return;
+      haptic("medium"); openAdd();
+    };
+    fab.addEventListener("contextmenu", (e) => e.preventDefault());
+    fab.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || e.button !== 0 || press || sheetOpen || camClose) return;
+      mute = 0;
+      const st = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: 0 };
+      press = st;
+      fab.classList.add("prs");
+      try { fab.setPointerCapture(st.id); } catch (err) {}
+      st.timer = setTimeout(() => reveal(st), HOLD);
+    });
+    window.addEventListener("pointerdown", (e) => {
+      if (press && e.pointerId !== press.id) reset(true);
+    }, true);
+    window.addEventListener("pointermove", (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      if (layer) highlight(e.clientX, e.clientY);
+      else if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) reset(true);
+    }, true);
+    window.addEventListener("pointerup", (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      const id = selectable(e.clientX, e.clientY)?.dataset.quick;
+      const wasHeld = !!layer;
+      const st = press;
+      reset(wasHeld || Math.hypot(e.clientX - st.x, e.clientY - st.y) > SLOP);
+      if (!id || sheetOpen || camClose) return;
+      if (e.cancelable) e.preventDefault();
+      quickLaunch(id);
+    }, true);
+    for (const type of ["pointercancel", "lostpointercapture"]) fab.addEventListener(type, (e) => { if (press?.id === e.pointerId) reset(true); });
+    window.addEventListener("blur", () => reset(true));
+    window.addEventListener("resize", () => reset(true));
+    window.visualViewport?.addEventListener("resize", () => reset(true));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) reset(true); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && press) reset(true); });
+  }
   $$(".tab").forEach((b) => (b.onclick = () => {
     const id = b.dataset.tab; haptic("light");
     if (id === "today" && cur === "today") { window.scrollTo({ top: 0, behavior: "smooth" }); if (selDay !== todayKey()) selectDay(todayKey()); return; }
