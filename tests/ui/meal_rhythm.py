@@ -90,8 +90,20 @@ def main():
                                        arg=[".nr-rhythm " + sel, expect])
             assert box.locator(".nr-rhythm-focus b").inner_text() == "38%"
             assert box.locator(".nr-rhythm-meals b").all_inner_texts() == ["19%", "31%", "12%"]
-            assert box.locator(".nr-rhythm-dots i").count() == 24
-            assert box.locator(".nr-rhythm-dots i.on").count() == 9
+            assert box.locator(".nr-rhythm-dots, .drow").count() == 0
+            rule = box.locator(".nr-rhythm-rule")
+            assert rule.get_attribute("aria-hidden") == "true" and not rule.inner_text()
+            assert rule.evaluate("e=>e.getBoundingClientRect().height") == 1
+            assert box.locator(".nr-rhythm-head").evaluate("""e=>
+                Math.abs(e.querySelector('.card-t').getBoundingClientRect().top -
+                         e.querySelector('.nr-rhythm-days').getBoundingClientRect().top) < 0.5
+            """)
+            assert box.evaluate("""e => {
+                const rect = s => e.querySelector(s).getBoundingClientRect();
+                const focus = rect('.nr-rhythm-focus'), rule = rect('.nr-rhythm-rule'),
+                      meals = rect('.nr-rhythm-meals');
+                return rule.y > focus.bottom && rule.bottom < meals.y && rule.width === meals.width;
+            }""")
             assert box.locator("svg").count() == 0
             assert box.evaluate("e=>e.nextElementSibling?.classList.contains('nr-end')")
             assert box.evaluate("e=>e.scrollWidth<=e.clientWidth")
@@ -101,7 +113,7 @@ def main():
                   && Math.abs(a[2].right-r.right)<1;
             }""")
             assert not errs, errs
-            print(lang, "11 of 14, four percentages, native dots, no overflow")
+            print(lang, "11 of 14, four percentages, static divider and top alignment, no overflow")
             c.close()
         c, page, errs = page_for(b, "ru", few)
         assert page.locator(".nr-rhythm").count() == 0 and not errs
@@ -113,6 +125,7 @@ def main():
         c, page, errs = page_for(b, "ru", ties)
         assert page.locator(".nr-rhythm-focus span").inner_text() == "калорий приходится на завтрак"
         assert page.locator(".nr-rhythm-meals b").all_inner_texts() == ["25%", "25%", "25%"] and not errs
+        assert page.locator(".nr-rhythm-rule").evaluate("e=>getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'")
         c.close()
         # Optional exact baseline: prior review blocks and text remain in the same order.
         baseline = os.environ.get("NOMI_RHYTHM_BASE")

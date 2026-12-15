@@ -469,7 +469,7 @@
     return `<section class="card nr-rhythm" aria-label="Ритм питания">
       <div class="nr-rhythm-head"><div><div class="card-t">Ритм питания</div><div class="card-s">Средняя доля калорий</div></div><span class="nr-rhythm-days">${r.days} из 14 дней</span></div>
       <div class="nr-rhythm-focus"><b class="num">${r.pct[r.lead]}<small>%</small></b><span>${NR_RHYTHM_MEALS[r.lead][2]}</span></div>
-      ${dotRow(24, "ink nr-rhythm-dots").replace('<div class=', '<div aria-hidden="true" class=')}
+      <div class="nr-rhythm-rule" aria-hidden="true"></div>
       <div class="nr-rhythm-meals">${NR_RHYTHM_MEALS.map((m, i) => i === r.lead ? "" : `<div><span>${m[1]}</span><b class="num">${r.pct[i]}%</b></div>`).join("")}</div>
     </section>`;
   }
@@ -490,7 +490,6 @@
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
-    if (rhythm) setDots($(".nr-rhythm-dots"), rhythm.pct[rhythm.lead], 100);
     const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
