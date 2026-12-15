@@ -4149,8 +4149,8 @@
     const right = on ? `<span class="ai-ok">${icon("check")}</span>` : P.ready && !o.noCta ? `<span class="ai-buy">Получить Plus</span>` : icon("right", "ai-chev");
     return `<div class="ai-card ${on ? "on" : ""}" id="${id}-ai" role="button" tabindex="0"><span class="ai-logo nlw">${NL}</span><span class="ai-name"><b>Nomi AI</b><span>${sub}</span></span>${right}</div>`;
   }
-  function bindAi(id) {
-    const c = $("#" + id + "-ai"); if (c) c.onclick = () => premiumSheet();
+  function bindAi(id, open = premiumSheet) {
+    const c = $("#" + id + "-ai"); if (c) c.onclick = () => open();
     const r = id === "pr" && $("#pr-ref"); if (r) r.onclick = refSheet;
   }
   // профиль: карточка Nomi AI и под ней «Пригласить друга»
@@ -4231,8 +4231,15 @@
   function bindShot() {
     if ($("#h-cam")) $("#h-cam").onclick = () => openCamera();
     if ($("#h-gal")) $("#h-gal").onclick = () => $("#f-gal").click();
-    if ($("#h-plus")) $("#h-plus").onclick = () => premiumSheet();
-    bindAi("h");
+    const openPlans = () => {
+      const body = $("#sh-body"), scroll = body.scrollTop;
+      premiumSheet(() => {
+        renderAdd(-1); // не вызываем openAdd: сохраняем выбранный приём и черновик
+        body.scrollTop = scroll;
+      });
+    };
+    if ($("#h-plus")) $("#h-plus").onclick = openPlans;
+    bindAi("h", openPlans);
   }
   function bindAddMine(full = false) {
     const root = $("#sh-body");
@@ -4372,7 +4379,7 @@
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
-  function premiumSheet() {
+  function premiumSheet(back = null) {
     stAdd("v_plus");
     if (!PREM) return; haptic("light");
     const P = PREM, on = P.premium;
@@ -4384,7 +4391,7 @@
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
-    openSheet("Доступ к Nomi AI", body, "");
+    openSheet("Доступ к Nomi AI", body, "", { back });
     // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
     const pick = (k) => {
       sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
