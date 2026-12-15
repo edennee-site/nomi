@@ -169,21 +169,27 @@ def main():
             c, page, errs = page_for(b, lang, finding, width=320)
             card = page.locator(".nr-prob")
             assert card.count() == 1 and card.locator(".nr-ic").count() == 1
+            swap = page.locator(".nr-swap")
+            assert swap.count() == 1 and swap.locator(".nr-ic").count() == 1
             if lang == "ru":
                 assert card.locator("b").inner_text() == "Белка часто не хватает"
                 assert card.locator("div span").inner_text() == "Ниже нормы почти каждый день."
+                assert swap.locator("b").inner_text() == "Замени майонез сметаной"
+                assert swap.locator("div span").inner_text() == "Так салаты и блюда станут легче"
             assert page.evaluate("""() => {
                 const props = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color'];
                 const css = s => getComputedStyle(document.querySelector(s));
                 const text = s => props.map(k => css(s)[k]).join('|');
                 return text('.nr-prob b') === text('.nr-rhythm .card-t')
                     && text('.nr-prob div span') === text('.nr-rhythm .card-s')
-                    && css('.nr-card:not(.nr-prob,.nr-goal) b').fontWeight === '600'
+                    && text('.nr-swap b') === text('.nr-rhythm .card-t')
+                    && css('.nr-swap div span').fontSize === '13.5px'
+                    && css('.nr-swap div span').lineHeight === '18.9px'
                     && css('.nr-act .nr-at').fontWeight === '600';
             }""")
             assert card.evaluate("e=>e.scrollWidth <= e.clientWidth") and not errs
             c.close()
-        print("Finding and rhythm typography matches; original copy, advice and swap unchanged")
+        print("Finding and swap titles match rhythm; swap description styling and original copy unchanged")
         # Local calendar day, including at midnight and across DST; days 0 and 15 never count.
         for zone, instant, today in [
             ("Asia/Tashkent", "2026-12-14T19:05:00+00:00", "2026-12-15"),

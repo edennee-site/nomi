@@ -2372,9 +2372,10 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 /* Ритм питания: самостоятельная карточка перед блоком цели. */
 .nr-rhythm.card { margin-top: 10px; padding: 17px 19px 19px; color: var(--ink); }
 .nr-rhythm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-/* Заголовки и описания ритма, замечания и цели одного уровня. Нижние подписи цели не затрагиваем. */
+/* Заголовки ритма, замечания, замены и цели одного уровня. */
 .nr-rhythm-head .card-t,
 .nr-prob b,
+.nr-swap b,
 .nr-goal .nr-row b { font-size: 16px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; margin: 0; color: var(--ink); }
 .nr-rhythm-head .card-s,
 .nr-prob span:not(.nr-ic),
