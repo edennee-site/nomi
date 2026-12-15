@@ -263,6 +263,7 @@ svg.i { width: 20px; height: 20px; flex: none; }
   transition: width .55s cubic-bezier(.32,.72,0,1), color .35s var(--ease);
 }
 .tab svg { width: 21px; height: 21px; flex: none; transition: transform .4s var(--spring); }
+.navp > .tab > :is(svg, span) { position: relative; top: -.5px; }
 /* 2.1.221: при переключении иконка вкладки прорисовывается линиями */
 .tab svg .dw { stroke-dasharray: 1; stroke-dashoffset: 0; }
 .tab.draw svg .dw { animation: tabDraw .6s cubic-bezier(.65,0,.35,1) both; animation-delay: var(--dl, 0s); }
