@@ -22,6 +22,9 @@ ADMIN_IDS = "7522707503,130085913"
 ALERT_IDS = "7522707503"
 MODEL = "gemini-flash-lite-latest"
 
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "nomi"

@@ -3,19 +3,10 @@ import json
 import os
 from playwright.sync_api import sync_playwright
 import meal_rhythm as fixtures
-import quick_plus as q
+import struct
+from urllib.parse import urlparse
 
 A = 7522707503
-REMOTE = []
-MOCK_ASR = """self.onmessage=({data})=>{
- const {id, pcm, rate, lang}=data; if (rate!==16000 || lang!=='ru' || pcm.length<1000)
-  return self.postMessage({id,type:'error'});
- self.postMessage({id,type:'loading'});
- self.postMessage({id,type:'working',index:0,total:pcm.length>16000*60?6:1});
- const text='Курица с рисом, 280 граммов, и чай без сахара.';
- const long=pcm.length>16000*120;
- setTimeout(()=>self.postMessage({id,type:'done',text:long?text.repeat(24)+' Последнее блюдо: яблоко.':text}),75);
-};"""
 MOCK_MIC = """()=>{
  window.voiceProbe={calls:0,stops:0,deny:false,contextCloses:0, sent:[], streamPending:false};
  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async (opts)=>{
@@ -48,7 +39,7 @@ MOCK_MIC = """()=>{
 }"""
 
 
-def fixture(br, uid, auth=True, width=390, *, enable_trial=False):
+def fixture(br, uid, auth=True, width=390, *, premium=False, lang="ru"):
     c = br.new_context(viewport={"width":width,"height":844},is_mobile=True,has_touch=True)
     pg = c.new_page()
     tg = fixtures.TG.replace("initData:''", "initData:'voice-fixture'" if auth else "initData:''")
@@ -59,13 +50,21 @@ def fixture(br, uid, auth=True, width=390, *, enable_trial=False):
     def route(r):
         u=r.request.url;requests.append((r.request.method,u))
         if "telegram.org" in u: r.fulfill(content_type="application/javascript",body=tg)
-        elif "/voice-worker.js?" in u: r.fulfill(content_type="application/javascript",body=MOCK_ASR)
-        elif enable_trial and u.startswith(fixtures.URL) and "/app.js?" in u:
-            original = r.fetch()
-            body = original.text()
-            paused = "const VOICE_TRIAL_ENABLED = false;"
-            assert body.count(paused) == 1
-            r.fulfill(response=original, body=body.replace(paused, "const VOICE_TRIAL_ENABLED = true;"))
+        elif urlparse(u).path.rstrip("/") == "/me":
+            r.fulfill(json={"premium":premium,"owner":uid==A,"stars":100,"limit":50 if premium else 5,
+                            "left":5,"free":5,"max":50,"ready":True})
+        elif urlparse(u).path == "/voice/transcribe":
+            raw=r.request.post_data_buffer
+            assert r.request.method=="POST" and r.request.headers["content-type"]=="audio/wav"
+            assert raw[:4]==b"RIFF" and raw[8:16]==b"WAVEfmt " and raw[36:40]==b"data"
+            assert struct.unpack_from("<I",raw,24)[0]==16000
+            assert struct.unpack_from("<I",raw,40)[0]==len(raw)-44
+            assert len(raw)<=44+120*32000
+            if pg.evaluate("voiceProbe.reject || false"):
+                r.fulfill(status=429,json={"error":"voice_quota"})
+            else:
+                text="Курица с рисом, 280 граммов, и чай без сахара."
+                r.fulfill(json={"text":text*24+" Последнее блюдо: яблоко." if len(raw)==44+120*32000 else text})
         elif u.startswith(fixtures.URL): r.continue_()
         else: r.abort()
     pg.route("**/*",route)
@@ -73,7 +72,7 @@ def fixture(br, uid, auth=True, width=390, *, enable_trial=False):
     data["profile"]["name"]="А"
     pg.add_init_script("localStorage.setItem('porsiya.v1',"+json.dumps(json.dumps(data))+");")
     pg.add_init_script("("+MOCK_MIC+")();")
-    pg.goto(fixtures.URL+"?lang=ru")
+    pg.goto(fixtures.URL+"?lang="+lang)
     pg.locator("#s-today.active #fab, #s-today.active #t-ava").first.wait_for()
     pg.locator("#fab").tap()
     pg.locator("#h-txt").tap()
@@ -93,26 +92,19 @@ def main():
     exe=os.environ.get("NOMI_TEST_CHROMIUM")
     with sync_playwright() as p:
         br=p.chromium.launch(**({"executable_path":exe,"args":["--no-sandbox","--no-zygote","--disable-gpu"]} if exe else {}))
-        c,g,net,err=fixture(br,A)
-        g.wait_for_timeout(560)
-        field=g.locator("#t-in")
-        assert field.evaluate("e=>document.activeElement===e")
-        field.fill("150 граммов гречки")
-        assert field.input_value()=="150 граммов гречки"
-        assert not g.locator("#p-re").is_disabled()
-        assert g.locator(".nv-row").count()==0 and not any("/voice" in u and fixtures.URL in u for _,u in net)
-        assert g.evaluate("voiceProbe.calls")==0 and not err,err
-        c.close()
-        print("Production pause: signed owner A can type and no voice module or microphone starts")
-        for uid,auth in [(130085913,True),(123456789,True),(A,False)]:
-            c,g,net,err=fixture(br,uid,auth,enable_trial=True)
+        for uid,auth,prem,lang,show in [(130085913,True,True,"ru",False),(123456789,True,False,"ru",True),
+                                        (A,False,False,"ru",False),(A,True,True,"en",False)]:
+            c,g,net,err=fixture(br,uid,auth,premium=prem,lang=lang)
             g.wait_for_timeout(560)
-            assert g.locator(".nv-row").count()==0 and not any("/voice" in u and fixtures.URL in u for _,u in net)
+            assert g.locator(".nv-row").count()==0 and not any("/voice" in u for _,u in net)
+            assert g.locator("#voice-plus-note").is_visible()==show
+            if show:
+                assert "Plus" in g.locator("#voice-plus-note").inner_text()
             assert g.locator("#t-in").evaluate("e=>document.activeElement===e")
             assert not err,err
             c.close()
-        print("Guest, other owner and unsigned A: no voice control/module; keyboard flow unchanged")
-        c,g,net,err=fixture(br,A,width=320,enable_trial=True)
+        print("Free gets closed-test Plus note, other Plus/unsigned A no recording, English no trial")
+        c,g,net,err=fixture(br,A,width=320,premium=True)
         g.locator(".nv-row").wait_for(state="visible",timeout=6000)
         assert g.locator(".nv-row").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert g.evaluate("voiceProbe.calls")==0
@@ -135,22 +127,29 @@ def main():
         assert not any("/recognize" in u for _,u in net)
         g.locator("#t-in").fill("")
         owner_record(g)
-        for _ in range(13):
+        for _ in range(11):
             g.evaluate("feedVoice(100,.10)")
             assert g.locator(".nv-row[data-mode=record]").count()==1
-        g.get_by_role("button",name="Остановить запись").tap()
+        g.evaluate("feedVoice(100,.10)")
         g.wait_for_function("document.querySelector('#t-in').value.endsWith('яблоко.')")
         assert len(g.locator("#t-in").input_value())>500
         assert g.locator("#t-in").get_attribute("maxlength")=="3000"
         assert g.evaluate("voiceProbe.stops===3")
-        print("130 seconds kept before Stop; text past the old 500-char cap and its ending remain editable.")
+        print("120 seconds auto-stop; text past the old 500-char cap and its ending remain editable.")
         g.locator("#t-in").fill("")
         owner_record(g)
         g.evaluate("feedVoice(100,0)")
         g.locator(".nv-row[data-mode=idle]").wait_for()
         assert g.locator("#t-in").input_value()==""
-        assert "Не расслышал речь" in g.locator(".nv-note").inner_text()
+        assert "Не расслышал речь" in g.locator(".nv-note[role=status]").inner_text()
         assert g.evaluate("voiceProbe.stops===4")
+        g.locator("#t-in").fill("Ручной текст")
+        g.evaluate("voiceProbe.reject=true")
+        owner_record(g)
+        g.evaluate("feedVoice(18,.12)")
+        g.get_by_role("button",name="Остановить запись").tap()
+        g.get_by_text("Диктовка временно недоступна.",exact=False).wait_for()
+        assert g.locator("#t-in").input_value()=="Ручной текст" and not g.locator("#p-re").is_disabled()
         g.evaluate("voiceProbe.deny=true")
         g.locator(".nv-row .nv-btn").tap()
         g.get_by_text("Нет доступа к микрофону.",exact=False).wait_for()
@@ -161,8 +160,10 @@ def main():
         g.locator("#sh-close").tap()
         g.locator("#sheet.open").wait_for(state="detached")
         g.evaluate("voiceProbe.allow()")
-        g.wait_for_function("voiceProbe.stops===5")
+        g.wait_for_function("voiceProbe.stops===6")
         assert not err,err
+        assert len([u for _,u in net if "/voice/transcribe" in u])==4
+        assert not any("voice-worker" in u or "huggingface" in u or "cdn.jsdelivr" in u or "/recognize" in u for _,u in net)
         print("A: actual UI routes, 10s silence, manual stop, blank recording, denied permission and late stream cleanup; never auto-counts")
         c.close()
         br.close()

@@ -1,23 +1,26 @@
 const mic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg>';
 const square = '<i class="nv-stop" aria-hidden="true"></i>';
-const PCM_RATE = 16000, SILENCE_SECONDS = 10, MAX_DESCRIPTION = 3000;
+const PCM_RATE = 16000, SILENCE_SECONDS = 10, MAX_DESCRIPTION = 3000, MAX_SECONDS = 120;
 const ctxType = () => window.AudioContext || window.webkitAudioContext;
 const asset = (path) => {
   const url = new URL(path, import.meta.url);
   url.search = new URL(import.meta.url).search;
   return url;
 };
-let worker = null, job = 0, retireTimer = 0;
-
-function retireWorker(target) {
-  if (!target || worker !== target) return;
-  clearTimeout(retireTimer);
-  target.terminate();
-  worker = null;
+function waveFile(pcm, rate) {
+  const b = new DataView(new ArrayBuffer(44 + pcm.length * 2)), write = (o, x) => b.setUint32(o, x, true);
+  write(0, 0x46464952); write(4, b.byteLength - 8); write(8, 0x45564157); write(12, 0x20746d66);
+  write(16, 16); write(20, 0x00010001); write(24, rate); write(28, rate * 2);
+  write(32, 0x00100002); write(36, 0x61746164); write(40, b.byteLength - 44);
+  for (let i = 0; i < pcm.length; i++) {
+    const x = Math.max(-1, Math.min(1, pcm[i]));
+    b.setInt16(44 + i * 2, Math.round(x * (x < 0 ? 32768 : 32767)), true);
+  }
+  return b.buffer;
 }
 
-export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
-  if (!ctxType() || !window.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia || !window.Worker) return;
+export function mountVoice(text, { tr, sheet, onLock, onText, transcribe }) {
+  if (!ctxType() || !window.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia || !transcribe) return;
   const box = text.closest(".tx-box");
   if (!box || !box.isConnected || !sheet.classList.contains("open")) return;
   const row = document.createElement("div");
@@ -104,7 +107,7 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
     if (take) { const r = take; take = null; release(r); }
     if (running) {
       clearTimeout(running.timeout);
-      retireWorker(running.worker);
+      running.ctrl.abort();
       running = null;
     }
     if (locked) {
@@ -124,92 +127,37 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
   window.addEventListener("pagehide", cancel);
   document.addEventListener("visibilitychange", backgrounded);
 
-  const decode = (pcm, rate, interrupted = false) => {
+  const decode = async (pcm, rate, interrupted = false) => {
     if (!inView()) return;
     setMode("decode");
     setNote("");
-    clearTimeout(retireTimer);
-    let w;
-    try { w = worker || (worker = new Worker(asset("./voice-worker.js"), { type: "module" })); }
-    catch { finishWith("Голосовой ввод не запустился. Введи текст вручную."); return; }
-    const id = ++job;
-    const done = (reset) => {
-      if (running?.id !== id) return false;
-      clearTimeout(running.timeout);
-      running = null;
-      w.onmessage = w.onerror = w.onmessageerror = null;
-      if (reset) retireWorker(w);
-      else retireTimer = setTimeout(() => retireWorker(w), 45000);
-      return inView();
-    };
-    let partial = "";
-    const accept = (words, incomplete = false) => {
-      if (!words) return finishWith("Не расслышал речь. Попробуй ещё раз.");
-      const existing = text.value, join = existing && !/\s$/.test(existing) ? " " : "";
-      setMode("idle");
-      // Preserve the transcript in full even if the description must be shortened before counting.
-      text.value = existing + join + words;
-      onText();
-      const message = incomplete || interrupted ? "Вставил распознанную часть. Не удалось обработать всю запись."
-        : text.value.length > MAX_DESCRIPTION ? "Вставил весь текст. Для подсчёта разбей его на несколько описаний."
-        : "Проверь текст перед подсчётом.";
-      setNote(message);
-      box.classList.remove("nv-text-ready");
-      requestAnimationFrame(() => { if (inView()) box.classList.add("nv-text-ready"); });
-    };
-    const fail = () => {
-      if (!done(true)) return;
-      if (partial) accept(partial, true);
-      else finishWith("Не удалось преобразовать запись. Попробуй ещё раз или введи текст.");
-    };
-    const refresh = () => {
-      clearTimeout(running.timeout);
-      running.timeout = setTimeout(fail, 180000);
-    };
-    running = { id, worker: w, timeout: 0 };
-    refresh();
-    const files = new Map();
-    w.onerror = w.onmessageerror = fail;
-    w.onmessage = ({ data }) => {
-      if (!inView() || data?.id !== id || running?.id !== id) return;
-      if (data.type === "error") {
-        if (typeof data.partial === "string" && data.partial.trim()) partial = data.partial.trim();
-        return fail();
+    const ctrl = new AbortController();
+    const current = { ctrl, timeout: setTimeout(() => ctrl.abort(), 50000) };
+    running = current;
+    let words;
+    try { words = await transcribe(waveFile(pcm, rate), ctrl.signal); }
+    catch (e) {
+      if (inView() && running === current) {
+        finishWith(e?.message === "voice_quota" ? "Диктовка временно недоступна. Можешь ввести текст вручную."
+          : "Не удалось преобразовать запись. Попробуй ещё раз или введи текст.");
       }
-      refresh();
-      if (data.type === "loading") {
-        setLabel("Готовлю распознавание речи");
-        progress.textContent = tr("Первая загрузка может занять время.");
-        meterTo();
-      } else if (data.type === "progress" && /\.onnx$/.test(data.file || "") && data.total > 0) {
-        files.set(data.file, { loaded: data.loaded, total: data.total });
-        if (files.size === 2) {
-          const v = [...files.values()];
-          const p = Math.max(0, Math.min(100, Math.floor(100 * v.reduce((a, f) => a + f.loaded, 0) / v.reduce((a, f) => a + f.total, 0))));
-          if (p === 100) {
-            setLabel("Запускаю модель");
-            progress.textContent = "";
-            meterTo();
-          } else {
-            progress.textContent = `${tr("Загрузка модели")} · ${p}%`;
-            meterTo(p / 100);
-          }
-        }
-      } else if (data.type === "working") {
-        setLabel("Преобразую в текст");
-        if (typeof data.partial === "string") partial = data.partial.trim();
-        if (data.total > 1) {
-          progress.textContent = `${tr("Фрагмент")} ${data.index + 1} / ${data.total}`;
-          meterTo(data.index / data.total);
-        } else {
-          progress.textContent = "";
-          meterTo();
-        }
-      } else if (data.type === "done" && done(false)) {
-        accept(typeof data.text === "string" ? data.text.trim() : "");
-      }
-    };
-    try { w.postMessage({ id, pcm, rate, lang }, [pcm.buffer]); } catch { fail(); }
+      return;
+    } finally {
+      clearTimeout(current.timeout);
+      if (running === current) running = null;
+    }
+    if (!inView()) return;
+    if (ctrl.signal.aborted) return finishWith("Не удалось преобразовать запись. Попробуй ещё раз или введи текст.");
+    if (!words) return finishWith("Не расслышал речь. Попробуй ещё раз.");
+    const existing = text.value, join = existing && !/\s$/.test(existing) ? " " : "";
+    setMode("idle");
+    text.value = existing + join + words;
+    onText();
+    setNote(interrupted ? "Вставил распознанную часть. Не удалось обработать всю запись."
+      : text.value.length > MAX_DESCRIPTION ? "Вставил весь текст. Для подсчёта разбей его на несколько описаний."
+      : "Проверь текст перед подсчётом.");
+    box.classList.remove("nv-text-ready");
+    requestAnimationFrame(() => { if (inView()) box.classList.add("nv-text-ready"); });
   };
 
   const finish = (r, auto = false, interrupted = false) => {
@@ -218,7 +166,8 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
     release(r);
     if (!inView()) return;
     if (!r.heard && (auto || r.peak < .002)) return finishWith("Не расслышал речь. Попробуй ещё раз.");
-    const len = auto ? Math.min(r.length, r.last + Math.round(r.rate * .45)) : r.length;
+    const len = Math.min(MAX_SECONDS * r.rate, auto ? Math.min(r.length, r.last + Math.round(r.rate * .45)) : r.length);
+    if (len < r.rate / 2) return finishWith("Не расслышал речь. Попробуй ещё раз.");
     const pcm = new Float32Array(len);
     let pos = 0;
     for (const chunk of r.chunks) {
@@ -249,6 +198,7 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
     if (timer.textContent !== elapsed) timer.textContent = elapsed;
     const silence = (r.length - r.last) / r.rate;
     if (silence >= SILENCE_SECONDS) { finish(r, true); return; }
+    if (r.length >= MAX_SECONDS * r.rate) { finish(r); return; }
     if (r.length - r.painted >= r.rate * .06) {
       r.painted = r.length;
       const target = Math.max(.12, Math.min(1, (Math.sqrt(level) - .017) * 3.3));
@@ -297,7 +247,7 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
         else { take = null; release(r); finishWith("Запись остановилась. Нажми, чтобы начать заново."); }
       }, { once: true }));
       setMode("record");
-      setNote("Нажми квадрат, чтобы закончить запись.");
+      setNote("Запись до двух минут. Для остановки нажми квадрат.");
     } catch (e) {
       release(r);
       if (take !== r) return;
@@ -309,6 +259,6 @@ export function mountVoice(text, { tr, lang, sheet, onLock, onText }) {
   };
   row.addEventListener("click", (e) => { if (mode === "idle" && !button.contains(e.target)) button.click(); });
   setMode("idle");
-  setNote("");
+  setNote("Запись отправляется на сервер для расшифровки.");
   return cancel;
 }

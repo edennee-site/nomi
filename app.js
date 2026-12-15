@@ -4327,6 +4327,7 @@
     return PREM;
   }
   function premRefresh() {
+    refreshVoicePlus();
     const w = $("#pr-prem-box"); if (w) { w.innerHTML = prBoxHTML(); bindAi("pr"); }
     const hb = $("#hs-box"); if (hb) { hb.innerHTML = shotHTML(); bindShot(); }
   }
@@ -4743,6 +4744,10 @@
     return mapItems(j);
   }
   const longVoiceText = () => inTg && !DEMO && !!tg.initData && meUid() === "7522707503";
+  function refreshVoicePlus() {
+    const notice = $("#voice-plus-note");
+    if (notice) notice.hidden = !(PREM && !PREM.premium && !longVoiceText());
+  }
   function renderText() {
     const b = $("#a-body");
     b.innerHTML = `<div class="hint-box tx-box">
@@ -4750,21 +4755,31 @@
         <textarea id="t-in" rows="3" maxlength="${longVoiceText() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
       </div>
+      <div id="voice-plus-note" class="nv-note" hidden>Для диктовки нужен Nomi Plus. Пока в закрытом тесте.</div>
       <div id="p-res"></div>`;
+    refreshVoicePlus();
+    if (!PREM && premUse()) loadMe();
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.txt = ta.value; grow(); renderFoot(); };
     ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && add.txt.trim().length >= 2) { e.preventDefault(); analyzeText(); } };
-    // Проба приостановлена после перезагрузки Telegram Mini App на iPhone во время расшифровки.
-    const VOICE_TRIAL_ENABLED = false;
-    const voiceTrial = VOICE_TRIAL_ENABLED && longVoiceText()
+    // Серверная проба русской диктовки только для «А». Микрофон не включается сам.
+    const voiceTrial = !!API && I18N.LANG === "ru" && longVoiceText()
       && !!(window.AudioContext || window.webkitAudioContext) && !!window.AudioWorkletNode
-      && !!navigator.mediaDevices?.getUserMedia && !!window.Worker;
+      && !!navigator.mediaDevices?.getUserMedia;
     if (voiceTrial) {
       const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta;
       import("./voice.js?v=" + (window.NOMI_V || 0)).then(({ mountVoice }) => {
         if (!stillHere()) return;
         mountVoice(ta, {
-          tr, lang: I18N.LANG, sheet: $("#sheet"),
+          tr, sheet: $("#sheet"),
+          async transcribe(body, signal) {
+            const r = await fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
+              method: "POST", signal, headers: { "Content-Type": "audio/wav", "X-Init-Data": tg.initData }, body,
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok || typeof data.text !== "string") throw new Error(data.error || "voice_unavailable");
+            return data.text;
+          },
           onLock(locked) {
             if (!stillHere()) return;
             if (locked) $$("#sh-foot #p-re, #sh-foot #r-add").forEach((x) => { x.disabled = true; });
