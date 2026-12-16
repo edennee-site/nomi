@@ -3948,7 +3948,21 @@
     const pi = planInfo(); if (!pi || !pi.forecast || pi.reached) return;
     if (Math.abs(pi.diff) < 1) return;
     if (pl.auto && (Date.now() - +fromKey(pl.auto)) / 864e5 < 14) return;
-    planSlip(); pl.auto = todayKey(); save(); toast("План пересчитан от текущего веса, прогресс сохранён");
+    // 2.1.549: без спроса. Набор и опережение: сначала снижаем темп (быстрый набор чаще идёт в жир), потом сдвигаем срок. Иначе план пересчитывается от текущего веса.
+    const gain = pl.type === "gain", ahead = pi.diff >= 1;
+    if (gain && ahead) { if (pl.pace <= 0) return; S.plan.pace--; }
+    planSlip(); pl.auto = todayKey(); save();
+    planNote(gain && ahead ? "Вес растёт быстрее плана. Я снизил темп набора, срок цели сдвинулся, прогресс сохранён." : ahead ? "Вес идёт быстрее плана. Я пересчитал план, срок цели стал раньше, прогресс сохранён." : gain ? "Вес растёт медленнее плана. Я пересчитал план от текущего веса, срок цели сдвинулся, прогресс сохранён." : "Вес идёт медленнее плана. Я пересчитал план от текущего веса, срок цели сдвинулся, прогресс сохранён.");
+  }
+  // 2.1.549: плашка снизу с кнопкой «Хорошо» (вместо всплывающего тоста сверху)
+  function planNote(text) {
+    const old = document.getElementById("plan-note"); if (old) old.remove();
+    const el = document.createElement("div"); el.id = "plan-note"; el.className = "pnote";
+    el.innerHTML = `<p></p><button class="btn">Хорошо</button>`;
+    el.querySelector("p").textContent = text;
+    el.querySelector("button").onclick = () => el.remove();
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("in"));
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
