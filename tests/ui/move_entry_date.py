@@ -80,7 +80,8 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator('[data-move-day="'+TODAY+'"]').count()==0
         assert not pg.locator(".pe-date-line").count()
         assert pg.locator("#sheet").evaluate("e=>!e.classList.contains('pin')")
-        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
+        assert not pg.locator("#sheet").evaluate("""e=>[e,e.querySelector(".sh-head"),e.querySelector(".sh-body")].some(el=>el.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f || 'top' in f || 'opacity' in f)))""")
+        assert pg.locator("#pe-move-other").is_visible()
         if lang == "ru":
             screenshot(pg, "Nomi Fit — 2 Перенос по умолчанию.png")
 
