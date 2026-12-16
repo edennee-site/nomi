@@ -55,9 +55,23 @@ def test(browser, lang, width, theme, reduced):
     p.add_init_script("localStorage.setItem('porsiya.v1',"+json.dumps(json.dumps(seed))+");")
     p.goto(f"http://{TARGET}/?lang={lang}")
     p.locator('[data-id="plov"]').click()
+    p.locator('.pe-wrap .pe-ed').tap()
+    assert p.locator('#pe-n').evaluate("e=>document.activeElement===e && e.selectionStart===e.value.length && e.selectionEnd===e.value.length")
+    p.locator('#pe-n').blur()
+    def centered(group, kind):
+        return group.locator('.food-macro-tile:not(.k)').evaluate_all("""(tiles,kind)=>tiles.every(tile=>{
+          let a=tile.getBoundingClientRect(), b=tile.querySelector(kind).getBoundingClientRect();
+          return Math.abs(a.y+a.height/2-b.y-b.height/2)<.6 && Math.abs(a.x+a.width/2-b.x-b.width/2)<.6;
+        })""",kind)
+    assert centered(p.locator('#pe-ed'),'.food-macro-read')
     p.locator("#pe-mb").click()
     saved = p.locator("#pe-ed")
     assert saved.locator("input:not([readonly])").count()==4
+    p.wait_for_timeout(370)
+    assert centered(saved,'.food-macro-write')
+    saved.locator('.food-macro-tile.k').tap()
+    assert saved.locator('[data-pv="k"]').evaluate("e=>e===document.activeElement")
+    assert saved.locator('.food-macro-tile.k').evaluate("e=>getComputedStyle(e).boxShadow")== "none"
     assert saved.locator(".food-macro-tile.k").evaluate("e=>getComputedStyle(e).transitionDuration.split(',')[0]")==("0s" if reduced=="reduce" else "0.35s")
     saved.locator('[data-pv="k"]').fill("350")
     assert p.locator("#pe-k").inner_text()=="350"
@@ -99,6 +113,13 @@ def test(browser, lang, width, theme, reduced):
         assert rice.locator("[data-fix]").evaluate("e=>e.inert")
         rice.locator("[data-edit]").click()
         assert not title.evaluate("e=>e.readOnly")
+        assert title.evaluate("e=>document.activeElement===e && e.selectionStart===e.value.length && e.selectionEnd===e.value.length")
+        # Сразу после перехода с названия фокус получает именно нажатая плашка.
+        p.evaluate("""() => {window.macroFocusTrace=[];document.addEventListener('focusin', e=>window.macroFocusTrace.push(e.target.dataset.foodMacro || 'other'));}""")
+        rice.locator('.food-macro-tile.p').tap()
+        p.wait_for_timeout(420)
+        assert rice.locator('[data-mv="0:p"]').evaluate("e=>e===document.activeElement")
+        assert p.evaluate("window.macroFocusTrace") == ["p"]
         assert rice.locator("input[data-mv]:not([readonly])").count()==4
         assert rice.locator("[data-fix]").evaluate("e=>e.inert")
         title.fill("Гречка варёная")

@@ -1791,7 +1791,7 @@
     const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
       if (y0 != null || !sheetOpen) return; // второй палец не перехватывает жест; закрывающееся окно не тянем
-      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar")) { y0 = null; return; }
+      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar,.food-macro-fields.is-edit")) { y0 = null; return; }
       tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {
@@ -1936,6 +1936,26 @@
       }).join("")}
     </div>`;
   }
+  function focusFoodNameAtEnd(input) {
+    input.focus({ preventScroll: true });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  }
+  // Переводим фокус одним действием: WebView не должен сначала сам прокручивать лист к полю.
+  $("#sheet").addEventListener("click", event => {
+    const pencil = event.target.closest?.(".pe-wrap .pe-ed");
+    if (pencil) {
+      const name = $(".pe-name", pencil.closest(".pe-wrap"));
+      if (name) { event.preventDefault(); focusFoodNameAtEnd(name); }
+      return;
+    }
+    const tile = event.target.closest?.(".food-macro-fields.is-edit .food-macro-tile");
+    const field = tile && $("input[data-food-macro]", tile);
+    if (field && !field.readOnly && document.activeElement !== field) {
+      event.preventDefault();
+      field.focus({ preventScroll: true });
+    }
+  }, true);
   function toggleFoodMacros(root, open) {
     root.classList.toggle("is-edit", open);
     $$(".food-macro-read", root).forEach(el => el.setAttribute("aria-hidden", String(open)));
@@ -5605,7 +5625,7 @@
         haptic("sel"); open = !open; toggleFoodMacros(fields, open);
         pen.classList.toggle("on", open); pen.setAttribute("aria-expanded", String(open));
         name.readOnly = !open;
-        if (open) { name.focus(); }
+        if (open) focusFoodNameAtEnd(name);
         else if (document.activeElement === name) name.blur();
         invalidate();
       };
