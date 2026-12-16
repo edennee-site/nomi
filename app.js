@@ -3316,17 +3316,17 @@
     return true;
   }
   let peMoveResize = null, peMoveFade = [];
-  function peMoveSwap(render, { revealCalendar = false, instant = false } = {}) {
+  function peMoveSwap(render, revealCalendar = false) {
     const sheet = $("#sheet");
-    const old = !instant && sheet.getBoundingClientRect();
+    const old = sheet.getBoundingClientRect();
     if (peMoveResize) peMoveResize.cancel();
     peMoveFade.forEach((a) => a.cancel()); peMoveFade = [];
     render();
     const body = $("#sh-body");
     body.classList.remove("swap", "swap-back");
     measureHead();
-    if (instant || !sheetOpen || reduced || !sheet.animate) return;
     const next = sheet.getBoundingClientRect();
+    if (!sheetOpen || reduced || !sheet.animate) return;
     if (revealCalendar) {
       // Сетка уже полностью разложена. Двигаем окно без покадрового пересчёта высоты и без задержки проявления.
       const delta = Math.max(8, old.top - next.top);
@@ -3368,10 +3368,10 @@
         if (at?.k === to && at.e.t === movedTime && moveEntryDate(id, from, before)) { selectDay(from); refreshAll(); }
       });
     };
-    const shortcuts = (instant = false) => {
+    const shortcuts = () => {
       const body = `${info}<div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => valid(k)).map(([k, title]) => row(k, title)).join("")}
         <button type="button" id="pe-move-other" class="pe-move-row"><span>Другая дата</span>${icon("right")}</button></div>`;
-      peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft))), { instant });
+      peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft))));
       const button = $("#pe-move-go"), opts = $$("[data-move-day]");
       const paint = () => {
         destination(button, quick);
@@ -3406,7 +3406,7 @@
         </div></div>
         <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
         <div id="pe-move-grid" class="cal-grid">${initial.html}</div></div>`;
-      peMoveSwap(() => setSheet("Другая дата", body, footer, () => shortcuts()), { revealCalendar: true });
+      peMoveSwap(() => setSheet("Другая дата", body, footer, shortcuts), true);
       const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
       const prev = $("#pe-move-prev"), next = $("#pe-move-next");
       const paint = (dir) => {
@@ -3458,7 +3458,7 @@
       };
       button.onclick = () => move(target);
     };
-    shortcuts(true);
+    shortcuts();
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
   function copyEntryToday(id, e, byQ, draft) {
