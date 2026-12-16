@@ -422,7 +422,7 @@ async function sync(req, env, user) {
       THEN json_set(excluded.summary,
         '$.weekRev', json_extract(users.summary, '$.weekRev'), '$.weekDay', json_extract(users.summary, '$.weekDay'),
         '$.wkp', json_extract(users.summary, '$.wkp'), '$.wkc', json_extract(users.summary, '$.wkc'),
-        '$.wk', json_extract(users.summary, '$.wk'))
+        '$.wk', json_extract(users.summary, '$.wk'), '$.pat', json_extract(users.summary, '$.pat'))
       ELSE excluded.summary END
     ELSE excluded.summary END`)
     .bind(user.id, user.first_name || "", s.tz, JSON.stringify(s), Date.now(), Date.now(), useWeekRev ? 1 : 0).run();

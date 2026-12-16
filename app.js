@@ -253,7 +253,7 @@
   function nomiReview() {
     const g = manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : S.profile.goal === "lose" || S.profile.goal === "gain" ? S.profile.goal : "keep";
     const lowT = g === "lose" ? 0.8 : g === "gain" ? 0.9 : 0.85;
-    const D = []; let logged = 0, part = 0, bf = 0; const names = {};
+    const D = []; let logged = 0, part = 0, bf = 0, noMk = 0; const names = {};
     for (let i = 1; i <= 14; i++) {
       const k = dkey(addDays(new Date(), -i)), L = dayEntries(k); if (!L.length) continue; logged++;
       L.forEach((e) => { const n = String(e.n || "").toLowerCase(); if (n) names[n] = (names[n] || 0) + 1; });
@@ -262,9 +262,10 @@
       if (!reviewDay(L, t.k, nk)) { part++; continue; }
       const dn = L.filter((e) => e.meal === "dinner").reduce((a, e) => a + (+e.k || 0), 0), wd = fromKey(k).getDay();
       const bp = L.filter((e) => e.meal === "breakfast").reduce((a, e) => a + (+e.p || 0), 0);
-      D.push({ k, i, r: t.k / nk, p: nm.p > 0 ? t.p / nm.p : 1, f: nm.f > 0 ? t.f / nm.f : 1, c: nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
+      const mk = 4 * t.p + 9 * t.f + 4 * t.c >= t.k * 0.6; if (!mk) noMk++; // 2.1.563: записи без БЖУ (только калории) не считаются нехваткой белка
+      D.push({ k, i, r: t.k / nk, p: !mk ? 1 : nm.p > 0 ? t.p / nm.p : 1, f: !mk ? 1 : nm.f > 0 ? t.f / nm.f : 1, c: !mk ? 1 : nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
     }
-    const F = D.length, cnt = (fn) => D.filter(fn).length, avg = (a) => (a.length ? a.reduce((s, d) => s + d.r, 0) / a.length : 0);
+    const F = D.length, noMac = F > 0 && noMk / F > 0.3, cnt = (fn) => D.filter(fn).length, avg = (a) => (a.length ? a.reduce((s, d) => s + d.r, 0) / a.length : 0);
     const kin = cnt((d) => Math.abs(d.r - 1) <= 0.1), ov = cnt((d) => d.r > 1.1), un = cnt((d) => d.r < lowT);
     const pOk = cnt((d) => d.p >= 0.9), pLow = cnt((d) => d.p < 0.75), fHi = cnt((d) => d.f > 1.2), din = cnt((d) => d.dn >= 0.5);
     const hi = cnt((d) => d.r > 1.3), lo = cnt((d) => d.r < 0.65);
@@ -288,7 +289,7 @@
     const mean = avg(D), lowEnergy = mean < 0.9;
     let mode;
     if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
-    else if (rIn >= 0.7 && rP >= 0.7 && okM(mP)) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
+    else if (rIn >= 0.7 && rP >= 0.7 && okM(mP) && !noMac) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
     else if (rOv >= 0.5 && mean > 1) { mode = "over"; R.head = { t: "Калории часто выше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
     else if (rUn >= 0.5 && mean < 1) { mode = "under";
       R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: hd(`Ниже нормы ${ofN(un, F)}.`) } : g === "lose" ? { t: "Калорий часто намного меньше нормы", s: hd(`Так было ${ofN(un, F)}. Слишком мало еды мешает результату.`) } : { t: "Калорий часто меньше нормы", s: hd(`Ниже нормы ${ofN(un, F)}.`) }; }
@@ -351,12 +352,12 @@
     // сначала «новое» (pri), остальные по кругу, порядок меняется раз в 3 дня; только то, что не спорит с выводом и слабым местом
     const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, ""), add = (ic, c, t, gr, pri) => C.push({ ic, c, t, gr, pri: !!pri });
     const ok = (fn) => F > 0 && cnt(fn) / F, cOk = ok((d) => Math.abs(d.c - 1) <= 0.15);
-    const bal = F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
+    const bal = !noMac && F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
     if (rIn >= 0.6 && mode !== "good" && mode !== "great") add("flame", "cal", "Калории в норме", "n");
     if (bal) add("bal", "cal", "Баланс БЖУ", "np");
-    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein", "pro", "Белок в норме", "np");
-    if (!bal && F >= 5 && fHi === 0 && fLo / F < 0.3 && pkb !== "fat" && pkb !== "flo" && okM(mF)) add("drop-f", "fat", "Жиры в норме", "n");
-    if (!bal && F >= 5 && cOk >= 0.7 && okM(mC)) add("wheat-f", "carb", "Углеводы в норме", "n");
+    if (!noMac && !bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein", "pro", "Белок в норме", "np");
+    if (!noMac && !bal && F >= 5 && fHi === 0 && fLo / F < 0.3 && pkb !== "fat" && pkb !== "flo" && okM(mF)) add("drop-f", "fat", "Жиры в норме", "n");
+    if (!noMac && !bal && F >= 5 && cOk >= 0.7 && okM(mC)) add("wheat-f", "carb", "Углеводы в норме", "n");
     const w7 = D.filter((d) => d.i <= 7);
     if (w7.length === 7 && w7.every((d) => Math.abs(d.r - 1) <= 0.1)) add("cup-f", "cal", "Неделя в норме", "n");
     if (pk === "we" && wdIn) add("bag-f", "carb", "Удачные будни", "n");
@@ -371,9 +372,9 @@
     else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
     const bd = D.filter((d) => d.bp >= 0);
     if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
-    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein", "pro", "Белковый завтрак", "bp");
+    if (!noMac && bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein", "pro", "Белковый завтрак", "bp");
     const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
-    if (pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
+    if (!noMac && pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
     const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
     if (wr && (g === "lose" ? wr.kgw <= -0.1 && wr.pct >= -1 : wr.kgw >= 0.05 && wr.pct <= 0.5)) add("target-f", "cal", "Вес идёт к цели", "w");
     const nk14 = new Set(Object.keys(names).map(nameKey)).size;
@@ -387,7 +388,8 @@
     // Замена рассчитана на экономию калорий; не предлагать её при недоборе или сомнительных записях.
     const swapOk = g !== "gain" && !brkOn() && mode !== "under" && mode !== "swing" && !lowEnergy
       && !P.some((x) => x[0] === "rare" || x[0] === "part");
-    if (swapOk && ai && (ai.none || ai.t)) { if (!ai.none) R.swap = { t: ai.t, s: ai.s }; }
+    const aiOk = ai && (ai.none || (ai.t && (!ai.from || Object.keys(names).some((x) => nameKey(x) === nameKey(ai.from))))); // 2.1.563: блюдо из ночной замены ещё есть в дневнике
+    if (swapOk && aiOk) { if (!ai.none) R.swap = { t: ai.t, s: ai.s }; }
     else if (swapOk) {
       let best = null;
       NR_SWAP.forEach((s) => { const n = Object.keys(names).filter((x) => s[0].test(x)).reduce((a, x) => a + names[x], 0); if (n >= 3 && (!best || n > best.n)) best = { n, t: s[1], s: s[2] }; });
@@ -1351,7 +1353,7 @@
     keys.forEach((k) => {
       const t = T[k], arr = S.days[k];
       entries += arr.length; photos += arr.filter((e) => e.src === "photo").length;
-      const nk = dayNorm(k); if (Math.abs(t.k - nk) <= nk * 0.1) inNorm++; if (t.p >= nm.p * 0.95) proDays++;
+      const nk = dayNorm(k); if (Math.abs(t.k - nk) <= nk * 0.1) inNorm++; if (t.p >= normFor(k).p * 0.95) proDays++;
       if (arr.some((e) => e.meal === "breakfast")) bfDays++;
       if (["breakfast", "lunch", "dinner"].every((m) => arr.some((e) => e.meal === m))) fullDays++;
       if (arr.some((e) => e.meal === "breakfast" && new Date(e.t).getHours() < 10)) early++;
@@ -1368,9 +1370,9 @@
     let comeback = 0; { let gap = false, run = 0; const all0 = []; if (keys.length) for (let d = fromKey(keys[0]); dkey(d) <= todayKey(); d = addDays(d, 1)) all0.push(dkey(d)); all0.forEach((k) => { if (T[k]) { run++; if (gap && run === 3) { comeback++; gap = false; } } else { if (run) gap = true; run = 0; } }); }
     const all = []; if (keys.length) for (let d = fromKey(keys[0]); dkey(d) <= todayKey(); d = addDays(d, 1)) all.push(dkey(d));
     const has = (k) => !!T[k];
-    const proRun = runs(all, (k) => has(k) && T[k].p >= nm.p * 0.95);
+    const proRun = runs(all, (k) => has(k) && T[k].p >= normFor(k).p * 0.95);
     const carbRun = runs(all, (k) => has(k) && T[k].c >= normFor(k).c * 0.9);
-    const fatRun = runs(all, (k) => has(k) && T[k].f <= nm.f * 1.1);
+    const fatRun = runs(all, (k) => has(k) && T[k].f <= normFor(k).f * 1.1);
     const noOver = runs(all, (k) => has(k) && T[k].k <= dayNorm(k) * 1.1);
     const surplus = runs(all, (k) => has(k) && T[k].k >= dayNorm(k) * 0.95);
     const wk = weightDates().map(k => [k, S.weights[k]]);
@@ -1379,8 +1381,8 @@
     const wks = {}; keys.forEach((k) => { const w = dkey(monday(fromKey(k))); if (Math.abs(T[k].k - dayNorm(k)) <= dayNorm(k) * 0.1) wks[w] = (wks[w] || 0) + 1; });
     const goodWeeks = Object.values(wks).filter((v) => v >= 5).length;
     const precise = keys.filter((k) => Math.abs(T[k].k - dayNorm(k)) <= dayNorm(k) * 0.05).length;
-    const balanced = keys.filter((k) => T[k].p >= nm.p * 0.9 && Math.abs(T[k].c - normFor(k).c) <= normFor(k).c * 0.15 && Math.abs(T[k].f - nm.f) <= nm.f * 0.15).length;
-    const proKg = keys.filter((k) => T[k].p >= S.profile.weight * 1.8).length;
+    const balanced = keys.filter((k) => T[k].p >= normFor(k).p * 0.9 && Math.abs(T[k].c - normFor(k).c) <= normFor(k).c * 0.15 && Math.abs(T[k].f - normFor(k).f) <= normFor(k).f * 0.15).length;
+    const proKg = keys.filter((k) => T[k].p >= (weightAt(k) || S.profile.weight) * 1.8).length;
     const wkSet = new Set(wk.map(([k]) => dkey(monday(fromKey(k)))));
     let weighWeeks = 0; { let m = monday(new Date()); if (!wkSet.has(dkey(m))) m = addDays(m, -7); while (wkSet.has(dkey(m))) { weighWeeks++; m = addDays(m, -7); } }
     let bestWW = 0, wrun = 0; [...wkSet].sort().forEach((k, i, a) => { wrun = i && dkey(addDays(fromKey(a[i - 1]), 7)) === k ? wrun + 1 : 1; bestWW = Math.max(bestWW, wrun); });
@@ -3619,14 +3621,14 @@
       const arr = S.days[k], t = totals(k), nk = Object.assign({}, normFor(k), { k: dayNorm(k) });
       entries += arr.length; photos += arr.filter((e) => e.src === "photo").length; kSum += t.k; pctSum += t.k / (nk.k || 1); pSum += t.p / (nk.p || 1);
       if (Math.abs(t.k - nk.k) <= nk.k * 0.1) inNorm++; nkSum += nk.k || 0; if (t.p >= (nk.p || 0) * 0.9) proDays++; ["p", "f", "c"].forEach((x) => (nmSum[x] += nk[x] || 0));
-      const seen = new Set(); arr.forEach((e) => { const id = nameKey(e.n); if (!id || seen.has(id)) return; seen.add(id); const x = (dish[id] = dish[id] || { n: e.n.trim(), c: 0, k: 0, L: [] }); x.c++; }); arr.forEach((e) => { const x = dish[nameKey(e.n)]; if (x) { x.k += e.k; x.L.push(e); } }); // как в «Главных источниках»: порядок слов, регистр, отварная/варёная не важны
+      const wk = (n) => nameKey(n) || String(n || "").trim(); /* 2.1.563: названия только из эмодзи тоже считаются блюдом, иначе итоги падали */ const seen = new Set(); arr.forEach((e) => { const id = wk(e.n); if (!id || seen.has(id)) return; seen.add(id); const x = (dish[id] = dish[id] || { n: String(e.n || "").trim(), c: 0, k: 0, L: [] }); x.c++; }); arr.forEach((e) => { const x = dish[wk(e.n)]; if (x) { x.k += e.k; x.L.push(e); } }); // как в «Главных источниках»: порядок слов, регистр, отварная/варёная не важны
     });
     const top = Object.values(dish).sort((a, b) => b.c - a.c || b.k - a.k).slice(0, 5).map((x) => ({ n: nameOf(x.L) || x.n, c: x.c, k: x.k })); // показываем название, которое записывали чаще
     const ws = weightDates().filter(k => k >= keys[0] && k <= keys[dim - 1]).map(k => [k, S.weights[k]]);
     const before = weightAt(dkey(new Date(y, m, 0)));
     const wPts = (before != null && ws.length ? [[dkey(new Date(y, m, 0)), before]] : []).concat(ws);
     const w = wPts.length >= 2 ? { from: wPts[0][1], to: wPts[wPts.length - 1][1], pts: wPts.map((x) => x[1]) } : null;
-    const goal = S.plan ? S.plan.type : S.profile.goal, n = logged.length;
+    const goal = S.plan && S.plan.startDate <= keys[keys.length - 1] ? S.plan.type : S.profile.goal, n = logged.length; // 2.1.563: цель, поставленная позже месяца, его итоги не меняет
     const half = Math.ceil(dim / 2), h1 = logged.filter((k) => +k.slice(8) <= half).length, h2 = n - h1;
     const d = { y, m, key: wrapKey(y, m), dim, base, keys, n, best, entries, photos, top, w, goal, avgK: kSum / n, pct: nkSum ? kSum / nkSum : pctSum / n, pro: pSum / n, proDays, nmAvg: { p: nmSum.p / n, f: nmSum.f / n, c: nmSum.c / n }, inNorm }; // 2.1.330: % нормы = средние ккал / средняя норма дня (как число на экране), БЖУ от нормы каждого дня
     // ритм дня, БЖУ, дни недели, будни и выходные
@@ -3720,7 +3722,9 @@
       const flat = mx0 === mn0; // 2.1.329: вес не менялся — линия посередине и одна подпись
       const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 300, flat ? 90 : 150 - ((v - mn0) / rg) * 120]);
       const path = "M" + xy.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
-      const pi = S.plan && !manualOn() ? planInfo() : null, left = pi ? r1(Math.abs(S.plan.target - d.w.to)) : null;
+      // 2.1.563: цель, поставленная после этого месяца, в его итогах не упоминается; «достигнута» только по весу на конец месяца
+      const mEnd = dkey(new Date(d.y, d.m + 1, 0)), wpl = S.plan && !manualOn() && S.plan.startDate <= mEnd ? S.plan : null;
+      const pi = wpl ? { reached: wpl.type === "lose" ? d.w.to <= wpl.target : d.w.to >= wpl.target } : null, left = pi ? r1(Math.abs(wpl.target - d.w.to)) : null;
       const area = path + ` L300 160 L0 160 Z`;
       const chart = `<svg class="wr-wch wa" viewBox="-6 -24 312 200"><defs><linearGradient id="wrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
         ${flat ? `<text x="0" y="72">${dec(mx0)} кг</text>` : `<line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
