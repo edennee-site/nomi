@@ -280,11 +280,15 @@
       R.act = { t: "Начни с простого", s: "Записывай всё, что ешь, даже примерно" };
       return R;
     }
+    // 2.1.557 (владелец): разбор не спорит с репликами Nomi в окнах «Белки», «Жиры», «Углеводы» (там последние 7 дней).
+    // mv(k): что окно говорит сейчас: Low / High / Mixed («по-разному») / Ok (Ok, Perfect, Near, Recorded) / "" (данных в окне мало, оно не делает вывода)
+    const mv = (k) => { try { const x = macroCoach(k, todayKey()).key.slice(1); return /^(Ok|Perfect|Near|Recorded)$/.test(x) ? "Ok" : /^(Low|High|Mixed)$/.test(x) ? x : ""; } catch (e) { return ""; } };
+    const mP = mv("p"), mF = mv("f"), mC = mv("c"), okM = (m) => m === "Ok" || m === ""; // хвалить можно, только если окно тоже не видит проблемы
     const rIn = kin / F, rOv = ov / F, rUn = un / F, rP = pOk / F, swing = F >= 8 && hi >= 3 && lo >= 3;
     const mean = avg(D), lowEnergy = mean < 0.9;
     let mode;
     if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
-    else if (rIn >= 0.7 && rP >= 0.7) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
+    else if (rIn >= 0.7 && rP >= 0.7 && okM(mP)) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
     else if (rOv >= 0.5 && mean > 1) { mode = "over"; R.head = { t: "Калории часто выше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
     else if (rUn >= 0.5 && mean < 1) { mode = "under";
       R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: hd(`Ниже нормы ${ofN(un, F)}.`) } : g === "lose" ? { t: "Калорий часто намного меньше нормы", s: hd(`Так было ${ofN(un, F)}. Слишком мало еды мешает результату.`) } : { t: "Калорий часто меньше нормы", s: hd(`Ниже нормы ${ofN(un, F)}.`) }; }
@@ -305,7 +309,9 @@
       { k: "pro", w: g === "keep" ? 1 : 1.3, s: sev((d) => d.p < 0.75, (d) => 0.9 - d.p) },
       { k: "fat", w: g === "lose" ? 1.2 : g === "gain" ? (cs === "under" ? 0 : 0.7) : 1, s: sev((d) => d.f > 1.2, (d) => d.f - 1.1) },
       { k: "flo", w: g === "gain" ? 1.2 : 1.1, s: sev((d) => d.f < 0.6, (d) => 0.7 - d.f) },
-    ].map((x) => ({ ...x, sc: x.s * x.w })).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc);
+    ].map((x) => ({ ...x, sc: x.s * x.w })).filter((x) => x.sc > 0)
+      .filter((x) => (x.k === "pro" ? mP !== "Ok" : x.k === "fat" ? mF === "High" || mF === "" : mF === "Low" || mF === "")) // окно этого макро за неделю говорит обратное
+      .sort((a, b) => b.sc - a.sc);
     const proAct = cs === "over" ? ["Замени часть гарнира белковым", "Так белка больше, а калорий не прибавится"] : cs === "under" ? ["Добавляй белковое в каждый приём пищи", "Так проще добрать и белок, и калории"] : ["Добавляй больше белка в приёмы пищи", "Так белок будет в норме чаще"];
     const fatAct = cs === "under" ? ["Замени часть жирного белковым и крупами", "Калорий будет столько же, а жиров меньше"] : cs === "over" ? ["Выбирай блюда понежирнее", "Это самый простой способ снизить калории"] : ["Выбирай блюда понежирнее", "Так жиры придут в норму"];
     const floAct = cs === "over" ? ["Замени часть сладкого и гарнира орехами или рыбой", "Жиры нужны организму, в том числе для гормонов"] : cs === "under" ? ["Добавляй орехи, рыбу или масло в салаты", "Так проще добрать и жиры, и калории"] : ["Добавляй орехи, рыбу или масло в салаты", "Жиры нужны организму, в том числе для гормонов"];
@@ -345,12 +351,12 @@
     // сначала «новое» (pri), остальные по кругу, порядок меняется раз в 3 дня; только то, что не спорит с выводом и слабым местом
     const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, ""), add = (ic, c, t, gr, pri) => C.push({ ic, c, t, gr, pri: !!pri });
     const ok = (fn) => F > 0 && cnt(fn) / F, cOk = ok((d) => Math.abs(d.c - 1) <= 0.15);
-    const bal = F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat";
+    const bal = F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
     if (rIn >= 0.6 && mode !== "good" && mode !== "great") add("flame", "cal", "Калории в норме", "n");
     if (bal) add("bal", "cal", "Баланс БЖУ", "np");
-    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro") add("protein", "pro", "Белок в норме", "np");
-    if (!bal && F >= 5 && fHi === 0 && fLo / F < 0.3 && pkb !== "fat" && pkb !== "flo") add("drop-f", "fat", "Жиры в норме", "n");
-    if (!bal && F >= 5 && cOk >= 0.7) add("wheat-f", "carb", "Углеводы в норме", "n");
+    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein-f", "pro", "Белок в норме", "np");
+    if (!bal && F >= 5 && fHi === 0 && fLo / F < 0.3 && pkb !== "fat" && pkb !== "flo" && okM(mF)) add("drop-f", "fat", "Жиры в норме", "n");
+    if (!bal && F >= 5 && cOk >= 0.7 && okM(mC)) add("wheat-f", "carb", "Углеводы в норме", "n");
     const w7 = D.filter((d) => d.i <= 7);
     if (w7.length === 7 && w7.every((d) => Math.abs(d.r - 1) <= 0.1)) add("cup-f", "cal", "Неделя в норме", "n");
     if (pk === "we" && wdIn) add("bag-f", "carb", "Удачные будни", "n");
@@ -365,7 +371,7 @@
     else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
     const bd = D.filter((d) => d.bp >= 0);
     if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
-    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro") add("egg-f", "pro", "Белковый завтрак", "bp");
+    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("egg-f", "pro", "Белковый завтрак", "bp");
     const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
     if (pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
     const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
@@ -6549,7 +6555,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
+  window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);
