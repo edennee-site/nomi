@@ -74,7 +74,14 @@
   const NM_DZK1 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1600, 0.6], [2300, 0]];
   const NM_DZK2 = [[0, 0], [320, 1], [700, 0.88], [860, 0.05], [940, 0.05], [1220, 0.72], [1500, 0.64], [1660, 0.04], [1760, 0.04], [2060, 0.5], [2400, 0.42], [3100, 0]];
   const nmDzK = (ph, n) => { const K = n > 1 ? NM_DZK2 : NM_DZK1; for (let i = 1; i < K.length; i++) if (ph <= K[i][0]) { const [a, va] = K[i - 1], [b, vb] = K[i], u = (ph - a) / (b - a), e = u * u * (3 - 2 * u); return va + (vb - va) * e; } return 0; };
-  const nmDzStart = (m, t) => { m.dzN = Math.random() < 0.25 ? 2 : 1; m.dzS = t; m.dz = t + (m.dzN > 1 ? NM_DZK2 : NM_DZK1).slice(-1)[0][0]; }; // сонно приоткрытые глаза, когда спящего Nomi потормошили
+  const NM_DZ_PEEK = { t: 0.11, b: 0.50 }, NM_DZ_PEEK_MS = 1445;
+  const nmDzEase = (v) => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
+  const nmDzStart = (m, t, peek = false) => {
+    m.dzPeek = peek;
+    m.dzN = peek ? 1 : Math.random() < 0.25 ? 2 : 1;
+    m.dzS = t;
+    m.dz = t + (peek ? NM_DZ_PEEK_MS : (m.dzN > 1 ? NM_DZK2 : NM_DZK1).slice(-1)[0][0]);
+  };
   const NM_BASE = { neutral: { t: 1, b: 1, s: 1, look: 1 }, sleepy: { t: -0.24, b: 0.42, s: 0.9, look: 0.2, ly: 3 } }; // 2.1.398: сон с закрытыми глазами (дуга «︶», верх глаза ниже центра), было полуоткрыто t/b 0.42
   // эмоции: шаги [длительность мс, цели]. L/R глаза {t верх, b низ}, s размер глаз, g расстояние между глазами,
   // lx/ly взгляд, X/Y растяжение тела, A наклон тела, U подъём тела
@@ -165,7 +172,20 @@
     const K = m.act || m.drag || m.press ? 240 : 140, Dm = m.act || m.drag || m.press ? 17 : 15;
     const spr = (o, k, T) => { if (!dt) { o[k] = T; return; } const vk = "v" + k; o[vk] = (o[vk] || 0) + ((T - o[k]) * K - (o[vk] || 0) * Dm) * dt; o[k] += o[vk] * dt; };
     [tg.L, tg.R].forEach((q, i) => { q = q || base; spr(m.e[i], "t", q.t); spr(m.e[i], "b", q.b); });
-    if (zzz && dz) { const k = nmDzK(now - m.dzS, m.dzN); m.e.forEach((e) => { e.t = nmLerp(base.t, NM_DZ.t, k); e.b = nmLerp(base.b, NM_DZ.b, k); e.vt = 0; e.vb = 0; }); }
+    let peekTilt = 0;
+    if (zzz && dz) {
+      const p = now - m.dzS, peek = m.dzPeek;
+      const k = peek ? nmDzEase(p / 355) * (1 - 0.14 * nmDzEase((p - 410) / 215)) * (1 - nmDzEase((p - 860) / 585)) : nmDzK(p, m.dzN);
+      const eye = peek ? NM_DZ_PEEK : NM_DZ;
+      m.e.forEach((e, i) => {
+        const w = peek && i === 0 ? 0 : k;
+        e.t = nmLerp(base.t, eye.t, w); e.b = nmLerp(base.b, eye.b, w); e.vt = 0; e.vb = 0;
+      });
+      if (peek) {
+        const look = nmDzEase((p - 210) / 310) * (1 - nmDzEase((p - 850) / 450));
+        tg.lx = 3.1 * look; tg.ly = -0.4 * look; peekTilt = 1.9 * look;
+      }
+    }
     spr(m, "s", tg.s || base.s); spr(m, "g", tg.g || 1);
     if (dt) {
       // взгляд: чаще прямо, изредка в сторону и обратно
@@ -194,7 +214,7 @@
       m.VD.x += ((dX - m.D.x) * 260 - m.VD.x * 12) * dt; m.VD.y += ((dY - m.D.y) * 260 - m.VD.y * 12) * dt; m.D.x += m.VD.x * dt; m.D.y += m.VD.y * dt;
       const len = Math.hypot(m.D.x, m.D.y), ang = (Math.atan2(m.D.y, m.D.x) * 180) / Math.PI, st = 0.075 * (1 - Math.exp(-len / (m.size * 0.3)));
       m.P = (m.P || 0) + (((m.press ? 1 : 0) - (m.P || 0)) * (m.press ? 18 : 9)) * dt; // нажатие: тело чуть сжимается под пальцем
-      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${m.B.A.toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})` +
+      m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${(m.B.A + peekTilt).toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})` +
         (m.lab ? ` translate(${(m.lean * 0.16).toFixed(2)}%,${(m.blink * 0.9 - m.bb * 0.7).toFixed(2)}%) rotate(${(m.lean * 0.28).toFixed(2)}deg) scale(${(1 + m.bb * 0.007 + m.blink * 0.006).toFixed(4)},${(1 + m.bb * 0.016 - m.blink * 0.014).toFixed(4)})` : "");
       if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag && mood !== "sleepy") m.blinkT = now; // спящий не моргает
       if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : m.lab ? m.bdur : 220);
@@ -498,7 +518,12 @@
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
-    const el = $("#nr-m"), m = nmMake(el, 96); setTimeout(() => { if (nmMood() !== "sleepy") nmPlay(m, "smile"); else nmDzStart(m, performance.now()); }, 500); // спит: при открытии разбора один раз сонно приоткрывает глаза
+    const el = $("#nr-m"), m = nmMake(el, 96);
+    setTimeout(() => {
+      if (reduced || !sheetOpen || $("#nr-m") !== el) return;
+      if (nmMood() !== "sleepy") nmPlay(m, "smile");
+      else nmDzStart(m, performance.now(), Math.random() < 0.2); // изредка приоткрывает только один глаз
+    }, 500);
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
     raf2(fitBub); setTimeout(fitBub, 200);
