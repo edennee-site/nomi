@@ -4865,18 +4865,16 @@
     if (!add.photo) { add.tab = "home"; renderAdd(0); return; }
     const has = add.items.length > 0;
     b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan food-wave"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
-      <div class="hint-box${add.label ? "" : " tx-box"}">
+      <div class="hint-box">
         <label for="p-hint">${add.label ? "Подсказка" : has ? "Что-то распознано не так?" : "Что на тарелке"} <em>необязательно</em></label>
-        <textarea id="p-hint" rows="2"${add.label ? "" : ' maxlength="' + PHOTO_HINT_LIMIT + '"'} placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
+        <textarea id="p-hint" rows="2" placeholder="${add.label ? "Название с упаковки" : has ? "Например: это не грибы, а рис с курицей" : "Например: рис с курицей, салат с маслом"}">${esc(add.hint)}</textarea>
         <span class="hb-note">${add.label ? "Название продукта, если на фото его не видно" : has ? "Напиши, и Nomi пересчитает с учётом уточнения" : "Описание помогает точнее узнать блюда и порции"}</span>
-        ${add.label ? "" : voiceNoticeHTML()}
       </div>
       <div id="p-res"></div>`;
     const img = $("#pv img"); const loaded = () => $("#pv").classList.add("loaded"); if (img.complete) raf2(loaded); else img.onload = loaded;
     const ta = $("#p-hint");
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.hint = ta.value; grow(); if (add.done) renderFoot(); };
-    if (!add.label) { refreshVoicePlus(); if (!PREM && premUse()) loadMe(); }
     raf2(grow);
     $("#p-retake").onclick = () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; add.hint = ""; anReq++; haptic("light"); renderAdd(-1); };
     if (has || add.done) renderResults();
@@ -4992,24 +4990,9 @@
     });
   }
   let anReq = 0;
-  // The photo API accepts up to 300 characters of clarification. Never send a
-  // long transcript there silently truncated; keep it in the editable field.
-  const PHOTO_HINT_LIMIT = 300;
   async function analyze() {
-    if (voiceBusy() || $("#pv")?.classList.contains("scanning")) return;
     if (!canRecognize()) return noService();
-    if (!add.label && add.hint.trim().length > PHOTO_HINT_LIMIT) {
-      toast("Сократи описание фото до 300 знаков, чтобы Nomi учёл его целиком.");
-      return;
-    }
-    const my = ++anReq, pv = $("#pv"), field = $("#p-hint");
-    const locksVoice = !add.label && voiceSupported();
-    const readOnly = field.readOnly;
-    if (locksVoice) {
-      field.readOnly = true;
-      const mic = field.closest(".tx-box").querySelector(".nv-trial .nv-btn");
-      if (mic) mic.disabled = true;
-    }
+    const my = ++anReq, pv = $("#pv");
     const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
@@ -5021,7 +5004,7 @@
     const pt = setInterval(() => { if (pi >= phrases.length - 1) return; pi++; const tx = $("#pv-tx"); if (tx) tx.textContent = phrases[pi]; }, 3500);
     $("#p-res").innerHTML = ""; sheetFoot(`<button class="btn" disabled><span class="spin"></span>Распознаю</button>`);
     try {
-      const items = await recognize(add.photo, add.label ? add.hint : add.hint.trim(), add.label);
+      const items = await recognize(add.photo, add.hint, add.label);
       if (!alive()) return;
       if (add.label) { labelDone(items); return; }
       add.items = items; add.done = true; add.cleared = false; closeGuard(true); add.lastHint = add.hint; haptic(items.length ? "ok" : "err");
@@ -5040,17 +5023,7 @@
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
       sheetFoot("");
-    } finally {
-      setTimeout(stopFoodWave, 1200); clearInterval(pt);
-      if (my === anReq && pv) {
-        pv.classList.remove("scanning");
-        if (locksVoice && field.isConnected) {
-          field.readOnly = readOnly;
-          const mic = field.closest(".tx-box").querySelector(".nv-trial .nv-btn");
-          if (mic && mic.closest(".nv-trial").dataset.mode === "idle") mic.disabled = false;
-        }
-      }
-    }
+    } finally { setTimeout(stopFoodWave, 1200); clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
   // сбой нейросети: бесплатная модель перегружена. Текст подбирается в analyze по плану
@@ -5143,21 +5116,13 @@
     && !!navigator.mediaDevices?.getUserMedia;
   let voiceModule;
   const prepareVoice = () => voiceModule ||= import("./voice.js?v=" + (window.NOMI_V || 0));
-  const voiceBusy = () => !!$(".nv-row[data-mode]:not([data-mode='idle'])");
-  const voiceNoticeHTML = () => `<div id="voice-plus-note" class="nv-row nv-free" hidden>
-          <span class="nv-btn nv-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-          <span class="nv-free-label"><span>Сказать голосом</span><span class="nv-free-sub">Доступно в Plus</span></span>
-        </div>`;
   function refreshVoicePlus() {
     const supported = voiceSupported(), plus = hasVoicePlus();
     if (supported && plus) prepareVoice().catch(() => {});
-    const photo = add.tab === "photo" && !add.label;
-    const target = photo ? "#p-hint" : "#t-in";
-    const ta = $(target), box = ta?.closest(".tx-box"), notice = box?.querySelector("#voice-plus-note");
-    if (!notice || !box) return;
+    const ta = $("#t-in"), box = ta?.closest(".tx-box");
+    if (!box) return;
     const enabled = supported && plus, existing = box.querySelector(".nv-trial");
-    notice.hidden = !(supported && PREM && !plus);
-    if (!photo) ta.maxLength = plus ? 3000 : 500;
+    ta.maxLength = plus ? 3000 : 500;
     if (!enabled) {
       if (existing) {
         existing.cancelVoice?.();
@@ -5172,17 +5137,11 @@
           <div class="nv-copy"><div class="nv-head"><span role="status">Сказать голосом</span></div></div>
         </div>`);
     const row = box.querySelector(".nv-trial");
-    const draft = add;
-    const stillHere = () => sheetOpen && add === draft && add.tab === (photo ? "photo" : "text") && $(target) === ta && row.isConnected;
+    const stillHere = () => sheetOpen && add.tab === "text" && $("#t-in") === ta && row.isConnected;
     prepareVoice().then(({ mountVoice }) => {
       if (!stillHere()) return;
       row.cancelVoice = mountVoice(ta, {
         tr, sheet: $("#sheet"),
-        ...(photo ? {
-          maxDescription: PHOTO_HINT_LIMIT,
-          overlongNote: "Вставил весь текст. Сократи описание до 300 знаков перед распознаванием.",
-          readyNote: "Проверь описание перед распознаванием.",
-        } : {}),
         onStop: () => haptic("light"),
         async transcribe(body, signal) {
           const send = (bytes, mime) => fetch(API.replace(/\/$/, "") + "/voice/transcribe", {
@@ -5205,13 +5164,11 @@
         },
         onLock(locked) {
           if (!stillHere()) return;
-          if (locked) $$("#sh-foot #p-go, #sh-foot #p-re, #sh-foot #r-add, #p-res #er-r").forEach((x) => { x.disabled = true; });
-          else if (!photo || add.done) renderFoot();
-          else $$("#sh-foot #p-go, #p-res #er-r").forEach((x) => { x.disabled = false; });
+          if (locked) $$("#sh-foot #p-re, #sh-foot #r-add").forEach((x) => { x.disabled = true; });
+          else renderFoot();
         },
         onText() { if (stillHere()) ta.dispatchEvent(new Event("input", { bubbles: true })); },
       });
-      if (photo && $("#pv")?.classList.contains("scanning")) row.querySelector(".nv-btn").disabled = true;
     }).catch(() => {
       if (!stillHere()) return;
       const status = row.querySelector("[role=status]");
@@ -5224,7 +5181,6 @@
         <label for="t-in">Что ты съел${gx("", "а")}</label>
         <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${hasVoicePlus() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
-        ${voiceNoticeHTML()}
       </div>
       <div id="p-res"></div>`;
     const ta = $("#t-in"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; };
@@ -5235,7 +5191,7 @@
     if (add.done) renderResults(); else { renderFoot(); if (!add.txt && !(voiceSupported() && hasVoicePlus())) setTimeout(() => { if (add.tab === "text" && $("#t-in") === ta && !(voiceSupported() && hasVoicePlus()) && document.activeElement !== ta) ta.focus(); }, 380); }
   }
   async function analyzeText() {
-    const text = add.txt.trim(); if (text.length < 2 || voiceBusy()) return;
+    const text = add.txt.trim(); if (text.length < 2 || $(".nv-row[data-mode]:not([data-mode='idle'])")) return;
     if (text.replace(/\s+/g, " ").length > (hasVoicePlus() ? 3000 : 500)) {
       toast("Описание слишком длинное. Разбей его на части, чтобы ничего не потерялось.");
       return;
@@ -5265,13 +5221,12 @@
     } finally { if (my === anReq && $("#t-in")) $("#t-in").readOnly = false; }
   }
   function renderFoot() {
-    const disabled = voiceBusy() ? " disabled" : "";
     const tx = add.tab === "text", run = tx ? analyzeText : analyze;
     const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
-    if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : disabled}>Посчитать</button>`); $("#p-re").onclick = run; return; }
-    if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re"${disabled}>${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
-    sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re"${disabled}>${icon("refresh")}Пересчитать</button><button class="btn" id="r-add"${disabled}>Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add"${disabled}>Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
+    if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
+    if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
+    sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
     $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = () => { if (add.recT) { stAdd("rec_re"); add.recT = 0; } run(); };
   }
   function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
@@ -5324,7 +5279,7 @@
     }));
     upd();
   }
-  function commitPhoto() { if (voiceBusy()) return; if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal, add.day); afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal, add.day); afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
   function afterAdd(k, day = selDay) {
     // Если день сменился в открытом окне, покажем дату, в которую действительно сохранили запись.
     if (selDay !== day) { selDay = day; weekAnchor = fromKey(day); }

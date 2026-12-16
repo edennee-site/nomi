@@ -118,20 +118,14 @@ def main():
     exe=os.environ.get("NOMI_TEST_CHROMIUM")
     with sync_playwright() as p:
         br=p.chromium.launch(**({"executable_path":exe,"args":["--no-sandbox","--no-zygote","--disable-gpu"]} if exe else {}))
-        for uid,auth,prem,lang,show in [(130085913,True,False,"ru",True),(123456789,True,False,"ru",True),
-                                        (A,False,False,"ru",False),(A,True,True,"en",False)]:
+        for uid,auth,prem,lang in [(130085913,True,False,"ru"),(123456789,True,False,"ru"),
+                                  (A,False,False,"ru"),(A,True,True,"en")]:
             c,g,net,err=fixture(br,uid,auth,premium=prem,lang=lang)
             g.wait_for_timeout(560)
-            assert g.locator(".nv-trial").count()==0 and not any("/voice" in u for _,u in net)
-            assert g.locator("#voice-plus-note").is_visible()==show
+            assert g.locator(".nv-row, #voice-plus-note").count()==0
+            assert not any("/voice" in u for _,u in net)
             assert g.locator("#t-in").evaluate("e=>document.activeElement===e")
-            if show:
-                row=g.locator("#voice-plus-note")
-                assert row.get_by_role("button").count()==0
-                assert row.locator(".nv-free-sub").inner_text()=="Доступно в Plus"
-                assert 0.6 < row.locator(".nv-free-label").evaluate("e=>+getComputedStyle(e).opacity") < 1
-                row.tap()
-                assert g.locator("#t-in").is_visible() and not any("/invoice" in u for _,u in net)
+            if not prem and lang=="ru":
                 field=g.locator("#t-in")
                 field.fill("150 граммов гречки")
                 field.press("Enter")
@@ -142,7 +136,18 @@ def main():
                 assert g.evaluate("voiceProbe.calls")==0
             assert not err,err
             c.close()
-        print("Free has a muted noninteractive voice label; no purchases, mic access, or Enter submission.")
+        print("Free has no built-in voice UI; typing and Enter work normally.")
+        for tier in (False,True):
+            c,g,net,err=fixture(br,424242,premium=tier,cached=True)
+            g.locator("#f-gal").set_input_files(Path(__file__).with_name("plate.jpg"))
+            g.locator("#p-hint").wait_for()
+            assert g.locator(".nv-row, #voice-plus-note").count()==0
+            g.locator("#p-hint").fill("Фото: рис")
+            assert g.locator("#p-hint").input_value()=="Фото: рис"
+            assert g.evaluate("voiceProbe.calls")==0 and not any("/voice/transcribe" in u for _,u in net)
+            assert not err,err
+            c.close()
+        print("Food photo hint has neither a voice button nor a locked label on Free and Plus.")
         c,g,net,err,pending,data=fixture(br,424242,premium=True,hold_me=True)
         field=g.locator("#t-in")
         field.fill("Мой черновик")
