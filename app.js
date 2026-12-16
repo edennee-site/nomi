@@ -371,7 +371,7 @@
     else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
     const bd = D.filter((d) => d.bp >= 0);
     if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
-    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("egg-f", "pro", "Белковый завтрак", "bp");
+    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein-f", "pro", "Белковый завтрак", "bp");
     const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
     if (pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
     const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
