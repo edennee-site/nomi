@@ -459,6 +459,13 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 
 /* Portion editor */
 .portion { background: var(--card); border-radius: var(--r-xl); padding: var(--pad); box-shadow: var(--shadow); }
+/* Повтор записи в текущем дне: отдельная строка, без второго основного действия. */
+.portion.pe-can-copy { padding-bottom: 0; }
+.btn.pe-copy { display: flex; justify-content: space-between; width: 100%; min-height: 44px; gap: 8px; margin: 12px 0 0; padding: 0; background: none; color: var(--ink); box-shadow: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; font-size: 14px; font-weight: 400; text-align: left; }
+.btn.pe-copy > svg { flex: none; }
+.btn.pe-copy > svg:first-child { width: 20px; height: 20px; }
+.pe-copy-label { flex: 1; }
+.pe-copy-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .portion .pn { display: flex; align-items: center; gap: 14px; }
 .portion .pn .fic { width: 52px; height: 52px; }
 .portion .pn .fic svg { width: 24px; height: 24px; }

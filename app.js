@@ -3217,7 +3217,7 @@
     const n = parseFloat(String(value).replace(",", "."));
     return Number.isFinite(n) ? clamp(n, 0, 99999) : 0;
   };
-  function editEntry(id) {
+  function editEntry(id, draft) {
     const f = findEntry(id); if (!f) return;
     const e = f.e;
     const byQ = !e.g, q0 = e.q || 1, g0 = byQ ? q0 * 100 : e.g;
@@ -3227,13 +3227,16 @@
     const scaled = oldBase && ks.every((k) => Number.isFinite(oldBase[k]) && oldBase[k] >= 0) ? roundM(scaleFood(oldBase, g0)) : null;
     const per = scaled && ks.every((k) => scaled[k] === e[k]) ? Object.fromEntries(ks.map((k) => [k, oldBase[k]]))
       : Object.fromEntries(ks.map((k) => [k, (e[k] / g0) * 100]));
-    const st = { g: e.g || 100, q: q0, meal: e.meal };
-    const body = `<div class="portion">
-      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label><span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span></div></div>
+    const st = draft ? { ...draft.st } : { g: e.g || 100, q: q0, meal: e.meal };
+    if (draft) Object.assign(per, draft.per);
+    const past = f.k < todayKey();
+    const body = `<div class="portion${past ? " pe-can-copy" : ""}">
+      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(draft ? draft.n : e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label><span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span></div></div>
       <div class="kbig"><span class="num" id="pe-k">${fmt(e.k)}</span><span class="u">ккал</span></div>
       <button class="res-mac" id="pe-mb" aria-label="Изменить КБЖУ"><span class="macros" id="pe-m"></span>${icon("edit")}</button>
       <div class="collapse" id="pe-ed"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-pv="${k}"></label>`).join("")}</div><p class="note" style="padding:8px 2px 0">Значения для всей порции. Если поменять вес, они пересчитаются пропорционально.</p></div></div>
       ${byQ ? `<div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>` : `<div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div><input type="range" id="pe-r" min="10" max="${Math.max(800, st.g * 2)}" step="5" value="${st.g}">`}
+      ${past ? `<button type="button" class="btn pe-copy" id="pe-copy">${PE_ADD_DAY}<span class="pe-copy-label">Добавить на сегодня</span>${icon("right")}</button>` : ""}
     </div>
     ${mealLine("pe-meal", st.meal)}`;
     openSheet("Запись", body, `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="pe-del" aria-label="Удалить">${icon("trash")}</button><button class="btn ghost icon-btn" id="pe-fav"></button><button class="btn" id="pe-save">Сохранить</button></div>`);
@@ -3245,6 +3248,10 @@
     bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd, { touchTapOnly: true });
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
+    if (past) $("#pe-copy").onclick = () => {
+      const draft = { n: $("#pe-n").value, st: { ...st }, per: { ...per } };
+      copyEntryToday(id, e, byQ, draft);
+    };
     $("#pe-save").onclick = () => { Object.assign(e, roundM(scaleFood(per, byQ ? st.q * 100 : st.g)), byQ ? { q: st.q } : { g: st.g }, { macBase: per }); const nn = $("#pe-n").value.trim();
       if (nn && nn !== e.n) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
         const f0 = favCur(), c0 = st.meal === e.meal ? comboOf(dayEntries(f.k).filter((x) => x.meal === e.meal)) : null;
@@ -3258,6 +3265,33 @@
     const favUpd = () => { const b = $("#pe-fav"); if (!b) return; const on = !!favCur(); b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "Убрать из «Моих блюд»" : "Сохранить в «Мои блюда»"); b.innerHTML = icon(on ? "starf" : "star"); };
     favUpd(); $("#pe-n").addEventListener("input", favUpd);
     $("#pe-fav").onclick = () => { toggleMy(favCur() || favE()); favUpd(); const b = $("#pe-fav"); if (b && b.classList.contains("on")) starPop(b); };
+  }
+  const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
+  function copyEntryToday(id, e, byQ, draft) {
+    const st = { ...draft.st }, n = draft.n.trim() || e.n;
+    const value = () => scaleFood(draft.per, byQ ? st.q * 100 : st.g);
+    const body = `<div class="portion">
+      <div class="pn">${ficHTML(e)}<div class="pe-copy-name"><b>${esc(n)}</b><span>Сегодня</span></div></div>
+      <div class="kbig"><span class="num" id="pct-k"></span><span class="u">ккал</span></div><div class="macros" id="pct-m"></div>
+      ${byQ ? `<div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>` : `<div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>`}
+    </div>${mealLine("pct-meal", st.meal)}`;
+    setSheet("Добавить на сегодня", body, `<button class="btn" id="pct-add"></button>`, () => editEntry(id, draft));
+    const btn = $("#pct-add");
+    const upd = () => {
+      const v = value();
+      $("#pct-k").textContent = fmt(v.k); $("#pct-m").innerHTML = macroTags(v, true);
+      btn.textContent = tr(`Добавить · ${fmt(v.k)} ккал`);
+    };
+    upd();
+    bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd, { touchTapOnly: true });
+    bindMealLine("pct-meal", (v) => (st.meal = v));
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const day = todayKey(), v = roundM(value());
+      addEntries([{ ...e, ...v, n, cat: n === e.n ? e.cat : catOf(n), g: byQ ? 0 : st.g, q: byQ ? st.q : undefined }], st.meal, day);
+      afterAdd(v.k, day);
+    };
   }
   const roundM = (v) => ({ k: r0(v.k), p: r1(v.p), f: r1(v.f), c: r1(v.c) });
 
