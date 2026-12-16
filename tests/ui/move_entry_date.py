@@ -9,6 +9,11 @@ from urllib.parse import unquote, urlparse
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
+SHOTS = os.environ.get("NOMI_MOVE_SCREENSHOTS")
+
+def screenshot(page, name):
+    if SHOTS:
+        page.screenshot(path=str(Path(SHOTS) / name), animations="disabled")
 STUB = Path(__file__).with_name("t5.py").read_text().split('TG_STUB="""')[1].split('"""')[0]
 TODAY, YESTERDAY, EARLIER = "2026-12-16", "2026-12-15", "2026-12-14"
 NOW = dt.datetime(2026, 12, 16, 14, 30, tzinfo=dt.timezone.utc)
@@ -55,6 +60,10 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator("#pe-save").is_visible()
     else:
         before=pg.evaluate("JSON.parse(JSON.stringify(__porsiya.S()))")
+        assert "·" not in pg.locator(".pe-date-line").inner_text()
+        if lang == "ru":
+            pg.wait_for_timeout(450)
+            screenshot(pg, "Nomi Fit — 1 Дата без точки.png")
         def select_day(k):
             pg.locator('.day[data-k="'+k+'"]').click()
         def current():
@@ -64,8 +73,15 @@ def test(browser, uid, lang, width, is_demo=False):
         def choose_yesterday():
             pg.locator('[data-move-day="'+YESTERDAY+'"]').click()
         picker()
-        assert pg.locator("#pe-move-go").is_disabled()
+        assert not pg.locator("#pe-move-go").is_disabled()
+        assert pg.locator('[data-move-day="'+YESTERDAY+'"]').get_attribute("aria-pressed") == "true"
         assert pg.locator('[data-move-day="'+TODAY+'"]').count()==0
+        assert not pg.locator(".pe-date-line").count()
+        assert pg.locator("#sheet").evaluate("e=>!e.classList.contains('pin')")
+        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
+        if lang == "ru":
+            screenshot(pg, "Nomi Fit — 2 Перенос по умолчанию.png")
+
         choose_yesterday()
         assert not pg.locator("#pe-move-go").is_disabled()
         expect={"ru":"Перенести на 15 декабря","en":"Move to December 15"}[lang]
@@ -83,12 +99,21 @@ def test(browser, uid, lang, width, is_demo=False):
 
         pg.locator('[data-id="plov"]').click();picker()
         pg.locator("#pe-move-other").click()
-        field=pg.locator("#pe-move-input")
-        field.fill(TODAY)
         assert pg.locator("#pe-move-go").is_disabled()
-        field.fill("2026-12-17")
-        assert pg.locator("#pe-move-go").is_disabled()
-        field.fill(EARLIER)
+        assert pg.locator('[data-date="'+TODAY+'"]').is_disabled()
+        assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>getComputedStyle(e).boxShadow")== "none"
+        assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>e.classList.contains('today')")
+        assert pg.locator('[data-date="2026-12-17"]').is_disabled()
+        assert pg.locator("#pe-move-next").is_disabled()
+        assert pg.locator("#pe-move-grid .cd i").count() == 0
+        pg.locator("#pe-move-prev").click()
+        assert pg.locator('[data-date="2026-11-30"]').count()==1
+        pg.locator("#pe-move-next").click()
+        pg.locator('[data-date="'+EARLIER+'"]').click()
+        assert pg.locator('[data-date="'+EARLIER+'"]').get_attribute("aria-pressed")=="true"
+        if lang == "ru":
+            pg.wait_for_timeout(380)
+            screenshot(pg, "Nomi Fit — 3 Календарь переноса.png")
         pg.locator("#pe-move-go").click()
         assert current()[EARLIER]==[{**MEAL,"t":T-2*86400000}]
         # Против второй копии с тем же id и более новой посторонней записью.

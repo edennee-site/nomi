@@ -3231,7 +3231,7 @@
     if (draft) Object.assign(per, draft.per);
     const past = f.k < todayKey(), moveOn = canMoveEntryDate();
     const body = `<div class="portion${past ? " pe-can-copy" : ""}">
-      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(draft ? draft.n : e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>${moveOn ? `<div class="pe-date-line"><button type="button" id="pe-date" aria-label="Изменить дату">${PE_DATE_ICON}${dayLabel(f.k)}${icon("down","pe-date-chevron")}</button><span>· ${meal(e.meal).n.toLowerCase()}</span></div>` : `<span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span>`}</div></div>
+      <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(draft ? draft.n : e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>${moveOn ? `<div class="pe-date-line"><button type="button" id="pe-date" aria-label="Изменить дату">${PE_DATE_ICON}${dayLabel(f.k)}${icon("down","pe-date-chevron")}</button><span>${meal(e.meal).n.toLowerCase()}</span></div>` : `<span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span>`}</div></div>
       <div class="kbig"><span class="num" id="pe-k">${fmt(e.k)}</span><span class="u">ккал</span></div>
       <button class="res-mac" id="pe-mb" aria-label="Изменить КБЖУ"><span class="macros" id="pe-m"></span>${icon("edit")}</button>
       <div class="collapse" id="pe-ed"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-pv="${k}"></label>`).join("")}</div><p class="note" style="padding:8px 2px 0">Значения для всей порции. Если поменять вес, они пересчитаются пропорционально.</p></div></div>
@@ -3284,35 +3284,44 @@
     save();
     return true;
   }
+  let peMoveResize = null, peMoveFade = [];
+  function peMoveSwap(render) {
+    const sheet = $("#sheet");
+    const old = sheet.getBoundingClientRect();
+    if (peMoveResize) peMoveResize.cancel();
+    peMoveFade.forEach((a) => a.cancel()); peMoveFade = [];
+    render();
+    const body = $("#sh-body");
+    body.classList.remove("swap", "swap-back");
+    measureHead();
+    const next = sheet.getBoundingClientRect();
+    if (!sheetOpen || reduced || !sheet.animate || Math.abs(old.height - next.height) < 4) return;
+    // Старый размер сразу заменяется переходом, а не кадром с прежней высотой и новым содержимым.
+    const key = sheet.classList.contains("pin") ? "top" : "height";
+    const from = old[key], to = next[key];
+    peMoveResize = sheet.animate([{ [key]: from + "px" }, { [key]: to + "px" }], { duration: 340, easing: "cubic-bezier(.25,.75,.22,1)" });
+    peMoveFade = [body, $(".sh-head", sheet)].map((el) => el.animate(
+      [{ opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: 1 }], { duration: 250, easing: "ease-out" }
+    ));
+  }
   function moveEntryDateSheet(id, draft) {
     if (!canMoveEntryDate()) return;
     const f = findEntry(id); if (!f) return;
     const today = todayKey(), yesterday = dkey(addDays(fromKey(today), -1));
     const date = (k) => { const d = fromKey(k); return d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== fromKey(today).getFullYear() ? " " + d.getFullYear() : ""); };
+    const valid = (k) => dateKeyOK(k) && k !== f.k && k <= todayKey();
     const row = (k, title) => `<button type="button" class="pe-move-row" data-move-day="${k}" aria-pressed="false"><span>${title}</span><small>${date(k)}</small><span class="pe-move-mark">${icon("check")}</span></button>`;
-    const body = `<p class="pe-move-intro">${esc(f.e.n)} <span>· ${dayLabel(f.k)}, ${meal(f.e.meal).n.toLowerCase()}</span></p>
-      <div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => k !== f.k).map(([k, title]) => row(k, title)).join("")}
-        <button type="button" id="pe-move-other" class="pe-move-row" aria-expanded="false"><span>Другая дата</span>${icon("right")}</button>
-        <div id="pe-move-custom" hidden></div></div>`;
-    setSheet("Перенести запись", body, '<button type="button" class="btn" id="pe-move-go" disabled>Перенести</button>', () => editEntry(id, draft));
-    let target = "";
-    const btn = $("#pe-move-go"), opts = $$("[data-move-day]"), other = $("#pe-move-other"), custom = $("#pe-move-custom");
-    const pick = (k) => {
-      target = dateKeyOK(k) && k !== f.k && k <= todayKey() ? k : "";
-      btn.disabled = !target; btn.textContent = target ? tr(`Перенести на ${date(target)}`) : tr("Перенести");
-      opts.forEach((el) => { const on = el.dataset.moveDay === target; el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); });
+    const info = `<p class="pe-move-intro">${esc(f.e.n)} <span>${dayLabel(f.k)}, ${meal(f.e.meal).n.toLowerCase()}</span></p>`;
+    const footer = '<button type="button" class="btn" id="pe-move-go" disabled>Перенести</button>';
+    let quick = valid(yesterday) ? yesterday : today;
+    const destination = (button, k) => {
+      button.disabled = !valid(k);
+      button.textContent = button.disabled ? tr("Перенести") : tr(`Перенести на ${date(k)}`);
     };
-    opts.forEach((el) => el.onclick = () => { custom.hidden = true; custom.innerHTML = ""; other.setAttribute("aria-expanded", "false"); pick(el.dataset.moveDay); });
-    other.onclick = () => {
-      if (!custom.hidden) { custom.hidden = true; custom.innerHTML = ""; other.setAttribute("aria-expanded", "false"); pick(""); return; }
-      custom.innerHTML = `<label class="field"><span>Дата</span><input type="date" id="pe-move-input" max="${todayKey()}" value="${f.k}"></label>`;
-      custom.hidden = false; other.setAttribute("aria-expanded", "true"); pick("");
-      $("#pe-move-input").onchange = (ev) => pick(ev.target.value);
-    };
-    btn.onclick = () => {
-      if (btn.disabled) return;
-      const from = f.k, to = target, before = f.e.t;
-      btn.disabled = true;
+    const move = (to) => {
+      const button = $("#pe-move-go"); if (!button || button.disabled || !valid(to)) return;
+      const from = f.k, before = f.e.t;
+      button.disabled = true;
       if (!moveEntryDate(id, to)) return;
       const movedTime = f.e.t;
       closeSheet(); selectDay(to); refreshAll(); haptic("ok");
@@ -3321,6 +3330,63 @@
         if (at?.k === to && at.e.t === movedTime && moveEntryDate(id, from, before)) { selectDay(from); refreshAll(); }
       });
     };
+    const shortcuts = () => {
+      const body = `${info}<div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => k !== f.k).map(([k, title]) => row(k, title)).join("")}
+        <button type="button" id="pe-move-other" class="pe-move-row"><span>Другая дата</span>${icon("right")}</button></div>`;
+      peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft))));
+      const button = $("#pe-move-go"), opts = $$("[data-move-day]");
+      const paint = () => {
+        destination(button, quick);
+        opts.forEach((el) => { const on = el.dataset.moveDay === quick; el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); });
+      };
+      opts.forEach((el) => el.onclick = () => { quick = el.dataset.moveDay; paint(); });
+      $("#pe-move-other").onclick = calendar;
+      button.onclick = () => move(quick);
+      paint();
+    };
+    const calendar = () => {
+      let target = "";
+      let shown = fromKey(f.k); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
+      const body = `${info}<div class="pe-move-calendar">
+        <div class="cal-head"><b id="pe-move-month" aria-live="polite"></b><div class="cal-nav">
+          <button type="button" id="pe-move-prev" aria-label="Предыдущий месяц">${icon("back")}</button>
+          <button type="button" id="pe-move-next" aria-label="Следующий месяц">${icon("right")}</button>
+        </div></div>
+        <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
+        <div id="pe-move-grid" class="cal-grid"></div></div>`;
+      peMoveSwap(() => setSheet("Другая дата", body, footer, shortcuts));
+      const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
+      const prev = $("#pe-move-prev"), next = $("#pe-move-next");
+      const paint = (dir = 0) => {
+        const y = shown.getFullYear(), m = shown.getMonth();
+        label.textContent = `${cap(MONN[m])} ${y}`;
+        next.disabled = dkey(new Date(y, m + 1, 1)) > todayKey();
+        prev.disabled = y < 1970 || (y === 1970 && m === 0);
+        const start = monday(shown);
+        const days = new Date(y, m + 1, 0).getDate();
+        const cells = Math.ceil(((shown.getDay() + 6) % 7 + days) / 7) * 7;
+        grid.innerHTML = Array.from({ length: cells }, (_, i) => {
+          const d = addDays(start, i), k = dkey(d);
+          const out = d.getMonth() !== m, key = todayKey(), on = k === target;
+          if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
+          return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key ? " fut" : ""}${k === f.k ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${date(k)}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
+        }).join("");
+        grid.classList.remove("anim", "back");
+        if (dir && !reduced) { void grid.offsetWidth; grid.classList.add("anim"); if (dir < 0) grid.classList.add("back"); }
+      };
+      prev.onclick = () => peMoveSwap(() => { shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1); paint(-1); });
+      next.onclick = () => peMoveSwap(() => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); paint(1); });
+      grid.onclick = (ev) => {
+        const day = ev.target.closest("button[data-date]");
+        if (!day || !valid(day.dataset.date)) return;
+        target = day.dataset.date;
+        $$("button[data-date]", grid).forEach(el => { const on = el === day; el.classList.toggle("sel", on); el.setAttribute("aria-pressed", String(on)); });
+        destination(button, target); haptic("sel");
+      };
+      button.onclick = () => move(target);
+      paint();
+    };
+    shortcuts();
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
   function copyEntryToday(id, e, byQ, draft) {
