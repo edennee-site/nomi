@@ -26,7 +26,7 @@ STATE = dict(v=1, onboarded=True, profile=dict(name="Алекс", sex="m", age=3
 
 def test(browser, uid, lang, width, is_demo=False):
     theme = "light" if uid == 130085913 else "dark"
-    ctx=browser.new_context(viewport={"width":width,"height":780},is_mobile=True,has_touch=True, timezone_id="UTC", color_scheme=theme)
+    ctx=browser.new_context(viewport={"width":width,"height":780},is_mobile=True,has_touch=True, timezone_id="UTC", color_scheme=theme, reduced_motion="reduce" if lang == "en" else "no-preference")
     pg=ctx.new_page()
     pg.set_default_timeout(7000)
     issues=[]
@@ -111,8 +111,12 @@ def test(browser, uid, lang, width, is_demo=False):
         assert TODAY not in out
         moved=[x for x in out[YESTERDAY] if x["id"]=="plov"]
         assert moved==[{**MEAL,"t":T-86400000}], moved
+        marked=pg.locator('#meals [data-moved]')
+        assert marked.count()==1 and marked.get_attribute("data-id")=="plov"
+        assert marked.evaluate("e=>getComputedStyle(e).animationName")==("movedEntryHintStill" if lang == "en" else "movedEntryHint")
         pg.locator("#t-undo").click()
         assert current()==before["days"]
+        assert pg.locator('#meals [data-moved]').count()==0
 
         pg.locator('[data-id="plov"]').click();picker()
         assert pg.locator('[data-date="'+TODAY+'"]').is_disabled()
@@ -164,6 +168,14 @@ def test(browser, uid, lang, width, is_demo=False):
             screenshot(pg, "Nomi Fit — 3 Календарь переноса.png")
         pg.locator("#pe-move-go").click()
         assert current()[EARLIER]==[{**MEAL,"t":T-2*86400000}]
+        pg.wait_for_function("""() => {
+          const r=document.querySelector('#meals [data-id="plov"]')?.getBoundingClientRect();
+          return r && r.top>=0 && r.bottom<=innerHeight;
+        }""")
+        if theme == "light":
+            pg.wait_for_function("""() => !document.querySelector('#meals [data-id="plov"]').getAnimations().some(a=>a.animationName==='movedEntryHint')""")
+            assert pg.locator('#meals [data-id="plov"]').evaluate("e=>getComputedStyle(e).backgroundColor")==pg.locator('#meals .meal-group').evaluate("e=>getComputedStyle(e).backgroundColor")
+
         # Против второй копии с тем же id и более новой посторонней записью.
         # Проверяем объединение в обе стороны с известной общей версией.
         merged=pg.evaluate("""([base, earlier, today]) => {

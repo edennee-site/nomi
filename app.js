@@ -3163,9 +3163,14 @@
   }
   const qTxt = (q) => `${dec(q)} ${q % 1 ? "порции" : plural(q, "порция", "порции", "порций")}`; // 0,5 и 1,5 порции (дробное всегда «порции»)
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
+  let movedEntryHint = null;
+  const MOVE_HINT_MS = 1550;
   function itemHTML(e, isFresh) {
     const tm = new Date(e.t);
-    return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}">
+    // При фоновой перерисовке продолжаем подсветку с того же момента.
+    const elapsed = movedEntryHint?.id === e.id && movedEntryHint.day === selDay ? Math.floor(performance.now() - movedEntryHint.at) : MOVE_HINT_MS;
+    const moved = elapsed < MOVE_HINT_MS ? ` data-moved style="--move-hint-delay:-${elapsed}ms"` : "";
+    return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}"${moved}>
       ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
       <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span></div></div>`;
   }
@@ -3336,10 +3341,23 @@
       button.disabled = true;
       if (!moveEntryDate(id, to)) return;
       const movedTime = f.e.t;
-      closeSheet(); selectDay(to); refreshAll(); haptic("ok");
+      closeSheet();
+      const hint = movedEntryHint = { id, day: to, at: performance.now() };
+      selectDay(to); refreshAll(); haptic("ok");
+      requestAnimationFrame(() => {
+        if (cur !== "today" || sheetOpen || selDay !== to || movedEntryHint !== hint) return;
+        const row = $$("#meals .item[data-moved]").find(el => el.dataset.id === id);
+        if (!row || !row.getClientRects().length) return;
+        const rect = row.getBoundingClientRect();
+        const bottom = Math.min(innerHeight, $("#tabbar").getBoundingClientRect().top || innerHeight) - 85;
+        if (rect.top < 24 || rect.bottom > bottom) row.scrollIntoView({ block: "center", behavior: reduced ? "instant" : "smooth" });
+      });
       toast(tr(`Перенесено на ${date(to)}`), () => {
         const at = findEntry(id);
-        if (at?.k === to && at.e.t === movedTime && moveEntryDate(id, from, before)) { selectDay(from); refreshAll(); }
+        if (at?.k === to && at.e.t === movedTime && moveEntryDate(id, from, before)) {
+          if (movedEntryHint === hint) movedEntryHint = null;
+          selectDay(from); refreshAll();
+        }
       });
     };
     const calendar = () => {
