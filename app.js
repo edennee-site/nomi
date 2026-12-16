@@ -1920,6 +1920,40 @@
   }
   const macroTags = (v, noK) => `${noK ? "" : `<span class="mtag k">${fmt(v.k)} ккал</span>`}<span class="mtag p">Б ${r0(v.p)} г</span><span class="mtag f">Ж ${r0(v.f)} г</span><span class="mtag c">У ${r0(v.c)} г</span>`;
 
+  // Один и тот же набор цветных полей в карточках еды и ручном вводе.
+  const EDIT_MACROS = [["k", "Ккал", "", "ккал"], ["p", "Белки", "Б", "г"], ["f", "Жиры", "Ж", "г"], ["c", "Углеводы", "У", "г"]];
+  function foodMacroFields(attrs, { id = "", values, expanded = false, noK = false, mode = "decimal", placeholders = false } = {}) {
+    return `<div${id ? ' id="' + id + '"' : ""} class="food-macro-fields${expanded ? " is-edit" : ""}${noK ? " no-k" : ""}">
+      ${EDIT_MACROS.map(([k, title, prefix, unit]) => {
+        const value = values?.[k] ?? "";
+        const marks = { en:["P","F","C","g","kcal"], kk:["А","М","К","г","ккал"], uz:["O","Y","U","g","kkal"] }[I18N.LANG];
+        const short = k === "k" ? "" : marks?.[["p","f","c"].indexOf(k)] || prefix;
+        const suffix = marks?.[k === "k" ? 4 : 3] || unit;
+        return `<label class="mtag food-macro-tile ${k}">
+          <span class="food-macro-read" data-notr aria-hidden="${expanded}">${short ? short + " " : ""}<span data-macro-read="${k}">${value === "" ? "" : fmt(value)}</span> ${suffix}</span>
+          <span class="food-macro-write" aria-hidden="${!expanded}"><span>${title}</span><input ${attrs(k)} data-food-macro="${k}" aria-label="${tr(title)}" inputmode="${mode}" value="${esc(value)}"${placeholders ? ' placeholder="0"' : ""}${expanded ? "" : ' readonly tabindex="-1"'}></span>
+        </label>`;
+      }).join("")}
+    </div>`;
+  }
+  function toggleFoodMacros(root, open) {
+    root.classList.toggle("is-edit", open);
+    $$(".food-macro-read", root).forEach(el => el.setAttribute("aria-hidden", String(open)));
+    $$(".food-macro-write", root).forEach(el => el.setAttribute("aria-hidden", String(!open)));
+    $$("input[data-food-macro]", root).forEach(inp => {
+      if (!open && document.activeElement === inp) inp.blur();
+      inp.readOnly = !open; inp.tabIndex = open ? 0 : -1;
+    });
+  }
+  function syncFoodMacros(root, values) {
+    $$("input[data-food-macro]", root).forEach(inp => {
+      const k = inp.dataset.foodMacro, value = fmt(values[k]);
+      const read = $(`[data-macro-read="${k}"]`, root);
+      if (read.textContent !== value) read.textContent = value;
+      if (document.activeElement !== inp) inp.value = r0(values[k]);
+    });
+  }
+
   // =====================================================================
   // ONBOARDING
   // =====================================================================
@@ -3270,8 +3304,9 @@
     const body = `<div class="portion${past ? " pe-can-copy" : ""}">
       <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(draft ? draft.n : e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>${moveOn ? `<div class="pe-date-line"><button type="button" id="pe-date" aria-label="Изменить дату">${PE_DATE_ICON}${dayLabel(f.k)}${icon("down","pe-date-chevron")}</button><span>${meal(e.meal).n.toLowerCase()}</span></div>` : `<span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span>`}</div></div>
       <div class="kbig"><span class="num" id="pe-k">${fmt(e.k)}</span><span class="u">ккал</span></div>
-      <button class="res-mac" id="pe-mb" aria-label="Изменить КБЖУ"><span class="macros" id="pe-m"></span>${icon("edit")}</button>
-      <div class="collapse" id="pe-ed"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-pv="${k}"></label>`).join("")}</div><p class="note" style="padding:8px 2px 0">Значения для всей порции. Если поменять вес, они пересчитаются пропорционально.</p></div></div>
+      <div class="food-macro-summary">${foodMacroFields(k => `data-pv="${k}"`, { id: "pe-ed", noK: true })}
+        <button class="food-macro-pen" type="button" id="pe-mb" aria-label="Изменить КБЖУ" aria-expanded="false">${icon("edit")}</button></div>
+      <div class="food-macro-note" inert><div><p class="note">Значения для всей порции. Если поменять вес, они пересчитаются пропорционально.</p></div></div>
       ${byQ ? `<div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>` : `<div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div><input type="range" id="pe-r" min="10" max="${Math.max(800, st.g * 2)}" step="5" value="${st.g}">`}
       ${past ? `<button type="button" class="btn pe-copy" id="pe-copy">${PE_ADD_DAY}<span class="pe-copy-label">Добавить на сегодня</span>${icon("right")}</button>` : ""}
     </div>
@@ -3280,9 +3315,14 @@
     if (fromDate) setSheet("Запись", body, foot, null, -1);
     else openSheet("Запись", body, foot);
     const mult = () => (byQ ? st.q : st.g / 100);
-    const upd = () => { const v = scaleFood(per, byQ ? st.q * 100 : st.g); $("#pe-k").textContent = fmt(v.k); $("#pe-m").innerHTML = macroTags(v, true); $$("[data-pv]").forEach((inp) => { if (document.activeElement !== inp) inp.value = r0(v[inp.dataset.pv]); }); const r = $("#pe-r"); if (r) { r.value = st.g; setRangeFill(r); } };
+    const upd = () => { const v = scaleFood(per, byQ ? st.q * 100 : st.g); $("#pe-k").textContent = fmt(v.k); syncFoodMacros($("#pe-ed"), v); const r = $("#pe-r"); if (r) { r.value = st.g; setRangeFill(r); } };
     upd();
-    $("#pe-mb").onclick = () => { haptic("sel"); $("#pe-ed").classList.toggle("open"); $("#pe-mb").classList.toggle("on"); };
+    $("#pe-mb").onclick = () => {
+      const fields = $("#pe-ed"), open = !fields.classList.contains("is-edit");
+      haptic("sel"); toggleFoodMacros(fields, open);
+      $("#pe-mb").classList.toggle("on", open); $("#pe-mb").setAttribute("aria-expanded", String(open));
+      const note = $(".food-macro-note", $("#sh-body")); note.classList.toggle("shown", open); note.inert = !open;
+    };
     $$("[data-pv]").forEach((inp) => (inp.oninput = () => { const v = foodNumber(inp.value); per[inp.dataset.pv] = v / (mult() || 1); upd(); }));
     bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd, { touchTapOnly: true });
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
@@ -5322,9 +5362,20 @@
     if (!tfOn() || !window.TFOOD) return null;
     try { const m = window.TFOOD.match(text, I18N.LANG); return m && m.items.length ? m : null; } catch (e) { return null; }
   }
-  async function recognizeText(text) {
+  function singleFoodItems(data) {
+    const list = data?.items, x = Array.isArray(list) && list.length === 1 && list[0];
+    const number = (v) => (typeof v === "number" || typeof v === "string" && v.trim() !== "") && Number.isFinite(+v);
+    if (!x || typeof x.name !== "string" || !x.name.trim() || !number(x.grams) || +x.grams < 1 || +x.grams > 3000 ||
+        !["kcal", "protein", "fat", "carbs"].every(k => number(x[k]) && +x[k] >= 0)) return [];
+    // Reject obviously invalid density instead of applying invented totals.
+    const g = +x.grams;
+    if (+x.kcal > g * 10 || ["protein", "fat", "carbs"].some(k => +x[k] > g * 1.05)) return [];
+    return mapItems(data);
+  }
+  async function recognizeText(text, single = false) {
+    const map = single ? singleFoodItems : mapItems;
     const loc = tfMatch(text);
-    if (loc) { stAdd("rec_xl"); return mapItems(loc); }
+    if (loc) { stAdd("rec_xl"); return map(loc); }
     if (DEMO_ERR) { await new Promise((r) => setTimeout(r, 2000)); throw busyErr(DEMO_DAY); }
     if (!API) throw new Error("Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 70000);
@@ -5339,7 +5390,7 @@
       if (r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Описание словами работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw busyErr(r.status === 429 && j.day);
     }
-    return mapItems(j);
+    return map(j);
   }
   const voiceSession = () => !!API && inTg && !DEMO && !!tg.initData;
   const hasVoicePlus = () => voiceSession() && !!PREM?.premium && (!PREM.until || PREM.until > Date.now() || !!PREM.owner);
@@ -5462,9 +5513,37 @@
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
     $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = () => { if (add.recT) { stAdd("rec_re"); add.recT = 0; } run(); };
   }
-  function addBlank() { haptic("light"); add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } }); renderResults(); setTimeout(() => { const i = add.items.length - 1; $("#re-" + i).classList.add("open"); const n = $(`[data-name="${i}"]`); n.placeholder = "Название"; n.focus(); }, 60); }
+  function addBlank() {
+    haptic("light");
+    const i = add.items.length;
+    add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } });
+    renderResults();
+    const pen = $(`[data-edit="${i}"]`), n = $(`[data-name="${i}"]`);
+    setTimeout(() => {
+      if (!sheetOpen || !pen?.isConnected || !n?.isConnected) return;
+      n.placeholder = tr("Название"); pen.click();
+    }, 60);
+  }
   // подпись результата нейросети: при «Добавить» сравниваем, правил ли человек граммы, КБЖУ или названия
   const recSig = (items) => JSON.stringify(items.map((x) => [x.n, Math.round(x.g || 0), Math.round(x.k || 0)]));
+  function foodFixText() {
+    const strings = {
+      ru: { edit:"Поправить блюдо", loading:"Считаю…", grams:"г", failed:"Не удалось распознать блюдо. Уточни название или введи КБЖУ вручную.", manual:"Распознавание сейчас недоступно. Можно ввести КБЖУ вручную." },
+      en: { edit:"Edit dish", loading:"Calculating…", grams:"g", failed:"Couldn’t recognize this dish. Try a clearer name or enter nutrition manually.", manual:"Recognition is unavailable right now. You can enter nutrition manually." },
+      kk: { edit:"Тағамды түзету", loading:"Есептеліп жатыр…", grams:"г", failed:"Тағам танылмады. Атауын нақтыла немесе тағамдық мәнін қолмен енгіз.", manual:"Тану қазір қолжетімсіз. Тағамдық мәнін қолмен енгізуге болады." },
+      uz: { edit:"Taomni tahrirlash", loading:"Hisoblanmoqda…", grams:"g", failed:"Taom aniqlanmadi. Nomini aniqlashtir yoki ozuqaviy qiymatni qo‘lda kirit.", manual:"Aniqlash hozir ishlamayapti. Ozuqaviy qiymatni qo‘lda kiritish mumkin." }
+    };
+    return strings[I18N.LANG] || strings.ru;
+  }
+  function foodEstimateNote(text) {
+    const notes = {
+      ru: ["Без указанного веса берём обычную порцию. Её можно уточнить.", "Порции оценены по фото. Если знаешь вес точнее, поправь граммы."],
+      en: ["If no weight was given, we used a typical portion. You can adjust it.", "Portions are estimated from the photo. Adjust the grams if you know the weight."],
+      kk: ["Салмағы көрсетілмесе, әдеттегі порция алынады. Оны нақтылауға болады.", "Порциялар сурет бойынша бағаланды. Салмағын білсең, грамын түзет."],
+      uz: ["Vazn ko‘rsatilmasa, odatiy porsiya olinadi. Uni aniqlashtirish mumkin.", "Porsiyalar surat asosida baholandi. Vaznini bilsang, grammni tuzat."]
+    };
+    return (notes[I18N.LANG] || notes.ru)[text ? 0 : 1];
+  }
   function renderResults() {
     const box = $("#p-res"); 
     if (add.items.length && !add.recT) { add.recT = add.tab === "text" ? "x" : "p"; add.recO = recSig(add.items); stAdd("rec_" + add.recT); }
@@ -5473,36 +5552,87 @@
       $("#r-more").onclick = addBlank; renderFoot(); return;
     }
     box.innerHTML = `<div class="subh">${add.tab === "text" ? "Посчитано" : "Распознано"}</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
-        <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done">${esc(x.n)}</textarea><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
-        <button class="res-mac" data-edit="${i}"><span class="macros" id="rm-${i}"></span>${icon("edit")}</button>
-        <div class="res-ed collapse" id="re-${i}"><div><div class="re-grid">${[["k", "Ккал"], ["p", "Белки"], ["f", "Жиры"], ["c", "Углев."]].map(([k, l]) => `<label class="field"><span>${l}</span><input inputmode="decimal" data-mv="${i}:${k}" value="${r0(x[k])}"></label>`).join("")}</div></div></div>
+        <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done" readonly>${esc(x.n)}</textarea><button class="food-macro-pen" type="button" data-edit="${i}" aria-label="${foodFixText().edit}" aria-expanded="false">${icon("edit")}</button><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
+        ${foodMacroFields(k => `data-mv="${i}:${k}"`, { id: "re-" + i })}
+        <div class="food-fix-slot" data-fix="${i}" inert><div class="food-fix-motion"><div class="food-fix-body">
+          <button type="button" data-fix-go>${icon("refresh")}<span>Пересчитать</span></button><p data-fix-error hidden role="status"></p>
+        </div></div></div>
         <div class="res-bot"><span class="muted">Порция</span>${stepperHTML("g" + i, x.g, "г", 10)}</div>
       </div>`).join("") + `<button class="res-addi" id="r-more">${icon("plus")}Добавить то, чего нет в списке</button>
       <div class="res-meal">${mealLine("rs-meal", add.meal)}</div>
       <div class="res-sum"><span class="muted">Итого</span><b><span class="num" id="r-sum">0</span> <span class="muted" style="font-size:15px">ккал</span></b></div>
-      <p class="note" style="padding-top:4px">${add.tab === "text" ? "Где вес не был указан, взята обычная порция. Если знаешь точнее, поправь граммы или нажми на БЖУ и введи свои цифры." : "Порции оценены по фото. Если знаешь вес или состав точнее, поправь граммы или нажми на БЖУ и введи свои цифры."}</p>`;
+      <p class="note" data-notr style="padding-top:4px">${foodEstimateNote(add.tab === "text")}</p>`;
     const upd = () => {
       let sum = 0;
-      add.items.forEach((x, i) => { const v = scaleFood(x.per, x.g); Object.assign(x, { k: v.k, p: v.p, f: v.f, c: v.c }); const m = $("#rm-" + i); if (m) m.innerHTML = macroTags(v); sum += v.k; $$(`[data-mv^="${i}:"]`).forEach((inp) => { if (document.activeElement !== inp) inp.value = r0(x[inp.dataset.mv.split(":")[1]]); }); });
+      add.items.forEach((x, i) => {
+        const v = scaleFood(x.per, x.g);
+        Object.assign(x, { k: v.k, p: v.p, f: v.f, c: v.c });
+        const macros = $("#re-" + i, box);
+        if (macros) syncFoodMacros(macros, v);
+        sum += v.k;
+      });
       $("#r-sum").textContent = fmt(sum);
       renderFoot();
     };
     const lim = {}; add.items.forEach((x, i) => (lim["g" + i] = [5, 3000]));
     const proxy = new Proxy({}, { get: (_, k) => add.items[+String(k).slice(1)].g, set: (_, k, v) => { add.items[+String(k).slice(1)].g = v; return true; } });
     bindSteppers(box, proxy, lim, upd, { touchTapOnly: true });
-    // длинное название переносится на новые строки, поле растёт по высоте; Enter закрывает клавиатуру
+    // Правка одной карточки не запускает сеть автоматически и не меняет остальные блюда.
+    const session = add;
     const fitName = (inp) => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
-    $$("[data-name]", box).forEach((inp) => {
-      fitName(inp); requestAnimationFrame(() => fitName(inp));
-      inp.oninput = () => { const x = add.items[+inp.dataset.name]; inp.value = inp.value.replace(/\n/g, " "); x.n = inp.value; x.cat = undefined; x.ok = undefined; fitName(inp); };
-      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } };
+    $$("[data-name]", box).forEach(name => {
+      const i = +name.dataset.name, item = session.items[i], fields = $("#re-" + i, box);
+      const pen = $(`[data-edit="${i}"]`, box), slot = $(`[data-fix="${i}"]`, box);
+      const button = $("[data-fix-go]", slot), caption = $("span", button), error = $("[data-fix-error]", slot);
+      if (item.nameForCalc == null) item.nameForCalc = item.n;
+      const normalized = v => v.trim().replace(/\s+/g, " ").toLowerCase();
+      let open = false, revision = 0, busy = false;
+      const sync = () => {
+        const q = normalized(name.value);
+        const show = open && q.length >= 2 && q !== normalized(item.nameForCalc);
+        slot.inert = !show; slot.classList.toggle("shown", show); button.disabled = !show || busy;
+        caption.textContent = busy ? foodFixText().loading : tr("Пересчитать");
+      };
+      const invalidate = () => { revision++; error.hidden = true; sync(); };
+      fitName(name); requestAnimationFrame(() => { if (name.isConnected) fitName(name); });
+      name.oninput = () => {
+        name.value = name.value.replace(/\n/g, " ").slice(0, 160);
+        item.n = name.value.trim(); item.cat = undefined; item.ok = undefined;
+        fitName(name); invalidate();
+      };
+      name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
+      pen.onclick = () => {
+        haptic("sel"); open = !open; toggleFoodMacros(fields, open);
+        pen.classList.toggle("on", open); pen.setAttribute("aria-expanded", String(open));
+        name.readOnly = !open;
+        if (open) { name.focus(); }
+        else if (document.activeElement === name) name.blur();
+        invalidate();
+      };
+      $$("input[data-mv]", fields).forEach(inp => inp.oninput = () => {
+        const k = inp.dataset.foodMacro;
+        item.per[k] = (foodNumber(inp.value) / item.g) * 100;
+        invalidate(); upd();
+      });
+      button.onclick = async () => {
+        if (busy || !open || button.disabled) return;
+        const request = revision, grams = item.g, title = item.n, snapshot = JSON.stringify(item.per);
+        busy = true; error.hidden = true; name.blur(); sync(); haptic("light");
+        const alive = () => sheetOpen && add === session && session.items.includes(item) && slot.isConnected;
+        try {
+          const [next] = await recognizeText(title + " " + grams + " " + foodFixText().grams, true);
+          if (!alive() || request !== revision || item.g !== grams || item.n !== title || JSON.stringify(item.per) !== snapshot) return;
+          if (!next) { error.textContent = foodFixText().failed; error.hidden = false; return; }
+          ["cat","ok","sr","pack","serving"].forEach(k => delete item[k]);
+          Object.assign(item, next, { g: grams, nameForCalc: next.n });
+          name.value = item.n; fitName(name); haptic("ok"); upd();
+        } catch (e) {
+          if (alive() && request === revision && item.g === grams && item.n === title && JSON.stringify(item.per) === snapshot) {
+            error.textContent = e?.lim || e?.day ? foodFixText().manual : foodFixText().failed; error.hidden = false;
+          }
+        } finally { busy = false; if (alive()) sync(); }
+      };
     });
-    $$("[data-edit]", box).forEach((b) => (b.onclick = () => { haptic("sel"); $("#re-" + b.dataset.edit).classList.toggle("open"); b.classList.toggle("on"); }));
-    $$("[data-mv]", box).forEach((inp) => (inp.oninput = () => {
-      const [i, k] = inp.dataset.mv.split(":"), x = add.items[+i], v = foodNumber(inp.value);
-      x.per[k] = (v / x.g) * 100; if (k !== "k") { /* калории остаются как есть, пользователь может поправить отдельно */ }
-      const vv = scaleFood(x.per, x.g); Object.assign(x, vv); $("#rm-" + i).innerHTML = macroTags(vv); $("#r-sum").textContent = fmt(add.items.reduce((a, y) => a + y.k, 0)); renderFoot();
-    }));
     $("#r-more").onclick = addBlank;
     bindMealLine("rs-meal", (v) => { add.meal = v; renderFoot(); });
     $$("[data-del]", box).forEach((b) => (b.onclick = () => {
@@ -5925,12 +6055,8 @@
     const b = $("#a-body");
     const m = add.man || (add.man = { n: "", k: "", g: "", p: "", f: "", c: "", save: false });
     b.innerHTML = `<label class="field"><span>Название</span><input id="m-n" placeholder="Например, домашний суп" value="${esc(m.n)}" maxlength="60"></label>
-      <div class="row2" style="margin-top:10px"><label class="field"><span>Калории</span><input id="m-k" inputmode="decimal" placeholder="0" value="${esc(m.k)}"></label><label class="field"><span>Вес порции, г</span><input id="m-g" inputmode="decimal" placeholder="не обязательно" value="${esc(m.g)}"></label></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px">
-        <label class="field"><span>Белки, г</span><input id="m-p" inputmode="decimal" placeholder="0" value="${esc(m.p)}"></label>
-        <label class="field"><span>Жиры, г</span><input id="m-f" inputmode="decimal" placeholder="0" value="${esc(m.f)}"></label>
-        <label class="field"><span>Углев., г</span><input id="m-c" inputmode="decimal" placeholder="0" value="${esc(m.c)}"></label>
-      </div>
+      <label class="field" style="margin-top:10px"><span>Вес порции, г</span><input id="m-g" inputmode="decimal" placeholder="не обязательно" value="${esc(m.g)}"></label>
+      ${foodMacroFields(k => `id="m-${k}"`, { values: m, expanded: true, placeholders: true })}
       <div class="list" style="margin-top:12px"><button class="prow" id="m-save"><span class="pl"><b>Сохранить в «Мои блюда»</b><span>Чтобы потом добавлять в одно касание</span></span><span class="toggle ${m.save ? "on" : ""}"></span></button></div>
       <p class="note">Если знаешь только белки, жиры и углеводы, калории посчитаются сами. Данные можно взять с упаковки.</p>`;
     const num = foodNumber; // без минусов и нелепых чисел
@@ -6182,8 +6308,7 @@
         <button class="prow" id="pc-t"><span class="pl"><b>Учитывать баланс недели</b><span>Недобор прошлых дней переносится на сегодня</span></span><span class="toggle ${S.settings.carry ? "on" : ""}"></span></button>
         <button class="prow" id="pm-t"><span class="pl"><b>Задать вручную</b><span>Если тренер или врач дал свои цифры</span></span><span class="toggle ${p.manual.on ? "on" : ""}"></span></button>
         <div id="pm-f" class="collapse ${p.manual.on ? "open" : ""}"><div><div style="padding:2px 0 16px">
-          <div class="row2"><label class="field"><span>Калории</span><input data-m="k" inputmode="numeric" value="${p.manual.k}"></label><label class="field"><span>Белки, г</span><input data-m="p" inputmode="numeric" value="${p.manual.p}"></label></div>
-          <div class="row2" style="margin-top:10px"><label class="field"><span>Жиры, г</span><input data-m="f" inputmode="numeric" value="${p.manual.f}"></label><label class="field"><span>Углеводы, г</span><input data-m="c" inputmode="numeric" value="${p.manual.c}"></label></div>
+          ${foodMacroFields(k => `data-m="${k}"`, { values: p.manual, expanded: true, mode: "numeric" })}
         </div></div></div>
       </div>
       <div class="ptitle">Оформление</div>
