@@ -76,7 +76,6 @@ def run(browser):
         pg.locator('.day[data-k="'+k+'"]').click()
     pg.locator('[data-id="plov"]').click()
     pg.locator("#pe-date").click()
-    pg.locator("#pe-move-other").click()
     assert pg.locator("#pe-move-prev").is_disabled()
     assert pg.locator('[data-date="2026-12-12"]').is_disabled()
     assert not pg.locator('[data-date="'+EARLIER+'"]').is_disabled()

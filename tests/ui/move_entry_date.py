@@ -72,35 +72,37 @@ def test(browser, uid, lang, width, is_demo=False):
         def current():
             return pg.evaluate("__porsiya.S().days")
         def picker():
-            pg.locator("#pe-date").click()
+            opened=pg.locator("#pe-date").evaluate("""b=>{
+              const sheet=document.querySelector('#sheet'), height=sheet.offsetHeight;
+              b.click();
+              const grid=document.querySelector('#pe-move-grid');
+              const frames=sheet.getAnimations().flatMap(a=>a.effect.getKeyframes());
+              return {cells:grid?.children.length, height, nextHeight:sheet.offsetHeight,
+                      slide:document.querySelector('#sh-body').classList.contains('swap'),
+                      resizes:frames.some(f=>'height' in f || 'top' in f)};
+            }""")
+            assert opened["cells"] == 35 and opened["slide"] and not opened["resizes"], opened
+            assert opened["height"] == opened["nextHeight"], opened
+            assert not pg.locator("#pe-move-other, [data-move-day], .pe-date-line").count()
+            assert pg.locator("#pe-move-go").is_disabled()
         def choose_yesterday():
-            pg.locator('[data-move-day="'+YESTERDAY+'"]').click()
+            pg.locator('[data-date="'+YESTERDAY+'"]').click()
         picker()
-        assert not pg.locator("#pe-move-go").is_disabled()
-        assert pg.locator('[data-move-day="'+YESTERDAY+'"]').get_attribute("aria-pressed") == "true"
-        assert pg.locator('[data-move-day="'+TODAY+'"]').count()==0
-        assert not pg.locator(".pe-date-line").count()
-        assert pg.locator("#sheet").evaluate("e=>!e.classList.contains('pin')")
-        assert not pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
-        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===220 && a.effect.getKeyframes().some(f=>'transform' in f))")
-        assert pg.locator(".pe-move-ghost").count() == 0
-        pg.wait_for_timeout(250)
-        assert pg.locator("#pe-move-other").is_visible()
-        if lang == "ru":
-            screenshot(pg, "Nomi Fit — 2 Перенос по умолчанию.png")
-
+        pg.wait_for_timeout(420)
         choose_yesterday()
         assert not pg.locator("#pe-move-go").is_disabled()
-        expect={"ru":"Перенести на 15 декабря","en":"Move to December 15"}[lang]
-        pg.wait_for_function("x => document.querySelector('#pe-move-go').textContent.trim()===x",arg=expect)
+        assert pg.locator('[data-date="'+YESTERDAY+'"]').get_attribute("aria-pressed") == "true"
+        expect={"ru":"Перенести на 15 декабря","en":"Move to December 15"}.get(lang)
+        if expect:
+            pg.wait_for_function("x => document.querySelector('#pe-move-go').textContent.trim()===x",arg=expect)
         reverse=pg.locator("#sh-back").evaluate("""b=>{
           b.click(); const sh=document.querySelector('#sheet');
           const frames=sh.getAnimations().flatMap(a=>a.effect.getKeyframes());
-          return {editor:!!document.querySelector('#pe-n'), slide:frames.some(f=>'transform' in f),
+          return {editor:!!document.querySelector('#pe-n'), slide:document.querySelector("#sh-body").classList.contains("swap-back"),
                   size:frames.some(f=>'height' in f||'top' in f), height:sh.offsetHeight};
         }""")
         assert reverse["editor"] and reverse["slide"] and not reverse["size"],reverse
-        pg.wait_for_timeout(320)
+        pg.wait_for_timeout(420)
         assert pg.locator("#sheet").evaluate("e=>e.offsetHeight") == reverse["height"]
         assert current() == before["days"]
         picker();choose_yesterday()
@@ -113,31 +115,12 @@ def test(browser, uid, lang, width, is_demo=False):
         assert current()==before["days"]
 
         pg.locator('[data-id="plov"]').click();picker()
-        opened = pg.locator("#pe-move-other").evaluate("""b=>{
-          b.click();
-          const sheet=document.querySelector('#sheet'), grid=document.querySelector('#pe-move-grid');
-          const frames=sheet.getAnimations().flatMap(a=>a.effect.getKeyframes());
-          return {cells:grid.children.length,height:sheet.offsetHeight,
-                  slides:frames.some(f=>'transform' in f),resizes:frames.some(f=>'height' in f)};
-        }""")
-        assert opened["cells"] == 35 and opened["slides"] and not opened["resizes"], opened
-        pg.wait_for_timeout(240)
-        assert pg.locator("#sheet").evaluate("e=>e.offsetHeight") == opened["height"], opened
-        assert pg.locator("#pe-move-go").is_disabled()
         assert pg.locator('[data-date="'+TODAY+'"]').is_disabled()
         assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>getComputedStyle(e).boxShadow")== "none"
         assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>e.classList.contains('today')")
         assert pg.locator('[data-date="2026-12-17"]').is_disabled()
         assert pg.locator("#pe-move-next").is_disabled()
         assert pg.locator("#pe-move-grid .cd i").count() == 0
-        pg.locator("#sh-back").evaluate("b=>b.click()")
-        assert pg.locator("#pe-move-other").is_visible()
-        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===220 && a.effect.getKeyframes().some(f=>'transform' in f))")
-        assert not pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f||'top' in f))")
-        pg.wait_for_timeout(250)
-        pg.locator("#pe-move-other").click()
-        pg.wait_for_timeout(250)
-
         if lang == "ru":
             # Настоящие touch-события через Chromium, не подстановка кликов по стрелкам.
             cdp=ctx.new_cdp_session(pg)
@@ -196,7 +179,10 @@ def test(browser, uid, lang, width, is_demo=False):
         pg.locator('[data-id="plov"]').click()
         assert pg.locator("#pe-copy").count()==1  # существующее копирование не исчезает
         picker()
-        assert pg.locator('[data-move-day="'+TODAY+'"]').count()==1
+        assert not pg.locator('[data-date="'+TODAY+'"]').is_disabled()
+        assert pg.locator('[data-date="'+EARLIER+'"]').is_disabled()
+        pg.locator("#sh-close").click()
+        assert current()[EARLIER][0]["id"] == "plov"
     assert not issues,issues
     ctx.close()
     print(uid, lang, width, "demo" if is_demo else "", "PASS",flush=True)
@@ -205,5 +191,5 @@ def test(browser, uid, lang, width, is_demo=False):
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get("NOMI_CHROMIUM"),args=["--no-sandbox","--no-zygote","--disable-gpu"])
-        for args in [(7522707503,"ru",390),(7522707503,"en",320),(130085913,"ru",390),(7522707503,"ru",390,True)]:
+        for args in [(7522707503,"ru",390),(7522707503,"en",320),(130085913,"ru",390),(123456789,"kk",360),(123456789,"uz",360),(7522707503,"ru",390,True)]:
             test(browser,*args)
