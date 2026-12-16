@@ -4110,10 +4110,24 @@
     }
     // Вес идёт по плану: поправку бота не отменяем. Раз с ней вес идёт по плану, она верная, а отмена снова увела бы вес от плана (качели)
   }
+  // ВРЕМЕННО 2.1.560: замер, почему прошлые дни владельца сменили цвет (нормы до 15.12 не сохранены и считаются заново)
+  let nDiag = false;
+  function normDiag() {
+    if (nDiag) return; nDiag = true;
+    try {
+      if (String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) !== "7522707503") return;
+      const pl = S.plan || {}, P = S.profile || {};
+      const alt = pl.type ? Object.assign({}, pl, { kadj: 0, pace: pl.pref ?? pl.pace }) : null;
+      const rows = [];
+      for (let i = 9; i >= 1; i--) { const k = dkey(addDays(new Date(), -i)); if (!dayEntries(k).length) continue;
+        rows.push(k.slice(5) + ":" + Math.round(totals(k).k) + "/" + normFor(k).k + "/" + dayNorm(k) + (S.normDays[k] ? "s" : "") + (alt ? "/" + calcNorm(P, alt, k).k : "")); }
+      reportErr({ message: "normdiag", stack: JSON.stringify({ t: pl.type, pc: pl.pace, pr: pl.pref, bp: pl.botPace, ka: pl.kadj, au: pl.auto, la: pl.lastAct, st: pl.start, sd: pl.startDate, si: pl.since, tg: pl.target, ad: P.adapt, w: P.weight, man: P.manual && P.manual.on, car: S.settings.carry }) + " " + rows.join(" ") }, "diag");
+    } catch (e) {}
+  }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
     if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
-    autoAdjust(); if (S.plan && S.plan.ask && !askShown) { askShown = true; showAsk(S.plan); } // 2.1.554: сначала решение бота и вопрос, потом этап
+    normDiag(); autoAdjust(); if (S.plan && S.plan.ask && !askShown) { askShown = true; showAsk(S.plan); } // 2.1.554: сначала решение бота и вопрос, потом этап
     checkStage(); // до карточки: этап на карточке и в окне цели считается по уже обновлённому счёту
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
