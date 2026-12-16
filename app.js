@@ -4121,7 +4121,8 @@
       const rows = [];
       for (let i = 9; i >= 1; i--) { const k = dkey(addDays(new Date(), -i)); if (!dayEntries(k).length) continue;
         rows.push(k.slice(5) + ":" + Math.round(totals(k).k) + "/" + normFor(k).k + "/" + dayNorm(k) + (S.normDays[k] ? "s" : "") + (alt ? "/" + calcNorm(P, alt, k).k : "")); }
-      reportErr({ message: "normdiag", stack: JSON.stringify({ t: pl.type, pc: pl.pace, pr: pl.pref, bp: pl.botPace, ka: pl.kadj, au: pl.auto, la: pl.lastAct, st: pl.start, sd: pl.startDate, si: pl.since, tg: pl.target, ad: P.adapt, w: P.weight, man: P.manual && P.manual.on, car: S.settings.carry }) + " " + rows.join(" ") }, "diag");
+      reportErr({ message: "nd1 " + JSON.stringify({ t: pl.type, pc: pl.pace, pr: pl.pref, bp: pl.botPace, ka: pl.kadj, au: pl.auto, la: pl.lastAct, st: pl.start, sd: pl.startDate, si: pl.since, tg: pl.target, ad: P.adapt, w: P.weight, car: S.settings.carry }) }, "diag");
+      reportErr({ message: "nd2 " + rows.join(" ") }, "diag");
     } catch (e) {}
   }
   function renderTodayGoal() {
