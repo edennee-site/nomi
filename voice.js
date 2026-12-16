@@ -19,7 +19,9 @@ function waveFile(pcm, rate) {
   return b.buffer;
 }
 
-export function mountVoice(text, { tr, sheet, onLock, onText, transcribe, onStop }) {
+export function mountVoice(text, { tr, sheet, onLock, onText, transcribe, onStop, maxDescription = MAX_DESCRIPTION,
+  overlongNote = "Вставил весь текст. Для подсчёта разбей его на несколько описаний.",
+  readyNote = "Проверь текст перед подсчётом." }) {
   if (!ctxType() || !window.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia || !transcribe) return;
   const box = text.closest(".tx-box");
   if (!box || !box.isConnected || !sheet.classList.contains("open")) return;
@@ -139,8 +141,7 @@ export function mountVoice(text, { tr, sheet, onLock, onText, transcribe, onStop
     text.value = existing + join + words;
     onText();
     setNote(interrupted ? "Вставил распознанную часть. Не удалось обработать всю запись."
-      : text.value.length > MAX_DESCRIPTION ? "Вставил весь текст. Для подсчёта разбей его на несколько описаний."
-      : "Проверь текст перед подсчётом.");
+      : text.value.trim().length > maxDescription ? overlongNote : readyNote);
     box.classList.remove("nv-text-ready");
     requestAnimationFrame(() => { if (inView()) box.classList.add("nv-text-ready"); });
   };
