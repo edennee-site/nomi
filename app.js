@@ -6294,8 +6294,13 @@
       <div class="card p-card">
         <div class="p-row">
           <button class="p-ava" id="pr-ava" aria-label="Сменить фото">${avatarInner()}<span class="p-ava-edit">${icon("cam")}</span></button>
-          <div class="p-id"><b ${p.name ? "data-notr" : ""}>${esc(p.name || "Без имени")}</b><span>${p.age}&nbsp;${plural(p.age, "год", "года", "лет")} · ${p.height}&nbsp;см · ${dec(p.weight)}&nbsp;кг</span></div>
-          <button class="p-edit" id="pr-name" aria-label="Изменить имя">${icon("edit")}</button>
+          <div class="p-id">
+            <div class="p-name-line">
+              <b ${p.name ? "data-notr" : ""}>${esc(p.name || "Без имени")}</b>
+              <button class="p-edit" id="pr-name" aria-label="Изменить имя">${icon("edit")}</button>
+            </div>
+            <span>${p.age}&nbsp;${plural(p.age, "год", "года", "лет")} · ${p.height}&nbsp;см · ${dec(p.weight)}&nbsp;кг</span>
+          </div>
         </div>
         <div class="p-stats">
           <div><span>Рекорд</span><b class="num">${sti.best}<span class="u">${plural(sti.best, "день", "дня", "дней")}</span></b></div>
