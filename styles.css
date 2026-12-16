@@ -2656,7 +2656,9 @@ button.nv-btn:active { transform: scale(.94); }
 /* Те же цветные плашки превращаются в поля: цифры редактируются без второго ряда. */
 .food-macro-summary { display:flex; align-items:flex-start; gap:8px; }
 .food-macro-summary > .food-macro-fields { flex:1; min-width:0; }
-.food-macro-summary > .food-macro-pen { margin-top:8px; }
+/* Сохраняем отступы карточки; карандаш движется с центром ряда, а не меняет его высоту. */
+.food-macro-summary > #pe-mb { transform:translateY(-5px); transition:transform .315s cubic-bezier(.25,.68,.29,1); }
+.food-macro-summary > .food-macro-fields.is-edit + #pe-mb { transform:translateY(9.5px); transition-duration:.35s; }
 .food-macro-fields { display:flex; align-items:stretch; gap:6px; margin-top:10px; min-width:0; --nut-time:.315s; }
 .food-macro-fields.is-edit { --nut-time:.35s; }
 .food-macro-fields .food-macro-tile {
@@ -2696,5 +2698,5 @@ button.nv-btn:active { transform: scale(.94); }
 .food-fix-body button:disabled { color:var(--g60); }
 .food-fix-body p { font-size:12px; line-height:1.4; color:var(--g70); margin:6px 0 1px; }
 @media (prefers-reduced-motion:reduce) {
-  .food-macro-fields *, .food-macro-note, .food-fix-slot, .food-fix-body { transition:none !important; }
+  .food-macro-fields *, .food-macro-summary > #pe-mb, .food-macro-note, .food-fix-slot, .food-fix-body { transition:none !important; }
 }

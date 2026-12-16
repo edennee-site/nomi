@@ -64,11 +64,20 @@ def test(browser, lang, width, theme, reduced):
           return Math.abs(a.y+a.height/2-b.y-b.height/2)<.6 && Math.abs(a.x+a.width/2-b.x-b.width/2)<.6;
         })""",kind)
     assert centered(p.locator('#pe-ed'),'.food-macro-read')
+    def check_pen_center():
+        p.wait_for_function("""() => {
+          const icon=document.querySelector('#pe-mb svg').getBoundingClientRect();
+          const pill=document.querySelector('#pe-ed .food-macro-tile.p').getBoundingClientRect();
+          return Math.abs(icon.y + icon.height/2 - pill.y - pill.height/2) < .35;
+        }""")
+    check_pen_center()
+
     p.locator("#pe-mb").click()
     saved = p.locator("#pe-ed")
     assert saved.locator("input:not([readonly])").count()==4
     p.wait_for_timeout(370)
     assert centered(saved,'.food-macro-write')
+    check_pen_center()
     saved.locator('.food-macro-tile.k').tap()
     assert saved.locator('[data-pv="k"]').evaluate("e=>e===document.activeElement")
     assert saved.locator('.food-macro-tile.k').evaluate("e=>getComputedStyle(e).boxShadow")== "none"
@@ -77,6 +86,7 @@ def test(browser, lang, width, theme, reduced):
     assert p.locator("#pe-k").inner_text()=="350"
     p.locator("#pe-mb").click()
     assert saved.locator("input[readonly]").count()==4
+    check_pen_center()
     assert saved.locator(".food-macro-tile.k").evaluate("e=>getComputedStyle(e).transitionDuration.split(',')[0]")==("0s" if reduced=="reduce" else "0.315s")
     p.locator("#pe-save").click()
     assert p.evaluate("__porsiya.S().days['2026-12-16'][0].k") == 350
