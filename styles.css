@@ -490,7 +490,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .pe-move-mark svg { width: 12px; height: 12px; opacity: 0; }
 .pe-move-row.on .pe-move-mark { background: var(--ink); border-color: var(--ink); color: var(--ink-inv); }
 .pe-move-row.on .pe-move-mark svg { opacity: 1; }
-.pe-move-calendar { padding: 14px; background: var(--card); border-radius: var(--r-xl); }
+.pe-move-calendar { padding: 14px; background: var(--card); border-radius: var(--r-xl); touch-action: pan-y; }
 .pe-move-calendar .cal-wd { margin-top: 14px; }
 .pe-move-calendar .cal-grid .cd { aspect-ratio: auto; min-height: 43px; padding: 0; gap: 4px; }
 .pe-move-calendar .cal-grid .cd:disabled { pointer-events: none; }

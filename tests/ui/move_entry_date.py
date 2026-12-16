@@ -115,6 +115,32 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator('[data-date="2026-12-17"]').is_disabled()
         assert pg.locator("#pe-move-next").is_disabled()
         assert pg.locator("#pe-move-grid .cd i").count() == 0
+        if lang == "ru":
+            # Настоящие touch-события через Chromium, не подстановка кликов по стрелкам.
+            cdp=ctx.new_cdp_session(pg)
+            def swipe(dx, dy):
+                box=pg.locator("#pe-move-grid").bounding_box()
+                x=int(box["x"]+box["width"]/2)
+                y=int(box["y"]+56)
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+                for i in range(1, 7):
+                    cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":round(x+dx*i/6),"y":round(y+dy*i/6)}]})
+                    pg.wait_for_timeout(18)
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+                pg.wait_for_timeout(380)
+            swipe(-110, 15) # будущий месяц недоступен
+            assert pg.locator("#pe-move-month").inner_text()=="Декабрь 2026"
+            swipe(110, 24) # небольшая вертикальная составляющая не закрывает окно
+            assert pg.locator("#pe-move-month").inner_text()=="Ноябрь 2026"
+            assert pg.locator("#pe-move-go").is_disabled() # свайп не выбирает день
+            swipe(68, 115) # вертикальный с уклоном
+            swipe(0, 132) # чистый вертикальный
+            assert pg.locator("#sheet").evaluate("e=>e.classList.contains('open') && e.style.transform === ''")
+            assert pg.locator("#pe-move-month").inner_text()=="Ноябрь 2026"
+            swipe(-109, 22)
+            assert pg.locator("#pe-move-month").inner_text()=="Декабрь 2026"
+            assert pg.locator("#pe-move-go").is_disabled()
+
         pg.locator("#pe-move-prev").click()
         assert pg.locator('[data-date="2026-11-30"]').count()==1
         pg.locator("#pe-move-next").click()

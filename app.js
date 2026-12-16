@@ -1761,7 +1761,7 @@
     const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
     sh.addEventListener("touchstart", (e) => {
       if (y0 != null || !sheetOpen) return; // второй палец не перехватывает жест; закрывающееся окно не тянем
-      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m")) { y0 = null; return; }
+      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar")) { y0 = null; return; }
       tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {
@@ -3385,8 +3385,39 @@
         grid.classList.remove("anim", "back");
         if (dir && !reduced) { void grid.offsetWidth; grid.classList.add("anim"); if (dir < 0) grid.classList.add("back"); }
       };
-      prev.onclick = () => peMoveSwap(() => { shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1); paint(-1); });
-      next.onclick = () => peMoveSwap(() => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); paint(1); });
+      const flip = (dir) => {
+        if ((dir < 0 ? prev : next).disabled) return;
+        haptic("light");
+        peMoveSwap(() => { shown = new Date(shown.getFullYear(), shown.getMonth() + dir, 1); paint(dir); });
+      };
+      prev.onclick = () => flip(-1);
+      next.onclick = () => flip(1);
+      // Как в календаре дневника: двигаем месяц только уверенным горизонтальным жестом.
+      // Скролл внутри окна остаётся, а жест по календарю не передаём закрытию окна.
+      const swipeArea = grid.closest(".pe-move-calendar");
+      let finger = null;
+      swipeArea.addEventListener("touchstart", (ev) => {
+        const t = ev.touches[0];
+        finger = ev.touches.length === 1 && !ev.target.closest(".cal-nav") ? { id: t.identifier, x: t.clientX, y: t.clientY, axis: "" } : null;
+      }, { passive: true });
+      swipeArea.addEventListener("touchmove", (ev) => {
+        if (!finger) return;
+        const t = Array.from(ev.touches).find(t => t.identifier === finger.id);
+        if (!t || ev.touches.length !== 1) { finger = null; return; }
+        const x = Math.abs(t.clientX - finger.x), y = Math.abs(t.clientY - finger.y);
+        if (!finger.axis && Math.max(x, y) >= 12) finger.axis = x > y * 1.35 ? "x" : "y";
+        if (finger.axis === "x" && ev.cancelable) ev.preventDefault();
+      }, { passive: false });
+      swipeArea.addEventListener("touchend", (ev) => {
+        if (!finger) return;
+        const t = Array.from(ev.changedTouches).find(t => t.identifier === finger.id);
+        if (!t) return;
+        const { x, y, axis } = finger; finger = null;
+        const dx = t.clientX - x, dy = t.clientY - y;
+        if (axis === "x" && ev.cancelable) ev.preventDefault();
+        if (axis === "x" && Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.35) flip(dx < 0 ? 1 : -1);
+      }, { passive: false });
+      swipeArea.addEventListener("touchcancel", () => { finger = null; }, { passive: true });
       grid.onclick = (ev) => {
         const day = ev.target.closest("button[data-date]");
         if (!day || !valid(day.dataset.date)) return;
