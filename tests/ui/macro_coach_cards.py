@@ -42,6 +42,26 @@ def main():
                 lines.append(text)
                 p.locator("#sh-close").click()
             assert len(set(lines))==3
+            # Four days with plenty of protein, three well below target, all
+            # with sufficient records and calories. The message must guide,
+            # not call the larger protein days a problem.
+            p.evaluate("""() => { const s=__porsiya.S();
+                for (const [i,d] of Object.keys(s.days).sort().reverse().entries()) {
+                  for (const e of s.days[d]) {
+                    const next = e.p * (i<4 ? 2 : 1);
+                    e.k += 4*(next-e.p); e.p=next;
+                  }
+                }
+            }""")
+            # Force the day cards to pick up the modified diary.
+            p.locator("#c-p").click()
+            mixed=p.locator("#sh-body .nm-tip .nm-say-b").inner_text()
+            assert "49" not in mixed and "Омлет" not in mixed,mixed
+            assert sum(mixed.count(mark) for mark in ".!?")>=2,mixed
+            if lang=="ru":
+                assert any(word in mixed.lower() for word in ("попробуй", "постарайся")),mixed
+                assert "перебор" not in mixed,mixed
+            p.locator("#sh-close").click()
             p.evaluate("""d=>{__porsiya.show('history',{force:true}); document.querySelector('#h-days [data-k="'+d+'"]').click()}""",OLD)
             p.locator("#c-f").click()
             bubble=p.locator("#sh-body .nm-tip .nm-say-b")
