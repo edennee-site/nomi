@@ -1687,7 +1687,8 @@
   function setSheet(title, body, foot = "", back = null, dir = 1) {
     const b = $("#sh-body");
     $("#sh-title").textContent = title;
-    b.className = "sh-body"; void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back");
+    b.className = "sh-body";
+    if (dir) { void b.offsetWidth; b.classList.add(dir > 0 ? "swap" : "swap-back"); }
     b.innerHTML = body; b.scrollTop = 0; pinSheet();
     sheetFoot(foot); setBack(back); freshSheet();
   }
@@ -3316,47 +3317,32 @@
     return true;
   }
   let peMoveResize = null, peMoveFade = [];
-  function peMoveSwap(render, revealCalendar = false, lightShrink = false) {
+  function peMoveSwap(render, slideMs = 0, fixedSlidePx = 0) {
     const sheet = $("#sheet");
-    const old = sheet.getBoundingClientRect();
+    const old = fixedSlidePx ? null : sheet.getBoundingClientRect();
     if (peMoveResize) peMoveResize.cancel();
     peMoveFade.forEach((a) => a.cancel()); peMoveFade = [];
     render();
     const body = $("#sh-body");
     body.classList.remove("swap", "swap-back");
+    if (fixedSlidePx) {
+      // Готовое окно выезжает одинаково в обе стороны; его размеры не читаем и не анимируем.
+      if (sheetOpen && !reduced && sheet.animate) peMoveResize = sheet.animate(
+        [{ transform: `translateY(${fixedSlidePx}px)`, opacity: .9 }, { transform: "translateY(0)", opacity: 1 }],
+        { duration: slideMs, easing: "cubic-bezier(.22,.72,.32,1)" }
+      );
+      return;
+    }
     measureHead();
     const next = sheet.getBoundingClientRect();
     if (!sheetOpen || reduced || !sheet.animate) return;
-    if (revealCalendar) {
-      // Сетка уже полностью разложена. Двигаем окно без покадрового пересчёта высоты и без задержки проявления.
+    if (slideMs) {
+      // Календарь сохраняет прежний выезд от верхнего края предыдущего листа.
       const delta = Math.max(8, old.top - next.top);
-      peMoveResize = sheet.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], { duration: 210, easing: "cubic-bezier(.22,.72,.32,1)" });
+      peMoveResize = sheet.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], { duration: slideMs, easing: "cubic-bezier(.22,.72,.32,1)" });
       return;
     }
     if (Math.abs(old.height - next.height) < 4) return;
-    if (lightShrink && old.height > next.height && old.top < next.top) {
-      // Та же шторка визуально уменьшается, но её содержимое сразу имеет конечный размер.
-      // Фон едет вниз отдельно, поэтому браузер не перевёрстывает окно на каждом кадре.
-      const ghost = document.createElement("div");
-      ghost.className = "pe-move-ghost";
-      ghost.setAttribute("aria-hidden", "true");
-      ghost.style.top = next.top + "px";
-      ghost.style.height = Math.ceil(Math.max(old.height, innerHeight - old.top)) + "px";
-      sheet.after(ghost);
-      const animation = ghost.animate(
-        [{ transform: `translateY(${old.top - next.top}px)` }, { transform: "translateY(0)" }],
-        { duration: 340, easing: "cubic-bezier(.25,.75,.22,1)" }
-      );
-      peMoveResize = animation;
-      const remove = () => ghost.remove();
-      animation.finished?.then(remove, remove);
-      setTimeout(remove, 420);
-      peMoveFade = [body, $(".sh-head", sheet)].map((el) => el.animate(
-        [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "translateY(0)" }],
-        { duration: 250, easing: "ease-out" }
-      ));
-      return;
-    }
     // Старый размер сразу заменяется переходом, а не кадром с прежней высотой и новым содержимым.
     const key = sheet.classList.contains("pin") ? "top" : "height";
     const from = old[key], to = next[key];
@@ -3391,10 +3377,10 @@
         if (at?.k === to && at.e.t === movedTime && moveEntryDate(id, from, before)) { selectDay(from); refreshAll(); }
       });
     };
-    const shortcuts = (firstOpen = false) => {
+    const shortcuts = () => {
       const body = `${info}<div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => valid(k)).map(([k, title]) => row(k, title)).join("")}
         <button type="button" id="pe-move-other" class="pe-move-row"><span>Другая дата</span>${icon("right")}</button></div>`;
-      peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft))), false, firstOpen);
+      peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft), 220, 18), 0), 220, 18);
       const button = $("#pe-move-go"), opts = $$("[data-move-day]");
       const paint = () => {
         destination(button, quick);
@@ -3429,7 +3415,7 @@
         </div></div>
         <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
         <div id="pe-move-grid" class="cal-grid">${initial.html}</div></div>`;
-      peMoveSwap(() => setSheet("Другая дата", body, footer, () => shortcuts()), true);
+      peMoveSwap(() => setSheet("Другая дата", body, footer, shortcuts), 210);
       const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
       const prev = $("#pe-move-prev"), next = $("#pe-move-next");
       const paint = (dir) => {
@@ -3481,7 +3467,7 @@
       };
       button.onclick = () => move(target);
     };
-    shortcuts(true);
+    shortcuts();
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
   function copyEntryToday(id, e, byQ, draft) {

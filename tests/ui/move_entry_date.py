@@ -25,7 +25,8 @@ STATE = dict(v=1, onboarded=True, profile=dict(name="Алекс", sex="m", age=3
 
 
 def test(browser, uid, lang, width, is_demo=False):
-    ctx=browser.new_context(viewport={"width":width,"height":780},is_mobile=True,has_touch=True, timezone_id="UTC")
+    theme = "light" if uid == 130085913 else "dark"
+    ctx=browser.new_context(viewport={"width":width,"height":780},is_mobile=True,has_touch=True, timezone_id="UTC", color_scheme=theme)
     pg=ctx.new_page()
     pg.set_default_timeout(7000)
     issues=[]
@@ -47,7 +48,7 @@ def test(browser, uid, lang, width, is_demo=False):
     ctx.route("**/*",route)
     pg.clock.set_fixed_time(NOW)
     key = "porsiya.demo" if is_demo else "porsiya.v1"
-    pg.add_init_script(f"if (!localStorage.getItem({key!r})) localStorage.setItem({key!r},"+json.dumps(json.dumps(STATE))+");")
+    pg.add_init_script(f"if (!localStorage.getItem({key!r})) localStorage.setItem({key!r},"+json.dumps(json.dumps({**STATE, "settings":{"theme":theme}}))+");")
     pg.goto("http://nomi-preview.test/?lang="+lang+("&demo=1" if is_demo else ""))
     if is_demo:
         # При запуске демо приложение само подставляет демонстрационные данные.
@@ -81,9 +82,9 @@ def test(browser, uid, lang, width, is_demo=False):
         assert not pg.locator(".pe-date-line").count()
         assert pg.locator("#sheet").evaluate("e=>!e.classList.contains('pin')")
         assert not pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
-        assert pg.locator(".pe-move-ghost").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===340 && a.effect.getKeyframes().some(f=>'transform' in f))")
-        assert pg.locator(".pe-move-ghost").get_attribute("aria-hidden") == "true"
-        pg.locator(".pe-move-ghost").wait_for(state="detached")
+        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===220 && a.effect.getKeyframes().some(f=>'transform' in f))")
+        assert pg.locator(".pe-move-ghost").count() == 0
+        pg.wait_for_timeout(250)
         assert pg.locator("#pe-move-other").is_visible()
         if lang == "ru":
             screenshot(pg, "Nomi Fit — 2 Перенос по умолчанию.png")
@@ -92,7 +93,15 @@ def test(browser, uid, lang, width, is_demo=False):
         assert not pg.locator("#pe-move-go").is_disabled()
         expect={"ru":"Перенести на 15 декабря","en":"Move to December 15"}[lang]
         pg.wait_for_function("x => document.querySelector('#pe-move-go').textContent.trim()===x",arg=expect)
-        pg.locator("#sh-back").click()
+        reverse=pg.locator("#sh-back").evaluate("""b=>{
+          b.click(); const sh=document.querySelector('#sheet');
+          const frames=sh.getAnimations().flatMap(a=>a.effect.getKeyframes());
+          return {editor:!!document.querySelector('#pe-n'), slide:frames.some(f=>'transform' in f),
+                  size:frames.some(f=>'height' in f||'top' in f), height:sh.offsetHeight};
+        }""")
+        assert reverse["editor"] and reverse["slide"] and not reverse["size"],reverse
+        pg.wait_for_timeout(320)
+        assert pg.locator("#sheet").evaluate("e=>e.offsetHeight") == reverse["height"]
         assert current() == before["days"]
         picker();choose_yesterday()
         pg.locator("#pe-move-go").evaluate("b=>{b.click();b.click()}")
@@ -121,6 +130,14 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator('[data-date="2026-12-17"]').is_disabled()
         assert pg.locator("#pe-move-next").is_disabled()
         assert pg.locator("#pe-move-grid .cd i").count() == 0
+        pg.locator("#sh-back").evaluate("b=>b.click()")
+        assert pg.locator("#pe-move-other").is_visible()
+        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===220 && a.effect.getKeyframes().some(f=>'transform' in f))")
+        assert not pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f||'top' in f))")
+        pg.wait_for_timeout(250)
+        pg.locator("#pe-move-other").click()
+        pg.wait_for_timeout(250)
+
         if lang == "ru":
             # Настоящие touch-события через Chromium, не подстановка кликов по стрелкам.
             cdp=ctx.new_cdp_session(pg)
