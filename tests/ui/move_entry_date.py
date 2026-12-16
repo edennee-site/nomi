@@ -119,6 +119,10 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>getComputedStyle(e).boxShadow")== "none"
         assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>e.classList.contains('today')")
         assert pg.locator('[data-date="2026-12-17"]').is_disabled()
+        def paint(k):
+            return pg.locator('[data-date="'+k+'"]').evaluate(
+                "e => { const s=getComputedStyle(e); return [s.color, s.backgroundColor]; }")
+        assert paint(TODAY) == paint("2026-12-17")
         assert pg.locator("#pe-move-next").is_disabled()
         assert pg.locator("#pe-move-grid .cd i").count() == 0
         if lang == "ru":
@@ -181,6 +185,8 @@ def test(browser, uid, lang, width, is_demo=False):
         picker()
         assert not pg.locator('[data-date="'+TODAY+'"]').is_disabled()
         assert pg.locator('[data-date="'+EARLIER+'"]').is_disabled()
+        assert paint(EARLIER) == paint("2026-12-17")
+        assert paint(TODAY) != paint(EARLIER)  # today can still be selected
         pg.locator("#sh-close").click()
         assert current()[EARLIER][0]["id"] == "plov"
     assert not issues,issues

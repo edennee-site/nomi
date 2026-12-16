@@ -496,7 +496,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .pe-move-calendar .cal-grid .cd { aspect-ratio: auto; min-height: 43px; padding: 0; gap: 4px; }
 .pe-move-calendar .cal-grid .cd:disabled { pointer-events: none; }
 .pe-move-calendar .cal-grid .cd.out { color: var(--g40); }
-.pe-move-calendar .cal-grid .pe-cal-source:disabled { color: var(--g70); }
+.pe-move-calendar .cal-grid .pe-cal-source:disabled { color: var(--g40); background: transparent; }
 @media (max-height: 700px) {
   .pe-move-calendar .cal-grid .cd { min-height: 35px; }
 }
