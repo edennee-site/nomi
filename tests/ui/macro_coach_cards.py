@@ -33,10 +33,11 @@ def main():
                 bubble=p.locator("#sh-body .nm-tip .nm-say-b")
                 bubble.wait_for()
                 text=bubble.inner_text()
-                assert 12<len(text)<450 and "undefined" not in text,text
+                assert 12<len(text)<260 and "undefined" not in text and "настройки" not in text,text
+                assert sum(text.count(m) for m in ".!?")>=2,text
                 if macro=="p":
                     assert word.lower() in text.lower(),(lang,text)
-                    assert "49" in text and "Омлет" not in text,text
+                    assert "49" not in text and "Омлет" not in text,text
                     assert bubble.locator("span[data-notr]").count()==1
                 lines.append(text)
                 p.locator("#sh-close").click()
