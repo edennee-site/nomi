@@ -80,7 +80,7 @@ async def main():
             await pg.close()
         # 9. ручная норма без цели: всё работает, «Поставь цель» не предлагается
         pg=await fresh(b); ev=pg.evaluate
-        await ev(f"{S}.plan=null; {S}.profile.manual.on=true; __porsiya.save(); __porsiya.show('today')"); await pg.wait_for_timeout(800)
+        await ev(f"{S}.plan=null; Object.assign({S}.profile.manual,{{on:true,k:2000,p:120,f:60,c:230}}); __porsiya.save(); __porsiya.show('today')")  # как в приложении: при включении поля заполнены; await pg.wait_for_timeout(800)
         body=await ev("document.body.innerText")
         chk("Поставь цель" not in body, "без цели при ручной: нет «Поставь цель»")
         await ev("__porsiya.show('profile')"); await pg.wait_for_timeout(600)

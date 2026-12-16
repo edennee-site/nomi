@@ -14,8 +14,8 @@ const plural = (n,a,b,c) => n%100>=11&&n%100<=14?c:n%10===1?a:n%10>=2&&n%10<=4?b
 function make(o = {}) {
   const S = {profile:{goal:o.goal||'keep',train:{days:[2]}},plan:o.plan||null,days:o.logged||{},settings:{coach:o.cd||{}},weights:o.weights||{}};
   const ctx = {S, todayKey:()=>day, fromKey:k=>new Date(k), normFor:()=>({k:2250}), manualOn:()=>!!o.manual, planInfo:()=>o.pi||pi, brkOn:()=>!!o.brk,
-    recentDays:n=>n===7?(o.r7||[]):(o.r14||[]), isLogged:()=>true, normPat:()=>o.pat||{n:0}, wRate:()=>o.wr||null, trainSet:()=>!!o.train, isTrainDay:()=>!!o.train, trainDelta:()=>250,
-    plural, fmt:n=>String(n), dec:n=>String(n).replace('.',','), r0:Math.round, r1:n=>Math.round(n*10)/10, $:()=>null, myProteinFoods:()=>o.food?[{n:'Творог 5%'}]:[], I18N:{LANG:'ru'}, window:{}, fmtDY:()=> '15 января 2027',
+    recentDays:n=>n===7?(o.r7||[]):(o.r14||[]), isLogged:k=>o.logged?Object.prototype.hasOwnProperty.call(o.logged,k):true, /* 2.1.496: «С возвращением» только пока сегодня пусто */ normPat:()=>o.pat||{n:0}, wRate:()=>o.wr||null, trainSet:()=>!!o.train, isTrainDay:()=>!!o.train, trainDelta:()=>250,
+    plural, fmt:n=>String(n), dec:n=>String(n).replace('.',','), r0:Math.round, r1:n=>Math.round(n*10)/10, $:()=>null, myProteinFoods:()=>o.food?[{n:'Творог 5%'}]:[], I18N:{LANG:'ru'}, window:{}, fmtDY:()=> '15 января 2027', weightDates:()=>Object.keys(o.weights||{}).sort(), dayIndex:k=>Date.parse(k+'T00:00:00Z')/864e5, trainRest:()=>({plus:250,rest:-50}), reviewDay:(L,k,nk)=>nk>0&&k>=nk*0.35, dayNorm:()=>2250, totals:()=>({k:2000,p:130}), recentEat:()=>null, dayEntries:k=>(o.logged||{})[k]||[],
     Date:class extends Date{constructor(...a){super(...(a.length?a:[today.getTime()+10*3600000]))}}};
   const res=vm.runInNewContext(fn+'\ncoachList()',ctx);
   all.push(...res);

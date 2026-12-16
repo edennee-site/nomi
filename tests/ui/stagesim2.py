@@ -52,7 +52,8 @@ with sync_playwright() as p:
                 if not (0<=st['f']<=1): iss.append(f'{tag}: процент {st["f"]}')
                 cur=[i for i,m in enumerate(r['ms']) if m['cur']]
                 if len(cur)!=1 or cur[0]+1!=st['n']: iss.append(f'{tag}: текущий в списке {cur}, на карточке {st["n"]}')
-                if any(not m['ok'] for m in r['ms'][:st['n']-1]): iss.append(f'{tag}: до текущего есть непройденный')
+                # 2.1.543: текущим может быть этап этого месяца, пока прошлый ждёт веса; непройденным до текущего можно быть только этапу с уже прошедшей датой
+                if any(not m['ok'] and m['d'] > r['now'] for m in r['ms'][:st['n']-1]): iss.append(f'{tag}: до текущего есть непройденный будущий этап')
                 if any(m['ok'] for m in r['ms'][st['n']:]): iss.append(f'{tag}: после текущего есть пройденный')
             # этапы до настоящего начала не видны
             for m in r['ms']:
@@ -68,7 +69,9 @@ with sync_playwright() as p:
         ns2=[h[1] if isinstance(h[1],int) else 99 for h in hist if h[0]!='EV']
         H0=[h for h in hist if h[0]!='EV']; tws=[h[3] for h in H0]
         # дёрганье = этап ушёл назад и вернулся за 5 дней, хотя средний вес почти не менялся (меньше 0,3 кг): реальное движение веса не в счёт
-        flip=sum(1 for i in range(1,len(ns2)) if ns2[i]<ns2[i-1] and any(ns2[j]>=ns2[i-1] and abs(max(tws[i-1:j+1])-min(tws[i-1:j+1]))<0.3 for j in range(i,min(len(ns2),i+5))))
+        evd=[h[1] for h in hist if h[0]=='EV']; days=[h[0] for h in H0]
+        # смена темпа или пересчёт плана перенумеровывает этапы: это новый план, а не дёрганье
+        flip=sum(1 for i in range(1,len(ns2)) if not any(days[i-1]<=e<=days[i] for e in evd) and ns2[i]<ns2[i-1] and any(ns2[j]>=ns2[i-1] and abs(max(tws[i-1:j+1])-min(tws[i-1:j+1]))<0.3 for j in range(i,min(len(ns2),i+5))))
         if flip:
             H=[h for h in hist if h[0]!='EV']
             for i in range(1,len(ns2)):

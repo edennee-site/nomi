@@ -645,9 +645,9 @@
     else if (pl) {
       pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2));
       // 2.1.554: автонастройка. kadj = поправка калорий от бота (в пределах ±300), pref = темп, который выбрал человек, botPace = темп снизил бот
-      pl.kadj = Math.round(n(pl.kadj, 0, -300, 300)); pl.pref = Math.round(n(pl.pref, pl.pace, 0, 2)); pl.botPace = !!pl.botPace;
+      pl.kadj = Math.round(n(pl.kadj, 0, -300, 300)); pl.pref = Math.round(n(pl.pref, pl.pace, 0, 2)); pl.botPace = !!pl.botPace; if (pl.lastAct != null && !/^[a-z]{1,12}$/.test(pl.lastAct)) delete pl.lastAct;
       if (pl.auto !== undefined && !dateOK(pl.auto)) delete pl.auto;
-      if (pl.ask && !(typeof pl.ask === "object" && ["fastgain", "maxgain", "limlose", "fastlose", "restorekcal", "restorepace"].includes(pl.ask.k))) delete pl.ask;
+      if (pl.ask && !(typeof pl.ask === "object" && ["fastgain", "maxgain", "limlose", "fastlose", "restorepace"].includes(pl.ask.k))) delete pl.ask;
       pl.askOff = Object.fromEntries(Object.entries(pl.askOff && typeof pl.askOff === "object" ? pl.askOff : {}).filter(([, v]) => dateOK(v)));
       if (!dateOK(pl.since)) delete pl.since;
       const validBreak = (b) => !!b && dateOK(b.from) && dateOK(b.to) && b.from < b.to;
@@ -1015,7 +1015,7 @@
   const planKgWeek = (pl, p = S.profile) => (pl.start * paceOf(pl.type, pl.pace, p)) / 100;
   // неделя на поддержании посреди похудения: норма без дефицита, график плана сдвигается на эти дни
   // при ручной норме цель по весу скрыта (не удалена): этапы, советы и проверки цели не показываем (решение владельца 26.11)
-  const manualOn = () => !!(S.profile && S.profile.manual && S.profile.manual.on);
+  const manualOn = () => !!(S.profile && S.profile.manual && S.profile.manual.on && S.profile.manual.k > 0); // пустая ручная норма (стёрли поле) не действует, как и в norm(): иначе цель скрыта, а цифры идут по расчёту с целью
   const breakWindows = (pl) => {
     const windows = [...(Array.isArray(pl?.brks) ? pl.brks : []), pl?.brk].filter(b => b && dateKeyOK(b.from) && dateKeyOK(b.to) && b.from < b.to).sort((a,b) => a.from.localeCompare(b.from));
     const merged = [];
@@ -1129,7 +1129,7 @@
   }
   // долгий дефицит: предлагаем неделю на поддержании раз в 12 недель
   function breakInfo() {
-    const P = S.plan; if (!P || P.type !== "lose" || S.profile.manual.on) return null;
+    const P = S.plan; if (!P || P.type !== "lose" || manualOn()) return null;
     const tk = todayKey(); if (S.settings.brkSkip && S.settings.brkSkip > tk) return null;
     const windows = breakWindows(P), last = windows[windows.length - 1], started = planSince(P);
     const since = last && last.to > started ? last.to : started, d = dayIndex(tk) - dayIndex(since);
@@ -1185,13 +1185,18 @@
     const cur = curWeight(), T = weightTrend(), tw = T ? T.now : cur;
     // 2.1.539: этап и цель засчитываются, только если средний вес не хуже отметки 7 дней подряд: один день воды или редкие взвешивания ничего не решают
     // 2.1.549: этап отмечается сразу, как средний вес дошёл до отметки (в пределах его периода), и не снимается от воды: достаточно одного дня, когда тренд был у отметки
-    const reachedSince = (exp, from) => { if (!T || !from) return false; const now0 = new Date(); let d = new Date(from), n = 0; for (; d <= now0 && n < 400; d = addDays(d, 1), n++) { const v = T.at(dkey(d)); if (v != null && sign * (v - exp) >= 0) return true; } return false; };
-    const holds = (exp) => !!T && sign * (T.now - exp) >= 0;
+    // пройден ли этап, решает сглаженная линия веса за всю историю: она есть при любой частоте взвешиваний и не меняется задним числом.
+    // Раньше здесь был weightTrend (нужно 3 взвешивания за 4 недели): при взвешивании раз в 2 недели он то был, то нет, и этапы снимались и возвращались через день
+    const TS = trendSeries();
+    const reachedSince = (exp, from) => { if (!from) return false; const now0 = new Date(); let d = new Date(from), n = 0; for (; d <= now0 && n < 400; d = addDays(d, 1), n++) { const v = TS[dkey(d)]; if (v != null && sign * (r1(v) - exp) >= 0) return true; } return false; }; // с точностью до 0,1 кг, как вес показан: сглаженный вес подходит к постоянному весу бесконечно близко, но не равен ему
+    // без тренда (меньше 3 взвешиваний за 4 недели) цель засчитывают два последних взвешивания подряд у цели, не дальше 60 дней друг от друга: одно может быть водой
+    const lastTwo = (() => { const ws = weightDates(); if (ws.length < 2) return null; const a = ws[ws.length - 2], b = ws[ws.length - 1]; return dayIndex(b) - dayIndex(a) <= 60 ? [S.weights[a], S.weights[b]] : null; })();
+    const holds = (exp) => T ? sign * (r1(T.now) - exp) >= 0 : !!lastTwo && lastTwo.every((w) => sign * (w - exp) >= 0);
     const core = [pl.type, pl.start, pl.startDate, pl.target, pl.pace].join("|");
     const pastMs = pl.ms && typeof pl.ms.sig === "string" && pl.ms.sig.indexOf(core + "|") === 0 ? pl.ms : null;
     const done = clamp((sign * ((sign > 0 ? Math.min(tw, cur) : Math.max(tw, cur)) - pl.start)) / (total || 1), 0, 1), near = sign * (tw - pl.target);
     // После подтверждения цели такой же гистерезис, как у обычного этапа: одно колебание весов не открывает её снова.
-    const reached = holds(pl.target);
+    const reached = holds(pl.target) || (!!pastMs && !!pastMs.finish && sign * (tw - pl.target) >= -0.5); // уже засчитанная цель снимается, только если средний вес ушёл назад больше чем на 0,5 кг
     // Не рисуем этапы и даты, если расчётная норма не ведёт вес в нужную сторону.
     if (sign * (pl.target - pl.start) <= 0 || planEnergyGap(pl) <= 0) return { forecast: false, stage: null, sign, total, kw: 0, km: 0, weeks: 0, end: null, expected: null, cur, done: reached ? 1 : Math.min(done, 0.99), diff: 0, ms: [], hid: 0, msFrom: pl.start, since, reached, wk: 0, tw, trend: T, wrong: false };
     const kw = planKgWeekEff(pl);
@@ -1217,7 +1222,7 @@
     ms.forEach((m, i) => { m.ok = i === ms.length - 1 ? reached : reachedSince(m.exp, i ? ms[i - 1].d : sd); });
     { let gap = false; for (let i = 0; i < ms.length - 1; i++) { if (!ms[i].ok) gap = true; else if (gap) ms[i].ok = false; } if (gap && ms.length) ms[ms.length - 1].ok = false; } // 2.1.537: пройденные этапы идут подряд с начала
     // 2.1.543: в текущем месяце показываем этап этого месяца, даже если прошлый ещё ждёт подтверждения веса
-    const nx0 = ms.find((m) => !m.ok), ps = ms.find((m) => m.d > now), nx = nx0 && ps && nx0.d <= now && ps !== nx0 ? ps : nx0; if (nx) nx.cur = true;
+    const nx0 = ms.find((m) => !m.ok), ps = ms.find((m) => m.d > now) || (nx0 && !nx0.ok ? ms[ms.length - 1] : null), nx = nx0 && ps && nx0.d <= now && ps !== nx0 ? ps : nx0; if (nx) nx.cur = true; // срок плана прошёл, а цель не достигнута: текущим остаётся последний этап (цель), а не прошлый просроченный
     // 2.1.470: этапы, закончившиеся до настоящего начала цели (появляются, когда «Замедлить темп» / «Пересчитать план» сдвигают старт назад), не показываем
     if (nx && ms.indexOf(nx) < hid) hid = ms.indexOf(nx);
     let stage = null;
@@ -1229,7 +1234,7 @@
   function norm(day) { const m = S.profile.manual; return m.on && m.k > 0 ? { k: m.k, p: m.p, f: m.f, c: m.c } : calcNorm(S.profile, S.plan, day); }
   // тренировочные дни: норма выше в день тренировки и ниже в день отдыха, недельная сумма та же. Разница идёт в углеводы
   const wdIdx = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = понедельник
-  function trainSet() { const t = S.profile.train || {}; return !S.profile.manual.on && t.n > 0 && Array.isArray(t.days) && t.days.length > 0; }
+  function trainSet() { const t = S.profile.train || {}; return !manualOn() && t.n > 0 && Array.isArray(t.days) && t.days.length > 0; }
   function planTrain(k) { const t = S.profile.train; return !!(t.days && t.days.includes(wdIdx(k)) && (!t.since || k >= t.since)); }
   function isTrainDay(k) { const ov = (S.trainOv || {})[k]; return ov != null ? ov : planTrain(k); }
   function trainDelta(k) {
@@ -1492,7 +1497,7 @@
   // ---------- toast ----------
   let toastT;
   function toast(text, undo, ic, label) {
-    const t = $("#toast");
+    const t = $("#toast"); if (!t) return; // плашки нет на странице (страница ещё строится или уже закрывается): не падаем
     const two = String(text).includes("\n"); t.classList.toggle("two", two); // 2.1.434: две строки (подсказка про камеру), остальные плашки как раньше
     t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${ic ? icon(ic) : CHK}</span><span class="tx">${two ? String(text).split("\n").map((l, i) => `<span class="${i ? "t2" : "t1"}">${esc(l)}</span>`).join("") : esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
     t.classList.add("show"); clearTimeout(toastT);
@@ -2060,17 +2065,19 @@
   }
   // тренировки недели: дни из профиля стоят по умолчанию, любой день можно отметить или снять разово
   function setTrainOv(key, v) { S.trainOv = S.trainOv || {}; if (v === planTrain(key)) delete S.trainOv[key]; else S.trainOv[key] = v; }
+  // плато в подсказке: с целью по весу и полными записями бот сам меняет калории (autoAdjust), подсказка с советом добавить/убрать калории была бы вторым голосом
+  const platCard = () => { const pl = plateauInfo(); return pl && !(S.plan && !manualOn() && pl.logged >= 17) ? pl : null; };
   // ---------- умные подсказки: уточнение нормы и плато ----------
   function renderSmart() {
     const box = $("#t-smart"); if (!box) return;
     let html = "";
     const st = S.settings, tk = todayKey(), isToday = selDay === tk;
-    const P = manualOn() ? null : S.plan, brk = isToday && P && brkOn(P), afterBrk = P && P.brk && tk < dkey(addDays(fromKey(P.brk.to), 14)); // после паузы вес ещё колеблется
+    const P = manualOn() ? null : S.plan, brk = isToday && P && brkOn(P), bwin = P ? breakWindows(P) : [], curBrk = bwin.find((b) => tk >= b.from && tk < b.to), lastBrkTo = bwin.length ? bwin[bwin.length - 1].to : null, afterBrk = !!(lastBrkTo && tk < dkey(addDays(fromKey(lastBrkTo), 14))); // после паузы вес ещё колеблется (паузы бывают и в pl.brks)
     const ad = isToday && !afterBrk && !(st.adaptSkip && st.adaptSkip > tk) ? adaptInfo() : null;
-    const pl = isToday && !afterBrk && !ad && !(st.platSkip && st.platSkip > tk) ? plateauInfo() : null;
+    const pl = isToday && !afterBrk && !ad && !(st.platSkip && st.platSkip > tk) ? platCard() : null;
     const db = isToday && !ad && !pl ? breakInfo() : null;
     if (brk) {
-      const left = dayIndex(P.brk.to) - dayIndex(tk);
+      const left = dayIndex((curBrk || P.brk).to) - dayIndex(tk);
       html = `<div class="gap"></div><div class="card tip c-carb smart"><div class="tip-h"><span class="tip-ic">${icon("sofa")}</span><b>Неделя на поддержании</b></div>
         <p>Норма ${fmt(dayNorm(tk))} ккал, без дефицита. ${left > 1 ? `Осталось ${left} ${plural(left, "день", "дня", "дней")}.` : "Сегодня последний день."} Вес может немного подрасти за счёт воды и гликогена, это нормально и уйдёт в первую неделю после паузы. План сдвинут на эти дни.</p>
         <div class="tip-acts"><button class="btn sm ghost" id="sm-brk-end">Закончить раньше</button></div></div>`;
@@ -2099,17 +2106,18 @@
     const later = (key, days) => { S.settings[key] = dkey(addDays(new Date(), days)); save(); renderSmart(); };
     if ($("#sm-ok")) $("#sm-ok").onclick = () => { haptic("ok");
       const wasA = S.profile.adapt, rpi = S.plan && !manualOn() ? planInfo() : null, wasP = rpi && !rpi.reached && rpi.diff < -1 ? { start: S.plan.start, startDate: S.plan.startDate } : null;
-      S.profile.adapt = { r: ad.r, date: tk }; if (wasP) planSlip();
+      const wasK = S.plan ? { kadj: S.plan.kadj, auto: S.plan.auto } : null;
+      S.profile.adapt = { r: ad.r, date: tk }; if (S.plan) { S.plan.kadj = 0; S.plan.auto = tk; } if (wasP) planSlip(); // расход уточнён по данным: поправка бота больше не нужна
       S.settings.adaptSkip = dkey(addDays(new Date(), 14)); S.settings.platSkip = dkey(addDays(new Date(), 21)); save(); lastVals.clear(); refreshAll();
-      toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); save(); lastVals.clear(); refreshAll(); }); };
+      toast(wasP ? "Норма и план уточнены" : `Норма уточнена: ${fmt(norm().k)} ккал`, () => { S.profile.adapt = wasA; if (wasP && S.plan) Object.assign(S.plan, wasP); if (wasK && S.plan) Object.assign(S.plan, wasK); save(); lastVals.clear(); refreshAll(); }); };
     if ($("#sm-no")) $("#sm-no").onclick = () => { haptic("light"); later("adaptSkip", 21); };
     if ($("#sm-brk")) $("#sm-brk").onclick = () => { haptic("ok");
       if (S.plan.brk && S.plan.brk.from < S.plan.brk.to) S.plan.brks = breakWindows(S.plan);
       S.plan.brk = { from: tk, to: dkey(addDays(fromKey(tk), 7)) }; save(); lastVals.clear(); refreshAll(); toast(`Неделя на поддержании: ${fmt(dayNorm(tk))} ккал`); };
     if ($("#sm-brk-no")) $("#sm-brk-no").onclick = () => { haptic("light"); later("brkSkip", 60); };
-    if ($("#sm-brk-end")) $("#sm-brk-end").onclick = () => { haptic("light"); S.plan.brk.to = tk; save(); lastVals.clear(); refreshAll(); toast(`Дефицит возвращён: ${fmt(dayNorm(tk))} ккал`); };
+    if ($("#sm-brk-end")) $("#sm-brk-end").onclick = () => { haptic("light"); if (S.plan.brk && tk >= S.plan.brk.from && tk < S.plan.brk.to) S.plan.brk.to = tk; (S.plan.brks || []).forEach((b) => { if (tk >= b.from && tk < b.to) b.to = tk; }); save(); lastVals.clear(); refreshAll(); toast(`Дефицит возвращён: ${fmt(dayNorm(tk))} ккал`); };
     if ($("#sm-hide")) $("#sm-hide").onclick = () => { haptic("light"); later("platSkip", 60); };
-    if ($("#sm-re")) $("#sm-re").onclick = () => { haptic("ok"); planSlip(); save(); later("platSkip", 21); toast("План пересчитан, прогресс сохранён"); refreshAll(); };
+    if ($("#sm-re")) $("#sm-re").onclick = () => { haptic("ok"); S.plan.auto = todayKey(); planSlip(); save(); later("platSkip", 21); toast("План пересчитан, прогресс сохранён"); refreshAll(); };
   }
   // ---------- тренер: совет дня по данным человека ----------
   // правила по порядку важности; не больше одного совета в день, каждый показывается один раз
@@ -2156,15 +2164,17 @@
   // 2.1.283: темп изменения веса за последние 4 недели (кг в неделю, по наклону прямой), только если взвешиваний 3+ на отрезке 14+ дней
   // и с первого взвешивания прошло 3 недели (в начале похудения уходит вода, это не опасно)
   // наклон веса за 28 дней, заканчивая днём tk (2.1.554: нужен и для решений бота, на дату две недели назад)
-  function wRateAt(tk) {
+  // наклон веса за W дней (по умолчанию 28), кг в неделю, и его ошибка se (по разбросу взвешиваний вокруг прямой)
+  function wRateAt(tk, W = 28) {
     const all = weightDates().filter((k) => k <= tk); if (all.length < 3) return null;
     if (tk < dkey(addDays(fromKey(all[0]), 21))) return null;
-    const since = dkey(addDays(fromKey(tk), -28)), pts = all.filter((k) => k >= since).map((k) => [dayIndex(k) - dayIndex(since), +S.weights[k]]).filter((x) => x[1] > 0);
+    const since = dkey(addDays(fromKey(tk), -W)), pts = all.filter((k) => k >= since).map((k) => [dayIndex(k) - dayIndex(since), +S.weights[k]]).filter((x) => x[1] > 0);
     if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 14) return null;
     const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
     const sxx = pts.reduce((a, x) => a + (x[0] - mx) ** 2, 0); if (!sxx) return null;
-    const kgw = (pts.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / sxx) * 7;
-    return isFinite(kgw) ? { kgw, pct: (kgw / my) * 100 } : null;
+    const b = pts.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / sxx, kgw = b * 7;
+    const ssr = pts.reduce((a, x) => a + (x[1] - my - b * (x[0] - mx)) ** 2, 0), se = n > 2 ? Math.sqrt(ssr / (n - 2) / sxx) * 7 : 9;
+    return isFinite(kgw) ? { kgw, pct: (kgw / my) * 100, se, w: my } : null;
   }
   function wRate() { return wRateAt(todayKey()); }
   function coachList() {
@@ -2215,7 +2225,7 @@
       else {
         const lg = r14.length, over = avg(r14, (d) => d.t.k - d.nm.k), eat = lose ? over > 100 : over < -100;
         const why = lg < 10 ? `В дневнике есть записи за ${lg} ${plural(lg, "день", "дня", "дней")} из последних 14.` : eat ? `За последние 2 недели калории в среднем на ${fmt(Math.round(Math.abs(over) / 10) * 10)} ккал ${lose ? "выше" : "ниже"} нормы.` : "Калории при этом в пределах нормы.";
-        const fix = lg < 10 ? "Записывай также напитки и перекусы." : eat ? "Старайся держаться своей нормы." : "Если отставание сохранится, Nomi предложит уточнить норму.";
+        const fix = lg < 10 ? "Записывай также напитки и перекусы." : eat ? "Старайся держаться своей нормы." : "Если отставание сохранится, Nomi сам подстроит норму.";
         add({ key: "pace-down" + pid, cd: 36500, ic: "clock", col: "pro", t: "Вес меняется медленнее плана", x: `Разница с планом ${dec(r1(-pi.diff))} кг. ${why} ${fix}` });
       }
     }
@@ -2728,7 +2738,7 @@
     if (din > 0.45) return { ic: "dinner", col: "cal", t: `${Math.round(din * 100)}% калорий на ужин`, x: "Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед." };
     const inN = days.filter((x) => Math.abs(x.t.k - x.nk) <= x.nk * 0.1).length;
     // 2.1.287: похвала «в норме» не рядом с подсказкой «Норму можно уточнить» / «Вес стоит» (там норма как раз не подходит, вместе читается как противоречие)
-    const st_ = S.settings, tk_ = todayKey(), smartOn = (() => { try { return (!(st_.adaptSkip && st_.adaptSkip > tk_) && !!adaptInfo()) || (!(st_.platSkip && st_.platSkip > tk_) && !!plateauInfo()); } catch (e) { return false; } })();
+    const st_ = S.settings, tk_ = todayKey(), smartOn = (() => { try { return (!(st_.adaptSkip && st_.adaptSkip > tk_) && !!adaptInfo()) || (!(st_.platSkip && st_.platSkip > tk_) && !!platCard()); } catch (e) { return false; } })();
     if (!smartOn && inN / days.length >= 0.6) return { ic: "calok", key: "checkcarb", col: "carb", t: `${inN} из ${days.length} дней в норме`, x: "Отличная стабильность. Именно регулярность, а не идеальные дни, даёт результат." };
     return null;
   }
@@ -3364,7 +3374,7 @@
     $("#pd-re").onclick = () => { // 2.1.395: сначала подтверждение (владелец: пересчёт сбрасывал прогресс от одного нажатия)
       setSheet("Пересчитать план?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Прогресс начнётся заново</b>Стартом станет текущий вес ${dec(r1(planInfo().tw))} кг и сегодняшний день, этапы рассчитаются заново. Цель ${dec(S.plan.target)} кг останется. Записи еды и история веса не изменятся.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pr-no">Отмена</button><button class="btn" id="pr-yes">Пересчитать</button></div>`, () => planDetail(back), 1);
       $("#pr-no").onclick = () => planDetail(back);
-      $("#pr-yes").onclick = () => { const was = { start: S.plan.start, startDate: S.plan.startDate }; S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); save(); haptic("ok"); planDetail(back);
+      $("#pr-yes").onclick = () => { const was = { start: S.plan.start, startDate: S.plan.startDate, auto: S.plan.auto }; S.plan.start = r1(planInfo().tw); S.plan.startDate = todayKey(); S.plan.auto = todayKey(); save(); haptic("ok"); planDetail(back);
         toast("План пересчитан", () => { if (!S.plan) return; Object.assign(S.plan, was); save(); refreshAll(); if (sheetOpen && $("#pd-del")) planDetail(back); }); };
     };
     $("#pd-del").onclick = () => { // сначала подтверждение (решение владельца 26.11: цель не должна пропадать от одного нажатия)
@@ -3430,6 +3440,7 @@
         S.plan.start = ex.start; S.plan.startDate = ex.startDate; if (ex.since) S.plan.since = ex.since;
         if (ex.brk) S.plan.brk = ex.brk; if (ex.brks) S.plan.brks = ex.brks;
       }
+      if (ex && ex.type === st.type) { S.plan.kadj = ex.kadj || 0; if (ex.auto) S.plan.auto = ex.auto; } // поправка бота это знание о расходе человека: при новой цели того же вида сохраняется
       S.profile.goal = st.type; S.profile.manual.on = false; save(); haptic("ok"); toast("Цель поставлена");
       const a = checkAch(); if (a) celebrate(a);
       if (S.plan) planDetail(back);
@@ -3468,7 +3479,7 @@
         + (over ? `За последние ${eat.n} ${plural(eat.n, "день", "дня", "дней")} в среднем ${fmt(eat.avg)} ккал при норме ${fmt(nk)}. ${lose ? "Поэтому вес и не снижается. Держись нормы, и он пойдёт вниз." : "Добирай норму каждый день, иначе массе не из чего расти."}`
           : small ? "Небольшое отставание нормально: вес колеблется день ото дня из-за воды и соли. Держись нормы, обычно через неделю-две всё выравнивается."
           : eat && lose && atFloor ? "Калории в норме, а вес идёт медленнее плана. Норма уже на безопасном минимуме, снижать её дальше не стоит. Лучше пересчитать план: срок сдвинется, но вес будет уходить без вреда для здоровья."
-          : eat && lose ? `Калории в норме, а вес идёт медленнее плана. Так бывает: расход у всех разный. Проверь, что записываешь всё, включая масло, соусы и напитки. ${adaptInfo() ? "Nomi уже может уточнить норму по твоим данным: подсказка на главном экране." : "Если отставание сохранится, Nomi предложит уточнить норму по твоим данным."}`
+          : eat && lose ? `Калории в норме, а вес идёт медленнее плана. Так бывает: расход у всех разный. Проверь, что записываешь всё, включая масло, соусы и напитки. ${adaptInfo() ? "Nomi уже может уточнить норму по твоим данным: подсказка на главном экране." : "Если отставание сохранится, Nomi сам подстроит норму по твоим данным."}`
           : eat ? "Калории в норме, значит часть еды не попадает в дневник. Пересчитай план, чтобы этапы снова стали реальными."
           : "Записывай питание каждый день, тогда станет видно, в чём причина.");
       if (lowLog) txt = "В дневнике меньше калорий, чем по плану. Проверь, все ли приёмы пищи записаны. По неполным записям нельзя судить о питании.";
@@ -3507,6 +3518,7 @@
       <div class="card"><div class="ps-row"><span>Сейчас</span><b>${dec(pi.cur)} кг</b></div>${pi.trend ? `<div class="ps-row"><span>Тренд веса</span><b>${dec(r1(pi.tw))} кг</b></div>` : ""}${pi.forecast ? `<div class="ps-row"><span>По плану</span><b>${dec(pi.expected)} кг</b></div>` : ""}<div class="ps-row"><span>Цель</span><b>${dec(pl.target)} кг</b></div><div class="ps-row"><span>Пройдено</span><b>${Math.round(pi.done * 100)}%</b></div></div>`, `<div class="btn-row pc-acts" style="margin:0">${acts}</div>`, null, 1);
     $$("[data-pc]").forEach((b) => (b.onclick = () => {
       const a = b.dataset.pc; haptic("ok");
+      if (a === "shift" || a === "faster" || a === "slower") S.plan.auto = todayKey(); // человек сам поменял план: бот оценивает его не раньше чем через 6 недель
       if (a === "shift") { planSlip(); toast("План пересчитан, прогресс сохранён"); }
       if (a === "faster") { S.plan.pace++; S.plan.pref = S.plan.pace; S.plan.botPace = false; planSlip(); toast("Темп ускорен, норма обновлена"); }
       if (a === "slower") { S.plan.pace--; S.plan.pref = S.plan.pace; S.plan.botPace = false; planSlip(); toast("Темп снижен, норма обновлена"); }
@@ -3954,23 +3966,28 @@
   // после сдвига срока отклонение становится нулём, и по нему не видно, помог ли прошлый шаг.
   // Набор: быстрый темп спрашиваем; умеренный → спокойный; спокойный → калории вниз. Отстаём → калории вверх (или темп обратно, если бот его снижал).
   // Похудение: быстрее 1% в неделю → темп спокойнее, потом калории вверх; отстаём или вес стоит → калории вниз, у минимума спрашиваем; опережаем → срок раньше.
-  // Выровнялись → возвращаем то, что бот менял сам: сначала калории, потом темп.
-  // Пределы: шаг до 150 ккал, всего не больше 300 в любую сторону, не чаще раза в 21 день, в наборе не меньше 50 ккал сверх расхода.
-  const KSTEP = 150, KMAX = 300, AUTO_GAP = 28, ASK_OFF = 30; // 28 дней: тренд веса считается за 28 дней, раньше решение опережало его и качало калории
+  // Вес пошёл по плану после поправки: поправку оставляем (она верная). Бот снижал темп, а вес начал отставать: спрашивает, вернуть ли темп.
+  // Пределы: шаг до 150 ккал, всего не больше 300 в любую сторону, не чаще раза в 6 недель, профицит набора не меньше 100 ккал, дефицит похудения не меньше 150.
+  // Норму не трогаем, если записи еды объясняют расхождение (переедает или недоедает), и пока доступна подсказка «Норму можно уточнить».
+  const KSTEP = 150, KMAX = 300, AUTO_GAP = 42, ASK_OFF = 30; // 42 дня: окно темпа 6 недель, следующее решение видит только результат прошлого шага
   const PACE_NOM = ["спокойный", "умеренный", "быстрый"], PACE_GEN = ["спокойного", "умеренного", "быстрого"];
   const daysBetween = (a, b) => dayIndex(b) - dayIndex(a);
   const daysAgoKey = (k, n) => dkey(addDays(fromKey(k), -n));
-  // что видно по весу: быстрее или медленнее плана два раза подряд (сегодня и 14 дней назад), темп ли быстрый
+  // что видно по весу: темп за 6 недель сегодня и 14 дней назад (оба окна должны согласиться).
+  // Отклонение должно быть и заметным (не меньше 0,15 кг в неделю и доли плана), и больше трёх ошибок оценки se:
+  // вода даёт ошибку наклона 0,1–0,2 кг в неделю, а план спокойного набора у женщин около 0,06–0,17. Проверка идёт каждый день,
+  // поэтому без этого бот ошибался примерно раз за 9 месяцев у каждого (Monte Carlo); так ошибается примерно у одного из 20
+  const WIN = 42;
   function sustainedState(pl, pi) {
-    const tk = todayKey(), a = wRateAt(tk), b = wRateAt(daysAgoKey(tk, 14));
+    const tk = todayKey(), a = wRateAt(tk, WIN), b = wRateAt(daysAgoKey(tk, 14), WIN);
     if (!a || !b || !(pi.kw > 0)) return null;
-    const sign = pl.type === "lose" ? -1 : 1, ra = (sign * a.kgw) / pi.kw, rb = (sign * b.kgw) / pi.kw;
-    return {
-      ahead: ra >= 1.25 && rb >= 1.25,
-      behind: ra <= 0.6 && rb <= 0.6,
-      on: ra >= 0.85 && ra <= 1.15 && rb >= 0.85 && rb <= 1.15,
-      fast: pl.type === "gain" ? a.pct >= 0.5 && b.pct >= 0.5 : a.pct <= -1 && b.pct <= -1,
-    };
+    const sign = pl.type === "lose" ? -1 : 1, kw = pi.kw;
+    const dev = (w, rel) => Math.max(rel * kw, 0.15, 3 * w.se);
+    const ahead = (w) => sign * w.kgw - kw >= dev(w, 0.25), behind = (w) => kw - sign * w.kgw >= dev(w, 0.4);
+    // слишком быстро: дальше предела безопасного темпа (похудение 1% в неделю, набор 0,5%) хотя бы на одну ошибку оценки
+    const lim = (w) => (pl.type === "gain" ? 0.005 : 0.01) * w.w;
+    const fast = (w) => sign * w.kgw - lim(w) >= w.se;
+    return { ahead: ahead(a) && ahead(b), behind: behind(a) && behind(b), fast: fast(a) && fast(b), kgw: a.kgw };
   }
   const askOpen = (pl, kind) => { const off = (pl.askOff || {})[kind]; return !off || off <= todayKey(); };
   const askFor = (pl, kind) => { pl.ask = { k: kind }; save(); };
@@ -3978,27 +3995,31 @@
   const ASK = {
     fastgain: () => ({ t: "Вес растёт быстро. Такой темп набора чаще уходит в жир. Снизить темп до умеренного?", yes: "Снизить", no: "Оставить" }),
     maxgain: (pl) => ({ t: `Вес растёт медленнее плана, а калории уже подняты до максимума. Повысить темп до ${PACE_GEN[pl.pace + 1]}?`, yes: "Повысить", no: "Оставить" }),
-    limlose: () => ({ t: "Вес идёт медленнее плана, а норма уже на безопасном минимуме. Пересчитать план от текущего веса? Прогресс сохранится, срок сдвинется.", yes: "Пересчитать", no: "Оставить" }),
-    restorekcal: () => ({ t: "Вес снова идёт по плану. Вернуть калории к прежней норме?", yes: "Вернуть", no: "Оставить" }),
+    limlose: () => ({ t: "Вес идёт медленнее плана, а норма уже на безопасном пределе. Пересчитать план от текущего веса? Прогресс сохранится, срок сдвинется.", yes: "Пересчитать", no: "Оставить" }),
     restorepace: () => ({ t: "Вес снова идёт по плану. Вернуть прежний темп?", yes: "Вернуть", no: "Оставить" }),
     fastlose: () => ({ t: "Вес уходит очень быстро, а темп и калории уже на минимуме. Сделать неделю на поддержании?", yes: "Да", no: "Нет" }),
   };
+  // неделя на поддержании так же, как кнопка в подсказке (pl.brk, прошлые паузы в pl.brks)
+  function startBreak(pl) {
+    const tk = todayKey();
+    if (pl.brk && pl.brk.from < pl.brk.to) pl.brks = breakWindows(pl);
+    pl.brk = { from: tk, to: dkey(addDays(fromKey(tk), 7)) };
+  }
   // ответ на вопрос: «нет» откладывает такой же вопрос на 30 дней
   function resolveAsk(pl, kind, yes) {
-    pl.ask = null;
-    if (!yes) { pl.askOff = Object.assign({}, pl.askOff, { [kind]: dkey(addDays(new Date(), ASK_OFF)) }); save(); return; }
+    pl.ask = null; pl.auto = todayKey(); // ответ тоже решение: следующий шаг не раньше чем через 6 недель
+    if (!yes) { pl.askOff = Object.assign({}, pl.askOff, { [kind]: dkey(addDays(new Date(), kind === "limlose" ? 90 : ASK_OFF)) }); save(); return; } // «пересчитать план» после отказа не повторяем каждые 6 недель
     if (kind === "fastgain") { pl.pace = 1; pl.pref = 1; pl.botPace = false; planSlip(); }
     if (kind === "maxgain") { pl.pace = Math.min(2, pl.pace + 1); pl.pref = pl.pace; pl.botPace = false; planSlip(); }
     if (kind === "limlose") planSlip();
-    if (kind === "restorekcal") { const kadj = pl.kadj || 0; pl.kadj = kadj - Math.sign(kadj) * Math.min(KSTEP, Math.abs(kadj)); planSlip(); }
     if (kind === "restorepace") { pl.pace = Math.min(2, pl.pace + 1); if (pl.pace >= (pl.pref ?? pl.pace)) pl.botPace = false; planSlip(); }
-    if (kind === "fastlose") pl.brks = [...(Array.isArray(pl.brks) ? pl.brks : []), { from: todayKey(), to: dkey(addDays(new Date(), 7)) }];
-    save();
+    if (kind === "fastlose") startBreak(pl);
+    save(); lastVals.clear(); refreshAll();
   }
   let askShown = false;
   function showAsk(pl) {
-    const kind = pl.ask.k, a = ASK[kind] ? ASK[kind](pl) : null; if (!a) return;
-    const go = (yes) => { if (!S.plan) return; resolveAsk(S.plan, kind, yes); if (cur === "today") updateToday(); };
+    const kind = pl.ask.k, a = ASK[kind] ? ASK[kind](pl) : null; if (!a) { pl.ask = null; save(); return; }
+    const go = (yes) => { if (!S.plan) return; resolveAsk(S.plan, kind, yes); };
     showNote(a.t, [{ label: a.yes, fn: () => go(true) }, { label: a.no, ghost: true, fn: () => go(false) }]); // основная слева
   }
   // плашка снизу: текст и кнопки (по умолчанию «Хорошо»)
@@ -4016,56 +4037,72 @@
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add("in"));
   }
-  // решение бота: вызывается при каждом показе главного экрана; менять что-то можно не чаще раза в 28 дней
+  // питание за 4 недели объясняет расхождение: тогда норму не трогаем, а подсказки «Калории часто выше/ниже нормы» и «Сверка с целью» просят держаться нормы
+  function eatExplains(gain, why) {
+    const e = recentEat(28); if (!e || e.n < 14 || !(e.norm > 0)) return false;
+    const r = e.avg / e.norm;
+    if (gain) return why === "behind" ? r < 0.93 : r > 1.1;
+    return why === "behind" ? r > 1.07 : r < 0.9;
+  }
+  // решение бота: вызывается при показе главного экрана; менять что-то можно не чаще раза в 6 недель (столько длится окно темпа)
   function autoAdjust() {
-    const pl = S.plan; if (!pl || manualOn() || brkOn()) return;
+    const pl = S.plan; if (DEMO || !pl || manualOn() || brkOn()) return;
     const pi = planInfo(); if (!pi || !pi.forecast || pi.reached || pl.ask) return;
     const tk = todayKey(), gain = pl.type === "gain", pref = pl.pref ?? pl.pace, kadj = pl.kadj || 0;
     if (pl.auto && daysBetween(pl.auto, tk) < AUTO_GAP) return;
-    if (daysBetween(planSince(pl), tk) < AUTO_GAP) return; // первые 4 недели только смотрим: вес ещё колеблется
+    if (daysBetween(planSince(pl), tk) < AUTO_GAP) return; // первые 6 недель только смотрим: вес ещё колеблется
+    const bw = breakWindows(pl), lastBrk = bw.length ? bw[bw.length - 1].to : null;
+    if (lastBrk && daysBetween(lastBrk, tk) < AUTO_GAP) return; // после паузы окно темпа содержит неделю без дефицита: ждём чистые 6 недель
+    if (adaptInfo()) return; // подсказка «Норму можно уточнить» точнее: она считает расход по записям и весу
     const st = sustainedState(pl, pi); if (!st) return;
-    const act = (msg) => { pl.auto = tk; save(); showNote(msg); };
+    const act = (msg, kind) => { pl.auto = tk; const same = kind && pl.lastAct === kind; pl.lastAct = kind || null; save(); lastVals.clear(); if (!same) showNote(msg); }; // одно и то же «уже на пределе» не повторяем
+    // норма с другой поправкой: шаг засчитывается, только если норма реально меняется (пределы 0,75–1,2 расхода и безопасный минимум)
+    const kWith = (kd) => calcNorm(S.profile, Object.assign({}, pl, { kadj: kd, brk: null, brks: [] })).k;
+    const gapWith = (kd) => planEnergyGap(Object.assign({}, pl, { kadj: kd }));
+    const k0 = kWith(kadj);
+    const tryStep = (dir, minGap) => { // dir +1 больше калорий, −1 меньше; minGap: дефицит (похудение) или профицит (набор) не меньше
+      for (let s = Math.min(KSTEP, dir > 0 ? KMAX - kadj : KMAX + kadj); s >= 50; s -= 10) {
+        const kd = kadj + dir * s; if (minGap != null && gapWith(kd) < minGap) continue;
+        if (Math.abs(kWith(kd) - k0) >= 50) return kd;
+      }
+      return null;
+    };
     if (gain) {
       if (st.ahead || st.fast) {
+        if (!st.fast && eatExplains(true, "ahead")) return; // слишком быстрый набор (больше 0,5% в неделю) правим всегда: это жир
         if (pl.pace === 2) { if (askOpen(pl, "fastgain")) askFor(pl, "fastgain"); return; }
         if (pl.pace === 1) { pl.pace = 0; pl.botPace = true; planSlip(); return act("Вес растёт быстрее плана. Я снизил темп набора до спокойного, срок цели сдвинулся, прогресс сохранён."); }
-        const step = Math.min(KSTEP, Math.max(0, planEnergyGap(pl) - 50));
-        if (step > 0) pl.kadj = kadj - step;
-        planSlip();
-        return act(step > 0 ? "Вес растёт быстрее плана. Я немного снизил калории, срок цели сдвинулся, прогресс сохранён."
-          : "Вес растёт быстрее плана, а калории уже снижены до минимума для набора. Срок цели сдвинул, прогресс сохранён.");
+        const kd = tryStep(-1, 100); // для набора мышц нужен профицит хотя бы около 100 ккал
+        if (kd != null) { pl.kadj = kd; planSlip(); return act("Вес растёт быстрее плана. Я немного снизил калории, срок цели сдвинулся, прогресс сохранён."); }
+        planSlip(); return act("Вес растёт быстрее плана, а калории уже снижены до минимума для набора. Срок цели сдвинул, прогресс сохранён.", "gainmin");
       }
-      if (st.behind) {
-        if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
-        const up = Math.min(KSTEP, KMAX - kadj);
-        if (up > 0) { pl.kadj = kadj + up; planSlip(); return act("Вес растёт медленнее плана. Я немного добавил калории и сдвинул срок цели."); }
+      if (st.behind) { // застой веса тоже «отстаёт»: пороги behind уже учитывают шум воды
+        if (eatExplains(true, "behind")) return;
+        if (pl.botPace && pl.pace < pref && askOpen(pl, "restorepace")) { askFor(pl, "restorepace"); return; }
+        const kd = tryStep(1);
+        if (kd != null) { pl.kadj = kd; planSlip(); return act("Вес растёт медленнее плана. Я немного добавил калории и сдвинул срок цели."); }
         if (pl.pace < 2 && askOpen(pl, "maxgain")) { askFor(pl, "maxgain"); return; }
-        planSlip(); return act("Вес растёт медленнее плана, а калории уже подняты до максимума. Я сдвинул срок цели, прогресс сохранён.");
+        planSlip(); return act("Вес растёт медленнее плана, а калории уже подняты до максимума. Я сдвинул срок цели, прогресс сохранён.", "gainmax");
       }
     } else {
       if (st.fast) {
         if (pl.pace > 0) { pl.pace--; pl.botPace = true; planSlip(); return act("Вес уходит очень быстро. Я снизил темп похудения, чтобы не уходили мышцы."); }
-        const up = Math.min(KSTEP, KMAX - kadj);
-        if (up > 0) { pl.kadj = kadj + up; planSlip(); return act("Вес уходит очень быстро. Я немного поднял калории, чтобы не уходили мышцы."); }
+        const kd = tryStep(1, 150); // дефицит не меньше 150 ккал, иначе плана похудения уже нет
+        if (kd != null) { pl.kadj = kd; planSlip(); return act("Вес уходит очень быстро. Я немного поднял калории, чтобы не уходили мышцы."); }
         if (askOpen(pl, "fastlose")) askFor(pl, "fastlose");
         return;
       }
-      if (st.behind || (!st.ahead && plateauInfo())) {
-        if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
-        const down = Math.min(KSTEP, KMAX + kadj, norm().k - calorieFloor(S.profile));
-        if (down > 0) { pl.kadj = kadj - down; planSlip(); return act("Вес идёт медленнее плана. Я немного снизил калории и сдвинул срок цели."); }
+      if (st.behind) {
+        if (eatExplains(false, "behind")) return;
+        if (pl.botPace && pl.pace < pref && askOpen(pl, "restorepace")) { askFor(pl, "restorepace"); return; }
+        const kd = tryStep(-1); // безопасный минимум держит calcNorm
+        if (kd != null) { pl.kadj = kd; planSlip(); return act("Вес идёт медленнее плана. Я немного снизил калории и сдвинул срок цели."); }
         if (askOpen(pl, "limlose")) askFor(pl, "limlose");
         return;
       }
-      if (st.ahead) { planSlip(); return act("Вес идёт быстрее плана. Срок цели стал раньше, прогресс сохранён."); }
+      if (st.ahead) { if (eatExplains(false, "fast")) return; planSlip(); return act("Вес идёт быстрее плана. Срок цели стал раньше, прогресс сохранён."); }
     }
-    // выровнялись: возвращаем то, что бот менял сам (сначала калории, потом темп)
-    // возврат только после двух полных циклов по 28 дней на плане: иначе калории возвращаются раньше, чем вес успел выровняться, и снова отстаёт
-    const calm = !pl.auto || daysBetween(pl.auto, tk) >= 2 * AUTO_GAP;
-    if (st.on && !st.fast && calm) {
-      if (kadj) { if (askOpen(pl, "restorekcal")) askFor(pl, "restorekcal"); return; }
-      if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
-    }
+    // Вес идёт по плану: поправку бота не отменяем. Раз с ней вес идёт по плану, она верная, а отмена снова увела бы вес от плана (качели)
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
@@ -4592,7 +4629,7 @@
       pace: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.wk >= 2 && !pi.reached ? { diff: r1(pi.diff), wk: Math.floor(pi.wk), pw: pi.trend ? r1(pi.trend.perWeek) : null, brk: brkOn() } : null; })(),
       st: ST, src7: (() => { const o = {}, cut = dkey(addDays(new Date(), -6)); for (const k in S.days) if (k >= cut) S.days[k].forEach((e) => { const s = e.src || "other"; o[s] = (o[s] || 0) + 1; }); return o; })(),
       first: Object.keys(S.days).filter(isLogged).sort()[0] || null, nEnt: Object.values(S.days).reduce((a, d) => a + d.length, 0),
-      mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: plateauInfo() && !(S.settings.platSkip && S.settings.platSkip > todayKey()) ? 1 : 0, // бот пишет «в приложении есть подсказка», только если она правда показана (не скрыта человеком)
+      mon: monLogged(0), pmon: monLogged(-1), sex: S.profile.sex === "f" ? "f" : "m", plat: platCard() && !(S.settings.platSkip && S.settings.platSkip > todayKey()) ? 1 : 0, // бот пишет «в приложении есть подсказка», только если она правда показана (не скрыта человеком)
       pf: (() => { const f = myProteinFoods()[0]; return f ? { n: tr(f.n), g: f.g ? r0(f.g) : 0, p: r0(f.p) } : null; })(), lang: I18N.LANG,
       stage: (() => { const pi = S.plan && !manualOn() ? planInfo() : null; return pi && pi.stage && !pi.reached ? { n: pi.stage.n, to: pi.stage.to, d: dkey(pi.stage.d) } : null; })(),
       ...(nmOn() ? { nm: 1, g: nrGoalType(), ff: nrFreq() } : {}) }); // 2.1.366: частые блюда для ночной «простой замены» от Nomi AI
@@ -6515,5 +6552,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
+  window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);
   window.__porsiya.planSlip = () => planSlip(); window.__porsiya.checkStage = () => checkStage(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
 })();

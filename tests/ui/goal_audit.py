@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     }""")
     checks.append(("block goal when loss below own minimum", page.locator("#pe-save").is_disabled(), page.locator("#pe-sum").inner_text()))
     E("""() => {const a=__porsiya,S=a.S();a.closeSheet();S.profile.weight=75;S.profile.goal="lose";
-      S.weights={'2026-04-15':75};S.plan={type:"lose",start:80,target:75,startDate:"2026-01-01",pace:1};
+      S.weights={'2026-04-01':75,'2026-04-08':75,'2026-04-15':75};S.plan={type:"lose",start:80,target:75,startDate:"2026-01-01",pace:1}; /* цель засчитывается по среднему весу (2.1.539) */
       a.openGoal();a.planCheck();}""")
     saved = E("JSON.stringify(__porsiya.S().plan)")
     page.locator('[data-pc="new"]').click()

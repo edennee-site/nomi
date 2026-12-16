@@ -10,13 +10,14 @@ CASES = r"""
   const key = d => new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const person = (goal, ratios, fats, food = "Курица с рисом", manual = false, incomplete = false, extra = 14) => {
     const S = { onboarded:true, profile:{ name:"Тест", sex:"m", age:32,height:180,weight:82,
-      goal, train:{n:0}, manual:{on:manual, k:2400,p:150,f:70,c:290} }, days:{}, weights:{}, settings:{carry:false} };
+      goal, train:{n:0}, manual:{on:manual, k:2400,p:150,f:70,c:290} }, days:{}, weights:{}, normDays:{}, settings:{carry:false} };
     P.nomi.sim(S);
     for (let i = 1; i <= extra; i++) {
       const d = new Date(); d.setDate(d.getDate()-i); d.setHours(13,0,0,0);
       const k = key(d), nm = P.wk.nf(k), r = ratios(i,d.getDay()), f = nm.f * fats,
         p = nm.p * 0.9, kcal = nm.k * r, c = Math.max(0,(kcal-4*p-9*f)/4);
       const n = incomplete && i > 5 ? 1 : 2;
+      S.normDays[k] = { k:nm.k, p:nm.p, f:nm.f, c:nm.c, effective:nm.k, carry:false, at:+d }; // как у живого человека: норма дня сохраняется в тот же день (2.1.534)
       S.days[k] = Array.from({length:n}, (_,j) => ({id:k+j,n:food,meal:j===0?"lunch":"dinner",
         k:kcal/n,p:p/n,f:f/n,c:c/n,t:+d+j*1000}));
     }
