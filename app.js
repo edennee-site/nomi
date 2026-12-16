@@ -1275,7 +1275,29 @@
   const carryOn = (k) => pastNorm(k)?.carry ?? (!!S.settings.carry && (manualOn() || !brkOn(S.plan, k)));
   function dayNorm(k) { const saved = pastNorm(k); if (saved) return saved.effective; const nm = normFor(k).k; if (!carryOn(k)) return nm; const wb = weekBalance(k), lo = Math.min(nm, calorieFloor(S.profile)); // перенос перебора не опускает норму ниже безопасного минимума (как и сама расчётная норма)
     return Math.round(Math.max(lo, nm + clamp(wb.bal, -nm * 0.25, nm * 0.25))); }
+  // 2.1.562 (владелец: прошлая неделя была зелёной, после «Замедлить темп» стала оранжевой): нормы прошлых дней
+  // замораживаются при первом же открытии, пока план ещё старый. Раньше дни до 15.12 без сохранённой нормы
+  // считались заново по текущему плану. at = 1: настоящая сохранённая норма с другого телефона всегда важнее.
+  function freezePastNorms() {
+    if (DEMO || !S.onboarded) return false;
+    const tk = todayKey(); let ch = false, fix = null, real = S.plan;
+    try { // разово: у владельца темп сменили 14.12 с умеренного на спокойный, дни до этого считаем по прежнему темпу
+      if (S.plan && S.plan.type === "gain" && !localStorage.getItem("porsiya.v1.nfix1") && String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503") fix = Object.assign({}, S.plan, { pace: 1, kadj: 0 });
+    } catch (e) {}
+    try {
+      for (let i = 60; i >= 1; i--) {
+        const k = dkey(addDays(new Date(), -i)); if (k >= tk || S.normDays[k] || !dayEntries(k).length) continue;
+        S.plan = fix && k < "2026-12-14" ? fix : real;
+        const { k: base, p, f, c } = normFor(k), effective = dayNorm(k), carry = carryOn(k);
+        if (!(base > 0) || !Number.isFinite(effective) || effective <= 0) continue;
+        S.normDays[k] = { k: base, p, f, c, effective, carry, at: 1 }; ch = true;
+      }
+    } finally { S.plan = real; }
+    if (fix) try { localStorage.setItem("porsiya.v1.nfix1", "1"); } catch (e) {}
+    return ch;
+  }
   function rememberTodayNorm() {
+    freezePastNorms();
     const k = todayKey();
     if (!S.onboarded || !dayEntries(k).length) return false;
     const { k: base, p, f, c } = normFor(k), effective = dayNorm(k), carry = carryOn(k);
@@ -4110,25 +4132,10 @@
     }
     // Вес идёт по плану: поправку бота не отменяем. Раз с ней вес идёт по плану, она верная, а отмена снова увела бы вес от плана (качели)
   }
-  // ВРЕМЕННО 2.1.560: замер, почему прошлые дни владельца сменили цвет (нормы до 15.12 не сохранены и считаются заново)
-  let nDiag = false;
-  function normDiag() {
-    if (nDiag) return; nDiag = true;
-    try {
-      if (String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) !== "7522707503") return;
-      const pl = S.plan || {}, P = S.profile || {};
-      const alt = pl.type ? Object.assign({}, pl, { kadj: 0, pace: pl.pref ?? pl.pace }) : null;
-      const rows = [];
-      for (let i = 9; i >= 1; i--) { const k = dkey(addDays(new Date(), -i)); if (!dayEntries(k).length) continue;
-        rows.push(k.slice(5) + ":" + Math.round(totals(k).k) + "/" + normFor(k).k + "/" + dayNorm(k) + (S.normDays[k] ? "s" : "") + (alt ? "/" + calcNorm(P, alt, k).k : "")); }
-      reportErr({ message: "nd1 " + JSON.stringify({ t: pl.type, pc: pl.pace, pr: pl.pref, bp: pl.botPace, ka: pl.kadj, au: pl.auto, la: pl.lastAct, st: pl.start, sd: pl.startDate, si: pl.since, tg: pl.target, ad: P.adapt, w: P.weight, car: S.settings.carry }) }, "diag");
-      reportErr({ message: "nd2 " + rows.join(" ") }, "diag");
-    } catch (e) {}
-  }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
     if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
-    normDiag(); autoAdjust(); if (S.plan && S.plan.ask && !askShown) { askShown = true; showAsk(S.plan); } // 2.1.554: сначала решение бота и вопрос, потом этап
+    if (freezePastNorms()) save(); autoAdjust(); if (S.plan && S.plan.ask && !askShown) { askShown = true; showAsk(S.plan); } // 2.1.554: сначала решение бота и вопрос, потом этап
     checkStage(); // до карточки: этап на карточке и в окне цели считается по уже обновлённому счёту
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
