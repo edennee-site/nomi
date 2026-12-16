@@ -644,6 +644,11 @@
     if (pl && (typeof pl !== "object" || !["lose", "gain"].includes(pl.type) || !kgOK(pl.start) || !kgOK(pl.target) || !dateOK(pl.startDate))) delete o.plan;
     else if (pl) {
       pl.start = +pl.start; pl.target = +pl.target; pl.pace = Math.round(n(pl.pace, 1, 0, 2));
+      // 2.1.554: автонастройка. kadj = поправка калорий от бота (в пределах ±300), pref = темп, который выбрал человек, botPace = темп снизил бот
+      pl.kadj = Math.round(n(pl.kadj, 0, -300, 300)); pl.pref = Math.round(n(pl.pref, pl.pace, 0, 2)); pl.botPace = !!pl.botPace;
+      if (pl.auto !== undefined && !dateOK(pl.auto)) delete pl.auto;
+      if (pl.ask && !(typeof pl.ask === "object" && ["fastgain", "maxgain", "limlose", "fastlose", "restorekcal", "restorepace"].includes(pl.ask.k))) delete pl.ask;
+      pl.askOff = Object.fromEntries(Object.entries(pl.askOff && typeof pl.askOff === "object" ? pl.askOff : {}).filter(([, v]) => dateOK(v)));
       if (!dateOK(pl.since)) delete pl.since;
       const validBreak = (b) => !!b && dateOK(b.from) && dateOK(b.to) && b.from < b.to;
       if (!validBreak(pl.brk)) delete pl.brk;
@@ -992,7 +997,7 @@
     const g = GOALS[p.goal];
     let k = tdee * (1 + g.adj);
     if (p.goal === "lose") k = Math.max(k, tdee - 600);
-    if (plan) { const adj = planAdj(plan, p); k = clamp(tdee + adj, tdee * 0.75, tdee * 1.2); }
+    if (plan) { const adj = planAdj(plan, p) + (plan.kadj || 0); k = clamp(tdee + adj, tdee * 0.75, tdee * 1.2); }
     if (plan && brkOn(plan, day || todayKey())) k = tdee;
     k = Math.max(Math.round(k / 10) * 10, calorieFloor(p, bmr)); // округление тоже не опускает ниже минимума
     const hM = p.height / 100, refW = Math.min(p.weight, 25 * hM * hM); // при лишнем весе белок считаем от нормального веса
@@ -2150,16 +2155,18 @@
   }
   // 2.1.283: темп изменения веса за последние 4 недели (кг в неделю, по наклону прямой), только если взвешиваний 3+ на отрезке 14+ дней
   // и с первого взвешивания прошло 3 недели (в начале похудения уходит вода, это не опасно)
-  function wRate() {
-    const all = weightDates(); if (all.length < 3) return null;
-    const tk = todayKey(); if (tk < dkey(addDays(fromKey(all[0]), 21))) return null;
-    const since = dkey(addDays(new Date(), -28)), pts = all.filter((k) => k >= since && k <= tk).map((k) => [dayIndex(k) - dayIndex(since), +S.weights[k]]).filter((x) => x[1] > 0);
+  // наклон веса за 28 дней, заканчивая днём tk (2.1.554: нужен и для решений бота, на дату две недели назад)
+  function wRateAt(tk) {
+    const all = weightDates().filter((k) => k <= tk); if (all.length < 3) return null;
+    if (tk < dkey(addDays(fromKey(all[0]), 21))) return null;
+    const since = dkey(addDays(fromKey(tk), -28)), pts = all.filter((k) => k >= since).map((k) => [dayIndex(k) - dayIndex(since), +S.weights[k]]).filter((x) => x[1] > 0);
     if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 14) return null;
     const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
     const sxx = pts.reduce((a, x) => a + (x[0] - mx) ** 2, 0); if (!sxx) return null;
     const kgw = (pts.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / sxx) * 7;
     return isFinite(kgw) ? { kgw, pct: (kgw / my) * 100 } : null;
   }
+  function wRate() { return wRateAt(todayKey()); }
   function coachList() {
     const tk = todayKey(), now = new Date(), h = now.getHours(), L = [];
     const goal = S.plan ? S.plan.type : S.profile.goal, nm = normFor(tk), pi = S.plan && !manualOn() ? planInfo() : null, brk = brkOn();
@@ -3415,7 +3422,7 @@
     bindSteppers(root, st, { get target() { const [lo, hi] = lim(); return lo > hi ? [cw, cw] : [lo, hi]; } }, upd);
     upd();
     $("#pe-save").onclick = () => {
-      const [lo, hi] = lim(), candidate = { type: st.type, start: cw, startDate: todayKey(), target: st.target, pace: st.pace };
+      const [lo, hi] = lim(), candidate = { type: st.type, start: cw, startDate: todayKey(), target: st.target, pace: st.pace, pref: st.pace, kadj: 0, botPace: false };
       if (lo > hi || st.target < lo || st.target > hi || planEnergyGap(candidate) <= 0) return;
       S.plan = candidate;
       // После отката новая цель бывает правильной от текущего веса, но в обратную сторону от прежнего старта.
@@ -3501,8 +3508,8 @@
     $$("[data-pc]").forEach((b) => (b.onclick = () => {
       const a = b.dataset.pc; haptic("ok");
       if (a === "shift") { planSlip(); toast("План пересчитан, прогресс сохранён"); }
-      if (a === "faster") { S.plan.pace++; planSlip(); toast("Темп ускорен, норма обновлена"); }
-      if (a === "slower") { S.plan.pace--; planSlip(); toast("Темп снижен, норма обновлена"); }
+      if (a === "faster") { S.plan.pace++; S.plan.pref = S.plan.pace; S.plan.botPace = false; planSlip(); toast("Темп ускорен, норма обновлена"); }
+      if (a === "slower") { S.plan.pace--; S.plan.pref = S.plan.pace; S.plan.botPace = false; planSlip(); toast("Темп снижен, норма обновлена"); }
       if (a === "keep") { S.plan = null; S.profile.goal = "keep"; toast("Режим поддержания"); }
       if (a === "new") { planTop = false; planEdit(planCheck, true); return; }
       save();
@@ -3942,32 +3949,128 @@
       sib.forEach((e) => { if (!e.style.transform) return; e.style.transition = "transform .45s cubic-bezier(.22,.8,.3,1)"; e.style.transform = ""; setTimeout(() => { e.style.transition = ""; }, 480); });
     }, 260); };
   }
-  // 2.1.546: средний вес дальше 1 кг от плана: план сам пересчитывается от текущего веса (срок сдвигается, прогресс сохраняется); не чаще раза в 14 дней
-  function autoReplan() {
-    const pl = S.plan; if (!pl || manualOn()) return;
-    const pi = planInfo(); if (!pi || !pi.forecast || pi.reached) return;
-    if (Math.abs(pi.diff) < 1) return;
-    if (pl.auto && (Date.now() - +fromKey(pl.auto)) / 864e5 < 14) return;
-    // 2.1.549: без спроса. Набор и опережение: сначала снижаем темп (быстрый набор чаще идёт в жир), потом сдвигаем срок. Иначе план пересчитывается от текущего веса.
-    const gain = pl.type === "gain", ahead = pi.diff >= 1;
-    if (gain && ahead) { if (pl.pace <= 0) return; S.plan.pace--; }
-    planSlip(); pl.auto = todayKey(); save();
-    planNote(gain && ahead ? "Вес растёт быстрее плана. Я снизил темп набора, срок цели сдвинулся, прогресс сохранён." : ahead ? "Вес идёт быстрее плана. Я пересчитал план, срок цели стал раньше, прогресс сохранён." : gain ? "Вес растёт медленнее плана. Я пересчитал план от текущего веса, срок цели сдвинулся, прогресс сохранён." : "Вес идёт медленнее плана. Я пересчитал план от текущего веса, срок цели сдвинулся, прогресс сохранён.");
+  // ---------- автонастройка цели (2.1.554) ----------
+  // Решения принимаются по темпу изменения веса (наклон за 28 дней), а не по отклонению от линии плана:
+  // после сдвига срока отклонение становится нулём, и по нему не видно, помог ли прошлый шаг.
+  // Набор: быстрый темп спрашиваем; умеренный → спокойный; спокойный → калории вниз. Отстаём → калории вверх (или темп обратно, если бот его снижал).
+  // Похудение: быстрее 1% в неделю → темп спокойнее, потом калории вверх; отстаём или вес стоит → калории вниз, у минимума спрашиваем; опережаем → срок раньше.
+  // Выровнялись → возвращаем то, что бот менял сам: сначала калории, потом темп.
+  // Пределы: шаг до 150 ккал, всего не больше 300 в любую сторону, не чаще раза в 21 день, в наборе не меньше 50 ккал сверх расхода.
+  const KSTEP = 150, KMAX = 300, AUTO_GAP = 28, ASK_OFF = 30; // 28 дней: тренд веса считается за 28 дней, раньше решение опережало его и качало калории
+  const PACE_NOM = ["спокойный", "умеренный", "быстрый"], PACE_GEN = ["спокойного", "умеренного", "быстрого"];
+  const daysBetween = (a, b) => dayIndex(b) - dayIndex(a);
+  const daysAgoKey = (k, n) => dkey(addDays(fromKey(k), -n));
+  // что видно по весу: быстрее или медленнее плана два раза подряд (сегодня и 14 дней назад), темп ли быстрый
+  function sustainedState(pl, pi) {
+    const tk = todayKey(), a = wRateAt(tk), b = wRateAt(daysAgoKey(tk, 14));
+    if (!a || !b || !(pi.kw > 0)) return null;
+    const sign = pl.type === "lose" ? -1 : 1, ra = (sign * a.kgw) / pi.kw, rb = (sign * b.kgw) / pi.kw;
+    return {
+      ahead: ra >= 1.25 && rb >= 1.25,
+      behind: ra <= 0.6 && rb <= 0.6,
+      on: ra >= 0.85 && ra <= 1.15 && rb >= 0.85 && rb <= 1.15,
+      fast: pl.type === "gain" ? a.pct >= 0.5 && b.pct >= 0.5 : a.pct <= -1 && b.pct <= -1,
+    };
   }
-  // 2.1.549: плашка снизу с кнопкой «Хорошо» (вместо всплывающего тоста сверху)
-  function planNote(text) {
+  const askOpen = (pl, kind) => { const off = (pl.askOff || {})[kind]; return !off || off <= todayKey(); };
+  const askFor = (pl, kind) => { pl.ask = { k: kind }; save(); };
+  // вопросы, которые бот задаёт, когда сам менять нельзя или нужно согласие
+  const ASK = {
+    fastgain: () => ({ t: "Вес растёт быстро. Такой темп набора чаще уходит в жир. Снизить темп до умеренного?", yes: "Снизить", no: "Оставить" }),
+    maxgain: (pl) => ({ t: `Вес растёт медленнее плана, а калории уже подняты до максимума. Повысить темп до ${PACE_GEN[pl.pace + 1]}?`, yes: "Повысить", no: "Оставить" }),
+    limlose: () => ({ t: "Вес идёт медленнее плана, а норма уже на безопасном минимуме. Пересчитать план от текущего веса? Прогресс сохранится, срок сдвинется.", yes: "Пересчитать", no: "Оставить" }),
+    restorekcal: () => ({ t: "Вес снова идёт по плану. Вернуть калории к прежней норме?", yes: "Вернуть", no: "Оставить" }),
+    restorepace: () => ({ t: "Вес снова идёт по плану. Вернуть прежний темп?", yes: "Вернуть", no: "Оставить" }),
+    fastlose: () => ({ t: "Вес уходит очень быстро, а темп и калории уже на минимуме. Сделать неделю на поддержании?", yes: "Да", no: "Нет" }),
+  };
+  // ответ на вопрос: «нет» откладывает такой же вопрос на 30 дней
+  function resolveAsk(pl, kind, yes) {
+    pl.ask = null;
+    if (!yes) { pl.askOff = Object.assign({}, pl.askOff, { [kind]: dkey(addDays(new Date(), ASK_OFF)) }); save(); return; }
+    if (kind === "fastgain") { pl.pace = 1; pl.pref = 1; pl.botPace = false; planSlip(); }
+    if (kind === "maxgain") { pl.pace = Math.min(2, pl.pace + 1); pl.pref = pl.pace; pl.botPace = false; planSlip(); }
+    if (kind === "limlose") planSlip();
+    if (kind === "restorekcal") { const kadj = pl.kadj || 0; pl.kadj = kadj - Math.sign(kadj) * Math.min(KSTEP, Math.abs(kadj)); planSlip(); }
+    if (kind === "restorepace") { pl.pace = Math.min(2, pl.pace + 1); if (pl.pace >= (pl.pref ?? pl.pace)) pl.botPace = false; planSlip(); }
+    if (kind === "fastlose") pl.brks = [...(Array.isArray(pl.brks) ? pl.brks : []), { from: todayKey(), to: dkey(addDays(new Date(), 7)) }];
+    save();
+  }
+  let askShown = false;
+  function showAsk(pl) {
+    const kind = pl.ask.k, a = ASK[kind] ? ASK[kind](pl) : null; if (!a) return;
+    const go = (yes) => { if (!S.plan) return; resolveAsk(S.plan, kind, yes); if (cur === "today") updateToday(); };
+    showNote(a.t, [{ label: a.yes, fn: () => go(true) }, { label: a.no, ghost: true, fn: () => go(false) }]); // основная слева
+  }
+  // плашка снизу: текст и кнопки (по умолчанию «Хорошо»)
+  function showNote(text, actions) {
     const old = document.getElementById("plan-note"); if (old) old.remove();
     const el = document.createElement("div"); el.id = "plan-note"; el.className = "pnote";
-    el.innerHTML = `<p></p><button class="btn">Хорошо</button>`;
+    el.innerHTML = `<p></p><div class="pnote-b"></div>`;
     el.querySelector("p").textContent = text;
-    el.querySelector("button").onclick = () => el.remove();
+    const box = el.querySelector(".pnote-b");
+    (actions || [{ label: "Хорошо" }]).forEach((a) => {
+      const b = document.createElement("button"); b.className = "btn" + (a.ghost ? " ghost" : ""); b.textContent = a.label;
+      b.onclick = () => { el.remove(); if (a.fn) a.fn(); };
+      box.appendChild(b);
+    });
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add("in"));
+  }
+  // решение бота: вызывается при каждом показе главного экрана; менять что-то можно не чаще раза в 28 дней
+  function autoAdjust() {
+    const pl = S.plan; if (!pl || manualOn() || brkOn()) return;
+    const pi = planInfo(); if (!pi || !pi.forecast || pi.reached || pl.ask) return;
+    const tk = todayKey(), gain = pl.type === "gain", pref = pl.pref ?? pl.pace, kadj = pl.kadj || 0;
+    if (pl.auto && daysBetween(pl.auto, tk) < AUTO_GAP) return;
+    if (daysBetween(planSince(pl), tk) < AUTO_GAP) return; // первые 4 недели только смотрим: вес ещё колеблется
+    const st = sustainedState(pl, pi); if (!st) return;
+    const act = (msg) => { pl.auto = tk; save(); showNote(msg); };
+    if (gain) {
+      if (st.ahead || st.fast) {
+        if (pl.pace === 2) { if (askOpen(pl, "fastgain")) askFor(pl, "fastgain"); return; }
+        if (pl.pace === 1) { pl.pace = 0; pl.botPace = true; planSlip(); return act("Вес растёт быстрее плана. Я снизил темп набора до спокойного, срок цели сдвинулся, прогресс сохранён."); }
+        const step = Math.min(KSTEP, Math.max(0, planEnergyGap(pl) - 50));
+        if (step > 0) pl.kadj = kadj - step;
+        planSlip();
+        return act(step > 0 ? "Вес растёт быстрее плана. Я немного снизил калории, срок цели сдвинулся, прогресс сохранён."
+          : "Вес растёт быстрее плана, а калории уже снижены до минимума для набора. Срок цели сдвинул, прогресс сохранён.");
+      }
+      if (st.behind) {
+        if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
+        const up = Math.min(KSTEP, KMAX - kadj);
+        if (up > 0) { pl.kadj = kadj + up; planSlip(); return act("Вес растёт медленнее плана. Я немного добавил калории и сдвинул срок цели."); }
+        if (pl.pace < 2 && askOpen(pl, "maxgain")) { askFor(pl, "maxgain"); return; }
+        planSlip(); return act("Вес растёт медленнее плана, а калории уже подняты до максимума. Я сдвинул срок цели, прогресс сохранён.");
+      }
+    } else {
+      if (st.fast) {
+        if (pl.pace > 0) { pl.pace--; pl.botPace = true; planSlip(); return act("Вес уходит очень быстро. Я снизил темп похудения, чтобы не уходили мышцы."); }
+        const up = Math.min(KSTEP, KMAX - kadj);
+        if (up > 0) { pl.kadj = kadj + up; planSlip(); return act("Вес уходит очень быстро. Я немного поднял калории, чтобы не уходили мышцы."); }
+        if (askOpen(pl, "fastlose")) askFor(pl, "fastlose");
+        return;
+      }
+      if (st.behind || (!st.ahead && plateauInfo())) {
+        if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
+        const down = Math.min(KSTEP, KMAX + kadj, norm().k - calorieFloor(S.profile));
+        if (down > 0) { pl.kadj = kadj - down; planSlip(); return act("Вес идёт медленнее плана. Я немного снизил калории и сдвинул срок цели."); }
+        if (askOpen(pl, "limlose")) askFor(pl, "limlose");
+        return;
+      }
+      if (st.ahead) { planSlip(); return act("Вес идёт быстрее плана. Срок цели стал раньше, прогресс сохранён."); }
+    }
+    // выровнялись: возвращаем то, что бот менял сам (сначала калории, потом темп)
+    // возврат только после двух полных циклов по 28 дней на плане: иначе калории возвращаются раньше, чем вес успел выровняться, и снова отстаёт
+    const calm = !pl.auto || daysBetween(pl.auto, tk) >= 2 * AUTO_GAP;
+    if (st.on && !st.fast && calm) {
+      if (kadj) { if (askOpen(pl, "restorekcal")) askFor(pl, "restorekcal"); return; }
+      if (pl.botPace && pl.pace < pref) { if (askOpen(pl, "restorepace")) askFor(pl, "restorepace"); return; }
+    }
   }
   function renderTodayGoal() {
     const box = $("#t-goal"); if (!box) return;
     if (manualOn() || (!S.plan && (S.profile.goal === "keep" || stepsOn()))) { if (box._h !== "") { box._h = ""; box.innerHTML = ""; } return; } // при поддержании цель по весу не нужна; новичку цель предлагают «Первые шаги»
-    autoReplan(); // 2.1.546: сначала план, потом этап
+    autoAdjust(); if (S.plan && S.plan.ask && !askShown) { askShown = true; showAsk(S.plan); } // 2.1.554: сначала решение бота и вопрос, потом этап
     checkStage(); // до карточки: этап на карточке и в окне цели считается по уже обновлённому счёту
     const html = `${goalCardHTML().replace('id="goal-open"', 'id="goal-open" data-home')}<div class="gap"></div>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; if (S.plan) { const pi = planInfo(); setDots($(".gc-dots", box), pi.stage && !pi.reached ? pi.stage.frac : pi.done, 1); } }
@@ -6411,5 +6514,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
+  window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.planSlip = () => planSlip(); window.__porsiya.checkStage = () => checkStage(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
 })();
