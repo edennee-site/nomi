@@ -98,7 +98,16 @@ def test(browser, uid, lang, width, is_demo=False):
         assert current()==before["days"]
 
         pg.locator('[data-id="plov"]').click();picker()
-        pg.locator("#pe-move-other").click()
+        opened = pg.locator("#pe-move-other").evaluate("""b=>{
+          b.click();
+          const sheet=document.querySelector('#sheet'), grid=document.querySelector('#pe-move-grid');
+          const frames=sheet.getAnimations().flatMap(a=>a.effect.getKeyframes());
+          return {cells:grid.children.length,height:sheet.offsetHeight,
+                  slides:frames.some(f=>'transform' in f),resizes:frames.some(f=>'height' in f)};
+        }""")
+        assert opened["cells"] == 35 and opened["slides"] and not opened["resizes"], opened
+        pg.wait_for_timeout(240)
+        assert pg.locator("#sheet").evaluate("e=>e.offsetHeight") == opened["height"], opened
         assert pg.locator("#pe-move-go").is_disabled()
         assert pg.locator('[data-date="'+TODAY+'"]').is_disabled()
         assert pg.locator('[data-date="'+TODAY+'"]').evaluate("e=>getComputedStyle(e).boxShadow")== "none"

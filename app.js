@@ -3285,7 +3285,7 @@
     return true;
   }
   let peMoveResize = null, peMoveFade = [];
-  function peMoveSwap(render) {
+  function peMoveSwap(render, revealCalendar = false) {
     const sheet = $("#sheet");
     const old = sheet.getBoundingClientRect();
     if (peMoveResize) peMoveResize.cancel();
@@ -3295,7 +3295,14 @@
     body.classList.remove("swap", "swap-back");
     measureHead();
     const next = sheet.getBoundingClientRect();
-    if (!sheetOpen || reduced || !sheet.animate || Math.abs(old.height - next.height) < 4) return;
+    if (!sheetOpen || reduced || !sheet.animate) return;
+    if (revealCalendar) {
+      // Сетка уже полностью разложена. Двигаем окно без покадрового пересчёта высоты и без задержки проявления.
+      const delta = Math.max(8, old.top - next.top);
+      peMoveResize = sheet.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], { duration: 210, easing: "cubic-bezier(.22,.72,.32,1)" });
+      return;
+    }
+    if (Math.abs(old.height - next.height) < 4) return;
     // Старый размер сразу заменяется переходом, а не кадром с прежней высотой и новым содержимым.
     const key = sheet.classList.contains("pin") ? "top" : "height";
     const from = old[key], to = next[key];
@@ -3347,30 +3354,34 @@
     const calendar = () => {
       let target = "";
       let shown = fromKey(f.k); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
-      const body = `${info}<div class="pe-move-calendar">
-        <div class="cal-head"><b id="pe-move-month" aria-live="polite"></b><div class="cal-nav">
-          <button type="button" id="pe-move-prev" aria-label="Предыдущий месяц">${icon("back")}</button>
-          <button type="button" id="pe-move-next" aria-label="Следующий месяц">${icon("right")}</button>
-        </div></div>
-        <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
-        <div id="pe-move-grid" class="cal-grid"></div></div>`;
-      peMoveSwap(() => setSheet("Другая дата", body, footer, shortcuts));
-      const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
-      const prev = $("#pe-move-prev"), next = $("#pe-move-next");
-      const paint = (dir = 0) => {
+      const monthData = () => {
         const y = shown.getFullYear(), m = shown.getMonth();
-        label.textContent = `${cap(MONN[m])} ${y}`;
-        next.disabled = dkey(new Date(y, m + 1, 1)) > todayKey();
-        prev.disabled = y < 1970 || (y === 1970 && m === 0);
         const start = monday(shown);
         const days = new Date(y, m + 1, 0).getDate();
         const cells = Math.ceil(((shown.getDay() + 6) % 7 + days) / 7) * 7;
-        grid.innerHTML = Array.from({ length: cells }, (_, i) => {
+        const cellsHTML = Array.from({ length: cells }, (_, i) => {
           const d = addDays(start, i), k = dkey(d);
           const out = d.getMonth() !== m, key = todayKey(), on = k === target;
           if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
           return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key ? " fut" : ""}${k === f.k ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${date(k)}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
         }).join("");
+        return { title: `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: y > 1970 || (y === 1970 && m > 0) };
+      };
+      const initial = monthData();
+      const body = `${info}<div class="pe-move-calendar">
+        <div class="cal-head"><b id="pe-move-month" aria-live="polite">${initial.title}</b><div class="cal-nav">
+          <button type="button" id="pe-move-prev" aria-label="Предыдущий месяц"${initial.canPrev ? "" : " disabled"}>${icon("back")}</button>
+          <button type="button" id="pe-move-next" aria-label="Следующий месяц"${initial.canNext ? "" : " disabled"}>${icon("right")}</button>
+        </div></div>
+        <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
+        <div id="pe-move-grid" class="cal-grid">${initial.html}</div></div>`;
+      peMoveSwap(() => setSheet("Другая дата", body, footer, shortcuts), true);
+      const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
+      const prev = $("#pe-move-prev"), next = $("#pe-move-next");
+      const paint = (dir) => {
+        const month = monthData();
+        label.textContent = month.title; grid.innerHTML = month.html;
+        prev.disabled = !month.canPrev; next.disabled = !month.canNext;
         grid.classList.remove("anim", "back");
         if (dir && !reduced) { void grid.offsetWidth; grid.classList.add("anim"); if (dir < 0) grid.classList.add("back"); }
       };
@@ -3384,7 +3395,6 @@
         destination(button, target); haptic("sel");
       };
       button.onclick = () => move(target);
-      paint();
     };
     shortcuts();
   }

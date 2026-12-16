@@ -484,6 +484,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .pe-move-row + .pe-move-row { border-top: 1px solid var(--hair); }
 .pe-move-row svg { width: 17px; height: 17px; flex: none; }
 .pe-move-row small { margin-left: auto; font-size: 13px; color: var(--g60); }
+#pe-move-other { touch-action: manipulation; }
 #pe-move-other > svg { margin-left: auto; color: var(--g60); }
 .pe-move-mark { margin-left: 4px; width: 19px; height: 19px; flex: none; border-radius: 50%; border: 1px solid var(--g40); display: grid; place-items: center; }
 .pe-move-mark svg { width: 12px; height: 12px; opacity: 0; }
