@@ -805,7 +805,6 @@ async function stats(env) {
   const one = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).first()) || {}; } catch (e) { return {}; } };
   // постоянные: вели дневник 2+ дня подряд и заходили на этой неделе
   const u = await one(`SELECT COUNT(*) AS all_, SUM(created > ?) AS n0, SUM(updated > ? AND COALESCE(json_extract(summary, '$.best'), 0) >= 2) AS reg FROM users`, d0, d7);
-  const voice = await voiceTotals(env).catch(() => null);
   const v = (x) => x || 0;
   return [
     "📊 Nomi Fit",
@@ -813,9 +812,6 @@ async function stats(env) {
     `Всего пользователей: ${v(u.all_)}`,
     `Новых сегодня: ${v(u.n0)}`,
     `Постоянных: ${v(u.reg)}`,
-    "",
-    "🎙 Голосовой ввод (без админских аккаунтов)",
-    ...(voice ? [`Пользователей: ${voice.people}`, `Успешных расшифровок: ${voice.transcripts}`] : ["Статистика временно недоступна"]),
   ].join("\n");
 }
 // ---------- /pulse: как пользуются (анонимно) ----------
@@ -1146,10 +1142,6 @@ async function voiceStatsTable(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS voice_adoption (person TEXT PRIMARY KEY NOT NULL, n INTEGER NOT NULL)").run();
   voiceStatsReady = true;
 }
-async function voiceTotals(env) {
-  await voiceStatsTable(env);
-  return await env.DB.prepare("SELECT COUNT(*) AS people, COALESCE(SUM(n), 0) AS transcripts FROM voice_adoption").first();
-}
 async function voiceSucceeded(env, uid) {
   const id = String(uid);
   if (owners(env).includes(id) || admins(env).includes(id)) return;
@@ -1236,7 +1228,7 @@ const H = {
       const headers = cors(env);
       if (url.pathname === "/voice/transcribe") {
         headers["X-Nomi-Voice-Protocol"] = typeof env.AI?.run === "function" ? "3" : "0";
-        headers["X-Nomi-Voice-Stats-Revision"] = "1"; // проверка выкладки без аудио, счётчиков и данных пользователя
+        headers["X-Nomi-Voice-Stats-Revision"] = "2"; // проверка выкладки без аудио, счётчиков и данных пользователя
       }
       if (url.pathname === "/diary") headers["X-Nomi-Diary-Version"] = "2"; // проверка обновления без данных дневника
       if (url.pathname === "/sync") {

@@ -69,12 +69,15 @@ async function stats(id) {
   return sent.map(r => r.text).join("\n");
 }
 function totals(people, transcripts) {
-  const x = sq.prepare("SELECT COUNT(*) AS people, COALESCE(SUM(n), 0) AS transcripts FROM voice_adoption").get();
+  const exists = sq.prepare("SELECT name FROM sqlite_master WHERE name = 'voice_adoption'").get();
+  const x = exists ? sq.prepare("SELECT COUNT(*) AS people, COALESCE(SUM(n), 0) AS transcripts FROM voice_adoption").get() : {people: 0, transcripts: 0};
   assert.equal(x.people, people);
   assert.equal(x.transcripts, transcripts);
 }
-assert.match(await stats(ADMIN), /Пользователей: 0\nУспешных расшифровок: 0/);
-assert.doesNotMatch(await stats(FREE), /Успешных расшифровок/);
+const reportShape = /^📊 Nomi Fit\n\nВсего пользователей: \d+\nНовых сегодня: \d+\nПостоянных: \d+$/;
+assert.match(await stats(ADMIN), reportShape);
+assert.equal(sq.prepare("SELECT name FROM sqlite_master WHERE name = 'voice_adoption'").get(), undefined);
+assert.doesNotMatch(await stats(FREE), /Всего пользователей|Голосовой ввод|Успешных расшифровок/);
 assert.equal((await voice(FREE)).status, 403);
 assert.equal((await voice(OWNER)).status, 200);
 assert.equal((await voice(ADMIN)).status, 200);
@@ -111,12 +114,13 @@ primary = "Без потери расшифровки";
 assert.deepEqual(await (await voice(TWO)).json(), {text: primary});
 totals(2, 7);
 const text = await stats(ADMIN);
-assert.match(text, /Пользователей: 2\nУспешных расшифровок: 7/);
+assert.match(text, reportShape);
+assert.doesNotMatch(text, /Голосовой ввод|Успешных расшифровок/);
 assert.doesNotMatch(text, /Плов|Айран|801[1-5]/);
 const entries = sq.prepare("SELECT person,n FROM voice_adoption").all();
 assert.ok(entries.every(x => /^[a-f0-9]{64}$/.test(x.person)));
 assert.deepEqual(entries.map(x => x.n).sort(), [1, 6]);
 const options = await worker.fetch(new Request("https://test.invalid/voice/transcribe", {method:"OPTIONS"}), env);
 assert.equal(options.headers.get("X-Nomi-Voice-Protocol"), "3");
-assert.equal(options.headers.get("X-Nomi-Voice-Stats-Revision"), "1");
-console.log("Admin-only stats, both engines, unique people, no owner/admin/empty/failed, non-blocking write, private keys only: ISSUES none");
+assert.equal(options.headers.get("X-Nomi-Voice-Stats-Revision"), "2");
+console.log("Admin stats omit voice, both engines, unique people, no owner/admin/empty/failed, non-blocking write, private keys only: ISSUES none");
