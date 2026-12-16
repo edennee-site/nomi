@@ -80,7 +80,11 @@ def test(browser, uid, lang, width, is_demo=False):
         assert pg.locator('[data-move-day="'+TODAY+'"]').count()==0
         assert not pg.locator(".pe-date-line").count()
         assert pg.locator("#sheet").evaluate("e=>!e.classList.contains('pin')")
-        assert pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
+        assert not pg.locator("#sheet").evaluate("e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(f=>'height' in f))")
+        assert pg.locator(".pe-move-ghost").evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().duration===340 && a.effect.getKeyframes().some(f=>'transform' in f))")
+        assert pg.locator(".pe-move-ghost").get_attribute("aria-hidden") == "true"
+        pg.locator(".pe-move-ghost").wait_for(state="detached")
+        assert pg.locator("#pe-move-other").is_visible()
         if lang == "ru":
             screenshot(pg, "Nomi Fit — 2 Перенос по умолчанию.png")
 
