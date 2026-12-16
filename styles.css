@@ -477,6 +477,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 #pe-date { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0; text-align: left; color: var(--ink); font: inherit; font-size: 13px; border: 0; background: transparent; }
 #pe-date > svg { width: 14px; height: 14px; }
 #pe-date > .pe-date-chevron { width: 10px; height: 10px; }
+#pe-date > .pe-date-chevron, #pe-meal .mc-ch { position: relative; top: .5px; }
 .pe-move-intro { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 9px; row-gap: 3px; margin: 0 2px 12px; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .pe-move-intro > span { font-size: 13px; font-weight: 400; color: var(--g60); }
 .pe-move-group { padding: 0 14px; background: var(--card); border-radius: var(--r-xl); }

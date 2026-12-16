@@ -1,4 +1,4 @@
-"""Проба переноса даты: аккаунт А, обычный аккаунт, отмена и слияние. Запуск: python tests/ui/move_entry_date.py."""
+"""Перенос даты: общий доступ, отмена, слияние и жесты. Запуск: python tests/ui/move_entry_date.py."""
 import datetime as dt
 import json
 import mimetypes
@@ -21,7 +21,7 @@ T = int(NOW.timestamp() * 1000)
 MEAL = dict(id="plov", n="Домашний плов", g=240, k=432, p=16.8, f=16.8, c=52.8, meal="lunch", t=T, src="text", b="group")
 OTHER = dict(id="soup", n="Суп", g=250, k=120, p=4, f=2, c=21, meal="lunch", t=T-86400000, src="text")
 STATE = dict(v=1, onboarded=True, profile=dict(name="Алекс", sex="m", age=30, height=175, weight=82, goal="lose"),
-             days={TODAY:[MEAL],YESTERDAY:[OTHER]}, weights={}, settings=dict(theme="dark"))
+             days={TODAY:[MEAL],YESTERDAY:[OTHER]}, weights={"2026-11-03":82}, settings=dict(theme="dark"))
 
 
 def test(browser, uid, lang, width, is_demo=False):
@@ -55,12 +55,14 @@ def test(browser, uid, lang, width, is_demo=False):
         pg.evaluate("([today,e])=>{__porsiya.S().days[today]=[e];__porsiya.editEntry(e.id);}", [TODAY,MEAL])
     else:
         pg.locator('[data-id="plov"]').click()
-    if uid != 7522707503 or is_demo:
+    if is_demo:
         assert pg.locator("#pe-date").count()==0
         assert pg.locator("#pe-save").is_visible()
     else:
         before=pg.evaluate("JSON.parse(JSON.stringify(__porsiya.S()))")
         assert "·" not in pg.locator(".pe-date-line").inner_text()
+        for sel in ("#pe-date .pe-date-chevron", "#pe-meal .mc-ch"):
+            assert pg.locator(sel).evaluate("e=>getComputedStyle(e).top") == "0.5px"
         if lang == "ru":
             pg.wait_for_timeout(450)
             screenshot(pg, "Nomi Fit — 1 Дата без точки.png")
@@ -143,6 +145,9 @@ def test(browser, uid, lang, width, is_demo=False):
 
         pg.locator("#pe-move-prev").click()
         assert pg.locator('[data-date="2026-11-30"]').count()==1
+        assert pg.locator('[data-date="2026-11-02"]').is_disabled()
+        assert not pg.locator('[data-date="2026-11-03"]').is_disabled()
+        assert pg.locator("#pe-move-prev").is_disabled()
         pg.locator("#pe-move-next").click()
         pg.locator('[data-date="'+EARLIER+'"]').click()
         assert pg.locator('[data-date="'+EARLIER+'"]').get_attribute("aria-pressed")=="true"

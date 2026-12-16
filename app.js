@@ -618,7 +618,7 @@
     } catch (e) { acctBad = true; }
   })();
   const defaults = () => ({
-    v: 2, onboarded: false,
+    v: 2, onboarded: false, diaryStart: "",
     profile: { name: "", avatar: "", sex: "m", age: 26, height: 175, weight: 72, goal: "gain", train: { n: 3, min: 60, type: "strength" }, steps: 0, manual: { on: false, k: 0, p: 0, f: 0, c: 0 } },
     days: {}, weights: {}, normDays: {}, my: [], combos: [], recent: [],
     settings: { theme: "auto", key: "", model: "gemini-flash-latest", carry: true }, // баланс недели у новых включён (решение владельца 26.11)
@@ -635,9 +635,27 @@
     out.settings = Object.assign(defaults().settings, (d.settings || d.onboarded) ? { carry: false } : {}, d.settings || {}); // у старых, кто не трогал тумблер, он остаётся выключенным
     ["my", "combos", "recent"].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
     clean(out);
+    out.diaryStart = out.onboarded ? diaryEvidence(out) || todayKey() : "";
     out.v = 2;
     return out;
   }
+  // У старых дневников дата начала восстанавливается по самому раннему сохранённому следу
+  // (первый вес обычно записывается при анкете). Не привязываем её к текущей первой записи еды.
+  function earliestDiaryKey(...keys) {
+    return keys.reduce((best, k) => dateKeyOK(k) && (!best || k < best) ? k : best, "");
+  }
+  function diaryEvidence(o) {
+    let first = earliestDiaryKey(o.diaryStart, o.settings?.fs?.at);
+    for (const [k, a] of Object.entries(o.days || {})) if (Array.isArray(a) && a.length) first = earliestDiaryKey(first, k);
+    for (const k of Object.keys(o.weights || {})) first = earliestDiaryKey(first, k);
+    for (const k of Object.keys(o.normDays || {})) first = earliestDiaryKey(first, k);
+    return first;
+  }
+  const diaryFrom = () => earliestDiaryKey(S.diaryStart, todayKey());
+  const foodDayOK = (k) => dateKeyOK(k) && k <= todayKey() && (DEMO || k >= diaryFrom());
+  const diaryDateText = (k) => { const d = fromKey(k); return d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+  const diaryStartText = () => tr(`Дневник начинается ${diaryDateText(diaryFrom())}`);
+  const foodDateNotice = (k) => toast(k > todayKey() ? tr("Нельзя добавить еду в будущий день") : diaryStartText());
   // защита от испорченных данных (старые версии, синхронизация, ручные правки): числа становятся числами в разумных пределах,
   // неизвестные значения заменяются стандартными. Иначе на экранах NaN/Infinity, а при неизвестном типе тренировки приложение падает
   // 2.1.270: калории из добавленного сахара. У записей с фото, текста и штрихкода есть доля сахара sr (0..1) от Nomi AI или
@@ -704,7 +722,13 @@
   }
   // дни, когда приложение открывали (последние 40): по ним считается, возвращаются ли люди
   function trackDay() { if (DEMO) return; const k = todayKey(), cut = dkey(addDays(new Date(), -40)); ST.act = (ST.act || []).filter((d) => d >= cut); if (!ST.act.includes(k)) { ST.act.push(k); stSave(); } }
-  function load() { try { const raw = localStorage.getItem(KEY); S = raw ? migrate(JSON.parse(raw)) : defaults(); } catch (e) { S = defaults(); } }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY), d = raw ? JSON.parse(raw) : null;
+      S = d ? migrate(d) : defaults();
+      if (!DEMO && S.onboarded && d.diaryStart !== S.diaryStart) putLocal();
+    } catch (e) { S = defaults(); }
+  }
   let saveT = 0;
   function save() {
     rememberTodayNorm();
@@ -756,7 +780,8 @@
               if (!S.onboarded || cnt(d) > cnt(S)) {
                 const imgs = {}; Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (e.img) imgs[e.id] = e.img; }));
                 const ava = S.profile.avatar;
-                S = migrate(d); S.profile.avatar = S.profile.avatar || ava;
+                const localStart = (+S.ep || 0) === (+d.ep || 0) ? S.diaryStart : "";
+                S = migrate(d); S.diaryStart = earliestDiaryKey(S.diaryStart, localStart); S.profile.avatar = S.profile.avatar || ava;
                 Object.values(S.days).forEach((arr) => arr.forEach((e) => { if (imgs[e.id]) e.img = imgs[e.id]; }));
                 putLocal();
               }
@@ -855,6 +880,7 @@
     });
     Object.values(days).forEach((a) => a.sort((x, y) => (x.t || 0) - (y.t || 0)));
     out.days = days;
+    out.diaryStart = earliestDiaryKey(diaryEvidence(loc), diaryEvidence(srv));
     // свои блюда (по названию) и наборы (по номеру): порядок как на основном телефоне, новые со второго в конец
     const lst = (a, b2, key, bm) => {
       const ma = new Map((loc[a] || []).filter(Boolean).map((x) => [x[key], x])), mb = new Map((srv[a] || []).filter(Boolean).map((x) => [x[key], x]));
@@ -895,7 +921,9 @@
     const ava = S.profile.avatar, theme = S.settings.theme, was = S.onboarded;
     const srvAva = d.profile && Object.prototype.hasOwnProperty.call(d.profile, "avatar"); // старые копии на сервере без аватарки: оставляем свою
     const g0 = S.game && S.game.seen2 && S.game.v === 3 && (+S.ep || 0) === (+d.ep || 0) ? S.game : null; // какие достижения этот телефон уже показал (после «Удалить всё» на другом телефоне не переносим)
+    const localStart = (+S.ep || 0) === (+d.ep || 0) ? S.diaryStart : "";
     S = migrate(d);
+    if (S.onboarded) S.diaryStart = earliestDiaryKey(S.diaryStart, localStart);
     // копия с сервера или с другого телефона может знать о достижениях меньше: уже показанное здесь не показываем снова
     if (g0 && S.game && S.game.seen2 && S.game.v === 3) { Object.entries(g0.seen2).forEach(([k, v]) => { if (v > (S.game.seen2[k] || 0)) S.game.seen2[k] = v; }); S.game.mode = S.game.mode || g0.mode; }
     else if (g0 && !S.game) S.game = JSON.parse(JSON.stringify(g0)); if (!srvAva) S.profile.avatar = ava; if (theme && was) S.settings.theme = theme; // новый телефон или новый адрес: тема с сервера
@@ -922,16 +950,17 @@
       if (st !== 200) return "fail";
       const wiped = !!(j.data && j.data.wiped); // на другом телефоне нажали «Удалить всё»
       if (!j.data || !j.rev || (wiped && SM.rev === 0)) { svBusy = false; if (S.onboarded) { SM.dirty = true; SM.rev = j.rev || 0; smSave(); svPush(true); } return "empty"; }
-      if (j.rev === SM.rev) { svBusy = false; if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; if (!SM.b) setBase(j.data); serverSync(); } return "same"; }
+      if (j.rev === SM.rev) { svBusy = false; if (S.onboarded && j.data.diaryStart !== S.diaryStart) { SM.dirty = true; smSave(); } if (SM.dirty) svPush(true); else { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; if (!SM.b) setBase(j.data); serverSync(); } return "same"; }
       if (sheetOpen) { svPend = "pull"; return "later"; }
       if (wiped) { svGotWipe(j.rev); return "wiped"; }
       const both = (SM.rev === 0 ? S.onboarded : SM.dirty) || svChg !== chg0; // данные на обоих концах или правки, пока шёл запрос
       const was = svApply(both ? svMerge(S, j.data) : j.data);
-      SM.rev = j.rev; SM.dirty = both; SM.b = svFp(j.data); smSave(); // общая версия теперь та, что на сервере
-      if (!both) { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } // телефон теперь совпадает с сервером
+      const needsPush = both || (S.onboarded && j.data.diaryStart !== S.diaryStart);
+      SM.rev = j.rev; SM.dirty = needsPush; SM.b = svFp(j.data); smSave(); // общая версия теперь та, что на сервере
+      if (!needsPush) { svSent = JSON.stringify(liteS(S)); svSentRev = j.rev; } // телефон теперь совпадает с сервером
       svRedraw(was);
       svBusy = false;
-      if (both) svPush(true);
+      if (needsPush) svPush(true);
       else if (!SM.dirty) serverSync();
       return "got";
     } finally { svBusy = false; }
@@ -2013,7 +2042,7 @@
       S.profile = Object.assign(S.profile, ob.d);
       if (!first && S.profile.manual) S.profile.manual.on = false; // анкета считает норму заново: ручная норма выключается (цифры сохраняются)
       if (S.plan && S.plan.type !== S.profile.goal) S.plan = null;
-      if (first) S.weights[todayKey()] = ob.d.weight;
+      if (first) { S.diaryStart = todayKey(); S.weights[S.diaryStart] = ob.d.weight; }
       if (first && FS_ON && !hasFood()) S.settings.fs = { at: todayKey() }; // «Первые шаги» на главном только новичкам
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
       // разрешение боту писать напоминания (нужно, если приложение открыли не из чата с ботом)
@@ -3101,18 +3130,19 @@
     const m = day === todayKey() ? mealByTime() : "", prev = dkey(addDays(fromKey(day), -1));
     const ys = m && !list.length ? dayEntries(prev).filter((e) => e.meal === m) : [];
     // если записи дня не менялись, список не перерисовываем: иначе он мигает при любом обновлении экрана
-    const sig = day + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + m + "|" + ys.length + "|" + fresh.size + "|" + savedSig(list);
+    const sig = day + "|" + diaryFrom() + "|" + JSON.stringify(list.map((e) => [e.id, e.n, e.k, e.p, e.f, e.c, e.g, e.meal, e.t, !!e.img])) + "|" + m + "|" + ys.length + "|" + fresh.size + "|" + savedSig(list);
     if (box._sig === sig && box.children.length) return;
     const dayChanged = box._day !== selDay; box._sig = sig; box._day = selDay;
     if (dayChanged) { box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw"); }
     if (!list.length) {
+      if (!foodDayOK(day)) { box.innerHTML = `<div class="meal-group"><div class="empty"><div class="em">${icon("dish")}</div><b>В этот день записей нет</b><p>${esc(day > todayKey() ? tr("Нельзя добавить еду в будущий день") : diaryStartText())}</p></div></div>`; return; }
       const rep = ys.length ? `<button class="btn sm ghost" id="rep-btn">${icon("refresh")}Повторить вчерашний ${meal(m).n.toLowerCase()}</button>` : "";
       box.innerHTML = `<div class="meal-group"><div class="empty"><div class="em">${icon("dish")}</div><b>${selDay === todayKey() ? "Пока пусто" : "В этот день записей нет"}</b><p>Сфотографируй тарелку или добавь блюдо вручную.</p>${rep || `<button class="btn sm" id="empty-add">${icon("plus")}Добавить еду</button>`}</div></div>`;
       if ($("#empty-add")) $("#empty-add").onclick = () => { haptic("medium"); openAdd(); };
       if ($("#rep-btn")) $("#rep-btn").onclick = () => {
         const arr = dayEntries(prev).filter((e) => e.meal === m);
         if (!arr.length) { renderMeals(); return; }
-        addEntries(arr.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m, day);
+        if (!addEntries(arr.map((e) => ({ n: e.n, cat: e.cat, ok: e.ok, sr: e.sr, g: e.g, q: e.q, k: e.k, p: e.p, f: e.f, c: e.c, img: e.img, src: e.src })), m, day)) return;
         afterAdd(arr.reduce((a, e) => a + e.k, 0), day);
       };
       return;
@@ -3170,6 +3200,7 @@
   function mealHour(m) { return { breakfast: 8, lunch: 13, dinner: 19, snack: 16 }[m] || 12; }
   let streakBump = 0;
   function addEntries(arr, m, dayK = selDay) {
+    if (!foodDayOK(dayK)) { foodDateNotice(dayK); return false; }
     if (dayK === todayKey() && !dayEntries(dayK).length && arr.length) streakBump = 1;
     if (!S.days[dayK]) S.days[dayK] = [];
     const base = dayK === todayKey() ? Date.now() : fromKey(dayK).setHours(mealHour(m), 0, 0, 0);
@@ -3180,7 +3211,7 @@
       if (x.src !== "photo" && x.src !== "combo") S.recent = [x.n].concat(S.recent.filter((r) => r !== x.n)).slice(0, 12);
     });
     if (dayK === todayKey() && arr.length) NM.fed = true;
-    save();
+    save(); return true;
   }
   // число записей для профиля: добавленное за один раз считается одной записью (поле b; у старых записей: тот же приём пищи и время подряд, base + i)
   function recCount(L) {
@@ -3229,7 +3260,7 @@
       : Object.fromEntries(ks.map((k) => [k, (e[k] / g0) * 100]));
     const st = draft ? { ...draft.st } : { g: e.g || 100, q: q0, meal: e.meal };
     if (draft) Object.assign(per, draft.per);
-    const past = f.k < todayKey(), moveOn = canMoveEntryDate();
+    const past = f.k < todayKey(), moveOn = canMoveEntryDate() && (f.k !== todayKey() || diaryFrom() < todayKey());
     const body = `<div class="portion${past ? " pe-can-copy" : ""}">
       <div class="pn">${ficHTML(e)}<div style="min-width:0;flex:1"><label class="pe-wrap"><input class="pe-name" id="pe-n" value="${esc(draft ? draft.n : e.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>${moveOn ? `<div class="pe-date-line"><button type="button" id="pe-date" aria-label="Изменить дату">${PE_DATE_ICON}${dayLabel(f.k)}${icon("down","pe-date-chevron")}</button><span>${meal(e.meal).n.toLowerCase()}</span></div>` : `<span>${dayLabel(f.k)}, ${meal(e.meal).n.toLowerCase()}</span>`}</div></div>
       <div class="kbig"><span class="num" id="pe-k">${fmt(e.k)}</span><span class="u">ккал</span></div>
@@ -3267,11 +3298,11 @@
     favUpd(); $("#pe-n").addEventListener("input", favUpd);
     $("#pe-fav").onclick = () => { toggleMy(favCur() || favE()); favUpd(); const b = $("#pe-fav"); if (b && b.classList.contains("on")) starPop(b); };
   }
-  // 2.1.569: проба только у аккаунта А. Данные хранятся в обычном дневнике, API не меняется.
-  const canMoveEntryDate = () => inTg && !DEMO && !acctBad && String(tg.initDataUnsafe?.user?.id || "") === "7522707503";
+  // Перенос доступен всем, кроме демо и сессии с неудачной сменой аккаунта.
+  const canMoveEntryDate = () => S.onboarded && !DEMO && !acctBad;
   const PE_DATE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>`;
   function moveEntryDate(id, to, time) {
-    if (!canMoveEntryDate() || !dateKeyOK(to) || to > todayKey()) return false;
+    if (!canMoveEntryDate() || !foodDayOK(to)) return false;
     const f = findEntry(id);
     if (!f || f.k === to) return false;
     // Сохраняем id: сервер объединяет записи по id. Меняем и ключ дня, и время, чтобы перенос был виден при объединении.
@@ -3316,7 +3347,7 @@
     const f = findEntry(id); if (!f) return;
     const today = todayKey(), yesterday = dkey(addDays(fromKey(today), -1));
     const date = (k) => { const d = fromKey(k); return d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== fromKey(today).getFullYear() ? " " + d.getFullYear() : ""); };
-    const valid = (k) => dateKeyOK(k) && k !== f.k && k <= todayKey();
+    const valid = (k) => k !== f.k && foodDayOK(k);
     const row = (k, title) => `<button type="button" class="pe-move-row" data-move-day="${k}" aria-pressed="false"><span>${title}</span><small>${date(k)}</small><span class="pe-move-mark">${icon("check")}</span></button>`;
     const info = `<p class="pe-move-intro">${esc(f.e.n)} <span>${dayLabel(f.k)}, ${meal(f.e.meal).n.toLowerCase()}</span></p>`;
     const footer = '<button type="button" class="btn" id="pe-move-go" disabled>Перенести</button>';
@@ -3338,7 +3369,7 @@
       });
     };
     const shortcuts = () => {
-      const body = `${info}<div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => k !== f.k).map(([k, title]) => row(k, title)).join("")}
+      const body = `${info}<div class="pe-move-group">${[[yesterday, "Вчера"], [today, "Сегодня"]].filter(([k]) => valid(k)).map(([k, title]) => row(k, title)).join("")}
         <button type="button" id="pe-move-other" class="pe-move-row"><span>Другая дата</span>${icon("right")}</button></div>`;
       peMoveSwap(() => setSheet("Перенести запись", body, footer, () => peMoveSwap(() => editEntry(id, draft))));
       const button = $("#pe-move-go"), opts = $$("[data-move-day]");
@@ -3361,11 +3392,11 @@
         const cells = Math.ceil(((shown.getDay() + 6) % 7 + days) / 7) * 7;
         const cellsHTML = Array.from({ length: cells }, (_, i) => {
           const d = addDays(start, i), k = dkey(d);
-          const out = d.getMonth() !== m, key = todayKey(), on = k === target;
+          const out = d.getMonth() !== m, key = todayKey(), on = k === target, tooEarly = k < diaryFrom();
           if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
-          return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key ? " fut" : ""}${k === f.k ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${date(k)}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
+          return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key || tooEarly ? " fut" : ""}${k === f.k ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${date(k)}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
         }).join("");
-        return { title: `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: y > 1970 || (y === 1970 && m > 0) };
+        return { title: `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: dkey(shown) > diaryFrom().slice(0, 7) + "-01" };
       };
       const initial = monthData();
       const body = `${info}<div class="pe-move-calendar">
@@ -3452,7 +3483,7 @@
       if (btn.disabled) return;
       btn.disabled = true;
       const day = todayKey(), v = roundM(value());
-      addEntries([{ ...e, ...v, n, cat: n === e.n ? e.cat : catOf(n), g: byQ ? 0 : st.g, q: byQ ? st.q : undefined }], st.meal, day);
+      if (!addEntries([{ ...e, ...v, n, cat: n === e.n ? e.cat : catOf(n), g: byQ ? 0 : st.g, q: byQ ? st.q : undefined }], st.meal, day)) { btn.disabled = false; return; }
       afterAdd(v.k, day);
     };
   }
@@ -3519,7 +3550,7 @@
       `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="cb-del" aria-label="Удалить набор">${icon("trash")}</button><button class="btn" id="cb-add">Добавить · ${fmt(t.k)} ккал</button></div>`, () => renderAdd(-1));
     bindMealLine("cb-meal", (v) => (add.meal = v));
     { const cn = $("#cb-n"); cn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); cn.blur(); } }; cn.onblur = () => { const v = cn.value.replace(/\s+/g, " ").trim(); if (!v) { cn.value = c.n; return; } if (v !== c.n) { c.n = v; save(); } }; }
-    $("#cb-add").onclick = () => { addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal, add.day); afterAdd(t.k, add.day); };
+    $("#cb-add").onclick = () => { if (addEntries(c.items.map((e) => Object.assign({}, e, { src: "combo" })), add.meal, add.day)) afterAdd(t.k, add.day); };
     $("#cb-del").onclick = () => { const i = S.combos.indexOf(c); S.combos = S.combos.filter((x) => x.id !== id); save(); haptic("medium"); renderAdd(-1);
       toast("Набор удалён", () => { if (!S.combos.some((x) => x.id === id)) S.combos.splice(Math.max(0, i), 0, c); save(); refreshAll(); if (sheetOpen && (add.tab === "home" || add.tab === "mine")) renderAdd(0); }); };
   }
@@ -4648,7 +4679,7 @@
   const addMeal = () => { const d = new Date(), m = mealByTime(d); return m === "lunch" && d.getHours() < 12 && !dayEntries(todayKey()).some((e) => e.meal === "breakfast") ? "breakfast" : m; };
   const newAdd = (tab) => ({ tab: tab || "home", day: selDay, meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
-  function openAdd(tab) { add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); }
+  function openAdd(tab) { if (!foodDayOK(selDay)) { foodDateNotice(selDay); return false; } add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); return true; }
   const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод", mine: "Мои блюда" };
   function renderAdd(dir = 0) {
     const home = add.tab === "home";
@@ -5501,7 +5532,7 @@
     }));
     upd();
   }
-  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); addEntries(arr, add.meal, add.day); afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); if (addEntries(arr, add.meal, add.day)) afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
   function afterAdd(k, day = selDay) {
     // Если день сменился в открытом окне, покажем дату, в которую действительно сохранили запись.
     if (selDay !== day) { selDay = day; weekAnchor = fromKey(day); }
@@ -5874,7 +5905,7 @@
     bindMealLine("po-meal", (v) => (add.meal = v));
     // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : S.my.includes(f) ? "mine" : undefined }], add.meal, add.day); if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); if (!addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : S.my.includes(f) ? "mine" : undefined }], add.meal, add.day)) return; if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
     upd();
   }
 
@@ -5906,7 +5937,7 @@
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd, { touchTapOnly: true });
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: S.my.includes(f) ? "mine" : "manual" }], add.meal, add.day); afterAdd(v.k, add.day); };
+    $("#po-add").onclick = () => { const v = scaleFood(per, st.q * 100); if (addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: 0, q: st.q, ...v, src: S.my.includes(f) ? "mine" : "manual" }], add.meal, add.day)) afterAdd(v.k, add.day); };
     upd();
   }
   // ----- manual -----
@@ -5935,7 +5966,7 @@
           const i = S.my.findIndex((x) => x.n === it.n);
           if (i > -1) S.my.splice(i, 1, Object.assign({}, S.my[i], nw, { t: S.my[i].t || [] })); else S.my.unshift(nw);
         }
-        it.src = "manual"; addEntries([it], add.meal, add.day); add.man = null; afterAdd(k, add.day);
+        it.src = "manual"; if (!addEntries([it], add.meal, add.day)) return; add.man = null; afterAdd(k, add.day);
       };
     };
     $$("input", b).forEach((i) => (i.oninput = upd));
@@ -6117,9 +6148,9 @@
     box.classList.remove("fade-sw"); void box.offsetWidth; box.classList.add("fade-sw");
     box.innerHTML = `<div class="card"><div class="c-head cd-head"><div><div class="cd-date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="card-s" style="margin-top:3px">${cap(WDF[d.getDay()])} · ${n ? n + " " + plural(n, "запись", "записи", "записей") : "записей нет"}</div></div>${n ? `<span class="mtag k">${percentOf(t.k, dn)}% нормы</span>` : ""}</div>
       ${n ? `<div class="mid"><span class="num">${fmt(t.k)}</span><span class="u muted">ккал</span></div><div class="macros">${macroTags(t, true)}</div>${dotRow(24, "ink")}` : ""}
-      <div class="btn-row" style="margin-top:20px"><button class="btn ${n ? "" : "ghost"}" id="cal-open">${n ? "Открыть день" : "Добавить еду в этот день"}</button></div></div>`;
+      ${n || foodDayOK(k) ? `<div class="btn-row" style="margin-top:20px"><button class="btn ${n ? "" : "ghost"}" id="cal-open">${n ? "Открыть день" : "Добавить еду в этот день"}</button></div>` : `<p class="note">${esc(diaryStartText())}</p>`}</div>`;
     if (n) setDots($(".drow", box), t.k, dn);
-    $("#cal-open").onclick = () => { selDay = k; weekAnchor = fromKey(k); show("today"); if (!n) setTimeout(() => openAdd(), 350); };
+    const action = $("#cal-open"); if (action) action.onclick = () => { selDay = k; weekAnchor = fromKey(k); show("today"); if (!n) setTimeout(() => openAdd(), 350); };
   }
 
   // =====================================================================
@@ -6484,7 +6515,7 @@
   }
   function quickLaunch(id) {
     if (id === "photo") {
-      openAdd();
+      if (!openAdd()) return;
       // Use the normal entry point, including the existing limit, camera, and fallback.
       const camera = $("#h-cam");
       if (camera) camera.click();
