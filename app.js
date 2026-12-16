@@ -354,7 +354,7 @@
     const bal = F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
     if (rIn >= 0.6 && mode !== "good" && mode !== "great") add("flame", "cal", "Калории в норме", "n");
     if (bal) add("bal", "cal", "Баланс БЖУ", "np");
-    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein-f", "pro", "Белок в норме", "np");
+    if (!bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein", "pro", "Белок в норме", "np");
     if (!bal && F >= 5 && fHi === 0 && fLo / F < 0.3 && pkb !== "fat" && pkb !== "flo" && okM(mF)) add("drop-f", "fat", "Жиры в норме", "n");
     if (!bal && F >= 5 && cOk >= 0.7 && okM(mC)) add("wheat-f", "carb", "Углеводы в норме", "n");
     const w7 = D.filter((d) => d.i <= 7);
@@ -371,7 +371,7 @@
     else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
     const bd = D.filter((d) => d.bp >= 0);
     if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
-    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein-f", "pro", "Белковый завтрак", "bp");
+    if (bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein", "pro", "Белковый завтрак", "bp");
     const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
     if (pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
     const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
@@ -2468,9 +2468,9 @@
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
-    else if (x.m === "fat") a = t.f > nf.f * 1.1 ? "Сегодня жиров уже больше нормы." : t.k < nk * 0.7 ? "Голодать не нужно: полупустой день не засчитается" : t.f > nf.f ? "Сегодня жиров чуть больше нормы." : `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.`; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
+    else if (x.m === "fat") a = t.f > nf.f * 1.1 ? "Сегодня жиров уже больше нормы." : t.k < nk * 0.7 && new Date().getHours() >= 19 ? "Голодать не нужно: полупустой день не засчитается" : t.f > nf.f ? "Сегодня жиров чуть больше нормы." : `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.`; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
-    else if (x.m === "sweet") { const sk = sweetK(L); a = sk > nk * 0.1 ? "Сладкого сегодня уже многовато." : t.k < nk * 0.6 ? "Голодать не нужно: полупустой день не засчитается" : `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.`; }
+    else if (x.m === "sweet") { const sk = sweetK(L); a = sk > nk * 0.1 ? "Сладкого сегодня уже многовато." : t.k < nk * 0.6 && new Date().getHours() >= 19 ? "Голодать не нужно: полупустой день не засчитается" : `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.`; }
     else if (x.m === "pro") a = !s.todayOk ? `Сегодня <b>${r0(t.p)} из ${r0(nf.p)} г</b> белка.` : t.p < nf.p - 2 ? `День уже засчитан, до полной нормы белка осталось ${r0(nf.p - t.p)} г.` : "Сегодня белка уже хватает."; // 2.1.444: как у калорий, показываем саму норму, засчитывается с 90%
     else if (x.m === "enough") a = !s.todayOk ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : t.k < nk - 5 ? `День уже засчитан, до полной нормы осталось ${fmt(nk - t.k)} ккал.` : "Сегодня калорий уже хватает."; // 2.1.443 (владелец): показываем саму норму, засчитывается молча с 90%
     if (short) return s.done ? "" : a;
