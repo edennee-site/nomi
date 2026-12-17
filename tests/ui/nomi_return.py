@@ -13,6 +13,7 @@ NOW = dt.datetime(2026, 12, 17, 10, 20, tzinfo=dt.timezone.utc)
 LOCAL = dt.timezone(dt.timedelta(hours=5))
 T = {"ru": "Я тут немного соскучился.", "en": "I missed you a little.",
      "uz": "Seni biroz sog‘indim.", "kk": "Сені сәл сағындым."}
+H = {"ru": "С возвращением", "en": "Welcome back", "uz": "Yana xush kelibsan", "kk": "Қош келдің"}
 SEED = "porsiya.v1"
 
 def diary(offsets, onboarded=True):
@@ -84,10 +85,13 @@ with sync_playwright() as p:
     for offs,expected in [([],False),([1],False),([2,4],False),([3],True),([12],True),([0,3],False),([-1],False)]:
         ctx,pg,errors=open_app(b,offs)
         assert pg.evaluate("testReturn.active()")==expected, offs
-        assert (pg.locator("#t-ava svg image").count()==1)==expected, offs
+        assert pg.locator("#t-ava svg image").count()==0, offs
+        assert pg.locator('#t-ava .nm-bd[fill^="url("]').count()>=1, offs
+        assert (pg.locator('#t-ava .nm-ey[fill="#100d16"]').count()==2)==expected, offs
         if not expected:
             show_nomi(pg)
             assert "🤍" not in pg.locator(".nr-bub").inner_text(), offs
+            assert pg.locator(".nr-h").inner_text()!=H["ru"], offs
             assert pg.locator("#nr-m svg image").count()==0, offs
         done(ctx,errors)
     ctx,pg,errors=open_app(b,[3],onboarded=False)
@@ -99,6 +103,9 @@ with sync_playwright() as p:
         show_nomi(pg)
         bubble=pg.locator(".nr-bub").inner_text()
         assert T[lang] in bubble and "🤍" in bubble, (lang,bubble)
+        assert pg.locator(".nr-h").inner_text()==H[lang], lang
+        assert pg.locator("#nr-m svg image").count()==0
+        assert pg.locator('#nr-m .nm-bd[fill^="url("]').count()>=1
         done(ctx,errors)
     print("PASS: calendar threshold, returning/new diaries, ordinary mascot, 4 languages")
 
@@ -130,6 +137,9 @@ with sync_playwright() as p:
     pg.clock.run_for(680)
     assert not pg.evaluate("testReturn.active()")
     assert pg.locator("#t-ava svg image").count()==0
+    show_nomi(pg)
+    assert pg.locator(".nr-h").inner_text()!=H["ru"]
+    pg.evaluate("__porsiya.closeSheet()"); pg.clock.run_for(450)
     # Even if today's entry is deleted, the completed greeting doesn't recur that day.
     pg.evaluate("""() => { const s=JSON.parse(localStorage.getItem('porsiya.v1')); delete s.days['2026-12-17']; localStorage.setItem('porsiya.v1',JSON.stringify(s)); }""")
     pg.reload(wait_until="load")
@@ -142,7 +152,8 @@ with sync_playwright() as p:
     ctx,pg,errors=open_app(b,[3],motion="reduce")
     show_nomi(pg)
     pg.clock.run_for(2500)
-    assert pg.locator("#nr-m svg image").count()==1
+    assert pg.locator("#nr-m svg image").count()==0
+    assert pg.locator(".nr-h").inner_text()==H["ru"]
     assert pg.locator("#nr-m .tear-bead").count()==0
     pg.evaluate("__porsiya.closeSheet()"); pg.clock.run_for(500)
     assert pg.evaluate(add)
