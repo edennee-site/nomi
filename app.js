@@ -2437,22 +2437,41 @@
   const wkGoal = () => (manualOn() ? "keep" : WK_W[S.profile.goal] ? S.profile.goal : "keep");
   const sweetK = (L) => sugarK(L);
   // засчитан ли день по теме (для прошедшего дня окончательно; для сегодня «пока»)
-  function wkPass(m, k) {
+  const WK_FAT_MIN = 0.65, WK_FAT_MAX = 1.1, WK_FAT_KCAL = 0.7;
+  const wkFatRule = x => x?.m === "fat" && x.fr === 2;
+  const wkNewItem = x => x.m === "fat" ? { ...x, fr: 2 } : x;
+  // Не пересчитываем уже выданные задания по новому правилу.
+  const wkFatNum = (n, ratio) => Math.round(n * ratio * 1e8) / 1e8;
+  const wkFatInRange = (f, target) => target > 0 && f >= wkFatNum(target, WK_FAT_MIN) && f <= wkFatNum(target, WK_FAT_MAX);
+  // У записи только с ккал нули БЖУ означают отсутствие данных, а не измеренные нули.
+  // Используем крайний случай: до 1 г жира на каждые 9 ккал без БЖУ.
+  function wkFatState(L, t, fatTarget, kcalTarget) {
+    if (!(fatTarget > 0)) return "unset";
+    const lo = wkFatNum(fatTarget, WK_FAT_MIN), hi = wkFatNum(fatTarget, WK_FAT_MAX);
+    if (t.f > hi) return "above";
+    const missingKcal = L.reduce((k, e) => k + (e.k > 0 && !e.p && !e.f && !e.c ? e.k : 0), 0);
+    const possible = Math.round((t.f + missingKcal / 9) * 1e8) / 1e8;
+    if (possible < lo) return "below";
+    if (missingKcal > 0 && (t.f < lo || possible > hi)) return "unknown";
+    if (t.k < kcalTarget * WK_FAT_KCAL) return "pending";
+    return wkFatInRange(t.f, fatTarget) ? "ready" : "below";
+  }
+  function wkPass(m, k, fatRange = false) {
     const L = dayEntries(k); if (!L.length) return false;
     const t = totals(k), nk = dayNorm(k), nf = normFor(k);
     if (m === "log") return new Set(L.map((e) => e.meal || e.id)).size >= 2;
     if (m === "kcal") return Math.abs(t.k - nk) <= nk * 0.1;
     if (m === "enough") return t.k >= nk * 0.9; // 2.1.432: как зелёный день в календаре (status: от 90% нормы)
     if (m === "pro") return t.p >= nf.p * 0.9;
-    if (m === "fat") return t.f <= nf.f * 1.1 && t.k >= nk * 0.7;
+    if (m === "fat") return fatRange ? wkFatState(L, t, nf.f, nk) === "ready" : t.f <= nf.f * WK_FAT_MAX && t.k >= nk * WK_FAT_KCAL;
     if (m === "sweet") return sweetK(L) <= nk * 0.1 && t.k >= nk * 0.6; // как в «Цели на день»: сахара не больше 10% нормы
     return false;
   }
   const wkDays = (mon) => Array.from({ length: 7 }, (_, i) => dkey(addDays(fromKey(mon), i)));
   // сколько дней засчитано: прошедшие дни недели с дня выдачи; сегодня засчитывается сразу у тем «добрать», у тем «не больше» только когда день закончится
-  function wkGot(mon, from, m, final) {
+  function wkGot(mon, from, m, final, fatRange = false) {
     const tk = todayKey(); let g = 0;
-    wkDays(mon).forEach((k) => { if (k < from || k > tk) return; if (k === tk && !final && WK[m].lim) return; if (wkPass(m, k)) g++; });
+    wkDays(mon).forEach((k) => { if (k < from || k > tk) return; if (k === tk && !final && WK[m].lim) return; if (wkPass(m, k, fatRange)) g++; });
     return g;
   }
   // статистика за последние полные недели до понедельника mon (не больше 3, только недели после первой записи)
@@ -2467,7 +2486,8 @@
     Object.keys(WK).forEach((m) => {
       if (m === "log") { avg[m] = full.length / weeks.length; return; }
       // Дни с недобором и без превышения не доказывают, что жиров или сладкого слишком много.
-      // Для выбора темы их не считаем провалом, но правила зачёта wkPass оставляем прежними.
+      // Тему по жирам по-прежнему выбираем по переборам, а не по недобору.
+      // Поэтому для истории выбора используем верхний лимит, а не новый диапазон зачёта.
       const known = m === "fat" || m === "sweet" ? full.filter((k) => {
         const nk = dayNorm(k), t = totals(k);
         return m === "fat" ? t.k >= nk * 0.7 || t.f > normFor(k).f * 1.1
@@ -2480,7 +2500,7 @@
   }
   function wkPool(st, except) {
     const W = WK_W[wkGoal()], lv = S.wk.lv, mon = S.wk.w;
-    return Object.keys(W).filter((m) => m !== except && !(lv[m] && lv[m].ms && dkey(addDays(fromKey(lv[m].ms), 28)) > mon))
+    return Object.keys(W).filter((m) => m !== except && (m !== "fat" || normFor(todayKey()).f > 0) && !(lv[m] && lv[m].ms && dkey(addDays(fromKey(lv[m].ms), 28)) > mon))
       .filter((m) => st.avg[m] != null && st.avg[m] <= 4.5) // 2.1.432: слабое место только заметное (за неделю получалось не больше 4–5 дней), не на самой границе
       .map((m) => ({ m, s: W[m] * Math.max(0, 5.5 - st.avg[m]) / 5.5 })).filter((x) => x.s > 0.08).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.m);
   }
@@ -2502,7 +2522,7 @@
       // не получилось: остаёмся на слабом месте, но на день легче; два раза подряд не вышло даже на 2 днях — другая тема.
       // получилось: на этой неделе другая тема, чтобы не было однообразно
       const stay = !except && last && !last.ok && prevM && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2)
-        && st.avg[prevM] != null && st.avg[prevM] <= 4.5;
+        && (prevM !== "fat" || normFor(todayKey()).f > 0) && st.avg[prevM] != null && st.avg[prevM] <= 4.5;
       m = stay ? prevM : pool.find((x) => !lastMs.includes(x)) || pool[0] || null;
       // 2.1.269 (владелец): слабых мест нет — неделя без задания, на карточке похвала (раньше выдавалось запасное задание на калории)
       if (!m) { S.wk.w = mon; S.wk.from = from; S.wk.it = []; S.wk.bx = null; return; }
@@ -2512,13 +2532,13 @@
       const m2 = pool.find((x) => x !== m), prev2 = S.wk.h[S.wk.h.length - 2];
       if (!except && st.avg.log >= 5 && last && last.ok && last.it.length === 1 && prev2 && prev2.ok && m2) it.push({ m: m2, n: Math.max(1, Math.min(4, left, Math.max(2, Math.floor(st.avg[m2])))) });
     }
-    S.wk.w = mon; S.wk.from = from; S.wk.it = it; S.wk.bx = null;
+    S.wk.w = mon; S.wk.from = from; S.wk.it = it.map(wkNewItem); S.wk.bx = null;
   }
   // Итоги фиксируются при закрытии недели: поздние правки дневника не меняют уже выданный итог.
   function wkSavedItem(w, x) {
     const from = x.from || w.from || w.w, tk = todayKey();
-    const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkPass(x.m, k) ? "ok" : "miss");
-    return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks };
+    const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkPass(x.m, k, wkFatRule(x)) ? "ok" : "miss");
+    return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks, ...(wkFatRule(x) ? { fr: 2 } : {}) };
   }
   function wkFinish() {
     const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
@@ -2565,7 +2585,7 @@
     if (!wkOn() || !S.onboarded || stepsOn()) return false;
     const mon = dkey(monday(new Date())), tk = todayKey();
     wkClean();
-    if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => ({ m, n: Math.min(6, wkGot(mon, mon, m, true) + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
+    if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => wkNewItem({ m, n: Math.min(6, wkGot(mon, mon, m, true, m === "fat") + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
     // 2.1.305 (владелец: новая анкета, а задание сразу «неделя не задалась»): в самую первую неделю (истории ещё нет) задание,
     // которое уже не выполнить, выдаётся заново с сегодняшнего дня на оставшиеся дни, без «не задалась»
     if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
@@ -2583,11 +2603,11 @@
   const wkNb = (h) => h.split(/(<[^>]*>)/).map((x) => (x[0] === "<" ? x : x.replace(/(\d) (?=[а-яё])/gi, "$1\u00a0").replace(/(^|[\s(«])(в|с|и|к|у|о|а|на|до|за|из|не|по|без|от|со|В|С|И|К|На|До|За|Не|По|Со)\s/g, "$1$2\u00a0"))).join("");
   // состояние пункта на сегодня
   function wkItem(x) {
-    const w = S.wk, tk = todayKey(), fr = x.from || w.from || w.w, g = wkGot(w.w, fr, x.m), days = wkDays(w.w);
-    const todayOk = days.includes(tk) && tk >= fr && wkPass(x.m, tk), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
+    const w = S.wk, tk = todayKey(), fr = x.from || w.from || w.w, g = wkGot(w.w, fr, x.m, false, wkFatRule(x)), days = wkDays(w.w);
+    const todayOk = days.includes(tk) && tk >= fr && wkPass(x.m, tk, wkFatRule(x)), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
     const leftDays = days.filter((k) => k >= tk && k >= fr).length - (cntToday ? 1 : 0);
     const done = g >= x.n, lost = !done && g + leftDays < x.n;
-    const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k) ? "ok" : "miss");
+    const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k, wkFatRule(x)) ? "ok" : "miss");
     return { g, done, lost, need: x.n - g, marks, todayOk };
   }
   // дополнительное задание, когда основное выполнено раньше воскресенья: другая слабая тема, на оставшиеся дни (с запасом в день)
@@ -2595,9 +2615,17 @@
     // 2.1.441 (владелец): дополнительное считается со следующего дня, день выполнения основного остаётся за основным; нужно 2+ дня после сегодня
     const w = S.wk, tk = todayKey(), nx = wkDays(w.w).filter((k) => k > tk), left = nx.length; if (w.bx || left < 2) return null;
     const used = w.it.map((x) => x.m), st = wkStats(w.w);
-    const pool = (st ? wkPool(st, null) : []).concat(Object.keys(WK_W[wkGoal()])).filter((m) => !used.includes(m));
+    const pool = (st ? wkPool(st, null) : []).concat(Object.keys(WK_W[wkGoal()])).filter((m) => !used.includes(m) && (m !== "fat" || normFor(todayKey()).f > 0));
     const m = pool[0]; if (!m) return null;
-    return { m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: nx[0] };
+    return wkNewItem({ m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: nx[0] });
+  }
+  function wkFatWords() {
+    return ({
+      ru: { today: "Жиры сегодня", ok: "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: 65–110% цели по жирам" },
+      en: { today: "Fat today", ok: "Fat is in range so far", above: "Fat is already above the range today.", unset: "No fat target set.", unknown: "Not enough data on fat.", of: "of", unit: "g", target: "To count: 65–110% of your fat target" },
+      kk: { today: "Бүгінгі май мөлшері", ok: "Май мөлшері әзірге нормада", above: "Бүгінгі май мөлшері нормадан асып кетті.", unset: "Май мөлшерінің мақсаты қойылмаған.", unknown: "Май мөлшері туралы дерек жеткіліксіз.", of: "/", unit: "г", target: "Есептелуі үшін: май мақсатының 65–110%-ы" },
+      uz: { today: "Bugungi yog‘", ok: "Yog‘ hozircha me’yorda", above: "Bugungi yog‘ miqdori me’yordan oshdi.", unset: "Yog‘ bo‘yicha maqsad belgilanmagan.", unknown: "Yog‘ miqdori haqida ma’lumot yetarli emas.", of: "/", unit: "g", target: "Hisoblanishi uchun: yog‘ maqsadining 65–110%i" },
+    })[I18N.LANG] || { today: "Жиры сегодня", ok: "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: 65–110% цели по жирам" };
   }
   function wkTodayLine(x, s, short) {
     const tk = todayKey(), L = dayEntries(tk), t = totals(tk), nk = dayNorm(tk), nf = normFor(tk);
@@ -2606,7 +2634,13 @@
     let a = "";
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
-    else if (x.m === "fat") a = t.f > nf.f * 1.1 ? "Сегодня жиров уже больше нормы." : t.k < nk * 0.7 && new Date().getHours() >= 19 ? "Голодать не нужно: полупустой день не засчитается" : t.f > nf.f ? "Сегодня жиров чуть больше нормы." : `Сегодня пока в норме: <b>${r0(t.f)} из ${r0(nf.f)} г</b>.`; // 2.1.434 (владелец): показываем норму, а не норму +10%, запас 10% молча
+    else if (x.m === "fat") {
+      const W = wkFatWords(), state = wkFatState(L, t, nf.f, nk);
+      a = '<span data-notr>' + (state === "unset" ? W.unset
+        : state === "above" ? W.above
+        : state === "unknown" && wkFatRule(x) ? W.unknown
+        : `${state === "ready" ? W.ok : W.today}: <b>${r0(t.f)} ${W.of} ${r0(nf.f)} ${W.unit}</b>.`) + '</span>';
+    }
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk > nk * 0.1 ? "Сладкого сегодня уже многовато." : t.k < nk * 0.6 && new Date().getHours() >= 19 ? "Голодать не нужно: полупустой день не засчитается" : `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.`; }
     else if (x.m === "pro") a = !s.todayOk ? `Сегодня <b>${r0(t.p)} из ${r0(nf.p)} г</b> белка.` : t.p < nf.p - 2 ? `День уже засчитан, до полной нормы белка осталось ${r0(nf.p - t.p)} г.` : "Сегодня белка уже хватает."; // 2.1.444: как у калорий, показываем саму норму, засчитывается с 90%
@@ -2681,10 +2715,10 @@
     if (m === "sweet") return `${per} сладкое часто занимало больше десятой части калорий. Его проще всего сократить без голода`;
     return "";
   }
-  function wkGoalTxt(m) {
+  function wkGoalTxt(m, fatRange = false) {
     const tk = todayKey(), nk = dayNorm(tk), nf = normFor(tk);
     return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Около ${fmt(nk)} ккал`, ""],
-      pro: [`Около ${r0(nf.p)} г белка`, ""], fat: [`Не больше ${r0(nf.f)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
+      pro: [`Около ${r0(nf.p)} г белка`, ""], fat: [fatRange ? wkFatWords().target : `Не больше ${r0(nf.f)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
       sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
   }
   const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: творог, кефир или банан",
@@ -2708,7 +2742,7 @@
     const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
     const nmOf = (m) => ({ log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[m]);
     const block = (x, bonus) => {
-      const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m), nm = nmOf(x.m);
+      const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m, wkFatRule(x)), nm = nmOf(x.m);
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
         <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
@@ -2749,12 +2783,12 @@
     const validMarks = (a) => Array.isArray(a) && a.length === 7
       && a.every((v, i) => days[i] < from ? v === "pre" : v === "ok" || v === "miss")
       && a.filter((v) => v === "ok").length === p.g;
-    const live = () => days.map((k) => k < from ? "pre" : wkPass(p.m, k) ? "ok" : "miss");
+    const live = () => days.map((k) => k < from ? "pre" : wkPass(p.m, k, wkFatRule(p)) ? "ok" : "miss");
     // У старых итогов нет снимка. Не рисуем противоречащие сохранённому числу галочки.
     const marks = validMarks(p.marks) ? p.marks : live();
     const L = w.lv[p.m], lowered = L && L.n < p.n;
     const bxOk = !!(h.ok && ((h.bx && h.bx.g >= h.bx.n) || h.it.length > 1)); // выполнены все задания: основное + дополнительное или два основных
-    const g0 = cur0 ? wkGoalTxt(cur0.m)[0].split(",")[0] : ""; let sub = cur0 ? "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1) : "";
+    const g0 = cur0 ? wkGoalTxt(cur0.m, wkFatRule(cur0))[0].split(",")[0] : ""; let sub = cur0 ? "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1) : "";
     if (cur0 && cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
       <h4>${h.ok ? (bxOk ? "Отличная неделя!" : "Задание выполнено!") : "Неделя не задалась"}</h4>
@@ -5373,7 +5407,7 @@
       const w = S.wk; if (!wkOn() || !w || !w.w || !Array.isArray(w.it)) return null;
       // В /sync отправляем и живой прогресс, и снимок для понедельника. В снимке
       // считаем воскресенье по последним данным, даже если приложение открывали до полуночи.
-      const one = (x, bx) => { const g = Math.min(final ? wkGot(w.w, x.from || w.from || w.w, x.m, true) : wkItem(x).g, 7); return { m: x.m, n: x.n, g, ok: g >= x.n ? 1 : 0, bx }; };
+      const one = (x, bx) => { const g = Math.min(final ? wkGot(w.w, x.from || w.from || w.w, x.m, true, wkFatRule(x)) : wkItem(x).g, 7); return { m: x.m, n: x.n, g, ok: g >= x.n ? 1 : 0, bx }; };
       const it = w.it.map((x) => one(x, 0));
       if (w.bx && it.length && it.every((x) => x.ok)) it.push(one(w.bx, 1));
       return { w: w.w, it };
@@ -6021,7 +6055,7 @@
     }
     box.innerHTML = `<div class="subh">${add.tab === "text" ? "Посчитано" : "Распознано"}</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
         <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done" readonly>${esc(x.n)}</textarea><button class="food-macro-pen" type="button" data-edit="${i}" aria-label="${foodFixText().edit}" aria-expanded="false">${icon("edit")}</button><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
-        ${foodMacroFields(k => `data-mv="${i}:${k}"`, { id: "re-" + i })}
+        ${foodMacroFields(k => `data-mv="${i}:${k}"`, { id: "re-" + i, placeholders: add.tab === "text" })}
         <div class="food-fix-slot" data-fix="${i}" inert><div class="food-fix-motion"><div class="food-fix-body">
           <button type="button" data-fix-go>${icon("refresh")}<span>Пересчитать</span></button><p data-fix-error hidden role="status"></p>
         </div></div></div>
@@ -6077,10 +6111,13 @@
         else if (document.activeElement === name) name.blur();
         invalidate();
       };
-      $$("input[data-mv]", fields).forEach(inp => inp.oninput = () => {
-        const k = inp.dataset.foodMacro;
-        item.per[k] = (foodNumber(inp.value) / item.g) * 100;
-        invalidate(); upd();
+      $$("input[data-mv]", fields).forEach(inp => {
+        if (session.tab === "text") inp.onblur = () => { if (inp.value === "") inp.value = "0"; };
+        inp.oninput = () => {
+          const k = inp.dataset.foodMacro;
+          item.per[k] = (foodNumber(inp.value) / item.g) * 100;
+          invalidate(); upd();
+        };
       });
       button.onclick = async () => {
         if (busy || !open || button.disabled) return;
