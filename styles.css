@@ -2392,6 +2392,14 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nm-zs .nm-z:nth-of-type(2) { animation-delay: 1.2s; } .nm-zs .nm-z:nth-of-type(3) { animation-delay: 2.4s; }
 @media (prefers-reduced-motion: reduce) { .nm-zs .nm-z { animation: none !important; } }
 @keyframes nmZ { 0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); } 25% { opacity: 1; } 75% { opacity: .8; } 100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); } }
+/* 2.1.603: в разборе «z» гаснут перед облачком, траектория и слой прежние. */
+.nr-m.zz .nm-z, .nr-m .nm-zs.on .nm-z { animation-name: nmZBeforeBubble; }
+@keyframes nmZBeforeBubble {
+  0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); }
+  25% { opacity: 1; }
+  46% { opacity: 0; }
+  100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); }
+}
 .nm-gl { position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
   background: conic-gradient(from 0deg, rgba(160,140,255,0) 0deg, rgba(160,140,255,.12) 40deg, rgba(160,140,255,.45) 90deg, rgba(175,158,255,.95) 125deg, rgba(160,140,255,.25) 145deg, rgba(160,140,255,0) 165deg, rgba(160,140,255,0) 360deg);
   -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 90%, #000 96%, transparent 100%); mask: radial-gradient(closest-side, transparent 78%, #000 90%, #000 96%, transparent 100%); filter: blur(.2em); }
@@ -2400,8 +2408,6 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 @keyframes nmGo { 0% { opacity: 0; } 25% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; } }
 .nr-top { text-align: center; padding: 6px 0 2px; position: relative; }
 .nr-bub { position: relative; display: inline-block; background: var(--card); border-radius: 16px; padding: 8px 14px; font-size: 13.5px; color: var(--g70); margin: 0 12px 12px; line-height: 1.35; max-width: 290px; text-wrap: balance; box-sizing: border-box; }
-/* 2.1.602: облачко закрывает «z» при пересечении, не меняя их траекторию. */
-.nr-top:has(.nr-m .nm-zs.on) .nr-bub { z-index: 1; }
 .nr-bub::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 11px; height: 11px; background: var(--card); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
 .nr-m { width: 96px; height: 96px; margin: 0 auto; }
 .nr-h { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; margin: 18px 10px 0; }
