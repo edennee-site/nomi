@@ -3659,8 +3659,15 @@
       const draft = { n: $("#pe-n").value, st: { ...st }, per: { ...per } };
       copyEntryToday(id, e, byQ, draft, returnTo);
     };
-    $("#pe-save").onclick = () => { Object.assign(e, roundM(scaleFood(per, byQ ? st.q * 100 : st.g)), byQ ? { q: st.q } : { g: st.g }, { macBase: per }); const nn = $("#pe-n").value.trim();
-      if (nn && nn !== e.n) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
+    $("#pe-save").onclick = () => {
+      const v = roundM(scaleFood(per, byQ ? st.q * 100 : st.g));
+      const nn = $("#pe-n").value.trim(), rename = !!nn && nn !== String(e.n).trim();
+      const portionChanged = byQ ? Number(st.q) !== Number(q0) : Number(st.g) !== Number(g0);
+      const original = roundM(e);
+      // Повторное открытие и закрытие не перезаписывают запись, включая старые округления.
+      if (!rename && !portionChanged && st.meal === e.meal && ks.every(k=>Object.is(v[k], original[k]))) { closeSheet(); return; }
+      Object.assign(e, v, byQ ? { q: st.q } : { g: st.g }, { macBase: per });
+      if (rename) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
         const f0 = favCur(), c0 = st.meal === e.meal ? comboOf(dayEntries(f.k).filter((x) => x.meal === e.meal)) : null;
         if (f0 && !S.my.some((x) => x !== f0 && x.n === nn)) { f0.n = nn; f0.cat = catOf(nn); }
         if (c0) { const ci = c0.items.find((x) => x.n === e.n); if (ci) { ci.n = nn; ci.cat = catOf(nn); } }
