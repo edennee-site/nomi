@@ -59,7 +59,7 @@ def main():
             assert "49" not in mixed and "Омлет" not in mixed,mixed
             assert sum(mixed.count(mark) for mark in ".!?")>=2,mixed
             if lang=="ru":
-                assert any(word in mixed.lower() for word in ("попробуй", "постарайся")),mixed
+                assert "в 4 из 7 дней" in mixed or "в 3 из 7 дней" in mixed,mixed
                 assert "перебор" not in mixed,mixed
             p.locator("#sh-close").click()
             p.evaluate("""d=>{__porsiya.show('history',{force:true}); document.querySelector('#h-days [data-k="'+d+'"]').click()}""",OLD)
@@ -75,6 +75,16 @@ def main():
             assert bubble.inner_text()==before,(lang,before,bubble.inner_text())
             assert not errors,errors
             ctx.close()
+        ctx,p,errors=page_for(b,"ru",dataset("light"),width=320,now=NOW)
+        p.locator("#sh-close").click()
+        p.evaluate("window.NOMI_MASCOT = 0")
+        for k,expected in (("p","по 30 г"),("f","за весь день"),("c","Углеводы есть")):
+            p.locator("#c-"+k).click()
+            assert expected in p.locator("#sh-body .tip-line").inner_text()
+            assert p.locator("#sh-body .nm-tip").count()==0
+            p.locator("#sh-close").click()
+        assert not errors,errors
+        ctx.close()
         b.close()
     print("All 3 real cards, 4 languages, narrow/dark, no dish names and historical isolation: ISSUES none")
 

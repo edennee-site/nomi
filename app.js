@@ -4535,12 +4535,12 @@
   };
   // Номи в карточках БЖУ: короткий вывод по сопоставимым дням, а не повтор списка блюд.
   const MACRO_COACH = {
-    pPerfect: [["С белком у тебя всё отлично! Ты закрываешь норму каждый день, так держать.", "You’re doing great with protein! You hit your target every day.", "Ақуыз бойынша бәрі тамаша! Күн сайын нормаға жеттің.", "Oqsil bo‘yicha hammasi a’lo! Har kuni me’yorga yetding."], ["На этой неделе белка хватало каждый день. Отличная работа!", "You got enough protein every day this week. Nice work!", "Осы аптада ақуыз күн сайын жеткілікті болды. Жарайсың!", "Bu hafta har kuni oqsil yetarli bo‘ldi. Barakalla!"], ["Вот это стабильность! Белка хватало всю неделю.", "That’s a steady week! You got enough protein every day.", "Тамаша нәтиже! Апта бойы ақуыз жеткілікті болды.", "Qanday barqaror natija! Hafta davomida oqsil yetarli bo‘ldi."]],
-    pOk: [["С белком у тебя всё хорошо. По дневнику его обычно хватает.", "Protein is looking good. You got enough on most days.", "Ақуыз бойынша бәрі жақсы. Көп күндері ол жеткілікті болды.", "Oqsil bo‘yicha hammasi yaxshi. Ko‘p kunlarda u yetarli bo‘ldi."], ["На этой неделе белка чаще всего хватало. Хороший результат!", "You got enough protein most days this week. That’s a good result.", "Осы аптада ақуыз көбіне жеткілікті болды. Бұл жақсы нәтиже.", "Bu hafta oqsil ko‘pincha yetarli bo‘ldi. Bu yaxshi natija."], ["С белком дела идут хорошо. В большинстве дней ты набираешь достаточно.", "Your protein intake is on track. You usually reach your target.", "Ақуыз бойынша бәрі жақсы. Көбіне өз нормаңа жетесің.", "Oqsil bo‘yicha ishlar yaxshi. Ko‘pincha o‘z me’yoringga yetyapsan."]],
-    fPerfect: [["Ты хорошо держишь баланс по жирам! За неделю ни одного дня вне нормы.", "Great balance with fat! You stayed in range all week.", "Май мөлшері жақсы теңгерілген! Апта бойы норма шегінен шықпадың.", "Yog‘ miqdorini yaxshi muvozanatda ushlading! Hafta bo‘yi me’yor doirasida bo‘lding."], ["Жиры всю неделю были в норме. Так держать!", "Fat stayed in range every day this week. Keep it up!", "Май мөлшері апта бойы нормаға сай болды. Осылай жалғастыр!", "Yog‘ hafta davomida me’yorida bo‘ldi. Shunday davom et!"], ["Жиры оставались в пределах нормы всю неделю. Отлично получилось!", "Your fat intake stayed in range every day this week. Nicely done!", "Апта бойы май мөлшері норма шегінде болды. Май мөлшерін жақсы теңгердің!", "Hafta davomida yog‘ miqdori me’yor doirasida qoldi. Yog‘ miqdorini yaxshi muvozanatda ushlading!"]],
-    fOk: [["С жирами всё хорошо. Чаще всего ты укладываешься в норму.", "Fat is looking good. It was in range for most of the week.", "Май мөлшері жақсы. Аптаның көп күнінде нормаға сай болды.", "Yog‘ bo‘yicha hammasi yaxshi. Haftaning ko‘p kunlarida u me’yorida bo‘ldi."], ["По жирам неделя прошла спокойно. Обычно их было столько, сколько нужно.", "Fat looks fairly steady. It was usually in the range set by your plan.", "Май мөлшері бірқалыпты болды. Көбіне жоспарыңдағы нормаға сай келді.", "Yog‘ miqdori ancha barqaror. Odatda rejangdagi me’yorga mos kelgan."], ["Хорошая неделя по жирам. В большинстве дней жиры были в норме.", "It was a good week for fat. You stayed in range on most days.", "Май мөлшері бойынша апта жақсы өтті. Көп күндері норма шегінде болдың.", "Yog‘ bo‘yicha hafta yaxshi o‘tdi. Ko‘p kunlarda me’yor doirasida bo‘lding."]],
-    cPerfect: [["С углеводами всё отлично! Всю неделю в норме, молодец.", "Carbs are looking great! You hit your carb range day after day.", "Көмірсу бойынша бәрі тамаша! Апта бойы нормаға сай болды, жарайсың.", "Uglevod bo‘yicha hammasi a’lo! Hafta bo‘yi me’yorda bo‘lding, barakalla."], ["Отличная неделя по углеводам! Ни одного дня вне нормы.", "Carbs were steady this week. You stayed in range every day.", "Көмірсу мөлшері осы аптада бірқалыпты болды. Күн сайын нормаға сай, осы қарқынды сақта!", "Uglevod bo‘yicha hafta barqaror o‘tdi. Har kuni me’yorda, shunday davom et!"], ["С углеводами всё получилось. Ты держал их в норме всю неделю!", "Carbs stayed in range the whole week. Great result!", "Апта бойы көмірсу мөлшері нормаға сай болды. Осы қарқынды сақта!", "Hafta bo‘yi uglevod me’yorida bo‘ldi. Ajoyib natija!"]],
-    cOk: [["С углеводами у тебя всё в порядке. В большинстве дней ты укладываешься в норму.", "Carbs are on track. You were in range most of the week.", "Көмірсу бойынша бәрі жақсы. Аптаның көп күнінде норма шегінде болдың.", "Uglevod bo‘yicha hammasi joyida. Haftaning ko‘p kunlarida me’yor doirasida bo‘lding."], ["Углеводы чаще всего были в норме. В целом неделя прошла ровно.", "Carbs were usually in range. Your logs show a fairly steady week.", "Көмірсу көбіне нормаға сай болды. Күнделікке қарасақ, апта бірқалыпты өткен.", "Uglevod ko‘pincha me’yorida bo‘ldi. Qaydlarga qaraganda, hafta ancha barqaror o‘tgan."], ["Хороший результат по углеводам. В норму удалось попасть в большинстве дней.", "Carbs are looking good. You stayed within your range on most days.", "Көмірсу мөлшері жақсы. Көп күндері өз нормаңның шегінде болдың.", "Uglevod bo‘yicha yaxshi natija. Ko‘p kunlarda o‘z me’yoring doirasida bo‘lding."]],
+    pPerfect: [["С белком у тебя всё отлично! Норму удавалось добирать каждый день.", "You’re doing great with protein! You hit your target every day.", "Ақуыз бойынша бәрі тамаша! Күн сайын нормаға жеттің.", "Oqsil bo‘yicha hammasi a’lo! Har kuni me’yorga yetding."], ["За последние дни белка хватало каждый день. Отличная работа!", "You got enough protein every day this week. Nice work!", "Осы аптада ақуыз күн сайын жеткілікті болды. Жарайсың!", "Bu hafta har kuni oqsil yetarli bo‘ldi. Barakalla!"], ["С белком всё в полном порядке! Его хватало всю неделю.", "That’s a steady week! You got enough protein every day.", "Тамаша нәтиже! Апта бойы ақуыз жеткілікті болды.", "Qanday barqaror natija! Hafta davomida oqsil yetarli bo‘ldi."]],
+    pOk: [["С белком у тебя всё хорошо. По дневнику его обычно хватает.", "Protein is looking good. You got enough on most days.", "Ақуыз бойынша бәрі жақсы. Көп күндері ол жеткілікті болды.", "Oqsil bo‘yicha hammasi yaxshi. Ko‘p kunlarda u yetarli bo‘ldi."], ["За последние дни белка чаще всего хватало. Хорошо получается!", "You got enough protein most days this week. That’s a good result.", "Осы аптада ақуыз көбіне жеткілікті болды. Бұл жақсы нәтиже.", "Bu hafta oqsil ko‘pincha yetarli bo‘ldi. Bu yaxshi natija."], ["С белком пока дела идут хорошо. Чаще всего его хватает.", "Your protein intake is on track. You usually reach your target.", "Ақуыз бойынша бәрі жақсы. Көбіне өз нормаңа жетесің.", "Oqsil bo‘yicha ishlar yaxshi. Ko‘pincha o‘z me’yoringga yetyapsan."]],
+    fPerfect: [["Ты хорошо держишь баланс по жирам! Всю неделю они были в норме.", "Great balance with fat! You stayed in range all week.", "Май мөлшері жақсы теңгерілген! Апта бойы норма шегінен шықпадың.", "Yog‘ miqdorini yaxshi muvozanatda ushlading! Hafta bo‘yi me’yor doirasida bo‘lding."], ["Жиры всю неделю были в норме. Так держать!", "Fat stayed in range every day this week. Keep it up!", "Май мөлшері апта бойы нормаға сай болды. Осылай жалғастыр!", "Yog‘ hafta davomida me’yorida bo‘ldi. Shunday davom et!"], ["Жиры оставались в пределах нормы всю неделю. Отлично держишься!", "Your fat intake stayed in range every day this week. Nicely done!", "Апта бойы май мөлшері норма шегінде болды. Май мөлшерін жақсы теңгердің!", "Hafta davomida yog‘ miqdori me’yor doirasida qoldi. Yog‘ miqdorini yaxshi muvozanatda ushlading!"]],
+    fOk: [["С жирами всё хорошо. В большинстве дней их количество укладывалось в норму.", "Fat is looking good. It was in range for most of the week.", "Май мөлшері жақсы. Аптаның көп күнінде нормаға сай болды.", "Yog‘ bo‘yicha hammasi yaxshi. Haftaning ko‘p kunlarida u me’yorida bo‘ldi."], ["С жирами всё хорошо. Обычно их было столько, сколько нужно.", "Fat looks fairly steady. It was usually in the range set by your plan.", "Май мөлшері бірқалыпты болды. Көбіне жоспарыңдағы нормаға сай келді.", "Yog‘ miqdori ancha barqaror. Odatda rejangdagi me’yorga mos kelgan."], ["Жиры чаще всего были в норме. Хорошо держишь баланс.", "It was a good week for fat. You stayed in range on most days.", "Май мөлшері бойынша апта жақсы өтті. Көп күндері норма шегінде болдың.", "Yog‘ bo‘yicha hafta yaxshi o‘tdi. Ko‘p kunlarda me’yor doirasida bo‘lding."]],
+    cPerfect: [["С углеводами всё отлично! Они были в норме всю неделю.", "Carbs are looking great! You hit your carb range day after day.", "Көмірсу бойынша бәрі тамаша! Апта бойы нормаға сай болды, жарайсың.", "Uglevod bo‘yicha hammasi a’lo! Hafta bo‘yi me’yorda bo‘lding, barakalla."], ["Отличная неделя по углеводам! Ни одного дня вне нормы.", "Carbs were steady this week. You stayed in range every day.", "Көмірсу мөлшері осы аптада бірқалыпты болды. Күн сайын нормаға сай, осы қарқынды сақта!", "Uglevod bo‘yicha hafta barqaror o‘tdi. Har kuni me’yorda, shunday davom et!"], ["С углеводами получилась ровная неделя. Каждый день их количество укладывалось в норму!", "Carbs stayed in range the whole week. Great result!", "Апта бойы көмірсу мөлшері нормаға сай болды. Осы қарқынды сақта!", "Hafta bo‘yi uglevod me’yorida bo‘ldi. Ajoyib natija!"]],
+    cOk: [["С углеводами у тебя всё в порядке. В большинстве дней ты укладываешься в норму.", "Carbs are on track. You were in range most of the week.", "Көмірсу бойынша бәрі жақсы. Аптаның көп күнінде норма шегінде болдың.", "Uglevod bo‘yicha hammasi joyida. Haftaning ko‘p kunlarida me’yor doirasida bo‘lding."], ["Углеводы чаще всего были в норме. Хороший результат!", "Carbs were usually in range. Your logs show a fairly steady week.", "Көмірсу көбіне нормаға сай болды. Күнделікке қарасақ, апта бірқалыпты өткен.", "Uglevod ko‘pincha me’yorida bo‘ldi. Qaydlarga qaraganda, hafta ancha barqaror o‘tgan."], ["Хороший результат! Обычно углеводы были в пределах нормы.", "Carbs are looking good. You stayed within your range on most days.", "Көмірсу мөлшері жақсы. Көп күндері өз нормаңның шегінде болдың.", "Uglevod bo‘yicha yaxshi natija. Ko‘p kunlarda o‘z me’yoring doirasida bo‘lding."]],
     pLow: [["В последние дни белка часто не хватало. По дневнику это повторялось несколько раз.", "Protein was often below target lately. That showed up on several days, not just at one meal.", "Соңғы күндері ақуыз жиі жетіспеді. Бұл бір ғана ас емес, бірнеше күннің жазбасынан көрінді.", "Oxirgi kunlarda oqsil ko‘pincha yetishmadi. Bu faqat bir martalik ovqatda emas, bir necha kunning qaydlarida ko‘rindi."], ["На этой неделе белка чаще было меньше нормы. Это видно по записям за разные дни.", "Protein was below target more often than not this week. It happened on several logged days.", "Осы аптада ақуыз көбіне нормадан аз болды. Күнделікте бұл бірнеше күн қайталанды.", "Bu hafta oqsil ko‘pincha me’yordan kam bo‘ldi. Bu qaydlarda bir necha kun takrorlandi."], ["Белка на этой неделе часто было меньше запланированного. По записям это не единичный случай.", "It hasn’t been easy to reach your protein target every day. Your diary shows several lower days this week.", "Ақуыз нормасына әзірге әр күні жете алмадың. Осы аптада ондай бірнеше күн болды.", "Har kuni oqsil me’yoriga yetish hozircha oson bo‘lmadi. Bu hafta shunday bir necha kun bo‘ldi."]],
     fLow: [["Жиров в последнее время часто не хватало. В дневнике таких дней несколько.", "Fat was often below target lately. It showed up more than once in your diary.", "Соңғы күндері май жиі нормадан аз болды. Күнделікте мұндай күн біреу емес.", "Oxirgi kunlarda yog‘ ko‘pincha me’yordan kam bo‘ldi. Kundalikda bu bir martadan ko‘proq uchradi."], ["На этой неделе жиров чаще было меньше нормы. Это повторялось в разные дни.", "Fat was below target more often than not this week. It showed up on several separate days.", "Осы аптада май көбіне нормадан аз болды. Бұл бірнеше күннің жазбасында көрінді.", "Bu hafta yog‘ ko‘pincha me’yordan kam bo‘ldi. Bu bir necha kunning qaydlarida ko‘rindi."], ["В большинстве дней жиров было меньше нормы. Так было несколько дней за неделю.", "Your fat intake was usually below target this week. It happened often enough to notice.", "Осы аптада май мөлшері көбіне нормадан аз болды. Бұл бірнеше рет қайталанды.", "Bu hafta yog‘ miqdori ko‘pincha me’yordan past bo‘ldi. Bu bir necha marta takrorlandi."]],
     fHigh: [["Жиров в последние дни было многовато. Это повторялось несколько раз за неделю.", "Fat was a little high lately. It happened several times this week.", "Соңғы күндері май мөлшері нормадан көп болды. Бұл аптада бірнеше рет қайталанды.", "Oxirgi kunlarda yog‘ biroz ko‘p bo‘ldi. Bu hafta bir necha marta takrorlandi."], ["На этой неделе жиров часто было больше нормы. Это видно по нескольким дням в дневнике.", "Fat was often above target this week. It wasn’t just one day in your logs.", "Осы аптада май жиі нормадан көп болды. Жазбаларда мұндай күн бірнешеу.", "Bu hafta yog‘ ko‘pincha me’yordan oshdi. Qaydlarda shunday bir necha kun bor."], ["Жиры за неделю чаще были выше нормы. По записям это случалось не один раз.", "Fat was above target more often than not this week. That conclusion comes from more than one day.", "Осы аптада май көбіне нормадан көп болды. Бұл бір күнге ғана қарап айтылған қорытынды емес.", "Bu hafta yog‘ ko‘pincha me’yordan ko‘p bo‘ldi. Bu xulosa faqat bir kunga asoslanmagan."]],
@@ -4549,10 +4549,10 @@
     pMixed: [["В одни дни белка хватало, в другие его было мало.", "You got enough protein on some days and fell short on others.", "Кей күндері ақуыз жеткілікті, кей күндері аз болды.", "Ba’zi kunlari oqsil yetarli, boshqa kunlari esa kam bo‘ldi."], ["В некоторые дни белка не хватало, хотя были и дни, когда ты набирал достаточно.", "Your protein intake varied, with some days below target.", "Ақуыз мөлшері күн сайын бірдей болмады: кейде ол жетіспеді.", "Oqsil miqdori har kuni bir xil bo‘lmadi: ba’zan u yetishmadi."], ["Белка хватало не каждый день: иногда его было меньше нормы.", "Your logs show both days with enough protein and days below target.", "Күнделікте ақуыз жеткілікті болған күндер де, нормадан аз болған күндер де бар.", "Kundalikda oqsil yetarli bo‘lgan kunlar ham, me’yordan kam bo‘lgan kunlar ham bor."]],
     fMixed: [["С жирами было по-разному, но пока не видно, чтобы их регулярно было слишком много или мало.", "There’s no clear pattern of getting too much or too little fat.", "Май мөлшерінің көбіне көп не аз болғаны әзірге анық емес.", "Yog‘ ko‘pincha ko‘p yoki kam bo‘lgani hozircha aniq emas."], ["Жиры не всегда были в норме, но по этим записям рано говорить о частом переборе.", "Fat wasn’t always in range this week, but it wasn’t consistently high either.", "Май осы аптада үнемі нормаға сай болмады, бірақ тұрақты түрде артық та болған жоқ.", "Bu hafta yog‘ har doim me’yorida bo‘lmadi, lekin doim ortiqcha ham bo‘lmadi."], ["Не каждый день жиры были в норме, но явного перебора по записям пока не видно.", "Fat wasn’t in range every day, but the logs don’t yet suggest cutting back.", "Май күн сайын нормаға сай болған жоқ, бірақ жазбаларға қарап азайту керек деуге ерте.", "Yog‘ har kuni me’yorida bo‘lmadi, lekin qaydlarga qarab uni kamaytirish kerak deyishga erta."]],
     cMixed: [["Количество углеводов менялось, и пока не видно, чтобы их часто было больше нормы или меньше.", "Your carb intake varied, without a clear pattern of being high or low.", "Көмірсу мөлшері күн сайын өзгерді: әзірге тұрақты ауытқу байқалмайды.", "Uglevod miqdori kunma-kun o‘zgardi: hozircha doimiy og‘ish ko‘rinmaydi."], ["Пока по дневнику не похоже, что углеводов постоянно не хватает или что их слишком много.", "Carbs haven’t consistently been above or below your target.", "Көмірсудың нормадан үнемі көп не аз болғаны әзірге байқалмайды.", "Uglevod doim me’yordan ko‘p yoki kam bo‘lgani hozircha ko‘rinmaydi."], ["С углеводами дни получились разными: пока не видно, что углеводов постоянно больше нормы или меньше.", "Carbs weren’t always in range this week, but these entries alone aren’t a reason to change portions.", "Осы аптада көмірсу үнемі нормаға сай болмады, бірақ осы күндерге ғана қарап порцияны өзгертуге ерте.", "Bu hafta uglevod doim me’yorida bo‘lmadi, lekin faqat shu kunlarga qarab porsiyani o‘zgartirishga erta."]],
-    pNear: [["С белком у тебя всё отлично! Почти каждый день его хватало, так держать.", "You’re doing great with protein! You got enough almost every day.", "Ақуыз бойынша бәрі тамаша! Күн сайын дерлік жеткілікті болды.", "Oqsil bo‘yicha hammasi a’lo! Deyarli har kuni yetarli bo‘ldi."], ["Белок почти всю неделю был в норме. Только в один день его не хватило.", "Protein was on track almost all week. You fell short on just one day.", "Ақуыз апта бойы дерлік жеткілікті болды. Тек бір күні жетпеді.", "Oqsil deyarli butun hafta yetarli bo‘ldi. Faqat bir kuni yetishmadi."], ["Хорошо получилось с белком! Только в один день его было меньше нормы.", "Nice work with protein! You were below target on just one day this week.", "Ақуыз бойынша жақсы нәтиже! Апта ішінде бір күн ғана нормадан төмен болды.", "Oqsil bo‘yicha yaxshi natija! Hafta davomida faqat bir kun me’yordan past bo‘ldi."]],
-    fNear: [["С жирами всё отлично! Только один день оказался вне нормы.", "Fat is looking great! You were outside the range on just one day.", "Май мөлшері тамаша! Тек бір күні ғана норма шегінен шықтың.", "Yog‘ bo‘yicha hammasi a’lo! Faqat bir kuni me’yor doirasidan chiqding."], ["Жиры почти всю неделю были в норме. Один день общей картины не меняет.", "Fat was in range almost all week. One day doesn’t change the overall picture.", "Май мөлшері апта бойы дерлік нормаға сай болды. Бір күн жалпы нәтижені өзгертпейді.", "Yog‘ deyarli butun hafta me’yorida bo‘ldi. Bir kun umumiy holatni o‘zgartirmaydi."], ["Хороший баланс по жирам! В норме были все дни, кроме одного.", "Good balance with fat! It stayed in range every day but one.", "Май мөлшері жақсы теңгерілген! Бір күннен басқа күндері нормаға сай болды.", "Yog‘ miqdori yaxshi muvozanatda! Bir kundan tashqari barcha kunlari me’yorida bo‘ldi."]],
-    cNear: [["С углеводами у тебя всё отлично! Почти каждый день углеводы были в норме.", "Carbs are looking great! You stayed within range almost every day.", "Көмірсу бойынша бәрі тамаша! Күн сайын дерлік нормаға сай болды.", "Uglevod bo‘yicha hammasi a’lo! Deyarli har kuni me’yorida bo‘ldi."], ["Углеводы почти всю неделю были в норме. Было только одно исключение.", "Carbs were in range almost all week. There was just one exception.", "Көмірсу мөлшері апта бойы дерлік нормаға сай болды. Тек бір күн өзгеше өтті.", "Uglevod deyarli butun hafta me’yorida bo‘ldi. Faqat bir kun boshqacha o‘tdi."], ["С углеводами на этой неделе всё отлично! Из нормы выбился только один день.", "Great week for carbs! There was just one day outside the range.", "Көмірсу бойынша апта тамаша өтті! Тек бір күні нормаға сай болмады.", "Uglevod bo‘yicha hafta ajoyib o‘tdi! Faqat bir kuni me’yorda bo‘lmadi."]],
-    pRecorded: [["С белком у тебя отлично получается! Во все дни, за которые хватило записей, ты достиг нормы.", "You’re doing great with protein! You reached your target on every day with usable logs.", "Ақуыз бойынша бәрі тамаша! Жазбасы бар күндердің бәрінде нормаға жеттің.", "Oqsil bo‘yicha hammasi a’lo! Qayd bor kunlarning hammasida me’yorga yetding."], ["По белку хороший результат. В те дни, которые попали в разбор, его хватало.", "Your diary shows enough protein. You reached your target on all the days I could compare.", "Күнделікте ақуыз жеткілікті. Салыстыруға болатын күндердің бәрінде нормаға жеттің.", "Kundalikda oqsil yetarli. Solishtirish mumkin bo‘lgan kunlarning barchasida me’yorga yetding."], ["С белком всё отлично! Когда записей было достаточно, белок был на уровне нормы или выше.", "Protein is looking great! You met your target on every day with enough entries.", "Ақуыз бойынша бәрі жақсы! Жазбасы жеткілікті күндердің бәрінде нормаға жеттің.", "Oqsil bo‘yicha hammasi yaxshi! Qaydlari yetarli kunlarning barchasida me’yorga yetding."]],
+    pNear: [["С белком у тебя всё отлично! Его хватало почти каждый день.", "You’re doing great with protein! You got enough almost every day.", "Ақуыз бойынша бәрі тамаша! Күн сайын дерлік жеткілікті болды.", "Oqsil bo‘yicha hammasi a’lo! Deyarli har kuni yetarli bo‘ldi."], ["Белка почти всю неделю хватало. Только в один день его было меньше нормы.", "Protein was on track almost all week. You fell short on just one day.", "Ақуыз апта бойы дерлік жеткілікті болды. Тек бір күні жетпеді.", "Oqsil deyarli butun hafta yetarli bo‘ldi. Faqat bir kuni yetishmadi."], ["С белком у тебя всё хорошо! Только в один день его было меньше нормы, это нормально.", "Nice work with protein! You were below target on just one day this week.", "Ақуыз бойынша жақсы нәтиже! Апта ішінде бір күн ғана нормадан төмен болды.", "Oqsil bo‘yicha yaxshi natija! Hafta davomida faqat bir kun me’yordan past bo‘ldi."]],
+    fNear: [["С жирами всё в порядке! Лишь в один день их количество вышло за пределы нормы.", "Fat is looking great! You were outside the range on just one day.", "Май мөлшері тамаша! Тек бір күні ғана норма шегінен шықтың.", "Yog‘ bo‘yicha hammasi a’lo! Faqat bir kuni me’yor doirasidan chiqding."], ["Жиры почти всю неделю были в норме. Только в один день их количество вышло за пределы нормы.", "Fat was in range almost all week. One day doesn’t change the overall picture.", "Май мөлшері апта бойы дерлік нормаға сай болды. Бір күн жалпы нәтижені өзгертпейді.", "Yog‘ deyarli butun hafta me’yorida bo‘ldi. Bir kun umumiy holatni o‘zgartirmaydi."], ["Хороший результат по жирам! Во все дни, кроме одного, их было в пределах нормы.", "Good balance with fat! It stayed in range every day but one.", "Май мөлшері жақсы теңгерілген! Бір күннен басқа күндері нормаға сай болды.", "Yog‘ miqdori yaxshi muvozanatda! Bir kundan tashqari barcha kunlari me’yorida bo‘ldi."]],
+    cNear: [["С углеводами всё хорошо! Они были в норме почти каждый день.", "Carbs are looking great! You stayed within range almost every day.", "Көмірсу бойынша бәрі тамаша! Күн сайын дерлік нормаға сай болды.", "Uglevod bo‘yicha hammasi a’lo! Deyarli har kuni me’yorida bo‘ldi."], ["Углеводы почти всю неделю были в норме. Один день не меняет общей картины.", "Carbs were in range almost all week. There was just one exception.", "Көмірсу мөлшері апта бойы дерлік нормаға сай болды. Тек бір күн өзгеше өтті.", "Uglevod deyarli butun hafta me’yorida bo‘ldi. Faqat bir kun boshqacha o‘tdi."], ["С углеводами всё в порядке. Только один день выбился из общей картины.", "Great week for carbs! There was just one day outside the range.", "Көмірсу бойынша апта тамаша өтті! Тек бір күні нормаға сай болмады.", "Uglevod bo‘yicha hafta ajoyib o‘tdi! Faqat bir kuni me’yorda bo‘lmadi."]],
+    pRecorded: [["С белком у тебя всё отлично! Норму удалось добрать во все дни, которые вошли в разбор.", "You’re doing great with protein! You reached your target on every day with usable logs.", "Ақуыз бойынша бәрі тамаша! Жазбасы бар күндердің бәрінде нормаға жеттің.", "Oqsil bo‘yicha hammasi a’lo! Qayd bor kunlarning hammasida me’yorga yetding."], ["С белком всё хорошо. Его хватало в каждом из дней, по которым есть данные.", "Your diary shows enough protein. You reached your target on all the days I could compare.", "Күнделікте ақуыз жеткілікті. Салыстыруға болатын күндердің бәрінде нормаға жеттің.", "Kundalikda oqsil yetarli. Solishtirish mumkin bo‘lgan kunlarning barchasida me’yorga yetding."], ["Хорошая работа! По записям, которые вошли в разбор, белка всегда хватало.", "Protein is looking great! You met your target on every day with enough entries.", "Ақуыз бойынша бәрі жақсы! Жазбасы жеткілікті күндердің бәрінде нормаға жеттің.", "Oqsil bo‘yicha hammasi yaxshi! Qaydlari yetarli kunlarning barchasida me’yorga yetding."]],
   };
   const MACRO_COACH_ADVICE = {
     pLow: [["Если хочется добавить белка, можно взять на перекус йогурт или творог.", "If you’d like a little more protein, yogurt or cottage cheese could be a snack option.", "Ақуызды сәл көбейткің келсе, тіскебасарға йогурт немесе сүзбе алуға болады.", "Oqsilni ozgina ko‘paytirmoqchi bo‘lsang, tamaddi uchun yogurt yoki tvorog tanlashing mumkin."], ["Если хочется добавить немного белка, можно выбрать блюдо с яйцами или бобовыми.", "If you’d like a bit more protein, eggs or beans are two options.", "Ақуызды аздап көбейткің келсе, жұмыртқа не бұршақ дақылдарын қосып көр.", "Biroz ko‘proq oqsil xohlasang, tuxum yoki dukkaklilarni sinab ko‘r."]],
@@ -4579,6 +4579,109 @@
     const index = ((day + shift) % variants.length + variants.length) % variants.length;
     return variants[index][macroCoachLang()];
   }
+  // Русские реплики используют тот же отбор дней, что и остальной разбор.
+  // День около нормы и день с полностью закрытой нормой белка не одно и то же.
+  const MACRO_RU_ACTION = {
+    pLow: ["Можно взять творог на перекус, если на сегодня ещё есть запас по калориям.",
+      "Если ещё есть запас по калориям, попробуй добавить яйцо к обеду или фасоль к ужину."],
+    fLow: ["Если на сегодня ещё есть запас по калориям, можно добавить немного орехов к перекусу.",
+      "Если хочется добрать калории, можно заправить салат небольшим количеством растительного масла."],
+    fHigh: ["Если среди главных источников жиров часто повторяется одно блюдо, можно попробовать взять порцию чуть меньше.",
+      "Если один продукт часто даёт больше всего жиров, попробуй выбрать менее жирный вариант."],
+    cLow: ["Если на сегодня ещё есть запас по калориям, можно добавить немного крупы к обеду.",
+      "Если по калориям ещё есть запас, на перекус можно взять фрукт."],
+    cHigh: ["Если в эти дни часто повторялся один и тот же гарнир, попробуй взять порцию чуть меньше.",
+      "Если хочется немного снизить количество углеводов, можно начать с порции привычного гарнира."],
+  };
+  const MACRO_RU_REVIEW = {
+    pLow: ["Открой один из этих дней и посмотри, какие блюда дали больше всего белка.",
+      "Можно сравнить источники белка в двух таких днях."],
+    fLow: ["Чтобы понять, чем отличались эти дни, сравни источники жиров в дневнике.",
+      "В «Источниках за день» видно, из каких продуктов набрались жиры."],
+    fHigh: ["Открой один из этих дней и посмотри, какие продукты дали больше всего жиров.",
+      "Посмотри, повторяется ли среди главных источников жиров одно и то же блюдо."],
+    cLow: ["В дневнике можно сравнить, из каких продуктов набрались углеводы в эти дни.",
+      "Чтобы разобраться, открой один из этих дней и загляни в «Источники за день»."],
+    cHigh: ["Сравни главные источники углеводов в эти дни: возможно, один из продуктов повторяется.",
+      "Открой один из этих дней, чтобы увидеть, какие блюда дали больше всего углеводов."],
+  };
+  const macroRuDays = n => n + " " + (n === 1 ? "день" : n < 5 ? "дня" : "дней");
+  function macroCoachRu(k, key, usable, groups, selected, shift, actionable = false) {
+    const pick = list => list[(Number(selected.slice(-2)) + shift) % list.length];
+    const n = usable.length, [ok, low, high] = groups.map(g => g.length);
+    const ratio = x => `${x} из ${n} дней`;
+    if (k === "p") {
+      const met = groups[0].filter(d => d.atTarget).length, close = ok - met;
+      if ((key === "pOk" || key === "pNear") && close && met < Math.ceil(n * .6)) {
+        return low
+          ? "Чаще всего белка хватало или до нормы оставалось совсем немного. В отдельные дни белка было заметно меньше нормы."
+          : met ? "С белком всё хорошо. Его хватало или оставалось совсем немного до нормы."
+            : "Белок близко к норме. В дни, которые вошли в разбор, до неё оставалось совсем немного.";
+      }
+      if (key === "pNear" && close) return "Чаще всего белка хватало. В остальные дни белка было меньше нормы.";
+      if (key === "pMixed") {
+        if (!close) {
+          if (actionable) return `Норму белка удалось добрать в ${ratio(met)}. ` + pick(MACRO_RU_ACTION.pLow);
+          return pick([
+            `Норму белка удалось добрать в ${ratio(met)}. В остальные дни его было меньше нормы.`,
+            `Белка было меньше нормы в ${ratio(low)}. В остальные дни его хватало.`,
+          ]);
+        }
+        const notes = [];
+        if (met) notes.push(`Норму белка удалось добрать в ${ratio(met)}.`);
+        notes.push(`В ${ratio(close)} до нормы белка оставалось совсем немного.`, `Белка заметно не хватало в ${ratio(low)}.`);
+        return notes.join(" ");
+      }
+    }
+    const noun = k === "f" ? "жиров" : "углеводов";
+    if (key === "fMixed" || key === "cMixed") {
+      const subject = k === "f" ? "Жиры" : "Углеводы";
+      const cap = noun[0].toUpperCase() + noun.slice(1);
+      if (ok && low && high) return `${subject} были в норме в ${ratio(ok)}. Ещё ${macroRuDays(high)} ${noun} было больше нормы, а ${macroRuDays(low)} — меньше.`;
+      if (ok) return `${cap} было ${high ? "больше" : "меньше"} нормы в ${ratio(high || low)}. В остальные дни их количество укладывалось в норму.`;
+      return `${cap} было больше нормы в ${ratio(high)}. В остальные дни их было меньше нормы.`;
+    }
+    if (key.endsWith("Low") || key.endsWith("High")) {
+      const cap = k === "p" ? "Белка" : noun[0].toUpperCase() + noun.slice(1);
+      const type = low && key.endsWith("Low") ? "меньше" : "больше";
+      const count = type === "меньше" ? low : high;
+      const first = k === "p"
+        ? pick([`Белка было меньше нормы в ${ratio(count)}.`, `В ${ratio(count)} белка заметно не хватало.`])
+        : pick([`${cap} было ${type} нормы в ${ratio(count)}.`,
+          `В ${ratio(count)} ${noun} было ${type} нормы.`]);
+      return first + " " + pick(actionable ? MACRO_RU_ACTION[key] : MACRO_RU_REVIEW[key]);
+    }
+    return macroCoachLine(MACRO_COACH[key], selected, shift);
+  }
+  function macroQuietRu(k, nm) {
+    if (k === "p") {
+      const q = Math.round(nm.p / 4);
+      return q > 0 ? `Если удобно, раздели дневную норму белка на четыре приёма пищи. Получится примерно по ${q} г.`
+        : "Белок можно распределить между привычными приёмами пищи. Не обязательно добирать всё за один раз.";
+    }
+    if (k === "f") {
+      const q = Math.round(S.profile.weight * .8);
+      return q > 0 ? `Ориентир для жиров: не меньше ${q} г в день. Сравнивай с ним итог за весь день, а не отдельные блюда.`
+        : "Удобнее смотреть на количество жиров за весь день. По одному блюду трудно оценить общий итог.";
+    }
+    return trainSet() ? "Углеводы дают энергию для тренировки. Часть дневной порции можно оставить на приём пищи до или после неё."
+      : "Углеводы есть в разных продуктах. Например, в крупах, цельнозерновом хлебе и фруктах.";
+  }
+  function macroStandardRu(k, historical, canAdd) {
+    const training = !historical && trainSet();
+    const goal = historical || manualOn() || brkOn() ? "keep" : (S.plan?.type || S.profile.goal);
+    if (k === "p") {
+      if (training) return "Белок помогает мышцам восстановиться после тренировки. Его можно распределить между несколькими приёмами пищи.";
+      return "Белок можно добирать в течение дня. Например, добавить яйца к завтраку или бобовые к обеду.";
+    }
+    if (k === "f") {
+      if (goal === "gain" && canAdd) return "Если хочется добрать калории, можно добавить к привычной еде немного орехов или растительного масла.";
+      return "Жиры есть, например, в рыбе, орехах и растительном масле. Сравнивать с нормой удобнее итог за день, а не отдельные блюда.";
+    }
+    if (training) return macroQuietRu(k, normFor(todayKey()));
+    if (goal === "gain" && canAdd) return "Если нужен более сытный обед, можно добавить немного привычного гарнира. Например, крупу или макароны.";
+    return "Углеводы можно добирать из привычных продуктов. Например, добавить крупу к обеду или взять фрукт на перекус.";
+  }
   function macroStandard(k, historical = false, canAdd = true) {
     const P = S.profile, g = historical || manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : P.goal;
     const trn = !historical && trainSet(), nm = normFor(todayKey()), W = P.weight;
@@ -4599,7 +4702,10 @@
   }
   function macroCoach(k, selected = selDay) {
     const tk = todayKey(), historical = selected !== tk;
-    const standard = () => ({ key: "standard", text: macroStandard(k, historical, totals(tk).k < dayNorm(tk) * .9) });
+    const standard = () => {
+      const canAdd = totals(tk).k < dayNorm(tk) * .9;
+      return { key: "standard", text: I18N.LANG === "ru" ? macroStandardRu(k, historical, canAdd) : macroStandard(k, historical, canAdd) };
+    };
     if (selected > tk) return standard();
     const days = [];
     for (let i = 0; i < 7; i++) {
@@ -4649,11 +4755,19 @@
     const key = k + (perfect ? "Perfect" : near ? "Near" : proteinRecorded ? "Recorded" : winner < 0 ? "Mixed" : ["Ok", "Low", "High"][winner]);
     const shift = { p: 0, f: 1, c: 2 }[k];
     const text = macroCoachLine(MACRO_COACH[key], selected, shift);
+    const russian = I18N.LANG === "ru";
+    const ruText = () => macroCoachRu(k, key, usable, groups, selected, shift);
     if (winner < 0) {
+      if (russian) {
+        const canSuggestProtein = k === "p" && !historical && recorded.length >= 4 &&
+          groups[1].filter(d => d.kcalRatio <= .92).length >= 3 && usable.every(d => d.kcalRatio < 1.1) &&
+          dayNorm(tk) > 0 && totals(tk).k <= dayNorm(tk) * .85;
+        return { key, text: macroCoachRu(k, key, usable, groups, selected, shift, canSuggestProtein) };
+      }
       return { key, text: text + " " + macroCoachLine((historical ? MACRO_COACH_PAST_MIXED : MACRO_COACH_GUIDE)[key], selected, shift) };
     }
     const advice = MACRO_COACH_ADVICE[key];
-    if (!advice || historical || recorded.length < 4) return { key, text };
+    if (!advice || historical || recorded.length < 4) return { key, text: russian ? ruText() : text };
     const agreeing = groups[winner];
     const goal = S.plan?.type || S.profile.goal;
     const usedKcal = totals(tk).k, dailyKcal = dayNorm(tk);
@@ -4664,12 +4778,14 @@
       usable.every(d => d.kcalRatio < 1.1);
     const mayReduce = winner === 2 && agreeing.filter(d => d.kcalRatio >= 1.05).length >= Math.max(3, Math.ceil(usable.length * .6)) &&
       usable.every(d => d.kcalRatio >= .95);
+    if (russian) return { key, text: macroCoachRu(k, key, usable, groups, selected, shift,
+      mayAdd || (mayReduce && dailyKcal > 0 && usedKcal >= dailyKcal)) };
     const next = mayAdd || mayReduce ? advice : key === "pLow" ? MACRO_COACH_GUIDE.pMixed : null;
     return { key, text: next ? text.slice(0, text.indexOf(". ") + 1) + " " + macroCoachLine(next, selected, shift) : text };
   }
   function macroNomi(k) {
     const result = macroCoach(k);
-    return result.key === "standard" ? result.text : `<span data-notr>${esc(result.text)}</span>`;
+    return result.key === "standard" && I18N.LANG !== "ru" ? result.text : `<span data-notr>${esc(result.text)}</span>`;
   }
   function openMacroDetail(k) {
     haptic("light");
@@ -4706,7 +4822,7 @@
       ${top.length >= 2 ? `<div class="card"><div class="card-t">Главные источники</div><div class="card-s" style="margin-top:2px">За 30 дней, по количеству ${M.g}</div>
         ${top.map((x) => `<div class="src"><span class="st">${esc(x.n)}<em>${x.times} ${plural(x.times, "раз", "раза", "раз")}</em></span><span class="sv">${fmt(x.v)} г<span>${Math.round((x.v / tot30) * 100)}%</span></span></div>`).join("")}
       </div>` : ""}
-      ${nmOn() ? `<div class="nm-tip">${nmSay(macroNomi(k))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${M.tip(nm)}</span></div>`}`;
+      ${nmOn() ? `<div class="nm-tip">${nmSay(macroNomi(k))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${I18N.LANG === "ru" ? `<span data-notr>${esc(macroQuietRu(k, nm))}</span>` : M.tip(nm)}</span></div>`}`;
     openSheet(M.n, body); nmSayInit();
     setDots($(".d-hero .drow"), t[k], nm[k]);
     raf2(() => { const w = $("#mw"); if (w) w.classList.add("go"); });
