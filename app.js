@@ -106,6 +106,99 @@
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   // Контуры глаз из утверждённого эскиза; цвет и светотень тела те же, что у обычного Номи.
   const NM_RETURN_EYES = [{"center":[34.700693233415684,51.726924019461315],"points":[[22.009,51.727],[21.899,50.466],[21.896,49.18],[21.966,47.864],[22.12,46.516],[22.531,45.222],[23.342,44.137],[24.506,43.36],[25.815,42.841],[27.08,42.441],[28.23,42.043],[29.273,41.572],[30.273,41.039],[31.286,40.471],[32.325,39.784],[33.442,38.951],[34.701,37.919],[36.166,36.853],[37.767,36.314],[39.298,36.57],[40.637,37.396],[41.781,38.48],[42.76,39.666],[43.598,40.885],[44.292,42.135],[44.866,43.384],[45.332,44.623],[45.722,45.836],[46.028,47.035],[46.238,48.227],[46.381,49.404],[46.438,50.571],[46.47,51.727],[46.418,52.881],[46.309,54.036],[46.128,55.193],[45.857,56.348],[45.496,57.497],[45.049,58.641],[44.51,59.778],[43.873,60.899],[43.117,61.982],[42.23,62.995],[41.209,63.903],[40.075,64.701],[38.834,65.352],[37.505,65.826],[36.117,66.111],[34.701,66.186],[33.293,66.023],[31.927,65.673],[30.624,65.166],[29.406,64.51],[28.284,63.732],[27.265,62.855],[26.348,61.905],[25.526,60.901],[24.819,59.836],[24.189,58.75],[23.644,57.637],[23.17,56.503],[22.782,55.342],[22.461,54.162],[22.221,52.956]],"hair":[30.606791609079853,47.32835912699814,3.4539079795538443,3.4764990519208623]},{"center":[64.94595483732554,51.68143012252039],"points":[[53.116,51.681],[53.065,50.511],[53.115,49.328],[53.222,48.125],[53.402,46.9],[53.668,45.653],[54.023,44.383],[54.48,43.092],[55.049,41.785],[55.761,40.49],[56.633,39.241],[57.654,38.038],[58.866,37.004],[60.298,36.358],[61.903,36.382],[63.515,37.151],[64.946,38.279],[66.172,39.232],[67.275,39.974],[68.303,40.615],[69.311,41.144],[70.332,41.605],[71.384,42.047],[72.529,42.441],[73.795,42.833],[75.113,43.337],[76.252,44.127],[77.02,45.228],[77.434,46.509],[77.637,47.832],[77.728,49.139],[77.746,50.421],[77.706,51.681],[77.564,52.924],[77.354,54.15],[77.049,55.353],[76.658,56.533],[76.206,57.7],[75.692,58.862],[75.081,59.999],[74.362,61.097],[73.518,62.126],[72.576,63.1],[71.527,63.994],[70.361,64.754],[69.097,65.365],[67.76,65.827],[66.367,66.112],[64.946,66.186],[63.534,66.021],[62.165,65.663],[60.864,65.137],[59.656,64.453],[58.551,63.646],[57.567,62.725],[56.7,61.73],[55.939,60.688],[55.296,59.601],[54.74,58.501],[54.288,57.378],[53.917,56.25],[53.603,55.122],[53.386,53.981],[53.224,52.836]],"hair":[60.54688114754203,46.319586258645195,3.482498378293201,3.5223646249122753]}];
+  // 2.1.597: проба шапки только для аккаунта «А». Отдельный SVG-слой, без снега.
+  function nmWinterAllowed(el) {
+    return (el.id === "t-ava" || el.id === "nr-m") &&
+      !!(tg && tg.initData && tg.initDataUnsafe && tg.initDataUnsafe.user &&
+        String(tg.initDataUnsafe.user.id) === "7522707503");
+  }
+  function nmWinterMarkup(u) {
+    return `<g class="nm-winter" transform="translate(50 51) scale(.71875)" aria-hidden="true" pointer-events="none"><defs><radialGradient id="nmw${u}-velvet" cx="36%" cy="36%" r="75%">
+  <stop stop-color="#ff8074"/><stop offset=".40" stop-color="#f14346"/><stop offset=".76" stop-color="#ca2738"/><stop offset="1" stop-color="#a31732"/>
+ </radialGradient>
+ <linearGradient id="nmw${u}-foldShade" x1=".24" y1=".16" x2=".87" y2=".92">
+  <stop stop-color="#bb2336" stop-opacity="0"/><stop offset=".52" stop-color="#a82035" stop-opacity=".30"/><stop offset="1" stop-color="#8a172f" stop-opacity=".59"/>
+ </linearGradient>
+ <linearGradient id="nmw${u}-fur" x1="0" y1="0" x2=".16" y2="1">
+   <stop stop-color="#f7e8e9"/><stop offset=".25" stop-color="#fff9f5"/><stop offset=".54" stop-color="#fffefa"/><stop offset=".82" stop-color="#f0e3eb"/><stop offset="1" stop-color="#cfb7d2"/>
+ </linearGradient>
+ <linearGradient id="nmw${u}-furShade">
+   <stop stop-color="#987292" stop-opacity=".25"/><stop offset=".20" stop-color="#a88bbb" stop-opacity="0"/><stop offset=".77" stop-color="#a88bbb" stop-opacity="0"/><stop offset="1" stop-color="#88669b" stop-opacity=".30"/>
+ </linearGradient>
+ <linearGradient id="nmw${u}-bodyShade" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="#73558d" stop-opacity=".44"/><stop offset="1" stop-color="#73558d" stop-opacity="0"/>
+ </linearGradient>
+ <radialGradient id="nmw${u}-pom" cx="35%" cy="33%" r="76%">
+   <stop stop-color="#fffefa"/><stop offset=".53" stop-color="#fff6ee"/><stop offset=".83" stop-color="#ead7e5"/><stop offset="1" stop-color="#c6acce"/>
+ </radialGradient>
+ <clipPath id="nmw${u}-shadeRound"><circle r="64"/></clipPath></defs>
+  <path clip-path="url(#nmw${u}-shadeRound)" d="M-65 -45 H65 V-18 C58 -24 40 -24 29 -24 C3 -26 -45 -27 -65 -13Z" fill="url(#nmw${u}-bodyShade)"/>
+  <path data-nmw="crown" fill="url(#nmw${u}-velvet)"/>
+  <path data-nmw="crownfold" fill="url(#nmw${u}-foldShade)"/>
+  <path data-nmw="crease" fill="none" stroke="#ffc4b7" stroke-width="2.0" stroke-opacity=".24" stroke-linecap="round"/>
+  <path d="M-63 -42 C-60 -45 -58 -46 -55 -46 Q-52 -51 -47 -50 Q-44 -54 -39 -52 Q-35 -55 -31 -54 Q-27 -57 -21 -55 Q-16 -59 -11 -56 Q-8 -58 -4 -57 Q1 -60 5 -57 Q10 -59 15 -56 Q19 -59 24 -55 Q29 -57 33 -54 Q37 -55 42 -52 Q46 -54 50 -50 Q54 -51 57 -47 Q61 -47 63 -43 Q67 -42 67 -38 Q70 -34 67 -31 Q68 -27 64 -26 Q62 -22 57 -23 Q54 -23 51 -26 Q47 -25 43 -28 Q40 -27 36 -29 Q31 -28 26 -31 Q22 -30 17 -32 Q12 -30 8 -32 Q3 -30 -2 -32 Q-7 -30 -12 -32 Q-16 -30 -21 -31 Q-26 -29 -31 -30 Q-36 -27 -40 -28 Q-44 -25 -48 -26 Q-52 -22 -57 -23 Q-62 -22 -64 -26 Q-68 -27 -67 -31 Q-70 -33 -67 -37 Q-67 -41 -63 -42Z" fill="url(#nmw${u}-fur)"/>
+  <path d="M-63 -42 C-60 -45 -58 -46 -55 -46 Q-52 -51 -47 -50 Q-44 -54 -39 -52 Q-35 -55 -31 -54 Q-27 -57 -21 -55 Q-16 -59 -11 -56 Q-8 -58 -4 -57 Q1 -60 5 -57 Q10 -59 15 -56 Q19 -59 24 -55 Q29 -57 33 -54 Q37 -55 42 -52 Q46 -54 50 -50 Q54 -51 57 -47 Q61 -47 63 -43 Q67 -42 67 -38 Q70 -34 67 -31 Q68 -27 64 -26 Q62 -22 57 -23 Q54 -23 51 -26 Q47 -25 43 -28 Q40 -27 36 -29 Q31 -28 26 -31 Q22 -30 17 -32 Q12 -30 8 -32 Q3 -30 -2 -32 Q-7 -30 -12 -32 Q-16 -30 -21 -31 Q-26 -29 -31 -30 Q-36 -27 -40 -28 Q-44 -25 -48 -26 Q-52 -22 -57 -23 Q-62 -22 -64 -26 Q-68 -27 -67 -31 Q-70 -33 -67 -37 Q-67 -41 -63 -42Z" fill="url(#nmw${u}-furShade)"/>
+  <path d="M-54 -42 Q-50 -45 -47 -43 M-37 -46 Q-32 -50 -28 -47 M-22 -48 Q-16 -51 -13 -49 M-8 -49 Q-2 -52 3 -50 M7 -49 Q12 -51 16 -48 M23 -48 Q27 -51 32 -47 M38 -46 Q42 -48 46 -44 M50 -41 Q54 -44 58 -40" fill="none" stroke="#fffefa" stroke-width="2.8" stroke-linecap="round" opacity=".58"/>
+  <path d="M-57 -28 Q-53 -28 -51 -30 M-45 -31 Q-41 -33 -36 -32 M25 -35 Q30 -35 33 -33 M49 -30 Q53 -31 57 -28" fill="none" stroke="#b396b2" stroke-width="1.55" stroke-linecap="round" opacity=".23"/>
+  <g data-nmw="ball">
+    <path d="M-2 -13.6 Q1.4 -16.6 4.4 -13.7 Q8.5 -14.8 10.2 -11.3 Q14.3 -11.1 14 -7.6 Q17 -5.5 15.5 -2.3 Q17.9 .9 15.5 3.4 Q16.2 7.3 12.9 9 Q12.5 12.3 8.6 12.2 Q7.3 15.7 3 14.7 Q.6 17.2 -3 15 Q-7 16.3 -8.4 12.3 Q-12.4 12.8 -13 9.2 Q-16.9 7.8 -15.2 3.6 Q-18.2 1.1 -15.8 -2.1 Q-17.8 -5.9 -14.2 -8 Q-14.5 -11.8 -10.6 -12 Q-8.9 -15.6 -5.4 -13.7 Q-4 -15 -2 -13.6Z" fill="#7b4c6f" opacity=".14" transform="translate(.15 1.55)"/>
+    <path d="M-2 -13.6 Q1.4 -16.6 4.4 -13.7 Q8.5 -14.8 10.2 -11.3 Q14.3 -11.1 14 -7.6 Q17 -5.5 15.5 -2.3 Q17.9 .9 15.5 3.4 Q16.2 7.3 12.9 9 Q12.5 12.3 8.6 12.2 Q7.3 15.7 3 14.7 Q.6 17.2 -3 15 Q-7 16.3 -8.4 12.3 Q-12.4 12.8 -13 9.2 Q-16.9 7.8 -15.2 3.6 Q-18.2 1.1 -15.8 -2.1 Q-17.8 -5.9 -14.2 -8 Q-14.5 -11.8 -10.6 -12 Q-8.9 -15.6 -5.4 -13.7 Q-4 -15 -2 -13.6Z" fill="url(#nmw${u}-pom)"/>
+    <path d="M-9 -6 Q-9 -10 -5 -9 M-4 -9 Q-2 -12 1 -11 M3 -8 Q6 -10 9 -7 M-11 -1 Q-10 -5 -7 -3 M-5 2 Q-4 -2 0 -1 M3 4 Q5 1 8 2 M-8 7 Q-7 4 -4 5" fill="none" stroke="#fffdf7" stroke-width="1.9" stroke-linecap="round" opacity=".5"/>
+  </g></g>`;
+  }
+  const nmWinterGeometry=({tilt,pom,tf})=>{
+ const rotate=(x,y,f=1)=>{const r=(tilt*f)*Math.PI/180,X=x-48,Y=y+66;return [48+X*Math.cos(r)-Y*Math.sin(r),-66+X*Math.sin(r)+Y*Math.cos(r)]};
+ const p=(x,y,f=1)=>rotate(x,y,f).map(v=>v.toFixed(2)).join(' ');
+ const attach=rotate(72,-44);
+ const a=(22+pom)*Math.PI/180, dx=10.1*Math.sin(a),dy=10.1*Math.cos(a);
+ const crown=`M-62 -41 C-62 -56 -55 -72 -43 -86 C-34 -97 -18 -105 -4 -105 C10 -105 22 -101 33 -96 C47 -88 ${p(56,-80,.31)} ${p(64,-67,.62)} C${p(68,-58,.83)} ${p(75,-47)} ${p(78,-43)} C${p(81,-39)} ${p(81,-34)} ${p(75,-33)} C${p(69,-31)} ${p(66,-36)} ${p(62,-42,.77)} C${p(58,-46,.56)} ${p(53,-51,.31)} 46 -50 C47 -47 54 -43 60 -40 C36 -40 -38 -42 -62 -41Z`;
+ const fold=`M14 -103 C26 -101 38 -95 ${p(49,-85,.25)} C${p(56,-78,.42)} ${p(60,-74,.51)} ${p(64,-67,.62)} C${p(68,-58,.83)} ${p(75,-47)} ${p(78,-43)} C${p(81,-39)} ${p(81,-34)} ${p(75,-33)} C${p(69,-31)} ${p(66,-36)} ${p(62,-42,.77)} C${p(58,-46,.56)} ${p(53,-51,.31)} 46 -50 C47 -47 54 -43 60 -40 L37 -46 C27 -59 36 -77 31 -88 Q25 -96 14 -103Z`;
+ return {crown, fold, ball:`translate(${(attach[0]+dx).toFixed(2)} ${(attach[1]+dy).toFixed(2)}) rotate(${(tilt+pom).toFixed(2)}) scale(${(1+tf).toFixed(4)} ${(1-tf).toFixed(4)})`};
+};
+  function nmWinterPaint(h, tilt, pom, tf) {
+    // Не переписываем SVG во время покоя: остальную анимацию Номи не задеваем.
+    const key = tilt.toFixed(2) + ":" + pom.toFixed(2) + ":" + tf.toFixed(4);
+    if (key === h.key) return;
+    const a = nmWinterGeometry({tilt, pom, tf});
+    h.crown.setAttribute("d", a.crown);
+    h.crownfold.setAttribute("d", a.fold);
+    h.ball.setAttribute("transform", a.ball);
+    h.key = key;
+  }
+  function nmWinterMount(m, u) {
+    if (!nmWinterAllowed(m.el)) return;
+    const firstEye=m.eyes[0];
+    if (!firstEye) return;
+    firstEye.insertAdjacentHTML("beforebegin", nmWinterMarkup(u));
+    const el=firstEye.previousElementSibling;
+    const h=m.winter={tilt:0,pom:0,tv:0,pv:0,ax:0,ay:0,va:0,vu:0,key:""};
+    for (const k of ["crown","crownfold","ball"]) h[k]=el.querySelector('[data-nmw="'+k+'"]');
+    el.querySelector('[data-nmw="crease"]').setAttribute("d","M-47 -76 C-38 -89 -24 -98 -12 -100 Q0 -102 9 -100");
+    nmWinterPaint(h,0,0,0);
+  }
+  function nmWinterFrame(m, dt) {
+    const h=m.winter;
+    if (!h || reduced || !(dt>0)) return;
+    const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+    const va=m.V.A+m.vlean*.28+m.VD.x/m.size*1.5, vu=m.V.U+m.VD.y/m.size*1.5;
+    const q=1-Math.exp(-42*dt);
+    h.ax+=((va-h.va)/dt-h.ax)*q; h.ay+=((vu-h.vu)/dt-h.ay)*q;
+    h.va=va; h.vu=vu;
+    const push=clamp(-1.57*h.ax-.80*h.ay,-1370,1370);
+    const pushPom=clamp(-2.45*h.ax-3.35*h.ay+push*.22,-2300,2300);
+    for (let i=0;i<4;i++) {
+      const t=dt/4;
+      h.tv+=(push-23**2*h.tilt-1.72*23*h.tv)*t;
+      h.tilt+=h.tv*t;
+      if (Math.abs(h.tilt)>4.7) { h.tilt=clamp(h.tilt,-4.7,4.7); h.tv*=.25; }
+      h.pv+=(pushPom-17**2*h.pom-1.58*17*h.pv)*t;
+      h.pom+=h.pv*t;
+      if (Math.abs(h.pom)>13) { h.pom=clamp(h.pom,-13,13); h.pv*=.25; }
+    }
+    const snap=(x)=>Math.abs(x)<.012?0:x;
+    const tf=clamp(-h.tv*.0005,-.026,.026);
+    nmWinterPaint(h,snap(h.tilt),snap(h.pom),Math.abs(tf)<.0002?0:tf);
+  }
   function nmMake(el, size) {
     if (!el) return null;
     const u = ++NM.uid, LAB = window.NOMI_LAB !== false, V3 = nm3d(); // 2.1.381 «живее», с 2.1.384 у всех; V3 — проба объёма 2.1.393
@@ -128,6 +221,7 @@
       B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [],
       lab: LAB, gr: null, br: Math.random(), bper: 3.8, bb: 0, lean: 0, vlean: 0, sx: 0, sy2: 0, stx: 0, sty: 0, nextSac: now + 700, bdur: 220 };
     if (LAB) m.gr = el.querySelector("#nmb" + u);
+    nmWinterMount(m, u);
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
@@ -374,6 +468,7 @@
       }
       const h2 = m.lab && g.querySelector(".nm-hl2"); if (h2) { h2.setAttribute("cx", (cx + rx * 0.34).toFixed(2)); h2.setAttribute("cy", (cy + hb * 0.42).toFixed(2)); h2.setAttribute("opacity", (ho * 0.42 * (1-blend)).toFixed(2)); }
     });
+    if (m.winter) nmWinterFrame(m, dt);
   }
   function nmTick(now) {
     NM.list = NM.list.filter((m) => m.el.isConnected);
