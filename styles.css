@@ -2820,3 +2820,20 @@ button.nv-btn:active { transform: scale(.94); }
   .meals-h.picking .diary-pick-bar button, .meals-h.picking #diary-pick-count,
   .meals-h.picking #diary-pick-del .diary-pick-del-label { transition: none; }
 }
+
+/* Закрепление: один пересчёт размеров, затем смещение и проявление. */
+.meals-h.picking { --pick-dock-time: .24s; }
+.meals-h.picking .diary-pick-bar {
+  transition: opacity .18s ease, transform .19s var(--ease-out);
+}
+.meals-h.picking .diary-pick-bar::before {
+  transform: translateY(2px) scale(.985);
+  transition: opacity .24s cubic-bezier(.26,.60,.24,1), transform .26s cubic-bezier(.23,.72,.26,1);
+}
+.meals-h.picking.pick-docked .diary-pick-bar::before { transform: none; }
+.meals-h.picking .diary-pick-bar button,
+.meals-h.picking #diary-pick-count, .meals-h.picking .diary-pick-del-label { transition: none; }
+.pick-soft-echo { position:absolute; z-index:3; pointer-events:none; white-space:nowrap; color:var(--warn); font-size:13px; font-weight:500; }
+@media (prefers-reduced-motion:reduce) {
+  .meals-h.picking .diary-pick-bar, .meals-h.picking .diary-pick-bar::before { transition:none; }
+}

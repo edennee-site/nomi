@@ -3226,6 +3226,47 @@
       <button type="button" id="diary-pick-exit" aria-label="${esc(w.exit)}">${icon("x")}</button>
     </div>`;
   }
+  function bulkDockSoft(head, docked) {
+    if (head.classList.contains("pick-docked") === docked) return;
+    const bar = $("#diary-pick", head);
+    if (!bar || reduced || typeof bar.animate !== "function") { head.classList.toggle("pick-docked", docked); return; }
+    const parts = ["#diary-pick-count", "#diary-pick-move", "#diary-pick-del svg", "#diary-pick-exit"].map(sel => $(sel, bar));
+    const label = $(".diary-pick-del-label", bar), r = label.getBoundingClientRect(), origin = head.getBoundingClientRect();
+    // Снимок фактических позиций до смены формы: обратный жест продолжает текущее движение.
+    const old = parts.map(el => el.getBoundingClientRect());
+    const visible = parseFloat(getComputedStyle(label).opacity);
+    head.querySelector(".pick-soft-echo")?.remove();
+    for (const el of [...parts,label]) el._pickMotion?.cancel();
+    head.classList.toggle("pick-docked", docked);
+    parts.forEach((el, i) => {
+      const d = el.getBoundingClientRect();
+      if (!old[i].width || !d.width) {
+        // На узком экране корзина в строке скрыта: не тянем её из нулевой позиции.
+        if (d.width) el._pickMotion = el.animate([{opacity:0},{opacity:1}],
+          {duration:180,easing:"ease-out"});
+        return;
+      }
+      const left = i === 0;
+      const x = old[i].x + (left ? 0 : old[i].width / 2) - d.x - (left ? 0 : d.width / 2);
+      const y = old[i].y + old[i].height / 2 - d.y - d.height / 2;
+      if (Math.abs(x) + Math.abs(y) < .25) return;
+      el._pickMotion = el.animate([{transform:`translate(${x}px,${y}px)`},{transform:"none"}],
+        {duration:265,easing:"cubic-bezier(.23,.72,.26,1)"});
+    });
+    if (!docked) {
+      label._pickMotion = label.animate([{opacity:0,transform:"translateX(-3px)"},{opacity:1,transform:"none"}],
+        {duration:185,delay:49,fill:"backwards",easing:"cubic-bezier(.2,.65,.28,1)"});
+    } else if (r.width && visible > .05) {
+      const echo = document.createElement("span");
+      echo.className = "pick-soft-echo"; echo.setAttribute("aria-hidden","true");
+      echo.textContent = label.textContent;
+      echo.style.left = (r.left - origin.left) + "px";
+      echo.style.top = (r.top - origin.top) + "px";
+      head.append(echo);
+      echo.animate([{opacity:visible,transform:"none"},{opacity:0,transform:"translateX(-4px)"}],
+        {duration:118,fill:"forwards",easing:"ease-out"}).onfinish=()=>echo.remove();
+    }
+  }
   function bulkQueueDock() {
     if (!bulkActive() || bulkDockFrame || sheetOpen) return;
     bulkDockFrame = requestAnimationFrame(() => {
@@ -3234,7 +3275,7 @@
       if (!head || !bulkActive() || sheetOpen || cur !== "today") return;
       // Сравниваем с порогом sticky; оформление панели не меняет ни порог, ни высоту заголовка.
       const edge = parseFloat(getComputedStyle(head).top);
-      head.classList.toggle("pick-docked", Number.isFinite(edge) && head.getBoundingClientRect().top <= edge + 0.6);
+      bulkDockSoft(head, Number.isFinite(edge) && head.getBoundingClientRect().top <= edge + (head.classList.contains("pick-docked") ? 5 : .6));
     });
   }
   window.addEventListener("scroll", bulkQueueDock, {passive:true});
@@ -3246,7 +3287,11 @@
     bar.setAttribute("aria-hidden", String(!on));
     $("#diary-pick-count").textContent = on ? bulkSelected(bulkIds.size) : "";
     bar.parentElement.classList.toggle("picking", on);
-    if (on) bulkQueueDock(); else bar.parentElement.classList.remove("pick-docked");
+    if (on) bulkQueueDock(); else {
+      bar.parentElement.classList.remove("pick-docked");
+      bar.parentElement.querySelector(".pick-soft-echo")?.remove();
+      if (bulkDockFrame) { cancelAnimationFrame(bulkDockFrame); bulkDockFrame = 0; }
+    }
     box.classList.toggle("picking", on);
     for (const id of ["m-title","m-sum"]) $("#" + id).setAttribute("aria-hidden", String(on));
     $$(".item[data-id]", box).forEach(el => {

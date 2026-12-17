@@ -56,11 +56,47 @@ def test(b,lang,width,tg_top):
         for on, phase in zip((True, False), phases):
             first,mid,last=phase["first"],phase["mid"],phase["last"]
             if lang=="ru":
-                assert phase["count"]>=3 and 0<mid[0]<1 and 0<mid[1]<1,phase
-                assert min(first[2],last[2])<mid[2]<max(first[2],last[2]),phase
+                assert phase["count"]>=2 and 0<mid[0]<1,phase
+                # Geometry changes once; this transition only paints the shell.
+                assert mid[2]==last[2],phase
             else:
                 assert phase["count"]==0 and mid==last,phase
             assert last[0] == int(on) and last[1] == int(not on),phase
+        assert still()==normal
+    if lang in ("ru","en","uz"):
+        traces=p.evaluate("""async ([start,top])=>{
+            const original=Element.prototype.animate, recorded=[];
+            Element.prototype.animate=function(frames,opts){
+                if(this.closest('#diary-pick'))recorded.push({frames,opts,tag:this.tagName});
+                return original.call(this,frames,opts);
+            };
+            const head=document.querySelector('.meals-h');
+            const go=async to=>{
+                scrollTo({top:to,behavior:'instant'});
+                for(let i=0;i<3;i++) await new Promise(requestAnimationFrame);
+                return head.classList.contains('pick-docked');
+            };
+            try {
+                const forward=await go(start+150);
+                const edge=parseFloat(getComputedStyle(head).top);
+                const near=await go(start-edge-3);  // slight rebound shouldn't flip the state
+                const back=await go(start-top-85);
+                const again=await go(start+165);
+                const restored=await go(start-top-85);
+                return {recorded,states:[forward,near,back,again,restored]};
+            } finally { Element.prototype.animate=original; }
+        }""",[start,tg_top])
+        assert traces["states"]==[True,True,False,True,False],traces
+        if lang=="en":
+            assert not traces["recorded"],traces  # reduced motion
+        else:
+            assert any(x["opts"]["duration"]==265 for x in traces["recorded"]),traces
+            import re
+            offsets=[abs(float(t)) for x in traces["recorded"] for f in x["frames"]
+                     for t in re.findall(r"(-?\d+(?:\.\d+)?)px",f.get("transform",""))]
+            assert offsets and max(offsets)<160, offsets  # no flights from x=0 when a narrow icon appears
+        p.wait_for_timeout(300)
+        assert p.locator(".pick-soft-echo").count()==0
         assert still()==normal
     scroll(start+200)
     expect(p.locator(".meals-h.pick-docked")).to_have_count(1)
