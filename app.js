@@ -115,7 +115,11 @@
     clearTimeout(nmWinterTimer);
     nmWinterTimer=0;
     const now=Date.now(), start=+new Date(2026,11,25), end=+new Date(2027,0,8);
-    const active=now>=start && now<end;
+    // 2.1.610: однодневная проба на запущенном в Telegram аккаунте «А».
+    const previewStart=Date.UTC(2026,11,17,19), previewEnd=Date.UTC(2026,11,18,19);
+    const preview=!!tg?.initData && String(tg.initDataUnsafe?.user?.id)==="7522707503"
+      && now>=previewStart && now<previewEnd;
+    const active=preview || (now>=start && now<end);
     let seen=false;
     for (const m of NM.list) {
       if (!m.winterUid || !m.el.isConnected) continue;
@@ -127,7 +131,7 @@
         m.winter=null;
       }
     }
-    const next=now<start?start:now<end?end:0;
+    const next=preview?Math.min(previewEnd,start):now<start?start:now<end?end:0;
     if (seen && next) nmWinterTimer=setTimeout(nmWinterRefresh,Math.min(next-now,2147480000));
   }
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)nmWinterRefresh();});
