@@ -110,16 +110,33 @@
   // Контуры глаз из утверждённого эскиза; цвет и светотень тела те же, что у обычного Номи.
   const NM_RETURN_EYES = [{"center":[34.700693233415684,51.726924019461315],"points":[[22.009,51.727],[21.899,50.466],[21.896,49.18],[21.966,47.864],[22.12,46.516],[22.531,45.222],[23.342,44.137],[24.506,43.36],[25.815,42.841],[27.08,42.441],[28.23,42.043],[29.273,41.572],[30.273,41.039],[31.286,40.471],[32.325,39.784],[33.442,38.951],[34.701,37.919],[36.166,36.853],[37.767,36.314],[39.298,36.57],[40.637,37.396],[41.781,38.48],[42.76,39.666],[43.598,40.885],[44.292,42.135],[44.866,43.384],[45.332,44.623],[45.722,45.836],[46.028,47.035],[46.238,48.227],[46.381,49.404],[46.438,50.571],[46.47,51.727],[46.418,52.881],[46.309,54.036],[46.128,55.193],[45.857,56.348],[45.496,57.497],[45.049,58.641],[44.51,59.778],[43.873,60.899],[43.117,61.982],[42.23,62.995],[41.209,63.903],[40.075,64.701],[38.834,65.352],[37.505,65.826],[36.117,66.111],[34.701,66.186],[33.293,66.023],[31.927,65.673],[30.624,65.166],[29.406,64.51],[28.284,63.732],[27.265,62.855],[26.348,61.905],[25.526,60.901],[24.819,59.836],[24.189,58.75],[23.644,57.637],[23.17,56.503],[22.782,55.342],[22.461,54.162],[22.221,52.956]],"hair":[30.606791609079853,47.32835912699814,3.4539079795538443,3.4764990519208623]},{"center":[64.94595483732554,51.68143012252039],"points":[[53.116,51.681],[53.065,50.511],[53.115,49.328],[53.222,48.125],[53.402,46.9],[53.668,45.653],[54.023,44.383],[54.48,43.092],[55.049,41.785],[55.761,40.49],[56.633,39.241],[57.654,38.038],[58.866,37.004],[60.298,36.358],[61.903,36.382],[63.515,37.151],[64.946,38.279],[66.172,39.232],[67.275,39.974],[68.303,40.615],[69.311,41.144],[70.332,41.605],[71.384,42.047],[72.529,42.441],[73.795,42.833],[75.113,43.337],[76.252,44.127],[77.02,45.228],[77.434,46.509],[77.637,47.832],[77.728,49.139],[77.746,50.421],[77.706,51.681],[77.564,52.924],[77.354,54.15],[77.049,55.353],[76.658,56.533],[76.206,57.7],[75.692,58.862],[75.081,59.999],[74.362,61.097],[73.518,62.126],[72.576,63.1],[71.527,63.994],[70.361,64.754],[69.097,65.365],[67.76,65.827],[66.367,66.112],[64.946,66.186],[63.534,66.021],[62.165,65.663],[60.864,65.137],[59.656,64.453],[58.551,63.646],[57.567,62.725],[56.7,61.73],[55.939,60.688],[55.296,59.601],[54.74,58.501],[54.288,57.378],[53.917,56.25],[53.603,55.122],[53.386,53.981],[53.224,52.836]],"hair":[60.54688114754203,46.319586258645195,3.482498378293201,3.5223646249122753]}];
   // 2.1.599: праздничная шапка по местному времени. Сезон одноразовый.
-  let nmWinterTimer=0;
+  let nmWinterTimer=0, nrFestiveSync=null, nmNewYearWasAwake;
+  const NM_NEW_YEAR_PUBLIC=false; // 2.1.611: до одобрения поздравление и бодрая ночь только в пробе «А».
+  const NM_PREVIEW_START=Date.UTC(2026,11,17,19), NM_PREVIEW_END=Date.UTC(2026,11,18,19);
+  const nmWinterOwnerPreview = (now) => now>=NM_PREVIEW_START && now<NM_PREVIEW_END
+    && !!tg?.initData && String(tg.initDataUnsafe?.user?.id)==="7522707503";
+  const nmNewYearAwake = (d) => nmWinterOwnerPreview(+d)
+    || (NM_NEW_YEAR_PUBLIC && d.getFullYear()===2027 && d.getMonth()===0 && d.getDate()===1);
+  const NR_FESTIVE_COPY = {
+    ru: ["Хоу Хоу Хоу! В Новый год с новыми целями! 🎄", "С Новым 2027 годом!"],
+    en: ["Ho ho ho! A new year, new goals! 🎄", "Happy New Year 2027!"],
+    uz: ["Hou-hou-hou! Yangi yilga yangi maqsadlar bilan! 🎄", "Yangi 2027-yil muborak!"],
+    kk: ["Хоу-хоу-хоу! Жаңа жылды жаңа мақсаттармен бастайық! 🎄", "Жаңа 2027 жыл құтты болсын!"],
+  };
+  const nrFestiveCopy = () => {
+    const now=Date.now();
+    const active=nmWinterOwnerPreview(now) || (NM_NEW_YEAR_PUBLIC && now>=+new Date(2026,11,31) && now<+new Date(2027,0,3));
+    return active ? NR_FESTIVE_COPY[I18N.LANG] || NR_FESTIVE_COPY.ru : null;
+  };
+  const nrFestiveHTML = (text) => `<span data-notr>${text}</span>`;
   function nmWinterRefresh() {
     clearTimeout(nmWinterTimer);
     nmWinterTimer=0;
     const now=Date.now(), start=+new Date(2026,11,25), end=+new Date(2027,0,8);
-    // 2.1.610: однодневная проба на запущенном в Telegram аккаунте «А».
-    const previewStart=Date.UTC(2026,11,17,19), previewEnd=Date.UTC(2026,11,18,19);
-    const preview=!!tg?.initData && String(tg.initDataUnsafe?.user?.id)==="7522707503"
-      && now>=previewStart && now<previewEnd;
+    const preview=nmWinterOwnerPreview(now);
     const active=preview || (now>=start && now<end);
+    const awake=nmNewYearAwake(new Date(now)), repaint=reduced && nmNewYearWasAwake!=null && awake!==nmNewYearWasAwake;
+    nmNewYearWasAwake=awake;
     let seen=false;
     for (const m of NM.list) {
       if (!m.winterUid || !m.el.isConnected) continue;
@@ -130,9 +147,15 @@
         m.winter.el.remove();
         m.winter=null;
       }
+      if (repaint) nmFrame(m,performance.now(),0);
     }
-    const next=preview?Math.min(previewEnd,start):now<start?start:now<end?end:0;
-    if (seen && next) nmWinterTimer=setTimeout(nmWinterRefresh,Math.min(next-now,2147480000));
+    if (nrFestiveSync) nrFestiveSync();
+    const seasonNext=preview?Math.min(NM_PREVIEW_END,start):now<start?start:now<end?end:Infinity;
+    const copyNext=NM_NEW_YEAR_PUBLIC
+      ? ([+new Date(2026,11,31),+new Date(2027,0,1),+new Date(2027,0,2),+new Date(2027,0,3)].find(at=>at>now) || Infinity)
+      : Infinity;
+    const next=Math.min(seasonNext,copyNext);
+    if (seen && Number.isFinite(next)) nmWinterTimer=setTimeout(nmWinterRefresh,Math.min(next-now,2147480000));
   }
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)nmWinterRefresh();});
   function nmWinterMarkup(u) {
@@ -285,7 +308,10 @@
     uz: ["Yana xush kelibsan", "O‘tgan kunlarni to‘ldirish shart emas. Bugundan davom et."],
     kk: ["Қош келдің", "Өткен күндерді толтыру міндетті емес. Бүгіннен жалғастыра бер."],
   };
-  const nmMood = () => (!dayEntries(todayKey()).length && (new Date().getHours() < 7 || nmDemoSleep()) ? "sleepy" : "neutral");
+  const nmMood = () => {
+    const now=new Date();
+    return !nmNewYearAwake(now) && !dayEntries(todayKey()).length && (now.getHours() < 7 || nmDemoSleep()) ? "sleepy" : "neutral";
+  };
   const nmDemoSleep = () => { try { return sessionStorage.getItem("nomi-demo") === "1" && sessionStorage.getItem("nomi-sleep") === "1"; } catch (e) { return false; } }; // демо спящего Nomi: ?demo=sleep / startapp=demo_sleep, сегодня без еды, спит в любое время // 2.1.414: спит только до 7:00 (пока нет еды), с 7:00 бодрый всегда
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
   function nmPlay(m, k, body) {
@@ -768,9 +794,12 @@
     const gl = R.goal;
     const welcome = nmReturnActive(performance.now(), true) ? (NM_RETURN_HEAD[I18N.LANG] || NM_RETURN_HEAD.ru) : null;
     const headText = (i, fallback) => welcome ? `<span data-notr>${welcome[i]}</span>` : fallback;
+    let festive=nrFestiveCopy();
+    const greeting = () => festive ? nrFestiveHTML(festive[0]) : nrGreet(R);
+    const heading = () => festive ? nrFestiveHTML(festive[1]) : headText(0, R.head.t);
     const dots = gl ? `<div class="nr-dots">${Array.from({ length: 24 }, (_, i) => `<i class="${i < Math.round(gl.frac * 24) ? "on" : ""}"></i>`).join("")}</div><div class="nr-dl"><span>${gl.l}</span><span>${gl.r}</span></div>` : "";
-    const body = `<div class="nr-top"><div class="nr-bub">${nrGreet(R)}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
-      <div class="nr-h">${headText(0, R.head.t)}</div><div class="nr-s">${headText(1, R.head.s)}</div></div>
+    const body = `<div class="nr-top"><div class="nr-bub">${greeting()}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
+      <div class="nr-h">${heading()}</div><div class="nr-s">${headText(1, R.head.s)}</div></div>
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
       ${R.prob ? card(R.prob, " nr-prob") : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
@@ -779,7 +808,7 @@
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
-    openSheet("Разбор от Nomi", body, "", { onClose: () => { const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
+    openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
@@ -789,6 +818,16 @@
     }, 500);
     // облачко ровно по тексту: при переносе на 2 строки браузер растягивает его на всю ширину, подгоняем по самой длинной строке
     const fitBub = () => { const b = $(".nr-bub"); if (!b || !b.firstChild) return; b.style.width = ""; const r = document.createRange(); r.selectNodeContents(b); const ws = [...r.getClientRects()].map((x) => x.width); if (ws.length > 1) { const cs = getComputedStyle(b); b.style.width = Math.ceil(Math.max(...ws) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1) + "px"; } };
+    nrFestiveSync = () => {
+      if (!sheetOpen || $("#nr-m")!==el) { nrFestiveSync=null; return; }
+      const next=nrFestiveCopy();
+      if (next===festive) return;
+      festive=next;
+      const top=el.closest(".nr-top");
+      top.querySelector(".nr-bub").innerHTML=greeting();
+      top.querySelector(".nr-h").innerHTML=heading();
+      raf2(fitBub);
+    };
     raf2(fitBub); setTimeout(fitBub, 200);
     // тянуть пальцем: тело растягивается, глаза щурятся или округляются; отпустил — упруго возвращается и реагирует
     let p0 = null, moved = false;
