@@ -171,6 +171,8 @@
     if (!firstEye) return;
     firstEye.insertAdjacentHTML("beforebegin", nmWinterMarkup(u));
     const el=firstEye.previousElementSibling;
+    // Шапка и Номи уменьшаются вместе. Размер кнопки и родные движения .nm-sq прежние.
+    el.ownerSVGElement.style.transform="scale(.88)";
     const h=m.winter={tilt:0,pom:0,tv:0,pv:0,ax:0,ay:0,va:0,vu:0,key:""};
     for (const k of ["crown","crownfold","ball"]) h[k]=el.querySelector('[data-nmw="'+k+'"]');
     el.querySelector('[data-nmw="crease"]').setAttribute("d","M-47 -76 C-38 -89 -24 -98 -12 -100 Q0 -102 9 -100");

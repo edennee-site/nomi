@@ -86,6 +86,14 @@ A=7522707503
 def assert_access(pg, present):
     assert pg.locator(HAT).count()==int(present)
     assert pg.locator("#t-ava .nm-ey").count()==2
+    def sizing(id):
+        return pg.locator(f"#{id} .nm-sq > svg").evaluate("""el=>{
+            const st=getComputedStyle(el), tr=st.transform;
+            return [tr==="none"?1:new DOMMatrix(tr).a,el.parentElement.offsetWidth,el.clientWidth];
+        }""")
+    ratio, parent_size, svg_size = sizing("t-ava")
+    assert abs(ratio-(.88 if present else 1))<.001, ratio
+    assert parent_size==svg_size and parent_size>0
     assert pg.locator("[class*='snow']").count()==0
     pg.evaluate("testWinter.mountElsewhere()")
     assert pg.locator("#winter-unrelated .nm-winter").count()==0
@@ -93,6 +101,9 @@ def assert_access(pg, present):
     pg.locator("#nr-m .nm-sq").wait_for()
     assert pg.locator(HERO).count()==int(present)
     assert pg.locator("#nr-m .nm-ey").count()==2
+    ratio, parent_size, svg_size = sizing("nr-m")
+    assert abs(ratio-(.88 if present else 1))<.001, ratio
+    assert parent_size==svg_size and parent_size>0
     if present:
         for scope in (HAT,HERO):
             assert pg.locator(scope).get_attribute("pointer-events")=="none"
