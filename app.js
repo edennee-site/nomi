@@ -3211,6 +3211,11 @@
       go:d=>d+" sanasiga ko‘chirish"}
   };
   const bulkWords = () => BULK_WORDS[I18N.LANG] || BULK_WORDS.ru;
+  const bulkRuSingular = n => I18N.LANG === "ru" && n % 10 === 1 && n % 100 !== 11;
+  const bulkSelected = (n, full = false) => {
+    const w = bulkWords();
+    return (bulkRuSingular(n) ? "Выбрана" : w.selected) + " " + (full ? w.entry(n) : n);
+  };
   const bulkActive = () => bulkDay === selDay && bulkIds.size > 0;
   function bulkBarHTML() {
     const w = bulkWords();
@@ -3226,7 +3231,7 @@
     const on = bulkActive();
     bar.inert = !on;
     bar.setAttribute("aria-hidden", String(!on));
-    $("#diary-pick-count").textContent = on ? bulkWords().selected + " " + bulkIds.size : "";
+    $("#diary-pick-count").textContent = on ? bulkSelected(bulkIds.size) : "";
     bar.parentElement.classList.toggle("picking", on);
     box.classList.toggle("picking", on);
     for (const id of ["m-title","m-sum"]) $("#" + id).setAttribute("aria-hidden", String(on));
@@ -3287,10 +3292,6 @@
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && cur === "today" && !sheetOpen && bulkActive()) bulkClear();
   });
-  const bulkLocale = () => ({ru:"ru-RU",en:"en-US",kk:"kk-KZ",uz:"uz-UZ"}[I18N.LANG] || "en-US");
-  const bulkDateFmt = (k, today) => I18N.LANG === "ru" ? entryDateLabel(k, today) :
-    fromKey(k).toLocaleDateString(bulkLocale(),
-      {month:"long",day:"numeric",...(k.slice(0,4) === today.slice(0,4) ? {} : {year:"numeric"})});
   function bulkSnapshot() {
     if (!bulkActive() || !canMoveEntryDate() || !foodDayOK(selDay)) return null;
     const day = bulkDay, all = dayEntries(day), selected = all.filter(e=>bulkIds.has(e.id));
@@ -3308,7 +3309,7 @@
   function bulkDeleteSheet() {
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
-    openSheet(w.deleteTitle, `<div class="diary-pick-question" data-notr><p>${esc(w.selected + " " + w.entry(n))}</p><span>${esc(w.saved)}</span></div>`,
+    openSheet(w.deleteTitle, `<div class="diary-pick-question" data-notr><p>${esc(bulkSelected(n, true))}</p><span>${esc(w.saved)}</span></div>`,
       `<div class="diary-pick-confirm" data-notr><button type="button" class="btn ghost" id="dp-cancel">${esc(w.cancel)}</button><button type="button" class="btn danger" id="dp-delete">${esc(w.del)}</button></div>`, {keepDiaryPick:true});
     $("#dp-cancel").onclick = closeSheet;
     $("#dp-delete").onclick = () => {
@@ -3316,7 +3317,7 @@
       const left = dayEntries(snap.day).filter(e=>!ids.has(e.id));
       if (left.length) S.days[snap.day] = left; else delete S.days[snap.day];
       save(); closeSheet(); bulkClear(); refreshAll(); haptic("ok");
-      toast(w.deleted + " " + w.entry(n), () => {
+      toast((bulkRuSingular(n) ? "Удалена" : w.deleted) + " " + w.entry(n), () => {
         if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
         const missing = snap.records.filter(r=>!findEntry(r.id));
         if (!missing.length) return;
@@ -3329,7 +3330,7 @@
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const tk = todayKey(), n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
     const valid = to => to !== snap.day && foodDayOK(to);
-    const info = `<p class="pe-move-intro" data-notr>${esc(w.selected + " " + w.entry(n))} <span>${esc(w.keep)}</span></p>`;
+    const info = `<p class="pe-move-intro" data-notr>${esc(bulkSelected(n, true))} <span>${esc(w.keep)}</span></p>`;
     const footer = `<button type="button" class="btn" data-notr id="pe-move-go" disabled>${esc(w.move)}</button>`;
     const commit = to => {
       const button = $("#pe-move-go"); if (!button || button.disabled || !valid(to)) return;
@@ -3349,7 +3350,7 @@
         const r = row.getBoundingClientRect();
         if (r.top < 24 || r.bottom > innerHeight - 100) row.scrollIntoView({block:"center",behavior:reduced ? "instant" : "smooth"});
       });
-      toast(w.moved, () => {
+      toast(n === 1 && I18N.LANG === "ru" ? "Запись перенесена" : w.moved, () => {
         if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
         const now = new Map(dayEntries(to).map(e=>[e.id,e]));
         // Не возвращаем чужую правку или уже перенесённую запись после синхронизации.
@@ -3360,7 +3361,7 @@
         save(); selectDay(snap.day); refreshAll();
       }, null, w.undo);
     };
-    const destination = (b,k) => { b.disabled = !valid(k); b.textContent = b.disabled ? w.move : w.go(bulkDateFmt(k,tk)); };
+    const destination = (b,k) => { b.disabled = !valid(k); b.textContent = b.disabled ? w.move : w.go(tr(entryDateLabel(k,tk))); };
     entryDateCalendar({from:snap.day, info, footer, valid, destination, move:commit, title:w.moveTitle, back:null, fromDiary:true});
   }
   function renderMeals() {
@@ -3629,12 +3630,11 @@
   }
   function entryDateCalendar({from, info, footer, valid, destination, move, title, back, fromDiary = false}) {
     const tk = todayKey();
-    const date = k => fromDiary ? bulkDateFmt(k, tk) : entryDateLabel(k, tk);
+    const date = k => fromDiary ? tr(entryDateLabel(k, tk)) : entryDateLabel(k, tk);
     const ui = fromDiary ? bulkWords() : BULK_WORDS.ru;
     const localized = fromDiary && I18N.LANG !== "ru";
-    const wd = localized ? Array.from({length:7}, (_,i) =>
-      cap(new Date(Date.UTC(2026,0,5+i)).toLocaleDateString(bulkLocale(), {weekday:"short",timeZone:"UTC"})))
-      : ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+    const weekdays = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+    const wd = localized ? weekdays.map(w=>tr(w)) : weekdays;
     let target = "";
     let shown = fromKey(from); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
     const monthData = () => {
@@ -3648,7 +3648,7 @@
         if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
         return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key || tooEarly ? " fut" : ""}${k === from ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${esc(date(k))}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
       }).join("");
-      return { title: localized ? cap(shown.toLocaleDateString(bulkLocale(),{month:"long",year:"numeric"})) : `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: dkey(shown) > diaryFrom().slice(0, 7) + "-01" };
+      return { title: localized ? tr(`${cap(MONN[m])} ${y}`) : `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: dkey(shown) > diaryFrom().slice(0, 7) + "-01" };
     };
     const initial = monthData();
     const body = `${info}<div class="pe-move-calendar">

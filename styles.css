@@ -2730,6 +2730,10 @@ button.nv-btn:active { transform: scale(.94); }
 #diary-pick-exit svg { width: 18px; height: 18px; }
 #meals .item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #meals .item .kc { transition: margin-inline-end .18s var(--ease-out); }
+/* Скругление маски и фона меняется одновременно, только у строк дневника. */
+#meals .item-wrap { transition: border-radius .20s var(--ease-out); }
+#meals .item-wrap > .item:not(.dragging) { transition: transform .45s var(--ease-out), background-color .42s ease, border-radius .20s var(--ease-out); }
+#meals .item-wrap > .item:active:not(.dragging) { transition-duration: .45s, 0s, .20s; }
 #meals.picking .item .kc { margin-inline-end: 30px; }
 #meals.picking .mg-save { visibility: hidden; }
 #meals.picking .item[data-picked] { background: color-mix(in srgb, #956af8 10%, var(--card)); animation: none; }
@@ -2764,4 +2768,6 @@ button.nv-btn:active { transform: scale(.94); }
 }
 @media (prefers-reduced-motion: reduce) {
   .meals-h #m-title, .meals-h #m-sum, .diary-pick-bar, #meals .item .kc, .diary-pick-mark { transition: none; }
+  #meals .item-wrap { transition: none; }
+  #meals .item-wrap > .item:not(.dragging) { transition-duration: .45s, 0s, 0s; }
 }

@@ -12,6 +12,12 @@ LABELS = {
     "kk": ("Таңдалды: 3", "Таңдалды: 3 жазба", "Күнделіктен алып тастау керек пе?"),
     "uz": ("Tanlandi: 3", "Tanlandi: 3 ta yozuv", "Kundalikdan olib tashlansinmi?"),
 }
+CAL_LABELS = {
+    "ru": ("Перенести записи", "Перенести на 15 декабря", "Декабрь 2026"),
+    "en": ("Move entries", "Move to December 15", "December 2026"),
+    "kk": ("Жазбаларды көшіру", "15 желтоқсан күніне көшіру", "Желтоқсан 2026"),
+    "uz": ("Yozuvlarni ko‘chirish", "15-dekabr sanasiga ko‘chirish", "Dekabr 2026"),
+}
 DATE = '[data-date="'+YESTERDAY+'"]'
 TEST_ROWS = [
     MEAL,
@@ -103,6 +109,8 @@ def test(b,lang,width):
         assert selected.count()==0 and locations()==orig
     pick_three()
     p.locator("#diary-pick-move").tap()
+    expect(p.locator("#sh-title")).to_have_text(CAL_LABELS[lang][0])
+    expect(p.locator("#pe-move-month")).to_have_text(CAL_LABELS[lang][2])
     assert p.locator(DATE).is_enabled()
     assert p.locator('[data-date="'+TODAY+'"]').is_disabled()
     assert p.locator('[data-date="2026-12-17"]').is_disabled()
@@ -112,6 +120,7 @@ def test(b,lang,width):
     p.locator("#pe-move-next").tap()
     p.locator(DATE).tap()
     assert p.locator(DATE).get_attribute("aria-pressed")=="true"
+    expect(p.locator("#pe-move-go")).to_have_text(CAL_LABELS[lang][1])
     p.locator("#sh-close").tap()
     assert state()["days"]==start["days"] and selected.count()==3
     p.locator("#diary-pick-move").tap()
@@ -143,6 +152,18 @@ def test(b,lang,width):
     p.locator("#t-undo").evaluate("e=>{e.click();e.click()}")
     same=lambda a,b: {k:sorted(v,key=lambda x:x["id"]) for k,v in a.items()}=={k:sorted(v,key=lambda x:x["id"]) for k,v in b.items()}
     assert same(state()["days"],start["days"])
+    # Past-to-today is allowed even when today was disabled as the source.
+    p.locator('#week [data-k="'+YESTERDAY+'"]').evaluate("e=>e.click()")
+    row("soup").press("Shift+Space")
+    p.locator("#diary-pick-move").tap()
+    expect(p.locator('[data-date="'+TODAY+'"]')).to_be_enabled()
+    expect(p.locator(DATE)).to_be_disabled()
+    p.locator('[data-date="'+TODAY+'"]').tap()
+    p.locator("#pe-move-go").tap()
+    assert "soup" in [e["id"] for e in state()["days"][TODAY]]
+    p.locator("#t-undo").tap()
+    assert same(state()["days"],start["days"])
+    p.locator('#week [data-k="'+TODAY+'"]').evaluate("e=>e.click()")
     pick_three()
     p.locator("#diary-pick-del").tap()
     expect(p.locator("#sh-title")).to_have_text(LABELS[lang][2])
