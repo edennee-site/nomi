@@ -3192,22 +3192,22 @@
     ru: {selected:"Выбрано", move:"Перенести", del:"Удалить", exit:"Снять выбор", cancel:"Отмена", undo:"Отменить",
       prev:"Предыдущий месяц", next:"Следующий месяц", moveTitle:"Перенести записи", keep:"Приёмы пищи и порции сохранятся", saved:"Сохранённые блюда останутся в «Моих блюдах».",
       deleted:"Удалено", moved:"Записи перенесены", changed:"Записи изменились. Выбери их ещё раз.",
-      entry:n=>n+" "+plural(n,"запись","записи","записей"), ask:n=>"Удалить "+n+" "+plural(n,"запись","записи","записей")+" из дневника?",
+      entry:n=>n+" "+plural(n,"запись","записи","записей"), deleteTitle:"Убрать из дневника?",
       go:d=>"Перенести на "+d},
     en: {selected:"Selected", move:"Move", del:"Delete", exit:"Clear selection", cancel:"Cancel", undo:"Undo",
       prev:"Previous month", next:"Next month", moveTitle:"Move entries", keep:"Meals and portions stay the same", saved:"Saved meals will stay in My Foods.",
       deleted:"Deleted", moved:"Entries moved", changed:"Entries changed. Select them again.",
-      entry:n=>n+" "+(n===1?"entry":"entries"), ask:n=>"Delete "+n+" "+(n===1?"entry":"entries")+" from the diary?",
+      entry:n=>n+" "+(n===1?"entry":"entries"), deleteTitle:"Remove from diary?",
       go:d=>"Move to "+d},
     kk: {selected:"Таңдалды:", move:"Көшіру", del:"Жою", exit:"Таңдаудан бас тарту", cancel:"Бас тарту", undo:"Болдырмау",
       prev:"Алдыңғы ай", next:"Келесі ай", moveTitle:"Жазбаларды көшіру", keep:"Ас түрлері мен порциялар сақталады", saved:"Сақталған тағамдар «Менің тағамдарым» бөлімінде қалады.",
       deleted:"Жойылды:", moved:"Жазбалар көшірілді", changed:"Жазбалар өзгерді. Қайта таңда.",
-      entry:n=>n+" жазба", ask:n=>"Күнделіктегі "+n+" жазбаны жою керек пе?",
+      entry:n=>n+" жазба", deleteTitle:"Күнделіктен алып тастау керек пе?",
       go:d=>d+" күніне көшіру"},
     uz: {selected:"Tanlandi:", move:"Ko‘chirish", del:"O‘chirish", exit:"Tanlovni bekor qilish", cancel:"Bekor qilish", undo:"Bekor qilish",
       prev:"Oldingi oy", next:"Keyingi oy", moveTitle:"Yozuvlarni ko‘chirish", keep:"Ovqatlanish va porsiyalar o‘zgarmaydi", saved:"Saqlangan taomlar «Mening taomlarim» bo‘limida qoladi.",
       deleted:"O‘chirildi:", moved:"Yozuvlar ko‘chirildi", changed:"Yozuvlar o‘zgardi. Qayta tanla.",
-      entry:n=>n+" ta yozuv", ask:n=>"Kundalikdagi "+n+" ta yozuv o‘chirilsinmi?",
+      entry:n=>n+" ta yozuv", deleteTitle:"Kundalikdan olib tashlansinmi?",
       go:d=>d+" sanasiga ko‘chirish"}
   };
   const bulkWords = () => BULK_WORDS[I18N.LANG] || BULK_WORDS.ru;
@@ -3308,7 +3308,7 @@
   function bulkDeleteSheet() {
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
-    openSheet(w.del, `<div class="diary-pick-question" data-notr><p>${esc(w.ask(n))}</p><span>${esc(w.saved)}</span></div>`,
+    openSheet(w.deleteTitle, `<div class="diary-pick-question" data-notr><p>${esc(w.selected + " " + w.entry(n))}</p><span>${esc(w.saved)}</span></div>`,
       `<div class="diary-pick-confirm" data-notr><button type="button" class="btn ghost" id="dp-cancel">${esc(w.cancel)}</button><button type="button" class="btn danger" id="dp-delete">${esc(w.del)}</button></div>`, {keepDiaryPick:true});
     $("#dp-cancel").onclick = closeSheet;
     $("#dp-delete").onclick = () => {

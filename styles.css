@@ -2724,6 +2724,7 @@ button.nv-btn:active { transform: scale(.94); }
   font-size: 13px; font-weight: 500;
 }
 .diary-pick-bar svg { height: 16px; width: 16px; flex: none; }
+#diary-pick-move svg, #diary-pick-del svg { position: relative; top: -0.5px; }
 .diary-pick-bar #diary-pick-del { color: var(--warn); }
 .diary-pick-bar #diary-pick-exit { width: 36px; margin-inline-end: -5px; color: var(--g60); }
 #diary-pick-exit svg { width: 18px; height: 18px; }
@@ -2732,6 +2733,17 @@ button.nv-btn:active { transform: scale(.94); }
 #meals.picking .item .kc { margin-inline-end: 30px; }
 #meals.picking .mg-save { visibility: hidden; }
 #meals.picking .item[data-picked] { background: color-mix(in srgb, #956af8 10%, var(--card)); animation: none; }
+/* Соседние выбранные строки одного приёма образуют общую плашку. */
+#meals.picking .item-wrap:has(+ .item-wrap > .item[data-picked]) > .item[data-picked] {
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+}
+#meals.picking .item-wrap:has(> .item[data-picked]):has(+ .item-wrap > .item[data-picked]) {
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+}
+#meals.picking .item-wrap:has(> .item[data-picked]) + .item-wrap > .item[data-picked],
+#meals.picking .item-wrap:has(> .item[data-picked]) + .item-wrap:has(> .item[data-picked]) {
+  border-top-left-radius: 0; border-top-right-radius: 0;
+}
 .diary-pick-mark {
   position: absolute; right: 12px; top: 50%; width: 22px; height: 22px; box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--ink) 23%, transparent); border-radius: 50%; color: #fff;

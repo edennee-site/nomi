@@ -7,10 +7,10 @@ from move_entry_date import STUB, NOW, TODAY, YESTERDAY, EARLIER, STATE, MEAL, O
 
 ROOT = Path(__file__).resolve().parents[2]
 LABELS = {
-    "ru": ("Выбрано 3", "Удалить 3 записи из дневника?"),
-    "en": ("Selected 3", "Delete 3 entries from the diary?"),
-    "kk": ("Таңдалды: 3", "Күнделіктегі 3 жазбаны жою керек пе?"),
-    "uz": ("Tanlandi: 3", "Kundalikdagi 3 ta yozuv o‘chirilsinmi?"),
+    "ru": ("Выбрано 3", "Выбрано 3 записи", "Убрать из дневника?"),
+    "en": ("Selected 3", "Selected 3 entries", "Remove from diary?"),
+    "kk": ("Таңдалды: 3", "Таңдалды: 3 жазба", "Күнделіктен алып тастау керек пе?"),
+    "uz": ("Tanlandi: 3", "Tanlandi: 3 ta yozuv", "Kundalikdan olib tashlansinmi?"),
 }
 DATE = '[data-date="'+YESTERDAY+'"]'
 TEST_ROWS = [
@@ -145,6 +145,7 @@ def test(b,lang,width):
     assert same(state()["days"],start["days"])
     pick_three()
     p.locator("#diary-pick-del").tap()
+    expect(p.locator("#sh-title")).to_have_text(LABELS[lang][2])
     expect(p.locator(".diary-pick-question p")).to_have_text(LABELS[lang][1])
     expect(p.locator(".diary-pick-question p")).to_be_visible()
     p.locator("#dp-cancel").tap()
