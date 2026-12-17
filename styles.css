@@ -2772,20 +2772,51 @@ button.nv-btn:active { transform: scale(.94); }
   #meals .item-wrap > .item:not(.dragging) { transition-duration: .45s, 0s, 0s; }
 }
 
-/* Только у верхнего края строка выбора превращается в компактную панель. */
+/* Переход закреплённой панели: фон и форма меняются без скачка списка. */
+.meals-h.picking {
+  --pick-dock-time: .20s;
+  --pick-dock-ease: cubic-bezier(.22,.61,.36,1);
+  transition: background-color var(--pick-dock-time) var(--pick-dock-ease), border-color var(--pick-dock-time) var(--pick-dock-ease);
+}
 .meals-h.picking.pick-docked { background: transparent; border-top-color: transparent; }
-.meals-h.picking.pick-docked::before {
+.meals-h.picking::before {
   content: ""; position: absolute; left: -16px; right: -16px; top: 12px; height: 79px;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 68%, transparent 100%); pointer-events: none;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 68%, transparent 100%);
+  pointer-events: none; opacity: 0; transition: opacity var(--pick-dock-time) var(--pick-dock-ease);
 }
-.meals-h.picking.pick-docked .diary-pick-bar {
-  top: 24px; bottom: auto; height: 48px; box-sizing: border-box;
-  padding-inline: 14px 8px; gap: 8px; border: 1px solid var(--hair);
-  border-radius: 24px; background: var(--card);
+.meals-h.picking.pick-docked::before { opacity: 1; }
+.meals-h.picking .diary-pick-bar {
+  top: 26px; bottom: auto; box-sizing: border-box; isolation: isolate;
+  transition: opacity .18s ease, transform .19s var(--ease-out),
+    top var(--pick-dock-time) var(--pick-dock-ease), height var(--pick-dock-time) var(--pick-dock-ease),
+    padding var(--pick-dock-time) var(--pick-dock-ease), gap var(--pick-dock-time) var(--pick-dock-ease);
 }
+.meals-h.picking .diary-pick-bar::before {
+  content: ""; position: absolute; inset: 0; box-sizing: border-box; z-index: -1;
+  border: 1px solid var(--hair); border-radius: 24px; background: var(--card);
+  opacity: 0; pointer-events: none; transition: opacity var(--pick-dock-time) var(--pick-dock-ease);
+}
+.meals-h.picking.pick-docked .diary-pick-bar { top: 24px; height: 48px; padding-inline: 14px 8px; gap: 8px; }
+.meals-h.picking.pick-docked .diary-pick-bar::before { opacity: 1; }
+.meals-h.picking .diary-pick-bar button { transition: padding var(--pick-dock-time) var(--pick-dock-ease), width var(--pick-dock-time) var(--pick-dock-ease), margin var(--pick-dock-time) var(--pick-dock-ease), gap var(--pick-dock-time) var(--pick-dock-ease); }
+.meals-h.picking #diary-pick-count { transition: font-size var(--pick-dock-time) var(--pick-dock-ease); }
 .meals-h.pick-docked #diary-pick-count { font-size: 14px; }
 .meals-h.pick-docked .diary-pick-bar button { padding-inline: 4px; }
-.meals-h.pick-docked #diary-pick-del { gap: 0; width: 36px; }
-.meals-h.pick-docked #diary-pick-del .diary-pick-del-label { display: none; }
+.meals-h.picking #diary-pick-del { min-width: 36px; }
+.meals-h.pick-docked #diary-pick-del { gap: 0; }
+.diary-pick-del-label {
+  max-inline-size: 88px; overflow: hidden; opacity: 1;
+  transition: max-inline-size var(--pick-dock-time) var(--pick-dock-ease),
+    opacity var(--pick-dock-time) var(--pick-dock-ease), visibility 0s;
+}
+.meals-h.pick-docked #diary-pick-del .diary-pick-del-label {
+  max-inline-size: 0; opacity: 0; visibility: hidden;
+  transition-delay: 0s, 0s, var(--pick-dock-time);
+}
 .meals-h.pick-docked #diary-pick-del svg { display: block; width: 17px; height: 17px; }
 .meals-h.pick-docked #diary-pick-exit { width: 30px; margin-inline-end: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .meals-h.picking, .meals-h.picking::before, .meals-h.picking .diary-pick-bar, .meals-h.picking .diary-pick-bar::before,
+  .meals-h.picking .diary-pick-bar button, .meals-h.picking #diary-pick-count,
+  .meals-h.picking #diary-pick-del .diary-pick-del-label { transition: none; }
+}

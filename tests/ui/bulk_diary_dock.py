@@ -36,6 +36,32 @@ def test(b,lang,width,tg_top):
     expect(label).to_be_visible()
     expect(p.locator(".pick-docked")).to_have_count(0)
     assert still()==normal
+    if lang in ("ru", "en"):
+        phases=p.evaluate("""() => {
+            const head=document.querySelector('.meals-h'), bar=document.querySelector('#diary-pick');
+            const label=document.querySelector('.diary-pick-del-label');
+            const read=()=>[parseFloat(getComputedStyle(bar,'::before').opacity),
+                            parseFloat(getComputedStyle(label).opacity),
+                            parseFloat(getComputedStyle(bar).height)];
+            const tryState=(on)=>{
+                const first=read(); head.classList.toggle('pick-docked',on); read();
+                const anim=head.getAnimations({subtree:true}).filter(a=>a instanceof CSSTransition);
+                for(const a of anim){a.pause();a.currentTime=100}
+                const mid=read();
+                for(const a of anim)a.finish();
+                return {first,mid,last:read(),count:anim.length};
+            };
+            return [tryState(true),tryState(false)];
+        }""")
+        for on, phase in zip((True, False), phases):
+            first,mid,last=phase["first"],phase["mid"],phase["last"]
+            if lang=="ru":
+                assert phase["count"]>=3 and 0<mid[0]<1 and 0<mid[1]<1,phase
+                assert min(first[2],last[2])<mid[2]<max(first[2],last[2]),phase
+            else:
+                assert phase["count"]==0 and mid==last,phase
+            assert last[0] == int(on) and last[1] == int(not on),phase
+        assert still()==normal
     scroll(start+200)
     expect(p.locator(".meals-h.pick-docked")).to_have_count(1)
     expect(label).to_be_hidden()

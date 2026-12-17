@@ -78,7 +78,7 @@ def grammar(b):
             e.dispatchEvent(new KeyboardEvent('keydown',{key:' ',shiftKey:true,bubbles:true,cancelable:true}));
           });
         }""",n)
-        assert p.locator('#diary-pick-count').text_content()==f"{word} {n}"
+        assert p.locator('#diary-pick-count').text_content()==f"Выбрано {n}"
         p.locator('#diary-pick-del').evaluate("e=>e.click()")
         assert p.locator('.diary-pick-question p').text_content()==f"{word} {n} {form}"
         p.locator('#dp-cancel').evaluate("e=>e.click()")

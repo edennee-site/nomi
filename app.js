@@ -3214,7 +3214,7 @@
   const bulkRuSingular = n => I18N.LANG === "ru" && n % 10 === 1 && n % 100 !== 11;
   const bulkSelected = (n, full = false) => {
     const w = bulkWords();
-    return (bulkRuSingular(n) ? "Выбрана" : w.selected) + " " + (full ? w.entry(n) : n);
+    return (full && bulkRuSingular(n) ? "Выбрана" : w.selected) + " " + (full ? w.entry(n) : n);
   };
   const bulkActive = () => bulkDay === selDay && bulkIds.size > 0;
   function bulkBarHTML() {
