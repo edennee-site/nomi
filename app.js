@@ -104,6 +104,9 @@
     fed: [[170, { L: NM_C, R: NM_C, Y: 0.95, X: 1.04, U: 1.5 }], [260, { L: NM_H, R: NM_H, Y: 1.03, X: 0.98, U: -1 }], [1300, { L: NM_SL, R: NM_SL, X: 1.03, Y: 0.97 }], [300, { L: NM_H, R: NM_H }]],
   };
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
+  // Контуры и светотень из утверждённого эскиза; тело готово сразу, без рисования Canvas при открытии окна.
+  const NM_RETURN_EYES = [{"center":[34.700693233415684,51.726924019461315],"points":[[22.009,51.727],[21.899,50.466],[21.896,49.18],[21.966,47.864],[22.12,46.516],[22.531,45.222],[23.342,44.137],[24.506,43.36],[25.815,42.841],[27.08,42.441],[28.23,42.043],[29.273,41.572],[30.273,41.039],[31.286,40.471],[32.325,39.784],[33.442,38.951],[34.701,37.919],[36.166,36.853],[37.767,36.314],[39.298,36.57],[40.637,37.396],[41.781,38.48],[42.76,39.666],[43.598,40.885],[44.292,42.135],[44.866,43.384],[45.332,44.623],[45.722,45.836],[46.028,47.035],[46.238,48.227],[46.381,49.404],[46.438,50.571],[46.47,51.727],[46.418,52.881],[46.309,54.036],[46.128,55.193],[45.857,56.348],[45.496,57.497],[45.049,58.641],[44.51,59.778],[43.873,60.899],[43.117,61.982],[42.23,62.995],[41.209,63.903],[40.075,64.701],[38.834,65.352],[37.505,65.826],[36.117,66.111],[34.701,66.186],[33.293,66.023],[31.927,65.673],[30.624,65.166],[29.406,64.51],[28.284,63.732],[27.265,62.855],[26.348,61.905],[25.526,60.901],[24.819,59.836],[24.189,58.75],[23.644,57.637],[23.17,56.503],[22.782,55.342],[22.461,54.162],[22.221,52.956]],"hair":[30.606791609079853,47.32835912699814,3.4539079795538443,3.4764990519208623]},{"center":[64.94595483732554,51.68143012252039],"points":[[53.116,51.681],[53.065,50.511],[53.115,49.328],[53.222,48.125],[53.402,46.9],[53.668,45.653],[54.023,44.383],[54.48,43.092],[55.049,41.785],[55.761,40.49],[56.633,39.241],[57.654,38.038],[58.866,37.004],[60.298,36.358],[61.903,36.382],[63.515,37.151],[64.946,38.279],[66.172,39.232],[67.275,39.974],[68.303,40.615],[69.311,41.144],[70.332,41.605],[71.384,42.047],[72.529,42.441],[73.795,42.833],[75.113,43.337],[76.252,44.127],[77.02,45.228],[77.434,46.509],[77.637,47.832],[77.728,49.139],[77.746,50.421],[77.706,51.681],[77.564,52.924],[77.354,54.15],[77.049,55.353],[76.658,56.533],[76.206,57.7],[75.692,58.862],[75.081,59.999],[74.362,61.097],[73.518,62.126],[72.576,63.1],[71.527,63.994],[70.361,64.754],[69.097,65.365],[67.76,65.827],[66.367,66.112],[64.946,66.186],[63.534,66.021],[62.165,65.663],[60.864,65.137],[59.656,64.453],[58.551,63.646],[57.567,62.725],[56.7,61.73],[55.939,60.688],[55.296,59.601],[54.74,58.501],[54.288,57.378],[53.917,56.25],[53.603,55.122],[53.386,53.981],[53.224,52.836]],"hair":[60.54688114754203,46.319586258645195,3.482498378293201,3.5223646249122753]}];
+  const NM_RETURN_SKIN = "data:image/png;base64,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";
   function nmMake(el, size) {
     if (!el) return null;
     const u = ++NM.uid, LAB = window.NOMI_LAB !== false, V3 = nm3d(); // 2.1.381 «живее», с 2.1.384 у всех; V3 — проба объёма 2.1.393
@@ -131,6 +134,34 @@
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
     return m;
   }
+  // Два полных местных дня без записей. Новому дневнику эта реакция не показывается.
+  const NM_RETURN = { at: -Infinity, state: null, day: "", on: false, lastTear: -Infinity, fed: "" };
+  const NM_RETURN_KEY = "porsiya.v1.nmreturn";
+  const nmReturnEase = (x) => { x = Math.max(0, Math.min(1, x)); return x*x*x*(x*(x*6-15)+10); };
+  function nmReturnFedKey(k) { return (Number(S.ep) || 0) + ":" + (S.diaryStart || "") + ":" + k; }
+  function nmReturnActive(at = performance.now(), fresh = false) {
+    if (!fresh && NM_RETURN.state === S && at - NM_RETURN.at < 220) return NM_RETURN.on;
+    const k = todayKey(), prev = addDays(fromKey(k), -1), y = dkey(prev), yy = dkey(addDays(prev, -1)), key = nmReturnFedKey(k);
+    if (NM_RETURN.day !== key) {
+      NM_RETURN.day = key; NM_RETURN.lastTear = -Infinity;
+      try { NM_RETURN.fed = localStorage.getItem(NM_RETURN_KEY) || ""; } catch (e) { NM_RETURN.fed = ""; }
+    }
+    NM_RETURN.state = S; NM_RETURN.at = at;
+    // Достаточно найти хотя бы одну более раннюю непустую дату. Два последних дня проверяем напрямую.
+    return NM_RETURN.on = !!(S.onboarded && NM_RETURN.fed !== key && !dayEntries(k).length && !dayEntries(y).length && !dayEntries(yy).length &&
+      Object.keys(S.days).some((d) => d < yy && dayEntries(d).length));
+  }
+  function nmReturnFood(k) {
+    const key = nmReturnFedKey(k);
+    NM_RETURN.fed = key; NM_RETURN.day = key; NM_RETURN.on = false; NM_RETURN.at = -Infinity;
+    try { localStorage.setItem(NM_RETURN_KEY, key); } catch (e) {}
+  }
+  const NM_RETURN_GREET = {
+    ru: "Я тут немного соскучился.<br>Рад, что ты снова здесь 🤍",
+    en: "I missed you a little.<br>Glad you’re back 🤍",
+    uz: "Seni biroz sog‘indim.<br>Qaytganingdan xursandman 🤍",
+    kk: "Сені сәл сағындым.<br>Қайта келгеніңе қуаныштымын 🤍",
+  };
   const nmMood = () => (!dayEntries(todayKey()).length && (new Date().getHours() < 7 || nmDemoSleep()) ? "sleepy" : "neutral");
   const nmDemoSleep = () => { try { return sessionStorage.getItem("nomi-demo") === "1" && sessionStorage.getItem("nomi-sleep") === "1"; } catch (e) { return false; } }; // демо спящего Nomi: ?demo=sleep / startapp=demo_sleep, сегодня без еды, спит в любое время // 2.1.414: спит только до 7:00 (пока нет еды), с 7:00 бодрый всегда
   function nmPick(m) { const pool = NM_IDLE.filter((k) => !m.last.includes(k)), k = pool[(Math.random() * pool.length) | 0]; m.last.push(k); if (m.last.length > 4) m.last.shift(); return k; }
@@ -158,8 +189,77 @@
     return d + "Z";
   }
   const nmLerp = (a, b, t) => a + (b - a) * t;
+  const NM_RETURN_BASE = { t:.95, b:1.06, s:1, look:0, ly:1 };
+  function nmReturnTear(m, now, elapsed, driftX, driftY) {
+    const svg=m.sq.querySelector("svg"), ease=nmReturnEase, clamp=(x)=>Math.max(0,Math.min(1,x));
+    if (!m.tearStack) {
+      const ns="http://www.w3.org/2000/svg";
+      const t=document.createElementNS(ns,"g");
+      const id=svg.querySelector("defs radialGradient").id+"-water";
+      const grad=document.createElementNS(ns,"radialGradient");
+      grad.setAttribute("id",id); grad.setAttribute("cx","38%"); grad.setAttribute("cy","28%"); grad.setAttribute("r","73%");
+      [["0%","#faffff",".80"],["47%","#e7f0fc",".52"],["80%","#b1c8e8",".65"],["100%","#8097c9",".9"]].forEach(([offset,col,a])=>{
+        const stop=document.createElementNS(ns,"stop");
+        stop.setAttribute("offset",offset); stop.setAttribute("stop-color",col);stop.setAttribute("stop-opacity",a);
+        grad.append(stop);
+      });
+      svg.querySelector("defs").append(grad);
+      const clip=document.createElementNS(ns,"clipPath"), circle=document.createElementNS(ns,"circle");
+      clip.setAttribute("id",id+"-cheek");
+      circle.setAttribute("cx","50");circle.setAttribute("cy","50");circle.setAttribute("r","46.05");
+      clip.append(circle);svg.querySelector("defs").append(clip);
+      t.setAttribute("clip-path","url(#"+id+"-cheek)");
+      t.innerHTML='<path class="tear-well" d="M -4.7 -0.8 Q -1 1.15 4 -0.95 Q 1.9 1.6 0.3 1.4 Q -2 1.3 -4.7 -0.8 Z" fill="#e4e9ff"/><g class="tear-bead"><path d="M -.76 -2.81 C -.14 -3.25 .59 -2.68 1.07 -1.9 C 1.58 -1.05 2.31 -.29 2.54 .82 C 2.86 2.37 1.74 3.46 .18 3.57 C -1.54 3.67 -2.74 2.65 -2.67 1.12 C -2.61 -.37 -1.89 -1.97 -.76 -2.81 Z" fill="url(#'+id+')"/><path d="M -1.62 .58 Q -1.44 -.26 -.94 -.68" fill="none" stroke="#fff" stroke-linecap="round" stroke-width=".72" opacity=".95"/><path d="M -.05 2.98 Q 1.06 2.97 1.62 2.28" fill="none" stroke="#edf2ff" stroke-linecap="round" stroke-width=".4" opacity=".54"/></g>';
+      t.style.pointerEvents="none";
+      const track=document.createElementNS(ns,"g");
+      Array.from(t.children).forEach(n=>track.append(n));t.append(track);m.tearTrack=track;
+      svg.append(t); m.tearStack=t; m.tearBead=t.querySelector(".tear-bead"); m.tearWell=t.querySelector(".tear-well");
+    }
+    if (m.tearStart!=null && now-m.tearStart>2035) m.tearStart=null;
+    if (m.tearStart==null && elapsed>=775 && now-NM_RETURN.lastTear>=60000 && now >= (m.tearCheck || 0)) {
+      m.tearCheck = now + 460;
+      const face = m.el.getBoundingClientRect(), body = $("#sh-body").getBoundingClientRect();
+      if (face.width && face.bottom > Math.max(0, body.top) && face.top < Math.min(innerHeight, body.bottom)) {
+        m.tearStart=now; NM_RETURN.lastTear=now;
+      }
+    }
+    const tearTime=m.tearStart==null?0:775+(now-m.tearStart);
+    const ec=NM_RETURN_EYES[1].center;
+    const settleGrow=ease((tearTime-775)/460);
+    const progress=clamp((tearTime-1410)/1390);
+    const u=progress*progress*(.55+.45*progress), v=1-u;
+    const ax=ec[0]+5.75+driftX*(1-ease(progress*3.4)), ay=ec[1]+12.05+driftY*(1-ease(progress*3.4));
+    const dx=3*v*v*u*3.0+3*v*u*u*2.1-u*u*u*4.65;
+    const dy=3*v*v*u*10.5+3*v*u*u*23.8+u*u*u*37.8;
+    const pull=ease((tearTime-1270)/236)*(1-ease((tearTime-1590)/570));
+    const qscale=1.12*settleGrow*(1.30+.11*ease(progress*3.2));
+    m.tearTrack.setAttribute("transform","translate("+ax.toFixed(2)+" "+ay.toFixed(2)+")");
+    m.tearStack.setAttribute("opacity",m.tearStart==null?"0":"1");
+    m.tearWell.setAttribute("opacity",(.72*settleGrow*(1-ease((tearTime-1380)/260))).toFixed(3));
+    m.tearWell.setAttribute("transform","rotate(7)");
+    // The detached bead retains its opacity. The cheek's edge occludes it at the end.
+    m.tearBead.setAttribute("opacity",tearTime>=775?"1":"0");
+    m.tearBead.setAttribute("transform","translate("+(dx+.22).toFixed(2)+" "+(dy+1.54).toFixed(2)+") rotate("+(3-12*progress).toFixed(2)+") scale("+(qscale*(1-.13*pull)).toFixed(3)+" "+(qscale*(1+.34*pull+.12*progress)).toFixed(3)+")");
+  }
   function nmFrame(m, now, dt) {
-    const mood = nmMood(), base = NM_BASE[mood]; let tg = {};
+        const hero = m.el.id === "nr-m", host = hero || m.el.id === "t-ava";
+    const missing = host && nmReturnActive(now);
+    const mood = missing ? "return" : nmMood(), base = missing ? NM_RETURN_BASE : NM_BASE[mood]; let tg = {};
+    const ease = nmReturnEase;
+    if (missing && m.returnAt == null) { m.returnAt = now; m.returnEnd = null; }
+    if (!missing && m.returnAt != null && m.returnEnd == null) m.returnEnd = now;
+    const blend = missing ? 1 : (!reduced && m.returnEnd != null ? 1-ease((now-m.returnEnd)/610) : 0);
+    if (!blend && m.returnAt != null) m.returnAt = m.returnEnd = m.tearStart = null;
+    const elapsed = m.returnAt == null ? 0 : now-m.returnAt;
+    let lift = 0, quiet = 0, driftX = 0, driftY = 0;
+    if (blend) {
+      lift = reduced ? 1 : ease((elapsed-370)/1000);
+      quiet = reduced ? 0 : ease((elapsed-2060)/850);
+      const peek = reduced ? 0 : ease((elapsed-250)/390)*(1-ease((elapsed-745)/415));
+      const follow = reduced ? 0 : ease((elapsed-1780)/360)*(1-ease((elapsed-2550)/510));
+      driftX = blend*(-3.5*peek+2.9*follow-(1-lift)*1.3);
+      driftY = blend*(2.85*peek+3.2*follow-.32*lift);
+    }
     const zzz = mood === "sleepy", dz = zzz && m.dz > now; // 2.1.399: спит — на касания глазами не реагирует; после нескольких тапов еле приоткрывает глаза (dz) и снова засыпает
     if (zzz && (m.drag || m.press || dz)) { tg = dz ? { s: 0.95 } : {}; m.act = null; m.annoy = 0; }
     else if (m.drag || m.press) { const dx = m.drag ? m.drag.x : 0, dy = m.drag ? m.drag.y : 0, lx = (dx / m.size) * 40, ly = (dy / m.size) * 30;
@@ -167,6 +267,10 @@
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
     else if (m.annoy) m.annoy = 0;
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
+    if(missing && !m.press && !m.drag) {
+      tg={lx:-4.0+(4.3*lift)-1.2*quiet,ly:4.0-2.9*lift+1.1*quiet,s:1};
+      tg.L={t:.96,b:1.07}; tg.R={t:.93,b:1.09};
+    }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
     // глаза на пружинах: чуть проскакивают и мягко встают, поэтому эмоции не «плоские»
     const K = m.act || m.drag || m.press ? 240 : 140, Dm = m.act || m.drag || m.press ? 17 : 15;
@@ -223,7 +327,16 @@
     }
     const bt = now / 1000 + m.ph, bd = nmBlob(reduced ? 0 : bt * (mood === "sleepy" ? 0.5 : 1), reduced ? 1 : 1 + (m.lab ? 0.006 : 0.018) * Math.sin(bt * 1.6));
     if (m.gr && !reduced) { m.gr.setAttribute("cx", (40 - m.lean * 0.35).toFixed(1) + "%"); m.gr.setAttribute("cy", (34 - m.bb * 2 + m.blink * 1.5).toFixed(1) + "%"); }
+
     m.bd.forEach((p) => p.setAttribute("d", bd));
+    if (blend || m.referenceSkin) m.bd.forEach((p) => { p.style.opacity=blend ? String(1-blend) : ""; });
+    if (blend>0 && !m.referenceSkin) {
+      const svg=m.sq.querySelector("svg"), layer=document.createElementNS("http://www.w3.org/2000/svg","image");
+      layer.setAttribute("width","100");layer.setAttribute("height","100");layer.setAttribute("href", NM_RETURN_SKIN);
+      svg.insertBefore(layer,m.eyes[0]);m.referenceSkin=layer;
+    }
+    if (m.referenceSkin) { if (blend) m.referenceSkin.setAttribute("opacity", blend); else { m.referenceSkin.remove(); m.referenceSkin = null; } }
+
     const zzOn = mood === "sleepy" && !m.act && !(m.dz > now) && !reduced;
     if (zzOn !== m.zzOn) { m.zzOn = zzOn; m.el.classList.toggle("zz", zzOn); const zs = m.el.querySelector(".nm-zs"); // «z» гаснут плавно: анимация идёт ещё секунду, пока слой растворяется
       if (zs) { clearTimeout(m.zsT); if (zzOn) zs.classList.add("on"); else m.zsT = setTimeout(() => zs.classList.remove("on"), 1000); } }
@@ -231,9 +344,38 @@
     m.eyes.forEach((g, i) => {
       const cx = 50 + (i ? gap : -gap) + m.lx + (m.lab ? m.sx : 0), cy = 47 + m.ly + (m.lab ? m.sy2 : 0), near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
       let ht = ry * e.t * near * (m.lab ? 1 - m.blink * 0.95 : o), hb = ry * e.b * near * (m.lab ? 1 - m.blink * 0.72 : o); if (ht + hb < 3) ht = 3 - hb; // в пробе глаз закрывает верхнее веко
-      const d = nmEye(cx, cy, rx * near, ht, hb); g.querySelector(".nm-ey").setAttribute("d", d); g.querySelector("clipPath path").setAttribute("d", d);
+      if (i && hero && missing && !reduced && sheetOpen) {
+        const svg=m.sq.querySelector("svg");
+        nmReturnTear(m, now, elapsed, driftX, driftY);
+      } else if(i && m.tearStack) m.tearStack.setAttribute("opacity",0);
+      const regularEye=nmEye(cx, cy, rx * near, ht, hb);
+      const shape=blend ? NM_RETURN_EYES[i] : null;
+
+      const d=blend<=0?regularEye:(() => {
+        const base=regularEye.slice(1,-1).split("L").map(v=>v.split(",").map(Number));
+        const points=shape.points.map(([x,y],j)=>{
+          const by=shape.center[1]-1.0, u=y-by;
+          // Same top- and bottom-lid weights and the same blink timer as the ordinary Nomi.
+          const flatten=by+u*(1-m.blink*(u<0 ? .95 : .72));
+          return [nmLerp(base[j][0],x+driftX,blend),nmLerp(base[j][1],flatten+driftY,blend)];
+        });
+        return "M"+points.map(v=>v.map(n=>n.toFixed(2)).join(",")).join("L")+"Z";
+      })(); g.querySelector(".nm-ey").setAttribute("d", d); g.querySelector("clipPath path").setAttribute("d", d);
       const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); const ho = Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)); hl.setAttribute("opacity", ho.toFixed(2));
-      const h2 = m.lab && g.querySelector(".nm-hl2"); if (h2) { h2.setAttribute("cx", (cx + rx * 0.34).toFixed(2)); h2.setAttribute("cy", (cy + hb * 0.42).toFixed(2)); h2.setAttribute("opacity", (ho * 0.42).toFixed(2)); }
+      if(blend>0) {
+        const [x,y,rxh,ryh]=shape.hair;
+        hl.setAttribute("r",nmLerp(3.3,(rxh+ryh)/2,blend).toFixed(3));
+        hl.setAttribute("cx",nmLerp(cx-rx*.32,x+driftX,blend).toFixed(3));
+        hl.setAttribute("cy",nmLerp(cy-ht*.45,y+driftY,blend).toFixed(3));
+        hl.setAttribute("opacity",nmLerp(ho,1-Math.max(0,(m.blink-.27)/.73),blend).toFixed(3));
+        if(!g.returnColor) { g.returnColor=true; g.regularFill=g.querySelector(".nm-ey").getAttribute("fill"); }
+        hl.setAttribute("fill",blend>.65?"#fcf7df":"#fff");
+        g.querySelector(".nm-ey").setAttribute("fill",blend>.7?"#100d16":g.regularFill);
+      } else if (g.returnColor) {
+        g.returnColor=false; hl.setAttribute("r","3.3"); hl.setAttribute("fill","#fff");
+        g.querySelector(".nm-ey").setAttribute("fill",g.regularFill);
+      }
+      const h2 = m.lab && g.querySelector(".nm-hl2"); if (h2) { h2.setAttribute("cx", (cx + rx * 0.34).toFixed(2)); h2.setAttribute("cy", (cy + hb * 0.42).toFixed(2)); h2.setAttribute("opacity", (ho * 0.42 * (1-blend)).toFixed(2)); }
     });
   }
   function nmTick(now) {
@@ -259,6 +401,7 @@
   function nmHeader() {
     const av = $("#t-ava"); if (!av) return;
     if (!av.classList.contains("nmi")) { av.classList.add("nm-ava"); av.setAttribute("aria-label", "Nomi"); av._ai = "nomi"; nmMake(av, 46); }
+    else if (reduced) { const m = NM.list.find((x) => x.el === av); if (m && (m.returnAt != null || nmReturnActive(performance.now(), true))) nmFrame(m, performance.now(), 0); }
   }
 
   // ── Разбор от Nomi: итоги последних 14 дней (без сегодняшнего, поэтому весь день один и тот же), всё считается в приложении ──
@@ -448,6 +591,7 @@
   }
   function nrGreet(R) {
     const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
+    if (nmReturnActive(performance.now(), true)) return `<span data-notr>${NM_RETURN_GREET[I18N.LANG] || NM_RETURN_GREET.ru}</span>`;
     if (R.empty) return `${hi} Я Nomi, буду разбирать твои записи.`;
     if (nmMood() === "sleepy") return `${hi} ${h < 5 ? "Я сплю" : "Я ещё сплю"}, но разбор уже готов.`; // 2.1.400: спящий Nomi в облачке говорит, что спит, а разбор можно читать
     if (h >= 7 && !dayEntries(todayKey()).length && new Date().getHours() * 60 + new Date().getMinutes() >= nrFirstBy()) return `${hi} Пора записать первый приём пищи.`; // 2.1.414: только если опаздывает по своей привычке
@@ -521,6 +665,7 @@
     const el = $("#nr-m"), m = nmMake(el, 96);
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
+      if (nmReturnActive()) return;
       if (nmMood() !== "sleepy") nmPlay(m, "smile");
       else nmDzStart(m, performance.now(), Math.random() < 0.2); // изредка приоткрывает только один глаз
     }, 500);
@@ -731,6 +876,7 @@
   }
   let saveT = 0;
   function save() {
+    NM_RETURN.at = -Infinity;
     rememberTodayNorm();
     putLocal();
     clearTimeout(saveT); saveT = setTimeout(() => { cloudPush(); serverSync(); }, 1200);
@@ -3602,7 +3748,10 @@
   let streakBump = 0;
   function addEntries(arr, m, dayK = selDay) {
     if (!foodDayOK(dayK)) { foodDateNotice(dayK); return false; }
-    if (dayK === todayKey() && !dayEntries(dayK).length && arr.length) streakBump = 1;
+    if (dayK === todayKey() && !dayEntries(dayK).length && arr.length) {
+      streakBump = 1;
+      if (nmReturnActive(performance.now(), true)) nmReturnFood(dayK);
+    }
     if (!S.days[dayK]) S.days[dayK] = [];
     const base = dayK === todayKey() ? Date.now() : fromKey(dayK).setHours(mealHour(m), 0, 0, 0);
     let bid = null; // 2.1.297: всё, что добавлено за один раз (одно фото, один текст, набор), одна запись в счётчике профиля
