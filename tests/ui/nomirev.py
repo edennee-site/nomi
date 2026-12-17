@@ -87,7 +87,7 @@ with sync_playwright() as p:
                 if R.get("prob") and ht == "Отличные две недели": bad("отличные, но есть проблема")
                 # 2.1.418: совет не уводит калории не туда
                 at = (R.get("act") or {}).get("t", "")
-                if R["mode"] == "under" and any(w in at for w in ("понежирнее", "снизить", "Держись ближе")): bad("недобор, а совет урезать: " + at)
+                if R["mode"] == "under" and any(w in at for w in ("менее жирн", "снизить", "Держись ближе")): bad("недобор, а совет урезать: " + at)
                 if R["mode"] == "over" and at.startswith("Добавляй"): bad("перебор, а совет добавлять: " + at)
                 if pk == "flo" and "Жиры в норме" in chips: bad("жиров мало и «Жиры в норме»")
                 if arch == "fat_worse" and goal in ("keep", "lose", "man") and pk not in ("fat", "rfat"): bad("жиры хуже, а выбрано " + pk)

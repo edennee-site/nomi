@@ -49,9 +49,9 @@ source=source.replace(anchor,"""  window.testPhotoMacro={
     portion:(grams)=>portion({n:"Banana check",g:grams,k:108,p:.47,f:.47,c:.47}),
   };
 """+anchor)
-values=[0,.04,.44,.45,.47,.49,.50,.96,1.45]
-saved=[0,0,.4,.5,.5,.5,.5,1,1.5]
-read=[0,0,.4,.5,.5,.5,.5,1,2]
+values=[0,.04,.44,.45,.47,.49,.50,.96,1.45,.5346433]
+saved=[0,0,.4,.5,.5,.5,.5,1,1.5,.5]
+read=[0,0,.4,.5,.5,.5,.5,1,2,.5]
 
 with sync_playwright() as p:
     bin_path=os.getenv("CHROMIUM_EXECUTABLE")
@@ -77,7 +77,7 @@ with sync_playwright() as p:
         pg.locator("#t-ava").wait_for()
         pg.evaluate("(v)=>testPhotoMacro.open(v)",values)
         def fmt(x):
-            return str(x) if lang=="en" else str(x).replace(".",",")
+            return str(x)
         for i,(kept,shown) in enumerate(zip(saved,read)):
             for gram in "pfc":
                 found=pg.locator(f"#re-{i} [data-macro-read='{gram}']").text_content()
@@ -91,7 +91,7 @@ with sync_playwright() as p:
         assert edit.input_value()==("0.47" if lang=="en" else "0,47")
         assert pg.locator("#re-3 [data-macro-read='f']").text_content()==fmt(.5)
         pg.locator("#r-add").dispatch_event("click")
-        pg.clock.run_for(430)
+        pg.clock.run_for(760)
         stored=pg.evaluate("testPhotoMacro.stored()")
         assert len(stored)==len(saved),(lang,stored)
         for i,(name,k,pro,fat,carb,origin) in enumerate(stored):
@@ -100,6 +100,18 @@ with sync_playwright() as p:
             # The item uses localized labels. All three macro numbers must agree with preview.
             tokens=[x.strip().split()[-1] for x in row.split("·")[1:]]
             assert tokens==[fmt(read[i])]*3,(lang,i,row,tokens)
+        sum_display=str(int(sum(saved)+.5))
+        for gram in "pfc":
+            assert pg.locator("#v-"+gram).text_content()==sum_display
+        # Daily calories stay integral in the overview, meal subtotal and the detail sheet.
+        digits=lambda x:''.join(x for x in x if x.isdigit())
+        assert digits(pg.locator("#v-k").text_content())==str(108*len(values))
+        assert digits(pg.locator("#m-sum").text_content())==str(108*len(values))
+        pg.locator("#c-cal").dispatch_event("click")
+        kal=pg.locator("#sh-body .d-hero .big .num").text_content()
+        assert digits(kal)==str(108*len(values)) and "." not in kal and "," not in kal
+        pg.locator("#c-f").dispatch_event("click")
+        assert pg.locator("#sh-body .d-hero .big .num").text_content()==sum_display
         for grams in (100,0):
             pg.evaluate("(g)=>testPhotoMacro.portion(g)",grams)
             pg.locator("#po-m .mtag.f").wait_for()
@@ -108,4 +120,4 @@ with sync_playwright() as p:
                 assert fmt(.5) in value,(lang,grams,value)
         assert not errors,errors
         ctx.close()
-print("OK: real photo card to meal, 9 precision cases and edit, four languages, calories/storage unchanged")
+print("OK: real photo card to meal, 10 precision cases and edit, four languages, calories/storage unchanged")
