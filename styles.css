@@ -2396,7 +2396,7 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nr-m.zz .nm-z, .nr-m .nm-zs.on .nm-z { animation-name: nmZBeforeBubble; animation-timing-function: cubic-bezier(.78,0,.90,1); }
 @keyframes nmZBeforeBubble {
   0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); }
-  25%, 68% { opacity: 1; }
+  25%, 71% { opacity: 1; }
   77% { opacity: 0; }
   100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); }
 }
