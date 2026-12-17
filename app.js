@@ -33,6 +33,9 @@
   const fmt = (n) => { const v = r0(n); return (v < 0 ? "−" : "") + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u2060\u2009\u2060"); };
   const fmtS = (n) => (n > 0 ? "+" : "") + fmt(n);
   const dec = (n) => String(r1(n)).replace(".", ",");
+  const macroDecimal = (n) => I18N.LANG === "en" ? String(r1(n)) : dec(n);
+  // БЖУ блюда сначала приводим к той же точности, с которой пишем в дневник.
+  const fmtEntryMacro = (n) => { const g = r1(n); return g > 0 && g < 1 ? macroDecimal(g) : fmt(g); };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const icon = (id, cls = "") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
@@ -2177,7 +2180,7 @@
     if (u && u.photo_url) return `<img src="${esc(u.photo_url)}" alt="">`;
     return `<span data-notr>${esc((S.profile.name || "N").slice(0, 1).toUpperCase())}</span>`;
   }
-  const macroTags = (v, noK) => `${noK ? "" : `<span class="mtag k">${fmt(v.k)} ккал</span>`}<span class="mtag p">Б ${r0(v.p)} г</span><span class="mtag f">Ж ${r0(v.f)} г</span><span class="mtag c">У ${r0(v.c)} г</span>`;
+  const macroTags = (v, noK, entry = false) => { const show = entry ? fmtEntryMacro : r0; return `${noK ? "" : `<span class="mtag k">${fmt(v.k)} ккал</span>`}<span class="mtag p">Б ${show(v.p)} г</span><span class="mtag f">Ж ${show(v.f)} г</span><span class="mtag c">У ${show(v.c)} г</span>`; };
 
   // Один и тот же набор цветных полей в карточках еды и ручном вводе.
   const EDIT_MACROS = [["k", "Ккал", "", "ккал"], ["p", "Белки", "Б", "г"], ["f", "Жиры", "Ж", "г"], ["c", "Углеводы", "У", "г"]];
@@ -2226,10 +2229,10 @@
   }
   function syncFoodMacros(root, values) {
     $$("input[data-food-macro]", root).forEach(inp => {
-      const k = inp.dataset.foodMacro, value = fmt(values[k]);
+      const k = inp.dataset.foodMacro, n = values[k], value = k === "k" ? fmt(n) : fmtEntryMacro(n);
       const read = $(`[data-macro-read="${k}"]`, root);
       if (read.textContent !== value) read.textContent = value;
-      if (document.activeElement !== inp) inp.value = r0(values[k]);
+      if (document.activeElement !== inp) inp.value = k === "k" ? r0(n) : macroDecimal(n);
     });
   }
 
@@ -3822,7 +3825,7 @@
     const elapsed = movedEntryHint?.id === e.id && movedEntryHint.day === selDay ? Math.floor(performance.now() - movedEntryHint.at) : MOVE_HINT_MS;
     const moved = elapsed < MOVE_HINT_MS ? ` data-moved style="--move-hint-delay:-${elapsed}ms"` : "";
     return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}" role="button" tabindex="0"${moved}>
-      ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
+      ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${fmtEntryMacro(e.p)} · Ж ${fmtEntryMacro(e.f)} · У ${fmtEntryMacro(e.c)}</span></span>
       <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span><span class="diary-pick-mark" aria-hidden="true">${icon("check")}</span></div></div>`;
   }
   // 2.1.275 (владелец: «очень легко смахнуть случайно»): смахивание влево не удаляет, а открывает красную кнопку с корзиной;
@@ -4137,7 +4140,7 @@
     const btn = $("#pct-add");
     const upd = () => {
       const v = value();
-      $("#pct-k").textContent = fmt(v.k); $("#pct-m").innerHTML = macroTags(v, true);
+      $("#pct-k").textContent = fmt(v.k); $("#pct-m").innerHTML = macroTags(v, true, true);
       btn.textContent = tr(`Добавить · ${fmt(v.k)} ккал`);
     };
     upd();
@@ -6769,7 +6772,7 @@
     const upd = () => {
       const v = scaleFood(f, st.g);
       if (first) { countUp($("#po-k"), r0(v.k), { from: 0, dur: 600 }); first = false; } else { $("#po-k")._cu = null; $("#po-k").textContent = fmt(v.k); }
-      $("#po-m").innerHTML = macroTags(v, true);
+      $("#po-m").innerHTML = macroTags(v, true, true);
       const r = $("#po-r"); r.value = st.g; setRangeFill(r);
       $$("[data-pm]").forEach((b) => b.classList.toggle("on", Math.round(f.g * +b.dataset.pm) === st.g));
       $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`;
@@ -6808,7 +6811,7 @@
     const back = backFn || (() => renderAdd(-1));
     if (sheetOpen) setSheet("Порция", body, poFoot(f), back, 1); else openSheet("Порция", body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
     bindPoDel(f);
-    const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
+    const upd = () => { const v = scaleFood(per, st.q * 100); $("#po-k").textContent = fmt(v.k); $("#po-m").innerHTML = macroTags(v, true, true); $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; };
     bindSteppers($("#sh-body"), st, { q: [0.5, 20] }, upd, { touchTapOnly: true });
     bindMealLine("po-meal", (v) => (add.meal = v));
     bindPoName(f);
