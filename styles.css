@@ -2771,3 +2771,21 @@ button.nv-btn:active { transform: scale(.94); }
   #meals .item-wrap { transition: none; }
   #meals .item-wrap > .item:not(.dragging) { transition-duration: .45s, 0s, 0s; }
 }
+
+/* Только у верхнего края строка выбора превращается в компактную панель. */
+.meals-h.picking.pick-docked { background: transparent; border-top-color: transparent; }
+.meals-h.picking.pick-docked::before {
+  content: ""; position: absolute; left: -16px; right: -16px; top: 12px; height: 79px;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 68%, transparent 100%); pointer-events: none;
+}
+.meals-h.picking.pick-docked .diary-pick-bar {
+  top: 24px; bottom: auto; height: 48px; box-sizing: border-box;
+  padding-inline: 14px 8px; gap: 8px; border: 1px solid var(--hair);
+  border-radius: 24px; background: var(--card);
+}
+.meals-h.pick-docked #diary-pick-count { font-size: 14px; }
+.meals-h.pick-docked .diary-pick-bar button { padding-inline: 4px; }
+.meals-h.pick-docked #diary-pick-del { gap: 0; width: 36px; }
+.meals-h.pick-docked #diary-pick-del .diary-pick-del-label { display: none; }
+.meals-h.pick-docked #diary-pick-del svg { display: block; width: 17px; height: 17px; }
+.meals-h.pick-docked #diary-pick-exit { width: 30px; margin-inline-end: 0; }

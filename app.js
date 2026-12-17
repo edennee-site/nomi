@@ -1773,7 +1773,7 @@
       scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
     }
     if (cur !== "onboard") tabWhenSettled();
-    unlockPage(); if (menuOpen) menuOpen.close(true);
+    unlockPage(); if (cur === "today") bulkQueueDock(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
     if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
@@ -3187,7 +3187,7 @@
   // ---------- meals ----------
   const fresh = new Set();
   // Выбор записей относится только к открытому дню. Меню и высота строк не меняются.
-  let bulkDay = "", bulkIds = new Set(), bulkHold = null, bulkSkip = null;
+  let bulkDay = "", bulkIds = new Set(), bulkHold = null, bulkSkip = null, bulkDockFrame = 0;
   const BULK_WORDS = {
     ru: {selected:"Выбрано", move:"Перенести", del:"Удалить", exit:"Снять выбор", cancel:"Отмена", undo:"Отменить",
       prev:"Предыдущий месяц", next:"Следующий месяц", moveTitle:"Перенести записи", keep:"Приёмы пищи и порции сохранятся", saved:"Сохранённые блюда останутся в «Моих блюдах».",
@@ -3222,10 +3222,23 @@
     return `<div class="diary-pick-bar" id="diary-pick" data-notr inert aria-hidden="true" role="group" aria-label="${esc(w.selected)}">
       <span id="diary-pick-count" aria-live="polite"></span>
       <button type="button" id="diary-pick-move">${icon("cal")}${esc(w.move)}</button>
-      <button type="button" id="diary-pick-del">${icon("trash")}${esc(w.del)}</button>
+      <button type="button" id="diary-pick-del" aria-label="${esc(w.del)}">${icon("trash")}<span class="diary-pick-del-label">${esc(w.del)}</span></button>
       <button type="button" id="diary-pick-exit" aria-label="${esc(w.exit)}">${icon("x")}</button>
     </div>`;
   }
+  function bulkQueueDock() {
+    if (!bulkActive() || bulkDockFrame || sheetOpen) return;
+    bulkDockFrame = requestAnimationFrame(() => {
+      bulkDockFrame = 0;
+      const head = $("#diary-pick")?.parentElement;
+      if (!head || !bulkActive() || sheetOpen || cur !== "today") return;
+      // Сравниваем с порогом sticky; оформление панели не меняет ни порог, ни высоту заголовка.
+      const edge = parseFloat(getComputedStyle(head).top);
+      head.classList.toggle("pick-docked", Number.isFinite(edge) && head.getBoundingClientRect().top <= edge + 0.6);
+    });
+  }
+  window.addEventListener("scroll", bulkQueueDock, {passive:true});
+  window.addEventListener("resize", bulkQueueDock, {passive:true});
   function bulkPaint() {
     const bar = $("#diary-pick"), box = $("#meals"); if (!bar || !box) return;
     const on = bulkActive();
@@ -3233,6 +3246,7 @@
     bar.setAttribute("aria-hidden", String(!on));
     $("#diary-pick-count").textContent = on ? bulkSelected(bulkIds.size) : "";
     bar.parentElement.classList.toggle("picking", on);
+    if (on) bulkQueueDock(); else bar.parentElement.classList.remove("pick-docked");
     box.classList.toggle("picking", on);
     for (const id of ["m-title","m-sum"]) $("#" + id).setAttribute("aria-hidden", String(on));
     $$(".item[data-id]", box).forEach(el => {
