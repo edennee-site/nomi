@@ -2392,12 +2392,12 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nm-zs .nm-z:nth-of-type(2) { animation-delay: 1.2s; } .nm-zs .nm-z:nth-of-type(3) { animation-delay: 2.4s; }
 @media (prefers-reduced-motion: reduce) { .nm-zs .nm-z { animation: none !important; } }
 @keyframes nmZ { 0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); } 25% { opacity: 1; } 75% { opacity: .8; } 100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); } }
-/* 2.1.604: в разборе «z» видны дольше и гаснут непосредственно перед облачком. */
-.nr-m.zz .nm-z, .nr-m .nm-zs.on .nm-z { animation-name: nmZBeforeBubble; animation-timing-function: cubic-bezier(.58,0,.84,1); }
+/* 2.1.605: в разборе «z» дольше остаются заметными, гаснут у края облачка. */
+.nr-m.zz .nm-z, .nr-m .nm-zs.on .nm-z { animation-name: nmZBeforeBubble; animation-timing-function: cubic-bezier(.78,0,.90,1); }
 @keyframes nmZBeforeBubble {
   0% { opacity: 0; transform: translate(0,0) scale(.5) rotate(-8deg); }
-  25%, 43% { opacity: 1; }
-  61% { opacity: 0; }
+  25%, 65% { opacity: 1; }
+  77% { opacity: 0; }
   100% { opacity: 0; transform: translate(1.4em,-2.6em) scale(1.15) rotate(10deg); }
 }
 .nm-gl { position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
