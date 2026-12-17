@@ -3193,22 +3193,22 @@
       prev:"Предыдущий месяц", next:"Следующий месяц", moveTitle:"Перенести записи", keep:"Приёмы пищи и порции сохранятся", saved:"Сохранённые блюда останутся в «Моих блюдах».",
       deleted:"Удалено", moved:"Записи перенесены", changed:"Записи изменились. Выбери их ещё раз.",
       entry:n=>n+" "+plural(n,"запись","записи","записей"), deleteTitle:"Убрать из дневника?",
-      go:d=>"Перенести на "+d},
+      mealKeep:"Не менять", mealMove:"Переместить", mealDone:"Приём пищи изменён", mealSame:"Записи уже в этом приёме пищи", go:d=>"Перенести на "+d},
     en: {selected:"Selected", move:"Move", del:"Delete", exit:"Clear selection", cancel:"Cancel", undo:"Undo",
       prev:"Previous month", next:"Next month", moveTitle:"Move entries", keep:"Meals and portions stay the same", saved:"Saved meals will stay in My Foods.",
       deleted:"Deleted", moved:"Entries moved", changed:"Entries changed. Select them again.",
       entry:n=>n+" "+(n===1?"entry":"entries"), deleteTitle:"Remove from diary?",
-      go:d=>"Move to "+d},
+      mealKeep:"Keep as is", mealMove:"Move", mealDone:"Meal changed", mealSame:"Entries are already in this meal", go:d=>"Move to "+d},
     kk: {selected:"Таңдалды:", move:"Көшіру", del:"Жою", exit:"Таңдаудан бас тарту", cancel:"Бас тарту", undo:"Болдырмау",
       prev:"Алдыңғы ай", next:"Келесі ай", moveTitle:"Жазбаларды көшіру", keep:"Ас түрлері мен порциялар сақталады", saved:"Сақталған тағамдар «Менің тағамдарым» бөлімінде қалады.",
       deleted:"Жойылды:", moved:"Жазбалар көшірілді", changed:"Жазбалар өзгерді. Қайта таңда.",
       entry:n=>n+" жазба", deleteTitle:"Күнделіктен алып тастау керек пе?",
-      go:d=>d+" күніне көшіру"},
+      mealKeep:"Өзгертпеу", mealMove:"Ауыстыру", mealDone:"Ас түрі өзгертілді", mealSame:"Жазбалар бұл асқа бұрыннан қосылған", go:d=>d+" күніне көшіру"},
     uz: {selected:"Tanlandi:", move:"Ko‘chirish", del:"O‘chirish", exit:"Tanlovni bekor qilish", cancel:"Bekor qilish", undo:"Bekor qilish",
       prev:"Oldingi oy", next:"Keyingi oy", moveTitle:"Yozuvlarni ko‘chirish", keep:"Ovqatlanish va porsiyalar o‘zgarmaydi", saved:"Saqlangan taomlar «Mening taomlarim» bo‘limida qoladi.",
       deleted:"O‘chirildi:", moved:"Yozuvlar ko‘chirildi", changed:"Yozuvlar o‘zgardi. Qayta tanla.",
       entry:n=>n+" ta yozuv", deleteTitle:"Kundalikdan olib tashlansinmi?",
-      go:d=>d+" sanasiga ko‘chirish"}
+      mealKeep:"O‘zgartirmaslik", mealMove:"Ko‘chirish", mealDone:"Ovqatlanish turi o‘zgartirildi", mealSame:"Yozuvlar shu ovqatlanishga kiritilgan", go:d=>d+" sanasiga ko‘chirish"}
   };
   const bulkWords = () => BULK_WORDS[I18N.LANG] || BULK_WORDS.ru;
   const bulkRuSingular = n => I18N.LANG === "ru" && n % 10 === 1 && n % 100 !== 11;
@@ -3389,7 +3389,11 @@
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const tk = todayKey(), n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
     const valid = to => to !== snap.day && foodDayOK(to);
-    const info = `<p class="pe-move-intro" data-notr>${esc(bulkSelected(n, true))} <span>${esc(w.keep)}</span></p>`;
+    const mealLabel = tr("Приём пищи");
+    const mealChip = v => `${v ? icon(meal(v).i) : ""}<b>${esc(v ? tr(meal(v).n) : w.mealKeep)}</b>${icon("down", "mc-ch")}`;
+    const info = `<p class="pe-move-intro bulk-meal-intro" data-notr>${esc(bulkSelected(n, true))}</p>
+      <div class="mline bulk-meal-line" data-notr><span id="bulk-meal-label">${esc(mealLabel)}</span>
+        <button type="button" class="mchip" id="bulk-meal" data-v="" aria-label="${esc(mealLabel + ": " + w.mealKeep)}" aria-expanded="false">${mealChip("")}</button></div>`;
     const footer = `<button type="button" class="btn" data-notr id="pe-move-go" disabled>${esc(w.move)}</button>`;
     const commit = to => {
       const button = $("#pe-move-go"); if (!button || button.disabled || !valid(to)) return;
@@ -3421,7 +3425,51 @@
       }, null, w.undo);
     };
     const destination = (b,k) => { b.disabled = !valid(k); b.textContent = b.disabled ? w.move : w.go(tr(entryDateLabel(k,tk))); };
-    entryDateCalendar({from:snap.day, info, footer, valid, destination, move:commit, title:w.moveTitle, back:null, fromDiary:true});
+    let targetMeal = "";
+    const mealTargets = new Map(dayEntries(snap.day).filter(e=>ids.has(e.id)).map(e=>[e.id,e.meal]));
+    const changesMeal = v => v && [...mealTargets.values()].some(m=>m !== v);
+    const setMeal = v => {
+      targetMeal = v;
+      const chip = $("#bulk-meal");
+      chip.dataset.v = v; chip.innerHTML = mealChip(v);
+      chip.setAttribute("aria-label", mealLabel + ": " + (v ? tr(meal(v).n) : w.mealKeep));
+    };
+    const chooseDate = (b,k) => { if (targetMeal) setMeal(""); destination(b,k); };
+    const commitMeal = (button) => {
+      const to = targetMeal;
+      if (!changesMeal(to) || button.disabled) return;
+      if (!bulkStill(snap)) { bulkChanged(); return; }
+      const changed = dayEntries(snap.day).filter(e=>ids.has(e.id) && e.meal !== to);
+      if (!changed.length) return;
+      button.disabled = true;
+      const before = changed.map(e=>({id:e.id,meal:e.meal,t:e.t}));
+      changed.forEach(e=>{ e.meal = to; });
+      save(); closeSheet(); bulkClear(); refreshAll(); haptic("ok");
+      toast(w.mealDone, () => {
+        if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
+        const now = new Map(dayEntries(snap.day).map(e=>[e.id,e]));
+        if (!before.every(e=>now.get(e.id)?.meal === to && now.get(e.id)?.t === e.t)) return;
+        before.forEach(e=>{ now.get(e.id).meal = e.meal; });
+        save(); refreshAll();
+      }, null, w.undo);
+    };
+    entryDateCalendar({from:snap.day, info, footer, valid, destination:chooseDate,
+      move:k=>targetMeal ? commitMeal($("#pe-move-go")) : commit(k), title:w.moveTitle, back:null, fromDiary:true,
+      ready:({button,clearDate,currentDate})=>{
+        const chip = $("#bulk-meal");
+        chip.onclick = ev => {
+          ev.stopPropagation(); haptic("light");
+          if (menuOpen?.anchor === chip) { menuOpen.close(); return; }
+          mealMenu(chip, targetMeal, v=>{
+            setMeal(v);
+            if (!v) return destination(button, currentDate());
+            clearDate();
+            button.disabled = !changesMeal(v);
+            button.textContent = button.disabled ? w.mealSame : w.mealMove;
+          }, {none:w.mealKeep});
+        };
+      }});
+
   }
   function renderMeals() {
     const box = $("#meals"), day = selDay, list = dayEntries(day);
@@ -3567,7 +3615,7 @@
     const n = parseFloat(String(value).replace(",", "."));
     return Number.isFinite(n) ? clamp(n, 0, 99999) : 0;
   };
-  function editEntry(id, draft, fromDate = false) {
+  function editEntry(id, draft, fromDate = false, returnTo = null) {
     const f = findEntry(id); if (!f) return;
     const e = f.e;
     const byQ = !e.g, q0 = e.q || 1, g0 = byQ ? q0 * 100 : e.g;
@@ -3591,7 +3639,7 @@
     </div>
     ${mealLine("pe-meal", st.meal)}`;
     const foot = `<div class="btn-row" style="margin:0"><button class="btn ghost icon-btn" id="pe-del" aria-label="Удалить">${icon("trash")}</button><button class="btn ghost icon-btn" id="pe-fav"></button><button class="btn" id="pe-save">Сохранить</button></div>`;
-    if (fromDate) setSheet("Запись", body, foot, null, -1);
+    if (fromDate || returnTo) setSheet("Запись", body, foot, returnTo, fromDate ? -1 : 1);
     else openSheet("Запись", body, foot);
     const mult = () => (byQ ? st.q : st.g / 100);
     const upd = () => { const v = scaleFood(per, byQ ? st.q * 100 : st.g); $("#pe-k").textContent = fmt(v.k); syncFoodMacros($("#pe-ed"), v); const r = $("#pe-r"); if (r) { r.value = st.g; setRangeFill(r); } };
@@ -3606,10 +3654,10 @@
     bindSteppers($("#sh-body"), st, { g: [5, 3000], q: [0.5, 20] }, upd, { touchTapOnly: true });
     const r = $("#pe-r"); if (r) r.oninput = () => { st.g = +r.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     bindMealLine("pe-meal", (v) => (st.meal = v));
-    if (moveOn) $("#pe-date").onclick = () => moveEntryDateSheet(id, { n: $("#pe-n").value, st: { ...st }, per: { ...per } });
+    if (moveOn) $("#pe-date").onclick = () => moveEntryDateSheet(id, { n: $("#pe-n").value, st: { ...st }, per: { ...per } }, returnTo);
     if (past) $("#pe-copy").onclick = () => {
       const draft = { n: $("#pe-n").value, st: { ...st }, per: { ...per } };
-      copyEntryToday(id, e, byQ, draft);
+      copyEntryToday(id, e, byQ, draft, returnTo);
     };
     $("#pe-save").onclick = () => { Object.assign(e, roundM(scaleFood(per, byQ ? st.q * 100 : st.g)), byQ ? { q: st.q } : { g: st.g }, { macBase: per }); const nn = $("#pe-n").value.trim();
       if (nn && nn !== e.n) { // 2.1.296: переименовали блюдо из «Моих блюд» или из сохранённого набора: название там меняется тоже, звёздочка не пропадает
@@ -3648,7 +3696,7 @@
     save();
     return true;
   }
-  function moveEntryDateSheet(id, draft) {
+  function moveEntryDateSheet(id, draft, returnTo = null) {
     if (!canMoveEntryDate()) return;
     const f = findEntry(id); if (!f) return;
     const today = todayKey();
@@ -3685,9 +3733,9 @@
         }
       });
     };
-    entryDateCalendar({from:f.k, info, footer, valid, destination, move, title:"Перенести запись", back:() => editEntry(id, draft, true)});
+    entryDateCalendar({from:f.k, info, footer, valid, destination, move, title:"Перенести запись", back:() => editEntry(id, draft, true, returnTo)});
   }
-  function entryDateCalendar({from, info, footer, valid, destination, move, title, back, fromDiary = false}) {
+  function entryDateCalendar({from, info, footer, valid, destination, move, title, back, fromDiary = false, ready = null}) {
     const tk = todayKey();
     const date = k => fromDiary ? tr(entryDateLabel(k, tk)) : entryDateLabel(k, tk);
     const ui = fromDiary ? bulkWords() : BULK_WORDS.ru;
@@ -3770,9 +3818,13 @@
       destination(button, target); haptic("sel");
     };
     button.onclick = () => move(target);
+    if (ready) ready({button,currentDate:()=>target,clearDate:()=>{
+      target = "";
+      $$(".cd.sel",grid).forEach(el=>{ el.classList.remove("sel"); el.setAttribute("aria-pressed","false"); });
+    }});
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
-  function copyEntryToday(id, e, byQ, draft) {
+  function copyEntryToday(id, e, byQ, draft, returnTo = null) {
     const st = { ...draft.st }, n = draft.n.trim() || e.n;
     const value = () => scaleFood(draft.per, byQ ? st.q * 100 : st.g);
     const body = `<div class="portion">
@@ -3780,7 +3832,7 @@
       <div class="kbig"><span class="num" id="pct-k"></span><span class="u">ккал</span></div><div class="macros" id="pct-m"></div>
       ${byQ ? `<div class="prow-ln"><span>Количество</span>${stepperHTML("q", st.q, "порц.", 0.5)}</div>` : `<div class="prow-ln"><span>Порция</span>${stepperHTML("g", st.g, "г", 10)}</div>`}
     </div>${mealLine("pct-meal", st.meal)}`;
-    setSheet("Добавить на сегодня", body, `<button class="btn" id="pct-add"></button>`, () => editEntry(id, draft));
+    setSheet("Добавить на сегодня", body, `<button class="btn" id="pct-add"></button>`, () => editEntry(id, draft, !!returnTo, returnTo));
     const btn = $("#pct-add");
     const upd = () => {
       const v = value();
@@ -3874,12 +3926,12 @@
     btn.onclick = (e) => { e.stopPropagation(); haptic("light"); if (menuOpen && menuOpen.anchor === btn) { menuOpen.close(); return; } mealMenu(btn, btn.dataset.v, (v) => { btn.dataset.v = v; btn.innerHTML = `${icon(meal(v).i)}<b>${meal(v).n}</b>${icon("down", "mc-ch")}`; set(v); }); };
   }
   let menuOpen = null; // открытый выпадающий список: {anchor, close}
-  function mealMenu(anchor, cur, cb) {
+  function mealMenu(anchor, cur, cb, opts = null) {
     if (menuOpen) menuOpen.close(true);
     const old = $(".menu"); if (old) old.remove();
     const r = anchor.getBoundingClientRect();
     const m = document.createElement("div"); m.className = "menu";
-    m.innerHTML = MEALS.map((x) => `<button data-m="${x.id}" class="${x.id === cur ? "on" : ""}">${icon(x.i)}<span><b>${x.n}</b><em>${MEAL_HINT[x.id]}</em></span>${x.id === cur ? icon("check", "mk") : ""}</button>`).join("");
+    m.innerHTML = (opts?.none ? `<button type="button" data-m="" data-notr>${icon("minus")}<span><b>${esc(opts.none)}</b></span></button>` : "") + MEALS.map((x) => `<button data-m="${x.id}" class="${x.id === cur ? "on" : ""}">${icon(x.i)}<span><b>${x.n}</b><em>${MEAL_HINT[x.id]}</em></span>${x.id === cur ? icon("check", "mk") : ""}</button>`).join("");
     document.body.appendChild(m);
     const w = 220, left = Math.min(window.innerWidth - w - 12, Math.max(12, r.right - w));
     m.style.left = left + "px"; m.style.width = w + "px";
@@ -3890,9 +3942,11 @@
     else { m.style.top = Math.max(pad, r.top - gap - mh) + "px"; m.classList.add("up"); }
     raf2(() => m.classList.add("on"));
     anchor.classList.add("open");
+    if (opts) anchor.setAttribute("aria-expanded","true");
     const close = (now) => {
       if (menuOpen && menuOpen.m === m) menuOpen = null;
       anchor.classList.remove("open"); document.removeEventListener("pointerdown", out, true);
+      if (opts) anchor.setAttribute("aria-expanded","false");
       if (now) m.remove(); else { m.classList.remove("on"); setTimeout(() => m.remove(), 250); }
     };
     menuOpen = { anchor, m, close };
@@ -6490,10 +6544,82 @@
   // =====================================================================
   // HISTORY
   // =====================================================================
+  const DIARY_FIND_WORDS = {
+    ru:{title:"Поиск по дневнику", placeholder:"Название блюда", clear:"Очистить поиск",
+      hint:"Введи название блюда из дневника", empty:"Ничего не найдено", found:"Найдено:", more:"Показать ещё"},
+    en:{title:"Search diary", placeholder:"Food name", clear:"Clear search",
+      hint:"Enter a food you’ve logged", empty:"No entries found", found:"Found:", more:"Show more"},
+    kk:{title:"Күнделіктен іздеу", placeholder:"Тағам атауы", clear:"Іздеуді тазалау",
+      hint:"Күнделікке жазған тағамның атауын енгіз", empty:"Жазба табылмады", found:"Табылды:", more:"Тағы көрсету"},
+    uz:{title:"Kundalikdan qidirish", placeholder:"Taom nomi", clear:"Qidiruvni tozalash",
+      hint:"Kundalikka yozgan taom nomini kirit", empty:"Hech narsa topilmadi", found:"Topildi:", more:"Yana ko‘rsatish"},
+  };
+  const diaryFindWords = () => DIARY_FIND_WORDS[I18N.LANG] || DIARY_FIND_WORDS.ru;
+  const DIARY_FIND_PAGE = 30;
+  const diaryFindKey = name => String(name || "").normalize("NFKC").toLowerCase().replace(/ё/g,"е")
+    .replace(/['’‘ʻʼ`´]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+
+  function diaryFindIndex() {
+    const entries = [], limit = todayKey(), seen = new Set();
+    for (const k of Object.keys(S.days).sort().reverse()) {
+      if (!dateKeyOK(k) || k > limit || !Array.isArray(S.days[k])) continue;
+      for (const e of S.days[k].slice().sort((a,b)=>(b?.t || 0) - (a?.t || 0))) {
+        if (!e?.id || typeof e.n !== "string" || seen.has(e.id)) continue;
+        const key = diaryFindKey(e.n); if (!key) continue;
+        seen.add(e.id); entries.push({ k, e, key });
+      }
+    }
+    return entries;
+  }
+  function diaryFindSheet(state = { query:"", limit:DIARY_FIND_PAGE, scroll:0 }, fromEntry = false) {
+    const W = diaryFindWords(), entries = diaryFindIndex();
+    const body = `<div class="diary-find" data-notr>
+      <div class="search">${icon("search")}<input type="search" id="diary-query" value="${esc(state.query)}" aria-label="${esc(W.placeholder)}" placeholder="${esc(W.placeholder)}" maxlength="100" autocomplete="off" enterkeyhint="search">
+      <button type="button" class="clr" id="diary-query-clear" aria-label="${esc(W.clear)}">${icon("x")}</button></div>
+      <p id="diary-find-status" class="diary-find-status" aria-live="polite"></p>
+      <div id="diary-find-list" class="meal-group diary-find-list" hidden></div>
+      <button type="button" class="btn ghost" id="diary-find-more" hidden>${esc(W.more)}</button>
+    </div>`;
+    if (fromEntry) setSheet(W.title, body, "", null, -1); else openSheet(W.title, body);
+    const scroller = $("#sh-body"), q = $("#diary-query"), clear = $("#diary-query-clear");
+    const list = $("#diary-find-list"), status = $("#diary-find-status"), more = $("#diary-find-more");
+    let found = [];
+    const filter = () => {
+      const tokens = [...new Set(diaryFindKey(q.value).split(" ").filter(Boolean))];
+      found = tokens.length ? entries.filter(r=>tokens.every(part=>r.key.includes(part))) : [];
+      clear.classList.toggle("show", !!q.value); clear.disabled = !q.value;
+      list.hidden = !found.length; more.hidden = found.length <= state.limit;
+      status.textContent = !tokens.length ? W.hint : found.length ? W.found + " " + found.length : W.empty;
+      const today = todayKey();
+      list.innerHTML = found.slice(0,state.limit).map(({k,e},i)=>{
+        const m = meal(e.meal), qty = tr(amtTxt(e));
+        return `<button type="button" class="diary-find-row" data-diary-result="${i}">
+          <span class="diary-result-icon">${icon(m.i)}</span>
+          <span class="diary-result-info"><b>${esc(e.n)}</b><span>${esc(tr(entryDateLabel(k,today)))} · ${esc(tr(m.n))}</span></span>
+          <span class="diary-result-weight">${esc(qty)}</span>${icon("right","diary-result-next")}
+        </button>`;
+      }).join("");
+    };
+    const change = () => { state.query = q.value; state.limit = DIARY_FIND_PAGE; state.scroll = 0; scroller.scrollTop = 0; filter(); };
+    q.addEventListener("input", change);
+    q.addEventListener("keydown",ev=>{ if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); q.blur(); } });
+    clear.onclick = () => { q.value = ""; change(); q.focus({preventScroll:true}); };
+    more.onclick = () => { state.limit += DIARY_FIND_PAGE; filter(); };
+    list.onclick = ev => {
+      const b = ev.target.closest("button[data-diary-result]"); if (!b) return;
+      const hit = found[Number(b.dataset.diaryResult)], current = hit && findEntry(hit.e.id);
+      if (!current) { diaryFindSheet(state,true); return; }
+      state.scroll = scroller.scrollTop;
+      q.blur();
+      editEntry(current.e.id, undefined, false, () => diaryFindSheet(state,true));
+    };
+    filter();
+    if (fromEntry && state.scroll) scroller.scrollTop = state.scroll;
+  }
   let hist = { range: "week", sel: null };
   function renderHistory() {
     const s = $("#s-history");
-    s.innerHTML = `<div class="top"><div><h1>История</h1><div class="date">Статистика и вес</div></div></div>
+    s.innerHTML = `<div class="top"><div><h1>История</h1><div class="date">Статистика и вес</div></div><button type="button" class="diary-find-launch" id="diary-find-open" data-notr aria-label="${esc(diaryFindWords().title)}">${icon("search")}</button></div>
       <div style="margin-top:24px">${segHTML("range", [["week", "7 дней"], ["month", "30 дней"]], hist.range)}</div>
       <div class="gap"></div>
       <div class="card" id="h-card"></div>
@@ -6502,6 +6628,7 @@
       <div class="card" id="w-card"></div>
       <div class="section-h"><h2>По дням</h2></div>
       <div id="h-days"></div>`;
+    $("#diary-find-open").onclick = () => diaryFindSheet();
     bindSeg(s, "range", (v) => { hist.range = v; hist.sel = null; drawHist(true); });
     drawHist(); requestAnimationFrame(drawWeight);
   }

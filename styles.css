@@ -2837,3 +2837,40 @@ button.nv-btn:active { transform: scale(.94); }
 @media (prefers-reduced-motion:reduce) {
   .meals-h.picking .diary-pick-bar, .meals-h.picking .diary-pick-bar::before { transition:none; }
 }
+
+/* Поиск только по записям дневника; та же форма, что в других окнах Номи. */
+.diary-find-launch {
+  width: 42px; height: 42px; display: grid; place-items: center; flex: none; align-self: center;
+  border-radius: 50%; border: 1px solid var(--hair); background: var(--card); color: var(--ink);
+}
+.diary-find-launch svg { width: 19px; height: 19px; }
+.diary-find { padding-top: 2px; }
+.diary-find .search { border: 1px solid var(--hair); box-shadow: none; }
+.diary-find .search input { min-width: 0; }
+.diary-find .search input::-webkit-search-cancel-button { display: none; }
+.diary-find-status { font-size: 13px; color: var(--g60); margin: 16px 3px 8px; }
+.diary-find-list { padding: 5px 10px; box-shadow: none; }
+.diary-find [hidden] { display: none !important; }
+.diary-find-row {
+  display: flex; align-items: center; width: 100%; min-height: 64px; gap: 10px; padding: 10px 4px;
+  border: 0; background: transparent; color: var(--ink); text-align: start;
+}
+.diary-find-row + .diary-find-row { border-top: 1px solid var(--hair); }
+.diary-result-icon {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: color-mix(in srgb, #956af8 10%, var(--card)); color: var(--g60);
+}
+.diary-result-icon svg { width: 16px; height: 16px; }
+.diary-result-info { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.diary-result-info b { font-size: 15px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.diary-result-info span { color: var(--g60); font-size: 12px; line-height: 1.2; }
+.diary-result-weight { flex: none; color: var(--g60); white-space: nowrap; font-size: 13px; }
+.diary-result-next { flex: none; width: 15px; height: 15px; color: var(--g60); }
+#diary-find-more { margin-top: 12px; box-shadow: none; }
+
+/* При массовом переносе приём выбирается тем же меню, что в карточке записи. */
+.bulk-meal-intro { margin-bottom: 2px; }
+.bulk-meal-line { margin: 8px 1px 12px; gap: 10px; }
+.bulk-meal-line .mchip { border: 0; }
+.bulk-meal-line .mchip[data-v=""] b { color: var(--g60); font-weight: 400; }
+.bulk-meal-line > span { color: var(--ink); font-weight: 400; }
