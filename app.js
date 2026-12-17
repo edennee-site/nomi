@@ -106,12 +106,28 @@
   const NM_IDLE = Object.keys(NM_EMO).filter((k) => k !== "puff" && k !== "brr" && k !== "fed"); // сам по себе только глазами; тело двигается лишь от касания и после еды
   // Контуры глаз из утверждённого эскиза; цвет и светотень тела те же, что у обычного Номи.
   const NM_RETURN_EYES = [{"center":[34.700693233415684,51.726924019461315],"points":[[22.009,51.727],[21.899,50.466],[21.896,49.18],[21.966,47.864],[22.12,46.516],[22.531,45.222],[23.342,44.137],[24.506,43.36],[25.815,42.841],[27.08,42.441],[28.23,42.043],[29.273,41.572],[30.273,41.039],[31.286,40.471],[32.325,39.784],[33.442,38.951],[34.701,37.919],[36.166,36.853],[37.767,36.314],[39.298,36.57],[40.637,37.396],[41.781,38.48],[42.76,39.666],[43.598,40.885],[44.292,42.135],[44.866,43.384],[45.332,44.623],[45.722,45.836],[46.028,47.035],[46.238,48.227],[46.381,49.404],[46.438,50.571],[46.47,51.727],[46.418,52.881],[46.309,54.036],[46.128,55.193],[45.857,56.348],[45.496,57.497],[45.049,58.641],[44.51,59.778],[43.873,60.899],[43.117,61.982],[42.23,62.995],[41.209,63.903],[40.075,64.701],[38.834,65.352],[37.505,65.826],[36.117,66.111],[34.701,66.186],[33.293,66.023],[31.927,65.673],[30.624,65.166],[29.406,64.51],[28.284,63.732],[27.265,62.855],[26.348,61.905],[25.526,60.901],[24.819,59.836],[24.189,58.75],[23.644,57.637],[23.17,56.503],[22.782,55.342],[22.461,54.162],[22.221,52.956]],"hair":[30.606791609079853,47.32835912699814,3.4539079795538443,3.4764990519208623]},{"center":[64.94595483732554,51.68143012252039],"points":[[53.116,51.681],[53.065,50.511],[53.115,49.328],[53.222,48.125],[53.402,46.9],[53.668,45.653],[54.023,44.383],[54.48,43.092],[55.049,41.785],[55.761,40.49],[56.633,39.241],[57.654,38.038],[58.866,37.004],[60.298,36.358],[61.903,36.382],[63.515,37.151],[64.946,38.279],[66.172,39.232],[67.275,39.974],[68.303,40.615],[69.311,41.144],[70.332,41.605],[71.384,42.047],[72.529,42.441],[73.795,42.833],[75.113,43.337],[76.252,44.127],[77.02,45.228],[77.434,46.509],[77.637,47.832],[77.728,49.139],[77.746,50.421],[77.706,51.681],[77.564,52.924],[77.354,54.15],[77.049,55.353],[76.658,56.533],[76.206,57.7],[75.692,58.862],[75.081,59.999],[74.362,61.097],[73.518,62.126],[72.576,63.1],[71.527,63.994],[70.361,64.754],[69.097,65.365],[67.76,65.827],[66.367,66.112],[64.946,66.186],[63.534,66.021],[62.165,65.663],[60.864,65.137],[59.656,64.453],[58.551,63.646],[57.567,62.725],[56.7,61.73],[55.939,60.688],[55.296,59.601],[54.74,58.501],[54.288,57.378],[53.917,56.25],[53.603,55.122],[53.386,53.981],[53.224,52.836]],"hair":[60.54688114754203,46.319586258645195,3.482498378293201,3.5223646249122753]}];
-  // 2.1.597: проба шапки только для аккаунта «А». Отдельный SVG-слой, без снега.
-  function nmWinterAllowed(el) {
-    return (el.id === "t-ava" || el.id === "nr-m") &&
-      !!(tg && tg.initData && tg.initDataUnsafe && tg.initDataUnsafe.user &&
-        String(tg.initDataUnsafe.user.id) === "7522707503");
+  // 2.1.599: праздничная шапка по местному времени. Сезон одноразовый.
+  let nmWinterTimer=0;
+  function nmWinterRefresh() {
+    clearTimeout(nmWinterTimer);
+    nmWinterTimer=0;
+    const now=Date.now(), start=+new Date(2026,11,25), end=+new Date(2027,0,8);
+    const active=now>=start && now<end;
+    let seen=false;
+    for (const m of NM.list) {
+      if (!m.winterUid || !m.el.isConnected) continue;
+      seen=true;
+      if (active && !m.winter) nmWinterMount(m,m.winterUid);
+      else if (!active && m.winter) {
+        m.winter.el.ownerSVGElement.style.removeProperty("transform");
+        m.winter.el.remove();
+        m.winter=null;
+      }
+    }
+    const next=now<start?start:now<end?end:0;
+    if (seen && next) nmWinterTimer=setTimeout(nmWinterRefresh,Math.min(next-now,2147480000));
   }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)nmWinterRefresh();});
   function nmWinterMarkup(u) {
     return `<g class="nm-winter" transform="translate(50 51) scale(.71875)" aria-hidden="true" pointer-events="none"><defs><radialGradient id="nmw${u}-velvet" cx="36%" cy="36%" r="75%">
   <stop stop-color="#ff8074"/><stop offset=".40" stop-color="#f14346"/><stop offset=".76" stop-color="#ca2738"/><stop offset="1" stop-color="#a31732"/>
@@ -166,14 +182,13 @@
     h.key = key;
   }
   function nmWinterMount(m, u) {
-    if (!nmWinterAllowed(m.el)) return;
     const firstEye=m.eyes[0];
     if (!firstEye) return;
     firstEye.insertAdjacentHTML("beforebegin", nmWinterMarkup(u));
     const el=firstEye.previousElementSibling;
     // Шапка и Номи уменьшаются вместе. Размер кнопки и родные движения .nm-sq прежние.
     el.ownerSVGElement.style.transform="scale(.88)";
-    const h=m.winter={tilt:0,pom:0,tv:0,pv:0,ax:0,ay:0,va:0,vu:0,key:""};
+    const h=m.winter={el,tilt:0,pom:0,tv:0,pv:0,ax:0,ay:0,va:0,vu:0,key:""};
     for (const k of ["crown","crownfold","ball"]) h[k]=el.querySelector('[data-nmw="'+k+'"]');
     el.querySelector('[data-nmw="crease"]').setAttribute("d","M-47 -76 C-38 -89 -24 -98 -12 -100 Q0 -102 9 -100");
     nmWinterPaint(h,0,0,0);
@@ -223,8 +238,8 @@
       B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [],
       lab: LAB, gr: null, br: Math.random(), bper: 3.8, bb: 0, lean: 0, vlean: 0, sx: 0, sy2: 0, stx: 0, sty: 0, nextSac: now + 700, bdur: 220 };
     if (LAB) m.gr = el.querySelector("#nmb" + u);
-    nmWinterMount(m, u);
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
+    if (el.id==="t-ava" || el.id==="nr-m") { m.winterUid=u; nmWinterRefresh(); }
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
     return m;

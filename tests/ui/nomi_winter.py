@@ -1,4 +1,4 @@
-"""Owner-only festive hat UI, exercised with a stub Telegram SDK and no network."""
+"""Seasonal festive hat UI, exercised with a stub Telegram SDK and no network."""
 import datetime as dt
 import functools
 import json
@@ -9,17 +9,19 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-NOW = dt.datetime(2026, 12, 17, 10, 20, tzinfo=dt.timezone.utc)
+NOW = dt.datetime(2026, 12, 25, 10, 20, tzinfo=dt.timezone.utc)
+START = dt.datetime(2026, 12, 24, 19, tzinfo=dt.timezone.utc)
+END = dt.datetime(2027, 1, 7, 19, tzinfo=dt.timezone.utc)
 LOCAL = dt.timezone(dt.timedelta(hours=5))
 T = {"ru": "Я тут немного соскучился.", "en": "I missed you a little.",
      "uz": "Seni biroz sog‘indim.", "kk": "Сені сәл сағындым."}
 H = {"ru": "С возвращением", "en": "Welcome back", "uz": "Yana xush kelibsan", "kk": "Қош келдің"}
 SEED = "porsiya.v1"
 
-def diary(offsets, onboarded=True):
+def diary(offsets, onboarded=True, now=NOW):
     days = {}
     for i in offsets:
-        t = NOW-dt.timedelta(days=i)
+        t = now-dt.timedelta(days=i)
         days[t.astimezone(LOCAL).date().isoformat()] = [
             dict(id=f"example{i}", n="Суп", k=520, p=31, f=20, c=54, g=310,
                  meal="lunch", t=int(t.timestamp()*1000))]
@@ -43,9 +45,9 @@ source=source.replace(anchor,"""  window.testWinter={
     mountElsewhere:()=>{const el=document.createElement("div"); el.id="winter-unrelated"; document.body.append(el); nmMake(el,34);}
   };
 """+anchor)
-def open_app(browser, user, launch=True, motion="no-preference", offsets=(0,)):
+def open_app(browser, user, launch=True, motion="no-preference", offsets=(0,), now=NOW, zone="Asia/Tashkent"):
     ctx=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,
-                            timezone_id="Asia/Tashkent",reduced_motion=motion)
+                            timezone_id=zone,reduced_motion=motion)
     def route(r):
         u=r.request.url
         if u.startswith(url) and "/app.js?" in u:
@@ -57,8 +59,9 @@ def open_app(browser, user, launch=True, motion="no-preference", offsets=(0,)):
     pg=ctx.new_page()
     errors=[]
     pg.on("pageerror",lambda e:errors.append(str(e)))
-    pg.clock.install(time=NOW.isoformat())
-    data=json.dumps(diary(offsets),ensure_ascii=False)
+    pg.clock.install(time=now.isoformat())
+    pg.clock.pause_at((now+dt.timedelta(seconds=1)).isoformat())
+    data=json.dumps(diary(offsets,now=now),ensure_ascii=False)
     tg="null" if user is None else json.dumps({"initData":"synthetic=1" if launch else "",
         "initDataUnsafe":{"user":{"id":user,"first_name":"Test","language_code":"ru"}},"platform":"ios"})
     pg.add_init_script(f"""
@@ -116,11 +119,31 @@ def assert_access(pg, present):
 with sync_playwright() as p:
     bin_path=os.getenv("CHROMIUM_EXECUTABLE")
     b=p.chromium.launch(executable_path=bin_path,args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
-    for user,launch,present in [(A,True,True),(str(A),True,True),(130085913,True,False),(424242,True,False),(A,False,False),(None,False,False)]:
-        ctx,pg,errors=open_app(b,user,launch)
+    for user,launch,now,present in [
+        (A,True,dt.datetime(2026,12,17,17,0,tzinfo=dt.timezone.utc),False),
+        (A,True,START-dt.timedelta(minutes=1),False),(424242,True,START-dt.timedelta(minutes=1),False),
+        (A,True,START,True),(424242,True,START,True),(None,False,START,True),
+        (130085913,True,END-dt.timedelta(minutes=1),True),
+        (A,True,END,False),(424242,True,END,False),
+        (A,True,dt.datetime(2027,12,25,12,tzinfo=dt.timezone.utc),False),
+    ]:
+        ctx,pg,errors=open_app(b,user,launch,now=now)
         assert_access(pg,present)
         assert not errors,errors
         ctx.close()
+    # Live midnight boundaries in the same app session, and while less motion is enabled.
+    for now,was,will in [(START-dt.timedelta(seconds=30),0,1),(END-dt.timedelta(seconds=30),1,0)]:
+        ctx,pg,errors=open_app(b,424242,motion="reduce",now=now)
+        assert pg.locator(HAT).count()==was
+        pg.clock.fast_forward(30_000)
+        assert pg.locator(HAT).count()==will
+        assert not errors,errors
+        ctx.close()
+    # Same absolute moment, different local days: Tashkent has started, Berlin has not.
+    ctx,pg,errors=open_app(b,424242,now=START+dt.timedelta(minutes=1),zone="Europe/Berlin")
+    assert pg.locator(HAT).count()==0
+    assert not errors,errors
+    ctx.close()
     # Movement is local to the hat; a wink still uses the original eye paths.
     ctx,pg,errors=open_app(b,A)
     cap=pg.locator(HAT+" [data-nmw='crown']")
@@ -151,4 +174,4 @@ with sync_playwright() as p:
     assert pom.get_attribute("transform")==pose and pose
     assert not errors,errors
     ctx.close()
-print("OK: winter hat only for A, no snow, correct SVG, original wink/return, reduced motion")
+print("OK: winter hat Dec 25 through Jan 7 local only, live switch, no snow, wink/return and reduced motion")
