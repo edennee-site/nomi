@@ -2704,3 +2704,52 @@ button.nv-btn:active { transform: scale(.94); }
 @media (prefers-reduced-motion:reduce) {
   .food-macro-fields *, .food-macro-summary > #pe-mb, .food-macro-note, .food-fix-slot, .food-fix-body { transition:none !important; }
 }
+
+/* Дневник: при выборе действий не меняем высоту заголовка и карточек. */
+.meals-h { position: relative; }
+.meals-h.picking { position: sticky; top: calc(var(--safe-t) + var(--tg-top) - 15px); z-index: 12; background: var(--bg); }
+.meals-h #m-title, .meals-h #m-sum { transition: opacity .15s ease, transform .18s var(--ease-out); }
+.meals-h.picking #m-title, .meals-h.picking #m-sum { opacity: 0; transform: translateY(-2px); pointer-events: none; }
+.diary-pick-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(100% - 26px); z-index: 2;
+  display: flex; align-items: center; justify-content: flex-end; gap: 5px;
+  opacity: 0; pointer-events: none; transform: translateY(3px);
+  transition: opacity .18s ease, transform .19s var(--ease-out);
+}
+.meals-h.picking .diary-pick-bar { opacity: 1; pointer-events: auto; transform: none; }
+#diary-pick-count { min-width: 0; flex: 1; color: var(--ink); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.diary-pick-bar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px;
+  flex: none; white-space: nowrap; padding: 0 6px; border: 0; color: var(--ink); background: none;
+  font-size: 13px; font-weight: 500;
+}
+.diary-pick-bar svg { height: 16px; width: 16px; flex: none; }
+.diary-pick-bar #diary-pick-del { color: var(--warn); }
+.diary-pick-bar #diary-pick-exit { width: 36px; margin-inline-end: -5px; color: var(--g60); }
+#diary-pick-exit svg { width: 18px; height: 18px; }
+#meals .item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#meals .item .kc { transition: margin-inline-end .18s var(--ease-out); }
+#meals.picking .item .kc { margin-inline-end: 30px; }
+#meals.picking .mg-save { visibility: hidden; }
+#meals.picking .item[data-picked] { background: color-mix(in srgb, #956af8 10%, var(--card)); animation: none; }
+.diary-pick-mark {
+  position: absolute; right: 12px; top: 50%; width: 22px; height: 22px; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--ink) 23%, transparent); border-radius: 50%; color: #fff;
+  display: grid; place-items: center; opacity: 0; transform: translateY(-50%) scale(.85);
+  pointer-events: none; transition: opacity .16s ease, transform .18s var(--ease-out), background-color .18s ease;
+}
+#meals.picking .diary-pick-mark { opacity: 1; transform: translateY(-50%) scale(1); }
+#meals.picking [data-picked] .diary-pick-mark { background: #8e63ed; border-color: #8e63ed; }
+.diary-pick-mark svg { width: 14px; height: 14px; opacity: 0; }
+[data-picked] .diary-pick-mark svg { opacity: 1; }
+.diary-pick-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.diary-pick-question p { margin: 4px 0 6px; color: var(--ink); font-size: 16px; font-weight: 500; }
+.diary-pick-question span { color: var(--g60); font-size: 13px; line-height: 1.4; }
+@media (max-width: 350px) {
+  .diary-pick-bar button:not(#diary-pick-exit) svg { display: none; }
+  .diary-pick-bar button { padding-inline: 4px; }
+  #diary-pick-count { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meals-h #m-title, .meals-h #m-sum, .diary-pick-bar, #meals .item .kc, .diary-pick-mark { transition: none; }
+}

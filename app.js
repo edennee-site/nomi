@@ -1595,6 +1595,7 @@
   const TABS = ["today", "history", "calendar", "profile"];
   function show(id, opts = {}) {
     if (cur === id && !opts.force) return;
+    if (cur === "today") bulkClear();
     if (id === "history" || id === "calendar" || id === "profile") stAdd("v_" + id);
     const prev = cur ? $("#s-" + cur) : null;
     cur = id;
@@ -1616,8 +1617,8 @@
     updateBack();
   }
   const seenScr = new Set();
-  function updateBack() { if (!inTg) return; try { const ob = cur === "onboard" && ($("#ob-back") || S.onboarded); if (camClose || stageClose || sheetOpen || ob || (cur !== "today" && cur !== "onboard")) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {} }
-  function goBack() { if (menuOpen) { menuOpen.close(); return; } if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
+  function updateBack() { if (!inTg) return; try { const ob = cur === "onboard" && ($("#ob-back") || S.onboarded); if (camClose || stageClose || sheetOpen || (cur === "today" && bulkActive()) || ob || (cur !== "today" && cur !== "onboard")) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {} }
+  function goBack() { if (menuOpen) { menuOpen.close(); return; } if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "today" && bulkActive()) { bulkClear(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
 
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0;
@@ -1667,6 +1668,7 @@
     $("#qa-ok").onclick = closeSheet;
   }
   function openSheet(title, body, foot = "", opts = {}) {
+    if (!opts.keepDiaryPick && bulkActive()) bulkClear();
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
     const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; b.scrollTop = 0; pinSheet();
@@ -2144,8 +2146,11 @@
       <div id="t-trw"></div>
       <div id="t-smart"></div>
       <div id="t-ins"></div>
-      <div class="section-h meals-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span></div>
+      <div class="section-h meals-h"><h2 id="m-title">Приёмы пищи</h2><span class="muted" id="m-sum"></span>${bulkBarHTML()}</div>
       <div id="meals"></div>`;
+    $("#diary-pick-exit").onclick = bulkClear;
+    $("#diary-pick-del").onclick = bulkDeleteSheet;
+    $("#diary-pick-move").onclick = bulkMoveSheet;
     $("#t-ava").onclick = () => (nmOn() ? nomiSheet() : show("profile"));
     $("#t-streak").onclick = streakSheet;
     $("#wk-month").onclick = () => { haptic("light"); const d = weekAnchor || fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calSel = selDay; show("calendar"); };
@@ -2799,6 +2804,7 @@
   function setMonthLabel(d) { const el = $("#wk-mt"); if (el) { const m = addDays(monday(d), 3); el.textContent = cap(MONN[m.getMonth()]) + " " + m.getFullYear(); } }
   function selectDay(k) {
     if (k === selDay) return;
+    bulkClear();
     selDay = k; weekAnchor = fromKey(k);
     const w = $("#week"); const inWeek = w && $(`.day[data-k="${k}"]`, w);
     if (inWeek) { $$(".day", w).forEach((x) => x.classList.toggle("sel", x.dataset.k === k)); placePill(true); } else renderWeek();
@@ -3180,8 +3186,190 @@
 
   // ---------- meals ----------
   const fresh = new Set();
+  // Выбор записей относится только к открытому дню. Меню и высота строк не меняются.
+  let bulkDay = "", bulkIds = new Set(), bulkHold = null, bulkSkip = null;
+  const BULK_WORDS = {
+    ru: {selected:"Выбрано", move:"Перенести", del:"Удалить", exit:"Снять выбор", cancel:"Отмена", undo:"Отменить",
+      prev:"Предыдущий месяц", next:"Следующий месяц", moveTitle:"Перенести записи", keep:"Приёмы пищи и порции сохранятся", saved:"Сохранённые блюда останутся в «Моих блюдах».",
+      deleted:"Удалено", moved:"Записи перенесены", changed:"Записи изменились. Выбери их ещё раз.",
+      entry:n=>n+" "+plural(n,"запись","записи","записей"), ask:n=>"Удалить "+n+" "+plural(n,"запись","записи","записей")+" из дневника?",
+      go:d=>"Перенести на "+d},
+    en: {selected:"Selected", move:"Move", del:"Delete", exit:"Clear selection", cancel:"Cancel", undo:"Undo",
+      prev:"Previous month", next:"Next month", moveTitle:"Move entries", keep:"Meals and portions stay the same", saved:"Saved meals will stay in My Foods.",
+      deleted:"Deleted", moved:"Entries moved", changed:"Entries changed. Select them again.",
+      entry:n=>n+" "+(n===1?"entry":"entries"), ask:n=>"Delete "+n+" "+(n===1?"entry":"entries")+" from the diary?",
+      go:d=>"Move to "+d},
+    kk: {selected:"Таңдалды:", move:"Көшіру", del:"Жою", exit:"Таңдаудан бас тарту", cancel:"Бас тарту", undo:"Болдырмау",
+      prev:"Алдыңғы ай", next:"Келесі ай", moveTitle:"Жазбаларды көшіру", keep:"Ас түрлері мен порциялар сақталады", saved:"Сақталған тағамдар «Менің тағамдарым» бөлімінде қалады.",
+      deleted:"Жойылды:", moved:"Жазбалар көшірілді", changed:"Жазбалар өзгерді. Қайта таңда.",
+      entry:n=>n+" жазба", ask:n=>"Күнделіктегі "+n+" жазбаны жою керек пе?",
+      go:d=>d+" күніне көшіру"},
+    uz: {selected:"Tanlandi:", move:"Ko‘chirish", del:"O‘chirish", exit:"Tanlovni bekor qilish", cancel:"Bekor qilish", undo:"Bekor qilish",
+      prev:"Oldingi oy", next:"Keyingi oy", moveTitle:"Yozuvlarni ko‘chirish", keep:"Ovqatlanish va porsiyalar o‘zgarmaydi", saved:"Saqlangan taomlar «Mening taomlarim» bo‘limida qoladi.",
+      deleted:"O‘chirildi:", moved:"Yozuvlar ko‘chirildi", changed:"Yozuvlar o‘zgardi. Qayta tanla.",
+      entry:n=>n+" ta yozuv", ask:n=>"Kundalikdagi "+n+" ta yozuv o‘chirilsinmi?",
+      go:d=>d+" sanasiga ko‘chirish"}
+  };
+  const bulkWords = () => BULK_WORDS[I18N.LANG] || BULK_WORDS.ru;
+  const bulkActive = () => bulkDay === selDay && bulkIds.size > 0;
+  function bulkBarHTML() {
+    const w = bulkWords();
+    return `<div class="diary-pick-bar" id="diary-pick" data-notr inert aria-hidden="true" role="group" aria-label="${esc(w.selected)}">
+      <span id="diary-pick-count" aria-live="polite"></span>
+      <button type="button" id="diary-pick-move">${icon("cal")}${esc(w.move)}</button>
+      <button type="button" id="diary-pick-del">${icon("trash")}${esc(w.del)}</button>
+      <button type="button" id="diary-pick-exit" aria-label="${esc(w.exit)}">${icon("x")}</button>
+    </div>`;
+  }
+  function bulkPaint() {
+    const bar = $("#diary-pick"), box = $("#meals"); if (!bar || !box) return;
+    const on = bulkActive();
+    bar.inert = !on;
+    bar.setAttribute("aria-hidden", String(!on));
+    $("#diary-pick-count").textContent = on ? bulkWords().selected + " " + bulkIds.size : "";
+    bar.parentElement.classList.toggle("picking", on);
+    box.classList.toggle("picking", on);
+    for (const id of ["m-title","m-sum"]) $("#" + id).setAttribute("aria-hidden", String(on));
+    $$(".item[data-id]", box).forEach(el => {
+      const checked = on && bulkIds.has(el.dataset.id);
+      el.toggleAttribute("data-picked", checked);
+      if (on) el.setAttribute("aria-pressed", String(checked)); else el.removeAttribute("aria-pressed");
+    });
+  }
+  function bulkCancelHold() { if (bulkHold) clearTimeout(bulkHold.timer); bulkHold = null; }
+  function bulkClear() {
+    bulkCancelHold(); bulkSkip = null;
+    if (!bulkDay && !bulkIds.size) return;
+    bulkDay = ""; bulkIds.clear(); bulkPaint(); updateBack();
+  }
+  function bulkToggle(id) {
+    if (!canMoveEntryDate() || !foodDayOK(selDay) || cur !== "today" || sheetOpen || !dayEntries(selDay).some(e => e.id === id)) return;
+    if (bulkDay !== selDay) { bulkIds.clear(); bulkDay = selDay; }
+    if (bulkIds.has(id)) bulkIds.delete(id); else bulkIds.add(id);
+    if (!bulkIds.size) bulkDay = "";
+    haptic("sel"); bulkPaint(); updateBack();
+  }
+  function bindBulkHold(el) {
+    el.addEventListener("pointerdown", ev => {
+      bulkSkip = null;
+      if (!ev.isPrimary) { bulkCancelHold(); return; }
+      if (ev.button !== 0 || bulkActive() || swOpen || !canMoveEntryDate()) return;
+      bulkCancelHold();
+      const g = {id:ev.pointerId, x:ev.clientX, y:ev.clientY, yScroll:window.scrollY, day:selDay};
+      g.timer = setTimeout(() => {
+        if (bulkHold !== g) return;
+        bulkHold = null;
+        if (!el.isConnected || selDay !== g.day || Math.abs(window.scrollY - g.yScroll) > 2 || swOpen || sheetOpen) return;
+        bulkToggle(el.dataset.id);
+        if (bulkActive()) bulkSkip = el.dataset.id;
+      }, 380);
+      bulkHold = g;
+    });
+    el.addEventListener("contextmenu", ev => {
+      if (ev.pointerType === "touch" || bulkHold || bulkActive()) ev.preventDefault();
+    });
+    el.addEventListener("keydown", ev => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      ev.preventDefault();
+      if (ev.repeat) return;
+      if (ev.shiftKey || bulkActive()) bulkToggle(el.dataset.id); else el.click();
+    });
+  }
+  window.addEventListener("pointermove", ev => {
+    const g = bulkHold;
+    if (g && ev.pointerId === g.id && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) > 8) bulkCancelHold();
+  }, {passive:true, capture:true});
+  for (const type of ["pointerup","pointercancel"]) window.addEventListener(type, ev => {
+    if (bulkHold?.id === ev.pointerId) bulkCancelHold();
+  }, true);
+  window.addEventListener("scroll", bulkCancelHold, {passive:true});
+  window.addEventListener("blur", bulkCancelHold);
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && cur === "today" && !sheetOpen && bulkActive()) bulkClear();
+  });
+  const bulkLocale = () => ({ru:"ru-RU",en:"en-US",kk:"kk-KZ",uz:"uz-UZ"}[I18N.LANG] || "en-US");
+  const bulkDateFmt = (k, today) => I18N.LANG === "ru" ? entryDateLabel(k, today) :
+    fromKey(k).toLocaleDateString(bulkLocale(),
+      {month:"long",day:"numeric",...(k.slice(0,4) === today.slice(0,4) ? {} : {year:"numeric"})});
+  function bulkSnapshot() {
+    if (!bulkActive() || !canMoveEntryDate() || !foodDayOK(selDay)) return null;
+    const day = bulkDay, all = dayEntries(day), selected = all.filter(e=>bulkIds.has(e.id));
+    if (selected.length !== bulkIds.size) return null;
+    return {day, ep:+S.ep || 0, records:selected.map(e=>({id:e.id, data:JSON.stringify(e)}))};
+  }
+  function bulkStill(snap) {
+    if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day) || bulkDay !== snap.day || bulkIds.size !== snap.records.length) return false;
+    const rows = new Map(dayEntries(snap.day).map(e=>[e.id,e]));
+    return snap.records.every(r=>bulkIds.has(r.id) && JSON.stringify(rows.get(r.id)) === r.data);
+  }
+  function bulkChanged() {
+    closeSheet(); bulkClear(); refreshAll(); toast(bulkWords().changed);
+  }
+  function bulkDeleteSheet() {
+    const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
+    const n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
+    openSheet(w.del, `<div class="diary-pick-question" data-notr><p>${esc(w.ask(n))}</p><span>${esc(w.saved)}</span></div>`,
+      `<div class="diary-pick-confirm" data-notr><button type="button" class="btn ghost" id="dp-cancel">${esc(w.cancel)}</button><button type="button" class="btn danger" id="dp-delete">${esc(w.del)}</button></div>`, {keepDiaryPick:true});
+    $("#dp-cancel").onclick = closeSheet;
+    $("#dp-delete").onclick = () => {
+      if (!bulkStill(snap)) { bulkChanged(); return; }
+      const left = dayEntries(snap.day).filter(e=>!ids.has(e.id));
+      if (left.length) S.days[snap.day] = left; else delete S.days[snap.day];
+      save(); closeSheet(); bulkClear(); refreshAll(); haptic("ok");
+      toast(w.deleted + " " + w.entry(n), () => {
+        if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
+        const missing = snap.records.filter(r=>!findEntry(r.id));
+        if (!missing.length) return;
+        (S.days[snap.day] ||= []).push(...missing.map(r=>JSON.parse(r.data)));
+        save(); refreshAll();
+      }, null, w.undo);
+    };
+  }
+  function bulkMoveSheet() {
+    const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
+    const tk = todayKey(), n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
+    const valid = to => to !== snap.day && foodDayOK(to);
+    const info = `<p class="pe-move-intro" data-notr>${esc(w.selected + " " + w.entry(n))} <span>${esc(w.keep)}</span></p>`;
+    const footer = `<button type="button" class="btn" data-notr id="pe-move-go" disabled>${esc(w.move)}</button>`;
+    const commit = to => {
+      const button = $("#pe-move-go"); if (!button || button.disabled || !valid(to)) return;
+      if (!bulkStill(snap) || dayEntries(to).some(e=>ids.has(e.id))) { bulkChanged(); return; }
+      button.disabled = true;
+      const source = dayEntries(snap.day), moved = source.filter(e=>ids.has(e.id)).map(e=>({...e,t:entryTimeAt(e.t,to)}));
+      const left = source.filter(e=>!ids.has(e.id));
+      if (left.length) S.days[snap.day] = left; else delete S.days[snap.day];
+      (S.days[to] ||= []).push(...moved);
+      const before = new Map(source.filter(e=>ids.has(e.id)).map(e=>[e.id,e.t]));
+      save(); closeSheet(); bulkClear(); selectDay(to); haptic("ok");
+      const anchor = moved[0]?.id;
+      requestAnimationFrame(() => {
+        if (cur !== "today" || sheetOpen || selDay !== to) return;
+        const row = $$("#meals .item").find(el=>el.dataset.id === anchor);
+        if (!row) return;
+        const r = row.getBoundingClientRect();
+        if (r.top < 24 || r.bottom > innerHeight - 100) row.scrollIntoView({block:"center",behavior:reduced ? "instant" : "smooth"});
+      });
+      toast(w.moved, () => {
+        if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
+        const now = new Map(dayEntries(to).map(e=>[e.id,e]));
+        // Не возвращаем чужую правку или уже перенесённую запись после синхронизации.
+        if (!moved.every(e=>now.get(e.id)?.t === e.t && findEntry(e.id)?.k === to)) return;
+        const kept = dayEntries(to).filter(e=>!ids.has(e.id));
+        if (kept.length) S.days[to] = kept; else delete S.days[to];
+        (S.days[snap.day] ||= []).push(...moved.map(e=>({...now.get(e.id),t:before.get(e.id)})));
+        save(); selectDay(snap.day); refreshAll();
+      }, null, w.undo);
+    };
+    const destination = (b,k) => { b.disabled = !valid(k); b.textContent = b.disabled ? w.move : w.go(bulkDateFmt(k,tk)); };
+    entryDateCalendar({from:snap.day, info, footer, valid, destination, move:commit, title:w.moveTitle, back:null, fromDiary:true});
+  }
   function renderMeals() {
     const box = $("#meals"), day = selDay, list = dayEntries(day);
+    if (bulkActive() && !sheetOpen) {
+      const present = new Set(list.map(e=>e.id));
+      for (const id of bulkIds) if (!present.has(id)) bulkIds.delete(id);
+      if (!bulkIds.size) bulkClear(); else bulkPaint();
+    }
     const m = day === todayKey() ? mealByTime() : "", prev = dkey(addDays(fromKey(day), -1));
     const ys = m && !list.length ? dayEntries(prev).filter((e) => e.meal === m) : [];
     // если записи дня не менялись, список не перерисовываем: иначе он мигает при любом обновлении экрана
@@ -3213,7 +3401,17 @@
     fresh.clear();
     $$("[data-save]", box).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const id = b.dataset.save, was = b.classList.contains("on"); mealStar(id); const nb = $(`[data-save="${id}"]`); if (nb && !was && nb.classList.contains("on")) starPop(nb); }));
     swOpen = null;
-    $$(".item", box).forEach((el) => { el.onclick = () => { if (el.dataset.sw) return; if (el.parentElement.classList.contains("open")) return swClose(el.parentElement); editEntry(el.dataset.id); }; bindSwipe(el); });
+    $$(".item", box).forEach(el => {
+      el.onclick = () => {
+        if (bulkSkip === el.dataset.id) { bulkSkip = null; return; }
+        if (el.dataset.sw) return;
+        if (bulkActive()) { bulkToggle(el.dataset.id); return; }
+        if (el.parentElement.classList.contains("open")) { swClose(el.parentElement); return; }
+        editEntry(el.dataset.id);
+      };
+      bindSwipe(el); bindBulkHold(el);
+    });
+    bulkPaint();
   }
   const qTxt = (q) => `${dec(q)} ${q % 1 ? "порции" : plural(q, "порция", "порции", "порций")}`; // 0,5 и 1,5 порции (дробное всегда «порции»)
   const amtTxt = (e) => (e.g ? `${r0(e.g)} г` : qTxt(e.q || 1));
@@ -3224,9 +3422,9 @@
     // При фоновой перерисовке продолжаем подсветку с того же момента.
     const elapsed = movedEntryHint?.id === e.id && movedEntryHint.day === selDay ? Math.floor(performance.now() - movedEntryHint.at) : MOVE_HINT_MS;
     const moved = elapsed < MOVE_HINT_MS ? ` data-moved style="--move-hint-delay:-${elapsed}ms"` : "";
-    return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}"${moved}>
+    return `<div class="item-wrap"><div class="item-del" aria-label="Удалить"><span class="dc">${icon("trash")}</span></div><div class="item ${isFresh ? "fresh" : ""}" data-id="${e.id}" role="button" tabindex="0"${moved}>
       ${ficHTML(e)}<span class="it"><b>${esc(e.n)}</b><span>${amtTxt(e)} · Б ${r0(e.p)} · Ж ${r0(e.f)} · У ${r0(e.c)}</span></span>
-      <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span></div></div>`;
+      <span class="kc">${fmt(e.k)}<span>${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></span><span class="diary-pick-mark" aria-hidden="true">${icon("check")}</span></div></div>`;
   }
   // 2.1.275 (владелец: «очень легко смахнуть случайно»): смахивание влево не удаляет, а открывает красную кнопку с корзиной;
   // удаляется только нажатием на корзину (и после этого ещё можно «Отменить»). Нажатие на запись, смахивание вправо или касание в другом месте закрывают кнопку.
@@ -3239,9 +3437,10 @@
   document.addEventListener("pointerdown", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, true);
   function bindSwipe(el) {
     const wrap = el.parentElement, del = $(".item-del", wrap); let x0, y0, dx = 0, base = 0, mode = null;
-    if (del) del.onclick = (ev) => { ev.stopPropagation(); if (!wrap.classList.contains("open")) return; swOpen = null; haptic("light"); collapseDel(el.dataset.id); };
+    if (del) del.onclick = (ev) => { ev.stopPropagation(); if (bulkActive() || !wrap.classList.contains("open")) return; swOpen = null; haptic("light"); collapseDel(el.dataset.id); };
     el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; base = wrap.classList.contains("open") ? -SW_OPEN : 0; delete el.dataset.sw; }, { passive: true });
     el.addEventListener("touchmove", (e) => {
+      if (bulkActive() || e.touches.length !== 1) return;
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
       if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 8) mode = "y"; }
       if (mode !== "x") return;
@@ -3249,7 +3448,7 @@
       el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`; wrap.style.setProperty("--sp", Math.min(1, -dx / SW_OPEN).toFixed(3));
     }, { passive: true });
     el.addEventListener("touchend", () => {
-      if (mode !== "x") return; el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
+      if (bulkActive() || mode !== "x") return; el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
       if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.style.removeProperty("--sp"); wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
       else swClose(wrap);
       setTimeout(() => delete el.dataset.sw, 60);
@@ -3369,14 +3568,20 @@
   // Перенос доступен всем, кроме демо и сессии с неудачной сменой аккаунта.
   const canMoveEntryDate = () => S.onboarded && !DEMO && !acctBad;
   const PE_DATE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>`;
+  function entryTimeAt(time, to) {
+    const prev = new Date(time), dest = fromKey(to);
+    return dest.setHours(prev.getHours(), prev.getMinutes(), prev.getSeconds(), prev.getMilliseconds());
+  }
+  function entryDateLabel(k, today) {
+    const d = fromKey(k);
+    return d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== fromKey(today).getFullYear() ? " " + d.getFullYear() : "");
+  }
   function moveEntryDate(id, to, time) {
     if (!canMoveEntryDate() || !foodDayOK(to)) return false;
     const f = findEntry(id);
     if (!f || f.k === to) return false;
     // Сохраняем id: сервер объединяет записи по id. Меняем и ключ дня, и время, чтобы перенос был виден при объединении.
-    const prev = new Date(f.e.t), dest = fromKey(to);
-    dest.setHours(prev.getHours(), prev.getMinutes(), prev.getSeconds(), prev.getMilliseconds());
-    f.e.t = time ?? dest.getTime();
+    f.e.t = time ?? entryTimeAt(f.e.t, to);
     S.days[f.k].splice(f.i, 1);
     if (!S.days[f.k].length) delete S.days[f.k];
     (S.days[to] = S.days[to] || []).push(f.e);
@@ -3387,7 +3592,7 @@
     if (!canMoveEntryDate()) return;
     const f = findEntry(id); if (!f) return;
     const today = todayKey();
-    const date = (k) => { const d = fromKey(k); return d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== fromKey(today).getFullYear() ? " " + d.getFullYear() : ""); };
+    const date = k => entryDateLabel(k, today);
     const valid = (k) => k !== f.k && foodDayOK(k);
     const info = `<p class="pe-move-intro">${esc(f.e.n)} <span>${dayLabel(f.k)}, ${meal(f.e.meal).n.toLowerCase()}</span></p>`;
     const footer = '<button type="button" class="btn" id="pe-move-go" disabled>Перенести</button>';
@@ -3420,85 +3625,92 @@
         }
       });
     };
-    const calendar = () => {
-      let target = "";
-      let shown = fromKey(f.k); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
-      const monthData = () => {
-        const y = shown.getFullYear(), m = shown.getMonth();
-        const start = monday(shown);
-        const days = new Date(y, m + 1, 0).getDate();
-        const cells = Math.ceil(((shown.getDay() + 6) % 7 + days) / 7) * 7;
-        const cellsHTML = Array.from({ length: cells }, (_, i) => {
-          const d = addDays(start, i), k = dkey(d);
-          const out = d.getMonth() !== m, key = todayKey(), on = k === target, tooEarly = k < diaryFrom();
-          if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
-          return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key || tooEarly ? " fut" : ""}${k === f.k ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${date(k)}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
-        }).join("");
-        return { title: `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: dkey(shown) > diaryFrom().slice(0, 7) + "-01" };
-      };
-      const initial = monthData();
-      const body = `${info}<div class="pe-move-calendar">
-        <div class="cal-head"><b id="pe-move-month" aria-live="polite">${initial.title}</b><div class="cal-nav">
-          <button type="button" id="pe-move-prev" aria-label="Предыдущий месяц"${initial.canPrev ? "" : " disabled"}>${icon("back")}</button>
-          <button type="button" id="pe-move-next" aria-label="Следующий месяц"${initial.canNext ? "" : " disabled"}>${icon("right")}</button>
-        </div></div>
-        <div class="cal-wd">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<span>${w}</span>`).join("")}</div>
-        <div id="pe-move-grid" class="cal-grid">${initial.html}</div></div>`;
-      setSheet("Перенести запись", body, footer, () => editEntry(id, draft, true));
-      pinSheet(true);
-      const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
-      const prev = $("#pe-move-prev"), next = $("#pe-move-next");
-      const paint = (dir) => {
-        const month = monthData();
-        label.textContent = month.title; grid.innerHTML = month.html;
-        prev.disabled = !month.canPrev; next.disabled = !month.canNext;
-        grid.classList.remove("anim", "back");
-        if (dir && !reduced) { void grid.offsetWidth; grid.classList.add("anim"); if (dir < 0) grid.classList.add("back"); }
-      };
-      const flip = (dir) => {
-        if ((dir < 0 ? prev : next).disabled) return;
-        haptic("light");
-        shown = new Date(shown.getFullYear(), shown.getMonth() + dir, 1);
-        paint(dir);
-      };
-      prev.onclick = () => flip(-1);
-      next.onclick = () => flip(1);
-      // Как в календаре дневника: двигаем месяц только уверенным горизонтальным жестом.
-      // Скролл внутри окна остаётся, а жест по календарю не передаём закрытию окна.
-      const swipeArea = grid.closest(".pe-move-calendar");
-      let finger = null;
-      swipeArea.addEventListener("touchstart", (ev) => {
-        const t = ev.touches[0];
-        finger = ev.touches.length === 1 && !ev.target.closest(".cal-nav") ? { id: t.identifier, x: t.clientX, y: t.clientY, axis: "" } : null;
-      }, { passive: true });
-      swipeArea.addEventListener("touchmove", (ev) => {
-        if (!finger) return;
-        const t = Array.from(ev.touches).find(t => t.identifier === finger.id);
-        if (!t || ev.touches.length !== 1) { finger = null; return; }
-        const x = Math.abs(t.clientX - finger.x), y = Math.abs(t.clientY - finger.y);
-        if (!finger.axis && Math.max(x, y) >= 12) finger.axis = x > y * 1.35 ? "x" : "y";
-        if (finger.axis === "x" && ev.cancelable) ev.preventDefault();
-      }, { passive: false });
-      swipeArea.addEventListener("touchend", (ev) => {
-        if (!finger) return;
-        const t = Array.from(ev.changedTouches).find(t => t.identifier === finger.id);
-        if (!t) return;
-        const { x, y, axis } = finger; finger = null;
-        const dx = t.clientX - x, dy = t.clientY - y;
-        if (axis === "x" && ev.cancelable) ev.preventDefault();
-        if (axis === "x" && Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.35) flip(dx < 0 ? 1 : -1);
-      }, { passive: false });
-      swipeArea.addEventListener("touchcancel", () => { finger = null; }, { passive: true });
-      grid.onclick = (ev) => {
-        const day = ev.target.closest("button[data-date]");
-        if (!day || !valid(day.dataset.date)) return;
-        target = day.dataset.date;
-        $$("button[data-date]", grid).forEach(el => { const on = el === day; el.classList.toggle("sel", on); el.setAttribute("aria-pressed", String(on)); });
-        destination(button, target); haptic("sel");
-      };
-      button.onclick = () => move(target);
+    entryDateCalendar({from:f.k, info, footer, valid, destination, move, title:"Перенести запись", back:() => editEntry(id, draft, true)});
+  }
+  function entryDateCalendar({from, info, footer, valid, destination, move, title, back, fromDiary = false}) {
+    const tk = todayKey();
+    const date = k => fromDiary ? bulkDateFmt(k, tk) : entryDateLabel(k, tk);
+    const ui = fromDiary ? bulkWords() : BULK_WORDS.ru;
+    const localized = fromDiary && I18N.LANG !== "ru";
+    const wd = localized ? Array.from({length:7}, (_,i) =>
+      cap(new Date(Date.UTC(2026,0,5+i)).toLocaleDateString(bulkLocale(), {weekday:"short",timeZone:"UTC"})))
+      : ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+    let target = "";
+    let shown = fromKey(from); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
+    const monthData = () => {
+      const y = shown.getFullYear(), m = shown.getMonth();
+      const start = monday(shown);
+      const days = new Date(y, m + 1, 0).getDate();
+      const cells = Math.ceil(((shown.getDay() + 6) % 7 + days) / 7) * 7;
+      const cellsHTML = Array.from({ length: cells }, (_, i) => {
+        const d = addDays(start, i), k = dkey(d);
+        const out = d.getMonth() !== m, key = todayKey(), on = k === target, tooEarly = k < diaryFrom();
+        if (out) return `<span class="cd out" aria-hidden="true">${d.getDate()}</span>`;
+        return `<button type="button" class="cd${on ? " sel" : ""}${k === key ? " today" : ""}${k > key || tooEarly ? " fut" : ""}${k === from ? " pe-cal-source" : ""}" data-date="${k}" aria-label="${esc(date(k))}" aria-pressed="${on}"${valid(k) ? "" : " disabled"}>${d.getDate()}</button>`;
+      }).join("");
+      return { title: localized ? cap(shown.toLocaleDateString(bulkLocale(),{month:"long",year:"numeric"})) : `${cap(MONN[m])} ${y}`, html: cellsHTML, canNext: dkey(new Date(y, m + 1, 1)) <= todayKey(), canPrev: dkey(shown) > diaryFrom().slice(0, 7) + "-01" };
     };
-    calendar();
+    const initial = monthData();
+    const body = `${info}<div class="pe-move-calendar">
+      <div class="cal-head"><b id="pe-move-month" aria-live="polite"${localized ? " data-notr" : ""}>${esc(initial.title)}</b><div class="cal-nav">
+        <button type="button" id="pe-move-prev" aria-label="${esc(ui.prev)}"${initial.canPrev ? "" : " disabled"}>${icon("back")}</button>
+        <button type="button" id="pe-move-next" aria-label="${esc(ui.next)}"${initial.canNext ? "" : " disabled"}>${icon("right")}</button>
+      </div></div>
+      <div class="cal-wd"${localized ? " data-notr" : ""}>${wd.map(w => `<span>${esc(w)}</span>`).join("")}</div>
+      <div id="pe-move-grid" class="cal-grid">${initial.html}</div></div>`;
+    if (fromDiary) openSheet(title, body, footer, {keepDiaryPick:true}); else setSheet(title, body, footer, back);
+    pinSheet(true);
+    const grid = $("#pe-move-grid"), label = $("#pe-move-month"), button = $("#pe-move-go");
+    const prev = $("#pe-move-prev"), next = $("#pe-move-next");
+    const paint = (dir) => {
+      const month = monthData();
+      label.textContent = month.title; grid.innerHTML = month.html;
+      prev.disabled = !month.canPrev; next.disabled = !month.canNext;
+      grid.classList.remove("anim", "back");
+      if (dir && !reduced) { void grid.offsetWidth; grid.classList.add("anim"); if (dir < 0) grid.classList.add("back"); }
+    };
+    const flip = (dir) => {
+      if ((dir < 0 ? prev : next).disabled) return;
+      haptic("light");
+      shown = new Date(shown.getFullYear(), shown.getMonth() + dir, 1);
+      paint(dir);
+    };
+    prev.onclick = () => flip(-1);
+    next.onclick = () => flip(1);
+    // Как в календаре дневника: двигаем месяц только уверенным горизонтальным жестом.
+    // Скролл внутри окна остаётся, а жест по календарю не передаём закрытию окна.
+    const swipeArea = grid.closest(".pe-move-calendar");
+    let finger = null;
+    swipeArea.addEventListener("touchstart", (ev) => {
+      const t = ev.touches[0];
+      finger = ev.touches.length === 1 && !ev.target.closest(".cal-nav") ? { id: t.identifier, x: t.clientX, y: t.clientY, axis: "" } : null;
+    }, { passive: true });
+    swipeArea.addEventListener("touchmove", (ev) => {
+      if (!finger) return;
+      const t = Array.from(ev.touches).find(t => t.identifier === finger.id);
+      if (!t || ev.touches.length !== 1) { finger = null; return; }
+      const x = Math.abs(t.clientX - finger.x), y = Math.abs(t.clientY - finger.y);
+      if (!finger.axis && Math.max(x, y) >= 12) finger.axis = x > y * 1.35 ? "x" : "y";
+      if (finger.axis === "x" && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
+    swipeArea.addEventListener("touchend", (ev) => {
+      if (!finger) return;
+      const t = Array.from(ev.changedTouches).find(t => t.identifier === finger.id);
+      if (!t) return;
+      const { x, y, axis } = finger; finger = null;
+      const dx = t.clientX - x, dy = t.clientY - y;
+      if (axis === "x" && ev.cancelable) ev.preventDefault();
+      if (axis === "x" && Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.35) flip(dx < 0 ? 1 : -1);
+    }, { passive: false });
+    swipeArea.addEventListener("touchcancel", () => { finger = null; }, { passive: true });
+    grid.onclick = (ev) => {
+      const day = ev.target.closest("button[data-date]");
+      if (!day || !valid(day.dataset.date)) return;
+      target = day.dataset.date;
+      $$("button[data-date]", grid).forEach(el => { const on = el === day; el.classList.toggle("sel", on); el.setAttribute("aria-pressed", String(on)); });
+      destination(button, target); haptic("sel");
+    };
+    button.onclick = () => move(target);
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
   function copyEntryToday(id, e, byQ, draft) {
