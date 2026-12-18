@@ -5414,7 +5414,11 @@
   function macroCoachRu(k, key, usable, groups, selected, shift, actionable = false) {
     const pick = list => list[(Number(selected.slice(-2)) + shift) % list.length];
     const n = usable.length, [ok, low, high] = groups.map(g => g.length);
-    const ratio = x => `${x} из ${n} дней`;
+    const isToday = selected === todayKey();
+    const period = n === 7 ? (isToday ? "последних 7 дней" : "7 дней") : `${n} дней, которые вошли в разбор`;
+    const ratio = x => `${x} из ${period}`;
+    const firstPeriod = n === 7 ? (isToday ? "За последние 7 дней" : "За эти 7 дней") : `Среди ${n} дней, которые вошли в разбор,`;
+    const times = x => x === 1 ? "один раз" : x === 2 ? "дважды" : x === 3 ? "трижды" : `${x} раз`;
     if (k === "p") {
       const met = groups[0].filter(d => d.atTarget).length, close = ok - met;
       if ((key === "pOk" || key === "pNear") && close && met < Math.ceil(n * .6)) {
@@ -5428,32 +5432,40 @@
         if (!close) {
           if (actionable) return `Норму белка удалось добрать в ${ratio(met)}. ` + pick(MACRO_RU_ACTION.pLow);
           return pick([
-            `Норму белка удалось добрать в ${ratio(met)}. В остальные дни его было меньше нормы.`,
-            `Белка было меньше нормы в ${ratio(low)}. В остальные дни его хватало.`,
+            `Норму белка удалось добрать в ${ratio(met)}. В остальные дни его не хватало.`,
+            `Белка не хватало в ${ratio(low)}. В остальные дни получилось уложиться.`,
           ]);
         }
-        const notes = [];
-        if (met) notes.push(`Норму белка удалось добрать в ${ratio(met)}.`);
-        notes.push(`В ${ratio(close)} до нормы белка оставалось совсем немного.`, `Белка заметно не хватало в ${ratio(low)}.`);
-        return notes.join(" ");
+        if (!met) return `В ${ratio(close)} до цели по белку оставалось совсем немного. В остальные дни белка заметно не хватало.`;
+        const near = close === 1 ? "В один день" : `Ещё в ${macroRuDays(close)}`;
+        return `${firstPeriod} норму белка удалось добрать ${times(met)}. ${near} до цели оставалось совсем немного, а в остальные дни белка заметно не хватало.`;
       }
     }
     const noun = k === "f" ? "жиров" : "углеводов";
-    if (key === "fMixed" || key === "cMixed") {
-      const subject = k === "f" ? "Жиры" : "Углеводы";
-      const cap = noun[0].toUpperCase() + noun.slice(1);
-      if (ok && low && high) return `${subject} были в норме в ${ratio(ok)}. Ещё ${macroRuDays(high)} ${noun} было больше нормы, а ${macroRuDays(low)} — меньше.`;
-      if (ok) return `${cap} было ${high ? "больше" : "меньше"} нормы в ${ratio(high || low)}. В остальные дни их количество укладывалось в норму.`;
-      return `${cap} было больше нормы в ${ratio(high)}. В остальные дни их было меньше нормы.`;
+    const subject = k === "f" ? "Жиры" : "Углеводы";
+    if (key === "cMixed") {
+      if (ok && low && high) {
+        const above = high === 1 ? "Один раз" : high === 2 ? "Дважды" : high === 3 ? "Трижды" : "Четырежды";
+        return `${above} углеводов было больше нормы, а в некоторые дни их не хватало. В норме были ${ratio(ok)}.`;
+      }
+      if (ok) return `По углеводам получилось уложиться в норму в ${ratio(ok)}. В другие дни их было ${high ? "больше" : "меньше"}, чем запланировано.`;
+      return `Количество углеводов менялось: в ${ratio(high)} вышло больше нормы, в остальные дни меньше.`;
+    }
+    if (key === "fMixed") {
+      if (ok && low && high) {
+        const more = high === 1 ? "В один день" : high === 2 ? "Дважды" : high === 3 ? "Трижды" : `В ${macroRuDays(high)}`;
+        return `${subject} были в норме в ${ratio(ok)}. ${more} их было больше, а в остальные дни меньше.`;
+      }
+      if (ok) return `${subject} были ${high ? "выше" : "ниже"} нормы в ${ratio(high || low)}. В остальные дни получилось уложиться.`;
+      return `${subject} были выше нормы в ${ratio(high)}. В остальные дни их было меньше нормы.`;
     }
     if (key.endsWith("Low") || key.endsWith("High")) {
-      const cap = k === "p" ? "Белка" : noun[0].toUpperCase() + noun.slice(1);
-      const type = low && key.endsWith("Low") ? "меньше" : "больше";
-      const count = type === "меньше" ? low : high;
+      const below = key.endsWith("Low");
+      const count = below ? low : high;
       const first = k === "p"
-        ? pick([`Белка было меньше нормы в ${ratio(count)}.`, `В ${ratio(count)} белка заметно не хватало.`])
-        : pick([`${cap} было ${type} нормы в ${ratio(count)}.`,
-          `В ${ratio(count)} ${noun} было ${type} нормы.`]);
+        ? pick([`Белка не хватало в ${ratio(count)}.`, `В ${ratio(count)} белка заметно не хватало.`])
+        : pick([`${subject} были ${below ? "ниже" : "выше"} нормы в ${ratio(count)}.`,
+          `В ${ratio(count)} ${noun} было ${below ? "меньше" : "больше"} нормы.`]);
       return first + " " + pick(actionable ? MACRO_RU_ACTION[key] : MACRO_RU_REVIEW[key]);
     }
     return macroCoachLine(MACRO_COACH[key], selected, shift);

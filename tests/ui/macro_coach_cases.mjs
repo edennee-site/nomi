@@ -85,11 +85,11 @@ for (const [group, min] of [[api.constants,3],[api.advice,2]]) {
   }
  }
 }
-verify(()=>{reset();fill(7,i=>i<=4?two(145,70,215):two(89,70,215));const v=check('p','pMixed');assert.match(v,/в [34] из 7 дней/);assert.doesNotMatch(v,/перебор|урежь|съешь ещё/)});
+verify(()=>{reset();fill(7,i=>i<=4?two(145,70,215):two(89,70,215));const v=check('p','pMixed');assert.match(v,/в [34] из (?:последних )?7 дней/);assert.doesNotMatch(v,/перебор|урежь|съешь ещё/)});
 verify(()=>{reset();fill(7,()=>two(150,62,240));assert.match(check('p','pPerfect'),/отлично|стабильность|хватало каждый день/i)});
 verify(()=>{reset();fill(5,()=>two(150,62,240));assert.doesNotMatch(check('p','pRecorded'),/всю неделю|выше нормы/)});
-verify(()=>{reset();fill(7,i=>two(120,i<=3?80:i<=6?45:62,i%2?202:274));for(const k of ['f','c']){const v=check(k,k+'Mixed');assert.match(v,/в [34] из 7 дней|в 1 из 7 дней/)}});
-verify(()=>{reset();fill(14,i=>i%2?two(145,62,240):two(80,62,240));const v=check('p','pMixed',key(3));assert.match(v,/в [34] из 7 дней/);assert.doesNotMatch(v,/сегодня/);});
+verify(()=>{reset();fill(7,i=>two(120,i<=3?80:i<=6?45:62,i%2?202:274));for(const k of ['f','c']){const v=check(k,k+'Mixed');assert.match(v,/[134] из последних 7 дней/)}});
+verify(()=>{reset();fill(14,i=>i%2?two(145,62,240):two(80,62,240));const v=check('p','pMixed',key(3));assert.match(v,/в [34] из (?:последних )?7 дней/);assert.doesNotMatch(v,/сегодня/);});
 verify(()=>{
  const maps=Array.from({length:4},()=>new Map());
  for(const bank of [api.constants,api.advice,api.guide,api.pastMixed])for(const [key,variants] of Object.entries(bank))for(const v of variants)for(let l=0;l<4;l++){
@@ -112,26 +112,28 @@ verify(()=>{
 });
 verify(()=>{
   reset();fill(7,i=>two(i<=2?125:i<=4?114:92,62,240));
-  const v=check('p','pMixed');for(const n of [2,3])assert.match(v,new RegExp(n+' из 7 дней'));
-  assert.doesNotMatch(v,/в остальные/);
+  const v=check('p','pMixed');assert.match(v,/За последние 7 дней норму белка удалось добрать дважды/);
+  assert.match(v,/Ещё в 2 дня до цели оставалось совсем немного/);
+  assert.match(v,/остальные дни белка заметно не хватало/);
+  assert.equal((v.match(/7 дней/g)||[]).length,1);
 });
 verify(()=>{
   reset();fill(7,i=>two(120,i<=3?80:45,i<=4?200:275));
-  for(const k of ['f','c']){const v=check(k,k+'Mixed');assert.match(v,/в 3 из 7 дней/);assert.doesNotMatch(v,/0 из|0 дней|в норме/);}
+  for(const k of ['f','c']){const v=check(k,k+'Mixed');assert.match(v,/в 3 из последних 7 дней/);assert.doesNotMatch(v,/0 из|0 дней|в норме/);}
 });
 verify(()=>{
   reset();fill(7,i=>two(120,i===1?80:i<=4?45:62,i<=3?275:i===4?200:240));
-  assert.match(check('f','fMixed'),/Ещё 1 день жиров было больше нормы, а 3 дня/);
-  assert.match(check('c','cMixed'),/Ещё 3 дня углеводов было больше нормы, а 1 день/);
+  assert.match(check('f','fMixed'),/В один день их было больше, а в остальные дни меньше/);
+  assert.match(check('c','cMixed'),/Трижды углеводов было больше нормы, а в некоторые дни их не хватало/);
 });
 verify(()=>{
   reset();fill(6,i=>two(120,i<=3?80:62,240));
-  assert.match(check('f','fMixed'),/в 3 из 6 дней/);
+  assert.match(check('f','fMixed'),/в 3 из 6 дней, которые вошли в разбор/);
   assert.doesNotMatch(check('f','fMixed'),/7 дней|0 дней/);
 });
 verify(()=>{
   reset();fill(7,i=>two(i<=4?124:85,60,215));
-  const v=check('p','pMixed');assert.match(v,/удалось добрать в 4 из 7 дней/);
+  const v=check('p','pMixed');assert.match(v,/удалось добрать в 4 из последних 7 дней/);
   assert(api.ruAction.pLow.some(x=>v.endsWith(x)));
   ctx.S.days[day]=two(140,72,240);
   assert(!api.ruAction.pLow.some(x=>check('p','pMixed').endsWith(x)));
@@ -157,6 +159,7 @@ for(let i=0;i<2400;i++){
   const v=api.coach(k);observed.add(v.key);assert(v.text.length>12 && v.text.length<260,v);
   assert(!/undefined|NaN|Infinity|<script>|\{\w+\}/.test(v.text),v);
   assert.deepEqual(v,api.coach(k));
+  if(lang==='ru') assert((v.text.match(/(?:из (?:последних )?|за (?:эти |последние )?|среди )[4-7] дней/giu)||[]).length<=1,v);
   if(v.key!=='standard'){assert.match(api.render(k),/^<span data-notr>/);assert(matchesSentences(v.text)>=2,v);assert.doesNotMatch(v.text,/настройки|сохранённ/);if(lang!=='ru'||!/(Mixed|Low|High)$/.test(v.key))assert.doesNotMatch(v.text,/\d/);}
  }
 }

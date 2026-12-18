@@ -59,7 +59,7 @@ def main():
             assert "49" not in mixed and "Омлет" not in mixed,mixed
             assert sum(mixed.count(mark) for mark in ".!?")>=2,mixed
             if lang=="ru":
-                assert "в 4 из 7 дней" in mixed or "в 3 из 7 дней" in mixed,mixed
+                assert "в 4 из последних 7 дней" in mixed or "в 3 из последних 7 дней" in mixed,mixed
                 assert "перебор" not in mixed,mixed
             p.locator("#sh-close").click()
             p.evaluate("""d=>{__porsiya.show('history',{force:true}); document.querySelector('#h-days [data-k="'+d+'"]').click()}""",OLD)
