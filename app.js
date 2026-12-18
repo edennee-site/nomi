@@ -6055,30 +6055,170 @@
   const buyLbl = () => `Nomi Plus · ${PREM.stars}${icon("starf", "xtr")}${usd(PREM.stars, "в месяц")}`;
   // «до 50»: в казахском и узбекском «до» стоит после числа, поэтому не через общий перевод слова «до»
   const upTo = (n) => { const L = I18N.LANG, w = { ru: ["до ", ""], en: ["up to ", ""], kk: ["", " дейін"], uz: ["", " tagacha"] }[L] || ["до ", ""]; return `${w[0] ? `<small data-notr>${w[0]}</small>` : ""}${n}${w[1] ? `<small data-notr>${w[1]}</small>` : ""}`; };
+  // Only the open comparison sheet owns this effect. The light ribbon uses distance
+  // along the rounded edge, not the angle from the center, to keep its length at corners.
+  function plusCardMotion(card) {
+    if (!card || typeof MutationObserver !== "function") return () => {};
+    const root = document.documentElement, sheet = $("#sheet"), body = $("#sh-body");
+    const mq = matchMedia("(prefers-reduced-motion: reduce)"), layer = document.createElement("span");
+    layer.className = "np-fx"; layer.setAttribute("aria-hidden", "true"); layer.setAttribute("data-notr", "");
+    card.prepend(layer);
+    let animations = [], tick = 0, pending = 0, ended = false, observer, size;
+    const live = () => card.isConnected && sheet.classList.contains("open");
+    const clear = () => { cancelAnimationFrame(tick); tick = 0; animations.forEach((a) => a.cancel()); animations = []; };
+    const dispose = () => {
+      ended = true; clear(); cancelAnimationFrame(pending);
+      if (observer) observer.disconnect();
+      if (size) size.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (mq.removeEventListener) mq.removeEventListener("change", schedule);
+      window.removeEventListener("resize", schedule); layer.remove(); card.classList.remove("np-painted");
+    };
+    function schedule() {
+      if (ended || pending) return;
+      pending = requestAnimationFrame(() => { pending = 0; if (live()) draw(); else dispose(); });
+    }
+    const onVisibility = () => { if (document.hidden) clear(); else schedule(); };
+    observer = new MutationObserver((changes) => {
+      if (!live()) return dispose();
+      if (changes.some(({target}) => target !== sheet && target !== layer && !layer.contains(target))) schedule();
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    observer.observe(body, { childList: true });
+    observer.observe(card, { childList: true, subtree: true, characterData: true });
+    observer.observe(sheet, { attributes: true, attributeFilter: ["class"] });
+    if (typeof ResizeObserver === "function") { size = new ResizeObserver(schedule); size.observe(card); }
+    else window.addEventListener("resize", schedule);
+    if (mq.addEventListener) mq.addEventListener("change", schedule);
+    document.addEventListener("visibilitychange", onVisibility);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule, () => {});
+    schedule();
+    return dispose;
+
+    function draw() {
+      clear(); layer.replaceChildren(); card.classList.remove("np-painted");
+      const rect = card.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+      const r = Math.min(parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20, w/2, h/2);
+      if (w < 20 || h < 20) return;
+      const moving = !mq.matches && !document.hidden, duration = 6800;
+      const dark = root.dataset.theme === "dark";
+      if (dark) {
+        if ((CSS.supports("mask-composite", "exclude") || CSS.supports("-webkit-mask-composite", "xor"))) {
+          const ring = document.createElement("span"), rotor = document.createElement("i");
+          ring.className = "np-ring"; rotor.className = "np-rotor";
+          const d = Math.ceil(Math.hypot(w,h)) + 6;
+          rotor.style.cssText = "width:"+d+"px;height:"+d+"px;left:"+((w-d)/2)+"px;top:"+((h-d)/2)+"px";
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), v = .5, x = w*.16;
+          path.setAttribute("d", "M "+x+" "+(h-v)+" H "+r+" Q "+v+" "+(h-v)+" "+v+" "+(h-r)+" V "+r+" Q "+v+" "+v+" "+r+" "+v+" H "+(w-r)+" Q "+(w-v)+" "+v+" "+(w-v)+" "+r+" V "+(h-r)+" Q "+(w-v)+" "+(h-v)+" "+(w-r)+" "+(h-v)+" H "+x);
+          const len = path.getTotalLength(), frames = [];
+          let prev = -Infinity;
+          for (let k = 0; k <= 96; k++) {
+            const pt = path.getPointAtLength(len*k/96);
+            let a = Math.atan2(pt.y-h/2, pt.x-w/2)*180/Math.PI+90;
+            while (a+1e-5 < prev) a += 360;
+            frames.push({transform:"rotate("+a+"deg)", offset:k/96}); prev = a;
+          }
+          rotor.style.transform = frames[0].transform; ring.append(rotor); layer.append(ring);
+          card.classList.add("np-painted");
+          if (moving && rotor.animate) animations.push(rotor.animate(frames,{duration,fill:"both"}));
+        }
+        const rects = [], walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const range = document.createRange(); range.selectNodeContents(n);
+          const sx = w/rect.width, sy = h/rect.height;
+          for (const rr of range.getClientRects()) rects.push([(rr.left-rect.left)*sx,(rr.top-rect.top)*sy,(rr.right-rect.left)*sx,(rr.bottom-rect.top)*sy]);
+        }
+        const dots = [], spots = [[.81,.689,.94,0],[.94,.18,.91,.3],[.89,.94,.76,.6],[.53,.90,.71,.72],[.96,.54,.79,.9],[.85,.33,.78,.17],[.71,.47,.71,.48],[.16,.92,.72,.85]];
+        for (const [x,y,rad,phase] of spots) {
+          let best = null;
+          for (let j = -24; j <= 24; j+=2) for (let k = -24; k <= 24; k+=2) {
+            const X=w*x+k, Y=h*y+j, m=rad+5, d=k*k+j*j;
+            if ((best && d>=best[0]) || X<7 || X>w-7 || Y<7 || Y>h-7) continue;
+            if (rects.some(([l,t,rr,b]) => X+m>l && X-m<rr && Y+m>t && Y-m<b)) continue;
+            if (dots.some(([U,V]) => Math.hypot(X-U,Y-V)<15)) continue;
+            best = [d,X,Y];
+          }
+          if (!best) continue;
+          const [,X,Y] = best, dot = document.createElement("i");
+          dots.push([X,Y]); dot.className = "np-dot";
+          dot.style.cssText = "left:"+(X-rad)+"px;top:"+(Y-rad)+"px;width:"+(2*rad)+"px;height:"+(2*rad)+"px";
+          layer.append(dot);
+          if (moving && dot.animate) animations.push(dot.animate(Array.from({length:21},(_,i) => {
+            const a = (i/20+phase)*2*Math.PI;
+            return {transform:"translate("+1.5*Math.cos(a)+"px,"+(-2*Math.sin(a))+"px)", opacity:.36+.09*Math.sin(a)};
+          }),{duration,fill:"both"}));
+        }
+        return;
+      }
+      const thick = 1.9, scale = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement("canvas");
+      cv.className = "np-canvas"; cv.width = Math.ceil(w*scale); cv.height = Math.ceil(h*scale);
+      const cx = cv.getContext("2d", { willReadFrequently: true });
+      if (!cx || typeof Path2D === "undefined" || !Path2D.prototype.roundRect) return;
+      const mask = new Path2D(); mask.roundRect(0,0,w,h,r); mask.roundRect(thick,thick,w-2*thick,h-2*thick,r-thick);
+      cx.scale(cv.width/w,cv.height/h); cx.fillStyle = "#fff"; cx.fill(mask,"evenodd");
+      const frame = cx.getImageData(0,0,cv.width,cv.height), rgba = frame.data;
+      const offsets = [], positions = [], coverage = [], horiz = w-2*r, vert = h-2*r, mid = r-thick/2;
+      const arc = mid*Math.PI/2, length = 2*horiz+2*vert+4*arc, K = 1024;
+      for (let i=3;i<rgba.length;i+=4) {
+        if (!rgba[i]) continue;
+        const p=(i-3)/4, x=((p%cv.width)+.5)*w/cv.width, y=(Math.floor(p/cv.width)+.5)*h/cv.height;
+        let s;
+        if (y<r && x<r) s=length-arc+mid*(Math.atan2(y-r,x-r)+Math.PI);
+        else if (y<r && x>w-r) s=horiz+mid*(Math.atan2(y-r,x-w+r)+Math.PI/2);
+        else if (y>h-r && x>w-r) s=horiz+arc+vert+mid*Math.atan2(y-h+r,x-w+r);
+        else if (y>h-r && x<r) s=2*horiz+vert+2*arc+mid*(Math.atan2(y-h+r,x-r)-Math.PI/2);
+        else if (y<r) s=x-r;
+        else if (y>h-r) s=horiz+vert+2*arc+w-r-x;
+        else if (x>w-r) s=horiz+arc+y-r;
+        else s=length-arc-(y-r);
+        offsets.push(i-3); positions.push(s/length); coverage.push(rgba[i]/255);
+      }
+      const colors = Array.from({length:K},(_,i) => {
+        const q=i/K-.5, dist=Math.abs(q)/.39, mix=(Math.tanh(q*5.4)+1)*.5;
+        return [151+51*mix,138+20*mix,239+7*mix,dist>=1?0:255*Math.pow(.5+.5*Math.cos(Math.PI*dist),.85)];
+      });
+      const started = performance.now(), start = (length-arc-vert-arc-horiz*.85)/length;
+      let last = -100;
+      const paint = (now) => {
+        if (!live() || document.hidden && moving) return;
+        const f = moving ? Math.min(1,(now-started)/duration) : .22;
+        // One small local paint, no per-frame layout, timers or observers elsewhere.
+        if (now-last>=10 || f>=1) {
+          last=now;
+          for(let k=0;k<offsets.length;k++) {
+            const i=offsets[k], c=colors[Math.floor(((positions[k]-f-start+2.5)%1)*K)];
+            rgba[i]=c[0]; rgba[i+1]=c[1]; rgba[i+2]=c[2]; rgba[i+3]=c[3]*coverage[k];
+          }
+          cx.putImageData(frame,0,0);
+        }
+        if (moving && f<1) tick = requestAnimationFrame(paint);
+      };
+      layer.append(cv); card.classList.add("np-painted"); paint(started);
+    }
+  }
   function premiumSheet(back = null) {
     stAdd("v_plus");
     if (!PREM) return; haptic("light");
-    const P = PREM, on = P.premium;
-    let sel = "pro"; // окно открывают, чтобы посмотреть или взять Plus: сразу выбран Nomi Plus и кнопка оплаты
-    const tier = (k, name, n, q) => `<button class="tier ${k === "pro" ? "pro" : ""}" data-tier="${k}"><span class="tr-h"><span class="tr-n">${name}</span>${(k === "pro") === on ? `<span class="t-now">Сейчас</span>` : ""}</span><b class="num">${k === "pro" ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></button>`;
+    const P = PREM, on = !!P.premium;
+    const limits = {
+      ru: `Лимит помогает справляться с нагрузкой. В бесплатном тарифе можно распознать ${P.free} фото в день, иногда с ожиданием. В Nomi Plus — до ${P.max} фото в день без очереди.`,
+      en: `Limits help manage demand. The free plan includes ${P.free} photo scans a day, with occasional waits. Nomi Plus includes up to ${P.max} a day without the queue.`,
+      uz: `Limit yuklamani boshqarishga yordam beradi. Bepul tarifda kuniga ${P.free} ta suratni tanish mumkin, ba’zan kutishga to‘g‘ri keladi. Nomi Plus’da kuniga ${P.max} tagacha surat navbatsiz taniladi.`,
+      kk: `Лимит жүктемені реттеуге көмектеседі. Тегін тарифте күніне ${P.free} фотоны тануға болады, кейде күтуге тура келеді. Nomi Plus-та күніне ${P.max} фотоға дейін кезексіз танылады.`
+    };
+    const tier = (pro, name, n, q) => `<div class="tier${pro ? " pro np-pro" : ""}"><span class="tr-h"><span class="tr-n">${name}</span>${pro === on ? '<span class="t-now">Сейчас</span>' : ""}</span><b class="num">${pro ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></div>`;
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
-      <div class="tiers">${tier("free", "Free", P.free, "Общая очередь")}${tier("pro", "Nomi Plus", P.max, "Без очереди")}</div>
-      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b>Распознавание фото требует вычислительных ресурсов. Бесплатно доступно ${P.free} фото в\u00a0день в\u00a0общей очереди, в\u00a0часы нагрузки обработка может занять больше времени. С\u00a0Nomi Plus вы получаете до\u00a0${P.max} фото в\u00a0день без\u00a0ожидания очереди.</div></div>
+      <div class="tiers np-plans">${tier(false, "Free", P.free, "Общая очередь")}${tier(true, "Nomi Plus", P.max, "Без очереди")}</div>
+      <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b><span data-notr>${esc(limits[I18N.LANG] || limits.ru)}</span></div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
-    openSheet("Доступ к Nomi AI", body, "", { back });
-    // плитки работают как переключатель: выбрал платный доступ, и снизу появляется кнопка оплаты
-    const pick = (k) => {
-      sel = k; $$("#sh-body .tier").forEach((t) => t.classList.toggle("sel", t.dataset.tier === sel));
-      const buy = sel === "pro" && !on;
-      sheetFoot(buy ? (P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : `<button class="btn pop" disabled>Nomi Plus скоро появится</button>`) : "");
-      if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
-    };
-    // с Nomi Plus выбирать нечего: плитки только показывают тарифы
-    if (!on) $$("#sh-body .tier").forEach((t) => (t.onclick = () => { if (t.dataset.tier !== sel) { haptic("sel"); pick(t.dataset.tier); } }));
-    else $$("#sh-body .tier").forEach((t) => (t.disabled = true));
-    pick(sel);
+    const foot = on ? "" : P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : '<button class="btn pop" disabled>Nomi Plus скоро появится</button>';
+    let stop = () => {};
+    openSheet("Доступ к Nomi AI", body, foot, { back, onClose: () => stop() });
+    stop = plusCardMotion($("#sh-body .np-pro"));
+    if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
   }
   async function buyPremium() {
     stAdd("buy");
