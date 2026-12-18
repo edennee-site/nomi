@@ -817,8 +817,8 @@
     const arg = (a) => a.reduce((b, v, i) => v > a[b] ? i : b, 0) + 6;
     const tot = wdSum.map((v, i) => v + weSum[i]), main = arg(tot), wdP = arg(wdSum), weP = weSum.some((v) => v > 0) ? arg(weSum) : null;
     // подпись в 2 строки рядом с часом (владелец: «главный час» непонятно)
-    let s = "в это время ты обычно<br>ешь больше всего", hour = main;
-    if (weP != null && Math.abs(weP - wdP) >= 3) { hour = wdP; s = weP > wdP && weP >= 17 ? "в будни больше всего еды,<br>в выходные ближе к вечеру" : `в будни больше всего еды,<br>в выходные около ${weP}:00`; }
+    let s = "самый сытный<br>час твоего дня", hour = main;
+    if (weP != null && Math.abs(weP - wdP) >= 3) { hour = wdP; s = weP > wdP && weP >= 17 ? "самый сытный час будней,<br>в выходные ближе к вечеру" : `самый сытный час будней,<br>в выходные около ${weP}:00`; }
     return { grid, max, main: hour, s };
   }
   function nrAppetiteHTML(a) {
@@ -858,13 +858,15 @@
   let ltBusy = false;
   async function ltLoad() {
     if (!nrLab() || DEMO || ltBusy || ltCached() || !API || !inTg || !tg.initData) return;
-    const f = ltFacts(); if (f.logged < 3) return;
+    let f; try { f = ltFacts(); } catch (e) { reportErr(e, "letter facts"); return; }
+    if (f.logged < 3) return;
     ltBusy = true;
     try {
       const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk: ltWeek(), f, lang: I18N.LANG }) });
       const j = r.ok ? await r.json() : null;
       if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, v: j.v || 1, u: meUid() || "" })); ltShow(); }
-    } catch (e) {} finally { ltBusy = false; }
+      else if (!ltLoad.rep) { ltLoad.rep = 1; reportErr("letter none: " + r.status + " " + JSON.stringify(j || {}).slice(0, 80) + " logged " + f.logged, "letter"); } // ВРЕМЕННО 18.12: почему письмо не пришло
+    } catch (e) { if (!ltLoad.rep) { ltLoad.rep = 1; reportErr(e, "letter fetch"); } } finally { ltBusy = false; }
   }
   const ltText = () => { if (window.NOMI_LETTER) return String(window.NOMI_LETTER); const c = nrLab() && ltCached(); return c ? c.text : ""; };
   function ltHTML(t) {

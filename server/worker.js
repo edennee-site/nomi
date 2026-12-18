@@ -998,13 +998,13 @@ async function letter(req, env, user) {
   const row = await env.DB.prepare("SELECT wk, data, at FROM letters WHERE uid = ?").bind(user.id).first();
   let old = null; try { old = row && row.data ? JSON.parse(row.data) : null; } catch (e) {}
   if (row && row.wk === wk && old && old.text && old.v === LETTER_V) return json(env, { text: old.text, wk, v: LETTER_V });
-  if (row && row.wk === wk && (!old || old.v === LETTER_V) && row.at > Date.now() - (row.data ? 3600e3 : 90e3)) return json(env, { none: 1, wk }); // недавно не вышло или уже пишется: не дёргаем ИИ снова
-  if (!env.OPENROUTER_KEY) return json(env, { none: 1, wk });
-  const f = letterFacts(b.f); if (f.logged < 3) return json(env, { none: 1, wk }); // мало данных за неделю
+  if (row && row.wk === wk && (!old || old.v === LETTER_V) && row.at > Date.now() - (row.data ? 300e3 : 90e3)) return json(env, { none: 1, wk, why: "wait" }); // после неудачи повтор через 5 минут // недавно не вышло или уже пишется: не дёргаем ИИ снова
+  if (!env.OPENROUTER_KEY) return json(env, { none: 1, wk, why: "nokey" });
+  const f = letterFacts(b.f); if (f.logged < 3) return json(env, { none: 1, wk, why: "few" }); // мало данных за неделю
   // общий потолок в день, чтобы не потратить лишнего (счётчик в usage, uid 0, день fblt:… — /pulse такие строки пропускает)
   const day = new Date().toISOString().slice(0, 10);
   const cap = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (0, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind("fblt:" + day).first().catch(() => null);
-  if (!cap || cap.n > +(env.LETTER_DAILY || 400)) return json(env, { none: 1, wk });
+  if (!cap || cap.n > +(env.LETTER_DAILY || 400)) return json(env, { none: 1, wk, why: "cap" });
   // тема недели по кругу (своя у каждого), не та же, что в прошлом письме; прошлый текст передаём, чтобы не повторяться
   const prev = old && old.text && row.wk !== wk ? String(old.text).slice(0, 300) : (old && old.prev) || "";
   const wn = Math.floor(Date.parse(wk + "T00:00:00Z") / (7 * 864e5)), oldTh = old && old.th != null ? old.th : (old && old.pth);
@@ -1012,9 +1012,10 @@ async function letter(req, env, user) {
   await env.DB.prepare("INSERT INTO letters (uid, wk, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET wk = excluded.wk, data = excluded.data, at = excluded.at").bind(user.id, wk, JSON.stringify({ v: LETTER_V, prev, pth: oldTh }), Date.now()).run();
   const lang = LANGS.includes(b.lang) ? b.lang : "ru";
   let text = null;
-  for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, LETTER_THEMES[th], prev), 20000, LETTER_SCHEMA); if (o.ok) text = letterCheck(o.data, f); else break; }
+  let why = "";
+  for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, LETTER_THEMES[th], prev), 20000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f); if (!text) why = "check: " + String(o.data && o.data.text || "").slice(0, 120); } else { why = `or ${o.status || 0} ${String(o.err || "").slice(0, 120)}`; break; } }
   await env.DB.prepare("UPDATE letters SET data = ?, at = ? WHERE uid = ?").bind(JSON.stringify(text ? { text, v: LETTER_V, th } : { none: 1, v: LETTER_V, prev, pth: oldTh }), Date.now(), user.id).run();
-  if (!text) await logErr(env, "letter: не вышло", "letter").catch(() => {});
+  if (!text) await logErr(env, "letter: не вышло | " + why, "letter").catch(() => {});
   return json(env, text ? { text, wk, v: LETTER_V } : { none: 1, wk });
 }
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
