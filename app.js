@@ -825,7 +825,7 @@
     if (!a) return "";
     const D = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
     // 19.12 (владелец): при прокрутке до карты квадраты проявляются волной по диагонали (--d = задержка клетки)
-    const cells = a.grid.map((row, r) => row.map((v, c) => { const x = v / a.max; return `<i style="--d:${(r + c) * 22}ms${x >= 0.08 ? `;background:rgba(101,83,224,${(0.15 + x * 0.85).toFixed(2)})` : ""}"></i>`; }).join("")).join("");
+    const cells = a.grid.map((row, r) => row.map((v, c) => { const x = v / a.max; return `<i style="--d:${(r + c) * 26}ms${x >= 0.08 ? `;background:rgba(101,83,224,${(0.15 + x * 0.85).toFixed(2)})` : ""}"></i>`; }).join("")).join("");
     return `<section class="card nr-ap${reduced ? "" : " pre"}" aria-label="Карта аппетита">
       <div class="card-t">Карта аппетита</div><div class="card-s">Когда ты ешь, по часам и дням недели</div>
       <div class="nr-ap-g"><div class="nr-ap-d">${D.map((x) => `<span>${x}</span>`).join("")}</div><div class="nr-ap-c">${cells}</div></div>
