@@ -30,7 +30,7 @@ for (const lang of ["ru", "en", "kk", "uz"]) {
     elements["#re-1"] = {};
     const beforeSecond = JSON.stringify(second.per);
     runInNewContext(macros + result + "\nrenderResults();", {
-      add, I18N: { LANG: lang }, fmt: String, esc: String, tr: s => s, foodFixText: () => ({}),
+      add, addDraftSave: () => {}, I18N: { LANG: lang }, fmt: String, esc: String, tr: s => s, foodFixText: () => ({}),
       $: key => elements[key], $$: key => key === "[data-name]" ? [name] : key === "input[data-mv]" ? fields : [],
       icon: () => "", mealLine: () => "", stepperHTML: () => "", renderFoot() {}, bindSteppers() {},
       bindMealLine() {}, addBlank() {}, foodEstimateNote: () => "", requestAnimationFrame() {},

@@ -83,7 +83,7 @@ def grammar(b):
         assert p.locator('.diary-pick-question p').text_content()==f"{word} {n} {form}"
         p.locator('#dp-cancel').evaluate("e=>e.click()")
         p.locator('#diary-pick-move').evaluate("e=>e.click()")
-        assert p.locator('#sh-body .pe-move-intro').text_content().startswith(f"{word} {n} {form} ")
+        assert p.locator('#sh-body .pe-move-intro').text_content().startswith(f"{word} {n} {form}")
         p.locator('#sh-close').evaluate("e=>e.click()")
     for n,word,form in [(1,"Выбрана","запись"),(2,"Выбрано","записи"),(4,"Выбрано","записи"),
                         (6,"Выбрано","записей"),(11,"Выбрано","записей"),(21,"Выбрана","запись")]:
