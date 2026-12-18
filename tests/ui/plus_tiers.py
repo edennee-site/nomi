@@ -1,6 +1,7 @@
 """Local-only Plus sheet checks. No live invoice, payment, or Telegram calls."""
 import functools
 import json
+import math
 import os
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -76,7 +77,7 @@ with sync_playwright() as p:
                     page.evaluate("""()=>{
                       window.plusFrameCosts=[];
                       const original=requestAnimationFrame.bind(window);
-                      window.requestAnimationFrame=(cb)=>original(cb.name==='paint' ? t=>{
+                      window.requestAnimationFrame=(cb)=>original(cb.name==='paintLight' ? t=>{
                         const before=performance.now();cb(t);
                         window.plusFrameCosts.push(performance.now()-before);
                       } : cb);
@@ -153,6 +154,42 @@ with sync_playwright() as p:
                     page.wait_for_timeout(170)
                     assert page.evaluate("plusFrameCosts.length")>count
                     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+                replay = lang=="en" and not active
+                phase_reader = """e=>{
+                   if(e.tagName!=='CANVAS') return e.getAnimations()[0]?.currentTime;
+                   const w=e.width,h=e.height,d=e.getContext('2d').getImageData(0,0,w,h).data;
+                   let x=0,y=0;
+                   for(let i=3;i<d.length;i+=4){
+                     const p=(i-3)/4,a=d[i];
+                     if(a){x+=((p%w+.5)/w-.5)*a;y+=((Math.floor(p/w)+.5)/h-.5)*a;}
+                   }
+                   return Math.atan2(y,x);
+                }"""
+                fx = page.locator(".np-canvas" if theme=="light" else ".np-rotor")
+                if replay:
+                    page.wait_for_timeout(1300)
+                    if theme=="light":
+                        page.clock.pause_at(page.evaluate("Date.now()+250"))
+                    before_resize=fx.evaluate(phase_reader)
+                    before_resize_clock=page.evaluate("performance.now()")
+                    old_ribbon=fx.element_handle()
+                    cards.nth(1).evaluate("e=>e.style.width='95%'")
+                    if theme=="light":
+                        for _ in range(4):
+                            page.clock.run_for(35)
+                            page.wait_for_timeout(35)
+                            if not old_ribbon.evaluate("e=>e.isConnected"):
+                                break
+                    else:
+                        page.wait_for_timeout(170)
+                    assert not old_ribbon.evaluate("e=>e.isConnected"), "resize did not rebuild the renderer"
+                    after_resize=fx.evaluate(phase_reader)
+                    if theme=="dark":
+                        assert before_resize>700 and before_resize-60<=after_resize<=min(6800, before_resize+page.evaluate("performance.now()")-before_resize_clock+250),(before_resize,after_resize)
+                    else:
+                        assert abs(math.atan2(math.sin(after_resize-before_resize),math.cos(after_resize-before_resize)))<.8,(before_resize,after_resize)
+                        page.clock.resume()
+                    fx.evaluate("e=>e.dataset.testSameLayer='yes'")
                 expected_buy = int(not active and state["ready"])
                 assert page.locator("#pm-buy").count() == expected_buy
                 cards.nth(0).click()
@@ -161,9 +198,21 @@ with sync_playwright() as p:
                     assert cards.nth(1).get_attribute("aria-pressed")=="false"
                     expect(cards.nth(0)).to_have_css("box-shadow", "rgb(154, 142, 242) 0px 0px 0px 1px inset" if theme=="dark" else "rgb(186, 176, 236) 0px 0px 0px 1.9px inset")
                     assert cards.nth(0).evaluate("e=>e.getAnimations().every(a=>a.animationName!=='orbit')")
-                    assert page.locator(".np-fx,#pm-buy").count()==0
+                    assert page.locator("#pm-buy").count()==0
+                    expect(page.locator(".np-fx")).to_be_hidden()
+                    if replay:
+                        paused=fx.evaluate(phase_reader)
+                        page.wait_for_timeout(460)
+                        assert abs(fx.evaluate(phase_reader)-paused)<.06, (theme,paused,fx.evaluate(phase_reader))
+                        if theme=="light":
+                            paused_pixels=fx.evaluate("e=>e.toDataURL()")
                     screenshot("free-picked")
-                cards.nth(1).click()
+                click_clock=page.evaluate("performance.now()") if replay else 0
+                if replay and theme=="light":
+                    pixels=cards.nth(1).evaluate("e=>{e.click();return e.querySelector('canvas').toDataURL()}")
+                    assert pixels==paused_pixels, "the first frame after selecting Plus jumped"
+                else:
+                    cards.nth(1).click()
                 assert page.locator("#pm-buy").count() == expected_buy
                 assert cards.nth(int(active)).locator(".t-now").count()==1 and state["invoice"] == 0
                 if not active:
@@ -172,6 +221,22 @@ with sync_playwright() as p:
                     assert cards.nth(0).get_attribute("aria-current")=="true"
                     assert cards.nth(1).get_attribute("aria-current") is None
                     page.wait_for_function("!!document.querySelector('.np-pro.np-painted')")
+                    expect(page.locator(".np-fx")).to_be_visible()
+                    if replay:
+                        assert fx.get_attribute("data-test-same-layer")=="yes", "redrew on selection"
+                        page.wait_for_timeout(140)
+                        resumed=fx.evaluate(phase_reader)
+                        if theme=="dark":
+                            assert paused-25<=resumed<=min(6800,paused+page.evaluate("performance.now()")-click_clock+250), (paused,resumed)
+                        else:
+                            step=abs(math.atan2(math.sin(resumed-paused),math.cos(resumed-paused)))
+                            assert .02<step, (paused,resumed,step)
+                        for _ in range(3):
+                            cards.nth(0).click()
+                            expect(page.locator(".np-fx")).to_be_hidden()
+                            cards.nth(1).click()
+                            expect(page.locator(".np-fx")).to_be_visible()
+                            assert fx.get_attribute("data-test-same-layer")=="yes"
                 if not active and state["ready"] and lang == "ru" and theme == "light":
                     page.locator("#pm-buy").click()
                     page.wait_for_function("window.invoiceURL==='https://t.me/fake-invoice'")

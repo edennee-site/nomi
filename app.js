@@ -6058,17 +6058,43 @@
   // Only the open comparison sheet owns this effect. The light ribbon uses distance
   // along the rounded edge, not the angle from the center, to keep its length at corners.
   function plusCardMotion(card) {
-    if (!card || typeof MutationObserver !== "function") return () => {};
+    if (!card || typeof MutationObserver !== "function") return { dispose() {}, setSelected() {} };
     const root = document.documentElement, sheet = $("#sheet"), body = $("#sh-body");
     const mq = matchMedia("(prefers-reduced-motion: reduce)"), layer = document.createElement("span");
     layer.className = "np-fx"; layer.setAttribute("aria-hidden", "true"); layer.setAttribute("data-notr", "");
     card.prepend(layer);
     let animations = [], tick = 0, pending = 0, ended = false, observer, size, visibility;
-    let inView = true, lightMotion = null;
+    let inView = true, selected = true, paintLight = null, layoutKey = "";
+    // The whole visit shares one playhead. Redraws and changing the selected card
+    // may replace or hide the render layers, but must not zero the playhead.
+    const duration = 6800;
+    let elapsed = 0, resumedAt = null;
+    const phase = (now = performance.now()) => elapsed + (resumedAt === null ? 0 : Math.max(0, now - resumedAt));
     const live = () => card.isConnected && sheet.classList.contains("open");
-    const clear = () => { if (lightMotion) lightMotion(false); lightMotion = null; cancelAnimationFrame(tick); tick = 0; animations.forEach((a) => a.cancel()); animations = []; };
+    const clearRender = () => {
+      cancelAnimationFrame(tick); tick = 0; paintLight = null;
+      animations.forEach((a) => a.cancel()); animations = [];
+    };
+    function syncPlayback() {
+      if (ended) return;
+      const now = performance.now(), time = phase(now);
+      const run = selected && inView && !mq.matches && !document.hidden && live();
+      if (run && resumedAt === null) resumedAt = now;
+      else if (!run && resumedAt !== null) { elapsed = time; resumedAt = null; }
+      if (!run && tick) { cancelAnimationFrame(tick); tick = 0; }
+      if (run && paintLight && !tick) tick = requestAnimationFrame(paintLight);
+      for (const animation of animations) {
+        const t = Math.min(time, duration);
+        if (!run || t >= duration) {
+          animation.pause(); animation.currentTime = t;
+        } else if (animation.playState !== "running") {
+          animation.currentTime = t; animation.play();
+        }
+      }
+    }
     const dispose = () => {
-      ended = true; clear(); cancelAnimationFrame(pending);
+      if (ended) return;
+      ended = true; clearRender(); cancelAnimationFrame(pending);
       if (observer) observer.disconnect();
       if (size) size.disconnect();
       if (visibility) visibility.disconnect();
@@ -6080,11 +6106,7 @@
       if (ended || pending) return;
       pending = requestAnimationFrame(() => { pending = 0; if (live()) draw(); else dispose(); });
     }
-    const syncLight = () => { if (lightMotion) lightMotion(inView && !document.hidden && !mq.matches); };
-    const onVisibility = () => {
-      if (lightMotion) syncLight();
-      else if (document.hidden) clear(); else schedule();
-    };
+    const onVisibility = () => syncPlayback();
     observer = new MutationObserver((changes) => {
       if (!live()) return dispose();
       if (changes.some(({target}) => target !== sheet && target !== layer && !layer.contains(target))) schedule();
@@ -6098,23 +6120,34 @@
     if (mq.addEventListener) mq.addEventListener("change", schedule);
     if (typeof IntersectionObserver === "function") {
       visibility = new IntersectionObserver(([entry]) => {
-        inView = entry.isIntersecting && entry.intersectionRatio >= .2;
-        syncLight();
+        const visible = entry.isIntersecting && entry.intersectionRatio >= .2;
+        if (inView !== visible) { inView = visible; syncPlayback(); }
       }, { threshold: [.2] });
       visibility.observe(card);
     }
     document.addEventListener("visibilitychange", onVisibility);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule, () => {});
     schedule();
-    return dispose;
+    return { dispose, setSelected(on) {
+      if (ended || selected === on) return;
+      selected = on; layer.hidden = !on; syncPlayback();
+    } };
 
     function draw() {
-      clear(); layer.replaceChildren(); card.classList.remove("np-painted");
       const rect = card.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
       const r = Math.min(parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20, w/2, h/2);
       if (w < 20 || h < 20) return;
-      const moving = !mq.matches && !document.hidden, duration = 6800;
-      const dark = root.dataset.theme === "dark";
+      const dark = root.dataset.theme === "dark", moving = !mq.matches;
+      const key = [w, h, r, dark, moving, window.devicePixelRatio,
+        dark && card.textContent, dark && document.fonts?.status].join("|");
+      if (key === layoutKey) { syncPlayback(); return; }
+      layoutKey = key;
+      clearRender(); layer.replaceChildren(); card.classList.remove("np-painted");
+      const animate = (el, frames) => {
+        if (!moving || !el.animate) return;
+        const a = el.animate(frames, {duration, fill:"both"});
+        a.pause(); a.currentTime = Math.min(phase(), duration); animations.push(a);
+      };
       if (dark) {
         if ((CSS.supports("mask-composite", "exclude") || CSS.supports("-webkit-mask-composite", "xor"))) {
           const ring = document.createElement("span"), rotor = document.createElement("i");
@@ -6133,7 +6166,7 @@
           }
           rotor.style.transform = frames[0].transform; ring.append(rotor); layer.append(ring);
           card.classList.add("np-painted");
-          if (moving && rotor.animate) animations.push(rotor.animate(frames,{duration,fill:"both"}));
+          animate(rotor,frames);
         }
         const rects = [], walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -6157,12 +6190,12 @@
           dots.push([X,Y]); dot.className = "np-dot";
           dot.style.cssText = "left:"+(X-rad)+"px;top:"+(Y-rad)+"px;width:"+(2*rad)+"px;height:"+(2*rad)+"px";
           layer.append(dot);
-          if (moving && dot.animate) animations.push(dot.animate(Array.from({length:21},(_,i) => {
+          animate(dot,Array.from({length:21},(_,i) => {
             const a = (i/20+phase)*2*Math.PI;
             return {transform:"translate("+1.5*Math.cos(a)+"px,"+(-2*Math.sin(a))+"px)", opacity:.36+.09*Math.sin(a)};
-          }),{duration,fill:"both"}));
+          }));
         }
-        return;
+        syncPlayback(); return;
       }
       const thick = 1.9, scale = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement("canvas");
       cv.className = "np-canvas"; cv.width = Math.ceil(w*scale); cv.height = Math.ceil(h*scale);
@@ -6204,26 +6237,17 @@
         }
         cx.putImageData(frame,0,0);
       };
-      let elapsed=0, started=null, last=-100;
-      const paint = (now) => {
+      let last=-100;
+      paintLight = (now) => {
         tick=0;
-        if (!live() || !inView || document.hidden || mq.matches || started===null) return;
+        if (resumedAt===null || !selected || !live() || !inView || document.hidden || mq.matches) return;
         if (now-last>=10) {
-          last=now;
-          paintAt(((elapsed+now-started)%duration)/duration);
+          last=now; paintAt((phase(now)%duration)/duration);
         }
-        tick=requestAnimationFrame(paint);
-      };
-      lightMotion = (run) => {
-        if (!run || !live()) {
-          if (started!==null) elapsed=(elapsed+performance.now()-started)%duration;
-          started=null; cancelAnimationFrame(tick); tick=0;
-        } else if (started===null) {
-          started=performance.now(); tick=requestAnimationFrame(paint);
-        }
+        tick=requestAnimationFrame(paintLight);
       };
       layer.append(cv); card.classList.add("np-painted");
-      paintAt(mq.matches ? .22 : 0); syncLight();
+      paintAt(mq.matches ? .22 : (phase()%duration)/duration); syncPlayback();
     }
   }
   function premiumSheet(back = null) {
@@ -6248,10 +6272,10 @@
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
     const foot = () => on ? "" : P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : '<button class="btn pop" disabled>Nomi Plus скоро появится</button>';
     const bindBuy = () => { const buy = $("#pm-buy"); if (buy) buy.onclick = buyPremium; };
-    let stop = () => {};
-    openSheet("Доступ к Nomi AI", body, foot(), { back, onClose: () => stop() });
+    let motion;
+    openSheet("Доступ к Nomi AI", body, foot(), { back, onClose: () => motion?.dispose() });
     const [free, plus] = $$("#sh-body .np-plans .tier");
-    stop = plusCardMotion(plus);
+    motion = plusCardMotion(plus);
     bindBuy();
     if (!on) {
       let chosePlus = true;
@@ -6260,7 +6284,7 @@
         chosePlus = pro; haptic("sel");
         free.classList.toggle("np-selected", !pro); plus.classList.toggle("np-selected", pro);
         free.setAttribute("aria-pressed", String(!pro)); plus.setAttribute("aria-pressed", String(pro));
-        stop(); stop = pro ? plusCardMotion(plus) : () => {};
+        motion.setSelected(pro);
         sheetFoot(pro ? foot() : ""); bindBuy();
       };
       free.onclick = () => pick(false); plus.onclick = () => pick(true);
