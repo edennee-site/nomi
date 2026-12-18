@@ -816,9 +816,10 @@
     const max = Math.max(...grid.flat()); if (!(max > 0)) return null;
     const arg = (a) => a.reduce((b, v, i) => v > a[b] ? i : b, 0) + 6;
     const tot = wdSum.map((v, i) => v + weSum[i]), main = arg(tot), wdP = arg(wdSum), weP = weSum.some((v) => v > 0) ? arg(weSum) : null;
-    let s = "твой главный час дня";
-    if (weP != null && Math.abs(weP - wdP) >= 3) s = weP > wdP && weP >= 17 ? "твой главный час, а в выходные аппетит просыпается к вечеру" : `твой главный час, а в выходные чаще в ${weP}:00`;
-    return { grid, max, main, s };
+    // подпись в 2 строки рядом с часом (владелец: «главный час» непонятно)
+    let s = "в это время ты обычно<br>ешь больше всего", hour = main;
+    if (weP != null && Math.abs(weP - wdP) >= 3) { hour = wdP; s = weP > wdP && weP >= 17 ? "в будни больше всего еды,<br>в выходные ближе к вечеру" : `в будни больше всего еды,<br>в выходные около ${weP}:00`; }
+    return { grid, max, main: hour, s };
   }
   function nrAppetiteHTML(a) {
     if (!a) return "";
@@ -3746,12 +3747,12 @@
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && fLeft < -Math.max(10, nm.f * 0.15)) { // 2.1.297 (владелец: жиры на 70 г выше нормы, а карточка «Отличный день»)
       col = "fat"; ic = "fat"; title = "Жиры выше нормы на " + r0(-fLeft) + " г";
       text = isToday && noDin ? "Калории почти в норме, а жиры уже выше. На ужин лучше что-то лёгкое и нежирное." : "Калории в норме, но жиры заметно выше нормы." + (isToday ? " Завтра выбирай менее жирные блюда." : "");
-    } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10 && !(isToday && noDin && h < 18) && (cLeft < -Math.max(15, nm.c * 0.15) || fLeft > Math.max(10, nm.f * 0.2) || cLeft > Math.max(20, nm.c * 0.2))) {
+    } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10 && !(isToday && noDin && h < 18) && (cLeft < -Math.max(15, nm.c * 0.15) || fLeft > Math.max(10, nm.f * (1 - WK_FAT_MIN)) || cLeft > Math.max(20, nm.c * 0.2))) {
       // 2.1.298 (владелец): «Отличный день» только когда в норме и калории, и белок, и жиры, и углеводы; иначе говорим, что не так
       col = "carb"; ic = "bulb"; title = "Калории в норме";
       const fLow = fLeft / nm.f, cLow = cLeft / nm.c;
       text = cLeft < -Math.max(15, nm.c * 0.15) ? `Но углеводов больше нормы на ${r0(-cLeft)} г.` + (isToday ? " Завтра часть гарнира и сладкого лучше заменить белком и овощами." : "")
-        : fLeft > Math.max(10, nm.f * 0.2) && (fLow >= cLow || !(cLeft > Math.max(20, nm.c * 0.2))) ? `Но жиров мало: ${r0(Math.max(0, t.f))} из ${r0(nm.f)} г. Жиры тоже нужны организму: подойдут орехи, рыба, яйца.`
+        : fLeft > Math.max(10, nm.f * (1 - WK_FAT_MIN)) && (fLow >= cLow || !(cLeft > Math.max(20, nm.c * 0.2))) ? `Но жиров мало: ${r0(Math.max(0, t.f))} из ${r0(nm.f)} г. Жиры тоже нужны организму: подойдут орехи, рыба, яйца.`
         : `Но углеводов мало: ${r0(Math.max(0, t.c))} из ${r0(nm.c)} г. Углеводы дают энергию: подойдут крупы, хлеб, фрукты.`;
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
       col = "carb"; ic = "check";

@@ -29,7 +29,7 @@ def check(ctx, title, text, rows=(), meal=False, tt=None, nm=None):
     # 2.1.296: заголовок и список не спорят друг с другом
     sh = lambda r, m: (r[m] * (9 if m == "F" else 4)) / max(1, r["k"])
     if tt and nm and re.search(r"Отличный день", T):
-        for m, lo, hi in (("k", .9, 1.1), ("p", .9, 9), ("f", .8, 1.15), ("c", .8, 1.15)):
+        for m, lo, hi in (("k", .9, 1.1), ("p", .9, 9), ("f", .65, 1.15), ("c", .8, 1.15)):
             if not (lo * nm[m] - 10 <= tt[m] <= hi * nm[m] + 15): bad(f"«Отличный день», а {m} не в норме: {round(tt[m])} из {round(nm[m])}")
     if mix == "fat" and len([m for m in meals if m != "snack"]) >= 2 and re.search(r"Отличный день|Норма почти закрыта", T): bad("жиры сильно выше нормы, а «всё отлично»")
     if meal and not re.match(r"(До нормы ещё|Осталось) ", title or ""): bad("набор на весь остаток под заголовком про другое")
