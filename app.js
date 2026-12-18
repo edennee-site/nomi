@@ -783,7 +783,7 @@
     </section>`;
   }
   // ── 18.12 ПРОБА только у аккаунта «А» (в браузере ?nr2=1, в тестах window.NOMI_NR2): «Карта аппетита» и «Письмо от Nomi» в разборе ──
-  const nrLab = () => { if (window.NOMI_NR2 != null) return !!window.NOMI_NR2; if (/[?&]nr2=1/.test(location.search)) return true; try { return String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } };
+  const nrLab = () => window.NOMI_NR2 == null ? true : !!window.NOMI_NR2; // 2.1.643: карта аппетита и письмо от Nomi для всех (в тестах NOMI_NR2 = 0 выключает)
   // Карта аппетита: калории по часам (6–23) и дням недели за 14 завершённых дней. Время у записи = когда её добавили, а не когда ели,
   // поэтому запись засчитывается «как есть», только если добавлена в тот же день и в часы своего приёма пищи; иначе ставим её на обычный
   // час этого приёма у человека (медиана «живых» записей), без него на типичный час. Если «живых» меньше половины калорий, карту не показываем.
@@ -880,7 +880,7 @@
     const el = document.querySelector(".nr-ap.pre"); if (!el) return;
     const go = () => { el.classList.add("go"); el.classList.remove("pre"); };
     if (!("IntersectionObserver" in window)) return go();
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.45 });
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.2 });
     io.observe(el);
   }
   function ltBind() {

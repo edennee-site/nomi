@@ -1011,7 +1011,7 @@ Return JSON {"text": "..."}.`;
 const LETTER_V = 5; // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
 let letterReady = false;
 async function letterTable(env) { if (letterReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (uid INTEGER PRIMARY KEY, wk TEXT, data TEXT, at INTEGER)").run(); letterReady = true; }
-const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "7522707503").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
+const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "*").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
 function letterFacts(b) {
   const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
   return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
