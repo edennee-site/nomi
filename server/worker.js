@@ -230,7 +230,7 @@ async function paid(env, m) {
     const to = String(env.ALERT_IDS || env.OWNER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
     const act = await env.DB.prepare("SELECT COUNT(*) AS n FROM premium WHERE until > ?").bind(Date.now()).first();
     const nm = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 60) || "без имени";
-    const txt = `${renew ? "🔄 Продление Nomi Plus" : "⭐ Новая покупка Nomi Plus"}\n${nm} · ${l} · ${sp.total_amount} ⭐\nСейчас с Plus: ${act ? act.n : "?"}`;
+    const txt = `${renew ? "🔄 Продление Nomi Plus" : "⭐ Новая покупка Nomi Plus"}: оплата прошла (${sp.total_amount} ⭐, ${nm} · ${l})\n✅ Plus ${renew ? "продлён" : "активирован"} · Сейчас с Plus: ${act ? act.n : "?"}`;
     for (const id of to) if (String(id) !== String(uid)) await tg(env, "sendMessage", { chat_id: id, text: txt });
   } catch (e) { console.log("pay notify", String(e).slice(0, 120)); }
 }
