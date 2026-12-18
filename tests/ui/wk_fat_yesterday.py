@@ -42,7 +42,7 @@ source = source.replace(anchor, '''  window.configureYesterdayTest = (cfg) => {
     S.days={[y]:entries(cfg.rows)};
     if (cfg.done || cfg.bonus) S.days[prev]=entries([[2000,60,120,88,"lunch"],[150,10,5,15,"dinner"]]);
     selDay=cfg.past ? y : t;
-    const item={m:cfg.m,n:4,from:cfg.assignedNow ? t : w,fr:cfg.legacy ? 1:2};
+    const item={m:cfg.m,n:4,from:cfg.assignedNow ? t : w,fr:cfg.rule ?? (cfg.legacy ? 1:2)};
     const main={m:"log",n:1,from:w};
     const h=[{w:pw,from:pw,it:[main]}];
     if (cfg.bonus) item.from = cfg.assignedNow ? t : y;
@@ -92,6 +92,11 @@ cases = [
     ("pro", [[1800]], None, dict(done=True)),
     ("sweet", [[1100]], "хотя бы 60%", dict(bonus=True)),
     ("sweet", [[1100]], None, dict(bonus=True,assignedNow=True)),
+    ("fat", [[1400,43]], None, dict(rule=3)),
+    ("fat", [[1400,43]], "Для зачёта нужно хотя бы 44.2 г.", {}),
+    ("fat", [[1400,40.7]], "Для зачёта нужно хотя бы 40.8 г.", dict(rule=3)),
+    ("fat", [[1400,40.8]], None, dict(rule=3)),
+    ("fat", [[1399,43]], "для зачёта нужно хотя бы 70%", dict(rule=3)),
     ("kcal", [[1100]], None, dict(monday=True)),
 ]
 headings = {

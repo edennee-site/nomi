@@ -2757,23 +2757,24 @@
   const sweetK = (L) => sugarK(L);
   // засчитан ли день по теме (для прошедшего дня окончательно; для сегодня «пока»)
   const WK_FAT_MIN = 0.65, WK_FAT_MAX = 1.1, WK_FAT_KCAL = 0.7;
-  const wkFatRule = x => x?.m === "fat" && x.fr === 2;
-  const wkNewItem = x => x.m === "fat" ? { ...x, fr: 2 } : x;
+  const wkFatRule = x => x?.m === "fat" && (x.fr === 2 || x.fr === 3) ? x.fr : false;
+  const wkFatMin = rule => rule === 3 ? 0.60 : WK_FAT_MIN;
+  const wkNewItem = x => x.m === "fat" ? { ...x, fr: 3 } : x;
   // Не пересчитываем уже выданные задания по новому правилу.
   const wkFatNum = (n, ratio) => Math.round(n * ratio * 1e8) / 1e8;
-  const wkFatInRange = (f, target) => target > 0 && f >= wkFatNum(target, WK_FAT_MIN) && f <= wkFatNum(target, WK_FAT_MAX);
+  const wkFatInRange = (f, target, rule) => target > 0 && f >= wkFatNum(target, wkFatMin(rule)) && f <= wkFatNum(target, WK_FAT_MAX);
   // У записи только с ккал нули БЖУ означают отсутствие данных, а не измеренные нули.
   // Используем крайний случай: до 1 г жира на каждые 9 ккал без БЖУ.
-  function wkFatState(L, t, fatTarget, kcalTarget) {
+  function wkFatState(L, t, fatTarget, kcalTarget, rule) {
     if (!(fatTarget > 0)) return "unset";
-    const lo = wkFatNum(fatTarget, WK_FAT_MIN), hi = wkFatNum(fatTarget, WK_FAT_MAX);
+    const lo = wkFatNum(fatTarget, wkFatMin(rule)), hi = wkFatNum(fatTarget, WK_FAT_MAX);
     if (t.f > hi) return "above";
     const missingKcal = L.reduce((k, e) => k + (e.k > 0 && !e.p && !e.f && !e.c ? e.k : 0), 0);
     const possible = Math.round((t.f + missingKcal / 9) * 1e8) / 1e8;
     if (possible < lo) return "below";
     if (missingKcal > 0 && (t.f < lo || possible > hi)) return "unknown";
     if (t.k < kcalTarget * WK_FAT_KCAL) return "pending";
-    return wkFatInRange(t.f, fatTarget) ? "ready" : "below";
+    return wkFatInRange(t.f, fatTarget, rule) ? "ready" : "below";
   }
   function wkPass(m, k, fatRange = false) {
     const L = dayEntries(k); if (!L.length) return false;
@@ -2782,7 +2783,7 @@
     if (m === "kcal") return Math.abs(t.k - nk) <= nk * 0.1;
     if (m === "enough") return t.k >= nk * 0.9; // 2.1.432: как зелёный день в календаре (status: от 90% нормы)
     if (m === "pro") return t.p >= nf.p * 0.9;
-    if (m === "fat") return fatRange ? wkFatState(L, t, nf.f, nk) === "ready" : t.f <= nf.f * WK_FAT_MAX && t.k >= nk * WK_FAT_KCAL;
+    if (m === "fat") return fatRange ? wkFatState(L, t, nf.f, nk, fatRange) === "ready" : t.f <= nf.f * WK_FAT_MAX && t.k >= nk * WK_FAT_KCAL;
     if (m === "sweet") return sweetK(L) <= nk * 0.1 && t.k >= nk * 0.6; // как в «Цели на день»: сахара не больше 10% нормы
     return false;
   }
@@ -2857,7 +2858,7 @@
   function wkSavedItem(w, x) {
     const from = x.from || w.from || w.w, tk = todayKey();
     const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkPass(x.m, k, wkFatRule(x)) ? "ok" : "miss");
-    return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks, ...(wkFatRule(x) ? { fr: 2 } : {}) };
+    return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks, ...(wkFatRule(x) ? { fr: wkFatRule(x) } : {}) };
   }
   function wkFinish() {
     const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
@@ -2938,13 +2939,14 @@
     const m = pool[0]; if (!m) return null;
     return wkNewItem({ m, n: Math.max(1, Math.min(wkLevel(m, st, left), left - 1)), from: nx[0] });
   }
-  function wkFatWords() {
+  function wkFatWords(rule) {
+    const min = Math.round(wkFatMin(rule) * 100);
     return ({
-      ru: { today: "Жиры сегодня", ok: "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: 65–110% цели по жирам" },
-      en: { today: "Fat today", ok: "Fat is in range so far", above: "Fat is already above the range today.", unset: "No fat target set.", unknown: "Not enough data on fat.", of: "of", unit: "g", target: "To count: 65–110% of your fat target" },
-      kk: { today: "Бүгінгі май мөлшері", ok: "Май мөлшері әзірге нормада", above: "Бүгінгі май мөлшері нормадан асып кетті.", unset: "Май мөлшерінің мақсаты қойылмаған.", unknown: "Май мөлшері туралы дерек жеткіліксіз.", of: "/", unit: "г", target: "Есептелуі үшін: май мақсатының 65–110%-ы" },
-      uz: { today: "Bugungi yog‘", ok: "Yog‘ hozircha me’yorda", above: "Bugungi yog‘ miqdori me’yordan oshdi.", unset: "Yog‘ bo‘yicha maqsad belgilanmagan.", unknown: "Yog‘ miqdori haqida ma’lumot yetarli emas.", of: "/", unit: "g", target: "Hisoblanishi uchun: yog‘ maqsadining 65–110%i" },
-    })[I18N.LANG] || { today: "Жиры сегодня", ok: "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: 65–110% цели по жирам" };
+      ru: { today: "Жиры сегодня", ok: rule === 3 ? "Условия на сегодня выполнены" : "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: " + min + "–110% цели по жирам" },
+      en: { today: "Fat today", ok: rule === 3 ? "Today’s conditions are met" : "Fat is in range so far", above: "Fat is already above the range today.", unset: "No fat target set.", unknown: "Not enough data on fat.", of: "of", unit: "g", target: "To count: " + min + "–110% of your fat target" },
+      kk: { today: "Бүгінгі май мөлшері", ok: rule === 3 ? "Бүгінгі шарттар орындалды" : "Май мөлшері әзірге нормада", above: "Бүгінгі май мөлшері нормадан асып кетті.", unset: "Май мөлшерінің мақсаты қойылмаған.", unknown: "Май мөлшері туралы дерек жеткіліксіз.", of: "/", unit: "г", target: "Есептелуі үшін: май мақсатының " + min + "–110%-ы" },
+      uz: { today: "Bugungi yog‘", ok: rule === 3 ? "Bugungi shartlar bajarildi" : "Yog‘ hozircha me’yorda", above: "Bugungi yog‘ miqdori me’yordan oshdi.", unset: "Yog‘ bo‘yicha maqsad belgilanmagan.", unknown: "Yog‘ miqdori haqida ma’lumot yetarli emas.", of: "/", unit: "g", target: "Hisoblanishi uchun: yog‘ maqsadining " + min + "–110%i" },
+    })[I18N.LANG] || { today: "Жиры сегодня", ok: rule === 3 ? "Условия на сегодня выполнены" : "Жиры пока в норме", above: "Сегодня жиров уже больше нормы.", unset: "Цель по жирам не задана.", unknown: "Не хватает данных по жирам.", of: "из", unit: "г", target: "Для зачёта: " + min + "–110% цели по жирам" };
   }
   function wkTodayLine(x, s, short) {
     const tk = todayKey(), L = dayEntries(tk), t = totals(tk), nk = dayNorm(tk), nf = normFor(tk);
@@ -2954,10 +2956,10 @@
     if (x.m === "log") a = s.todayOk ? "Сегодня уже засчитано." : L.length ? "Сегодня записан 1 приём пищи из 2." : "Сегодня пока ничего не записано.";
     else if (!L.length) a = "Сегодня пока ничего не записано.";
     else if (x.m === "fat") {
-      const W = wkFatWords(), state = wkFatState(L, t, nf.f, nk);
+      const rule = wkFatRule(x), W = wkFatWords(rule), state = wkFatState(L, t, nf.f, nk, rule);
       a = '<span data-notr>' + (state === "unset" ? W.unset
         : state === "above" ? W.above
-        : state === "unknown" && wkFatRule(x) ? W.unknown
+        : state === "unknown" && rule ? W.unknown
         : `${state === "ready" ? W.ok : W.today}: <b>${r0(t.f)} ${W.of} ${r0(nf.f)} ${W.unit}</b>.`) + '</span>';
     }
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
@@ -3037,7 +3039,7 @@
   function wkGoalTxt(m, fatRange = false) {
     const tk = todayKey(), nk = dayNorm(tk), nf = normFor(tk);
     return { log: ["Записать хотя бы 2 приёма пищи", ""], kcal: [`Около ${fmt(nk)} ккал, можно на 10% больше или меньше`, ""], enough: [`Около ${fmt(nk)} ккал`, ""],
-      pro: [`Около ${r0(nf.p)} г белка`, ""], fat: [fatRange ? wkFatWords().target : `Не больше ${r0(nf.f)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
+      pro: [`Около ${r0(nf.p)} г белка`, ""], fat: [fatRange ? wkFatWords(fatRange).target : `Не больше ${r0(nf.f)} г жиров`, "Голодать не нужно: полупустой день не засчитается"],
       sweet: [`Сладкого не больше ${fmt(nk * 0.1)} ккал`, "Голодать не нужно: полупустой день не засчитается"] }[m];
   }
   const WK_TIP = { log: "Фотографируй блюдо сразу, пока ешь: так ничего не забудется", kcal: "Перед ужином загляни, сколько осталось до нормы", enough: "Добавь перекус: творог, кефир или банан",
@@ -3162,11 +3164,11 @@
     }
     if (x.m !== "fat") return null;
     // Дневник хранит десятые грамма: показываем достижимые границы без ложных совпадений при округлении.
-    const fat = wkFatNum(t.f, 1), lo = wkFatNum(nf.f, WK_FAT_MIN), hi = wkFatNum(nf.f, WK_FAT_MAX);
+    const fat = wkFatNum(t.f, 1), lo = wkFatNum(nf.f, wkFatMin(range)), hi = wkFatNum(nf.f, WK_FAT_MAX);
     const floor = Math.ceil(wkFatNum(lo, 10)) / 10, limit = Math.floor(wkFatNum(hi, 10)) / 10;
     const pct = pctOf(t.k, nk), min = WK_FAT_KCAL * 100;
-    const state = range ? wkFatState(L, t, nf.f, nk) : t.f > nf.f * WK_FAT_MAX ? "above" : "legacyPending";
-    const reason = state === "pending" ? W.pending(pct, min) : state === "legacyPending" ? W.legacyPending(pct, min)
+    const state = range ? wkFatState(L, t, nf.f, nk, range) : t.f > nf.f * WK_FAT_MAX ? "above" : "legacyPending";
+    const reason = state === "pending" ? (range === 3 ? W.legacyPending(pct, min) : W.pending(pct, min)) : state === "legacyPending" ? W.legacyPending(pct, min)
       : state === "below" ? W.below(fat, floor) : state === "above" ? W.above(fat, limit)
       : state === "unknown" ? W.unknown : W.unset;
     return note(reason);
