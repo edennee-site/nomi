@@ -268,7 +268,7 @@ async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, max_tokens: schema === SWAP_SCHEMA || schema === LETTER_SCHEMA ? 400 : 1200, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
+    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: schema === LETTER_SCHEMA ? 0.8 : 0, max_tokens: schema === SWAP_SCHEMA || schema === LETTER_SCHEMA ? 400 : 1200, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(schema) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
@@ -961,43 +961,79 @@ function letterFocus(f) {
   if (f.proDays < 4) return "add something with protein to every meal";
   return "no new advice: the week went well, just keep the same rhythm";
 }
-const LETTER_PROMPT = (f, lang, focus, prev) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short, warm weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
+// 19.12 (владелец: «чтобы не было одинаковых писем с разными цифрами»): у каждого письма свой угол.
+// Сервер помнит цифры прошлой недели (pf), прошлую похвалу (pa) и прошлый совет (pfo): сравнение с прошлой неделей, новая похвала, повод.
+const LT_ANGLES = {
+  logged: (f) => f.logged >= 6, streak: (f) => f.streak >= 5, inNorm: (f) => f.inNorm >= 4, protein: (f) => f.proDays >= 5,
+  effort: (f) => f.logged >= 3, // запасной: «не бросил дневник»
+};
+const LT_ANGLE_TXT = { logged: "how regularly they logged food this week", streak: "their streak of days in a row", inNorm: "the days their calories were within the norm", protein: "the days they got enough protein", effort: "that they kept the diary going even in a harder week" };
+function letterAngle(f, pf, last) {
+  // сначала то, что стало лучше, чем неделю назад; иначе по кругу, не то, что хвалили в прошлый раз
+  const ok = Object.keys(LT_ANGLES).filter((k) => LT_ANGLES[k](f)), better = pf ? ok.filter((k) => (k === "logged" && f.logged > pf.logged) || (k === "inNorm" && f.inNorm > pf.inNorm) || (k === "protein" && f.proDays > pf.proDays)) : [];
+  return better.find((k) => k !== last) || ok.find((k) => k !== last && k !== "effort") || ok.find((k) => k !== last) || "effort";
+}
+function letterMilestone(f, pf) {
+  const d = f.days || 0, s = f.streak || 0;
+  if (s >= 100 && (!pf || pf.streak < 100)) return "their streak has just passed 100 days";
+  if (s >= 30 && (!pf || pf.streak < 30)) return "their streak has just passed 30 days";
+  if (d >= 365 && d < 372) return "it has been a year since they started the diary";
+  if (d >= 90 && d < 97) return "it has been three months since they started the diary";
+  if (d >= 28 && d < 35) return "it has been about a month since they started the diary";
+  if (f.logged === 7 && pf && pf.logged < 7) return "this is a full week without gaps, better than last week";
+  return "";
+}
+function letterDiff(f, pf) {
+  if (!pf) return "This is their first weekly note: say nothing about last week.";
+  const ch = []; const add = (k, label) => { const d = (f[k] || 0) - (pf[k] || 0); if (d) ch.push(`${label}: ${pf[k] || 0} → ${f[k] || 0} (${d > 0 ? "+" : ""}${d})`); };
+  add("logged", "days logged"); add("inNorm", "days in norm"); add("over", "days above norm"); add("under", "days below norm"); add("proDays", "days with enough protein");
+  return ch.length ? `Compared with last week: ${ch.join("; ")}. You may mention one clear change (fewer days above norm is good, fewer days in norm is a reason for gentle support).` : "Last week looked the same: you may say they kept the same steady level.";
+}
+const LETTER_PROMPT = (f, lang, focus, prev, o = {}) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short, warm weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
 Facts about their last 7 days (use ONLY these, never invent numbers or details):
 ${JSON.stringify(f)}
-Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm.
-The only advice allowed this week: ${focus}. Do NOT give any other tips (no water, vegetables, sleep, walking, cooking or anything not in this line).
+Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm, days = days since they started the diary.
+${letterDiff(f, o.pf)}
+${o.ms ? `Occasion worth celebrating first: ${o.ms}.` : `What to praise this week: ${LT_ANGLE_TXT[o.angle] || LT_ANGLE_TXT.effort}.`}
+The only advice allowed this week: ${focus}.${o.sameFocus ? " Last week's note gave the same advice, so do not repeat it word for word: link it to how things changed since last week, or say it in a fresh way." : ""} Do NOT give any other tips (no water, vegetables, sleep, walking, cooking or anything not in this line).
 Style, strictly:
-- 2 or 3 short sentences, at most 220 characters. Start with the name if given.
-- First: notice something real and good from the facts and say it warmly (praise if the week went well, gentle support if not; never blame).
-- Then the advice above in plain words (or, if there is no advice, a short warm wish to keep going).
+- 2 or 3 short sentences, at most 230 characters. Start with the name if given.
+- Praise if the week went well, gentle support if not; never blame.
 - Plain everyday words, like a caring friend texting. Perfect grammar. No metaphors or "deep" phrases (no "journey", "path", "companion", "remember that"), no participle or gerund clauses.
 - Never mention weekdays, dates or specific foods. No emoji, no greetings like "Dear", no signature.
 - Never: diets, starving, skipping meals, pills, doctors, shame, "срыв", promises about weight.
 Good examples in Russian (do not copy):
 "Эдем, ты записывал еду все 7 дней, и серия уже 25 дней. Это настоящая привычка. Продолжай в том же духе!"
-"Эдем, ты не бросил дневник даже в непростую неделю, и это главное. Попробуй держаться чуть ближе к норме калорий."
-"Эдем, 6 дней из 7 в дневнике, отличная работа. Добавляй что-нибудь белковое к каждому приёму пищи, и будет ещё лучше."${prev ? `
-Last week's note was: "${prev}". Use different words.` : ""}
+"Эдем, в норме уже 5 дней, а неделю назад было 3. Видно, что получается всё лучше."
+"Эдем, ты не бросил дневник даже в непростую неделю, и это главное. Попробуй держаться чуть ближе к норме калорий."${prev ? `
+Last week's note was: "${prev}". This note must feel clearly different: another opening, another thing to praise, other words.` : ""}
 Return JSON {"text": "..."}.`;
-const LETTER_V = 4; // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
+const LETTER_V = 5; // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
 let letterReady = false;
 async function letterTable(env) { if (letterReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (uid INTEGER PRIMARY KEY, wk TEXT, data TEXT, at INTEGER)").run(); letterReady = true; }
 const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "7522707503").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
 function letterFacts(b) {
   const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
   return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
-    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), proDays: n(f.proDays, 7),
+    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), proDays: n(f.proDays, 7), days: n(f.days, 36500),
   }; // дни недели и блюда не передаём: письмо без привязки к конкретному дню и без «банан стал твоим спутником»
 }
-function letterCheck(x, f) {
+function letterCheck(x, f, pf) {
   const t = String(x && x.text || "").replace(/\s+/g, " ").trim();
-  if (t.length < 40 || t.length > 280) return null;
+  if (t.length < 40 || t.length > 300) return null;
   if (/путь|пути|путешеств|спутник|помни|вдохнов|заботиться о себе|стакан|вод[уыае](?![а-яё])|овощ|journey|companion|remember|water|vegetable/i.test(t)) return null; // без «красивостей»
   if (/таблет|добавк|диет|голод|врач|лекарств|срыв|pill|supplement|diet|doctor|starv|fasting|\*|#|https?:/i.test(t)) return null;
   if (/понедельн|вторник|сред[ауые](?![а-яё])|четверг|пятниц|суббот|воскресен|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|выходн|дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жұма|сенбі|жексенбі|dushanba|seshanba|chorshanba|payshanba|juma|shanba|yakshanba/i.test(t)) return null; // без дней недели
-  const nums = new Set(Object.values(f).filter((v) => typeof v === "number").map(String).concat(["2", "7", "1"])); // «2 недели», «7 дней», «1 день» допустимы
+  const nums = new Set(Object.values(f).concat(pf ? Object.values(pf) : []).filter((v) => typeof v === "number").map(String).concat(["2", "3", "7", "1", "30", "100"]));
+  if (pf) for (const k of ["logged", "inNorm", "over", "under", "proDays"]) { const d = Math.abs((f[k] || 0) - (pf[k] || 0)); if (d) nums.add(String(d)); } // «на 2 дня больше» // «2 недели», «7 дней», «1 день» допустимы
   for (const m of t.match(/\d+/g) || []) if (!nums.has(m)) return null; // числа только из фактов
   return t;
+}
+async function letterWrite(env, f, lang, h = {}) {
+  const fo = letterFocus(f), a = letterAngle(f, h.pf, h.pa), ms = letterMilestone(f, h.pf);
+  let text = null, why = "";
+  for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, fo, h.prev, { pf: h.pf, angle: a, ms, sameFocus: h.pfo === fo }), 25000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f, h.pf); if (!text) why = "check: " + String(o.data && o.data.text || "").slice(0, 160); } else { why = `or ${o.status || 0} ${String(o.err || "").slice(0, 120)}`; break; } }
+  return { text, why, a, fo };
 }
 async function letter(req, env, user) {
   if (!letterOn(env, user.id)) return json(env, { off: 1 });
@@ -1014,44 +1050,46 @@ async function letter(req, env, user) {
   const day = new Date().toISOString().slice(0, 10);
   const cap = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (0, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind("fblt:" + day).first().catch(() => null);
   if (!cap || cap.n > +(env.LETTER_DAILY || 400)) return json(env, { none: 1, wk, why: "cap" });
-  // тема недели по кругу (своя у каждого), не та же, что в прошлом письме; прошлый текст передаём, чтобы не повторяться
-  const prev = old && old.text && row.wk !== wk ? String(old.text).slice(0, 300) : (old && old.prev) || "";
-  const focus = letterFocus(f);
-  await env.DB.prepare("INSERT INTO letters (uid, wk, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET wk = excluded.wk, data = excluded.data, at = excluded.at").bind(user.id, wk, JSON.stringify({ v: LETTER_V, prev }), Date.now()).run();
+  // прошлая неделя: текст, цифры, что хвалили, какой совет (для сравнения и чтобы письма не повторялись)
+  const newWeek = row && row.wk !== wk;
+  const hist = old && newWeek && old.text ? { prev: String(old.text).slice(0, 300), pf: old.f || null, pa: old.a || "", pfo: old.fo || "" } : { prev: (old && old.prev) || "", pf: (old && old.pf) || null, pa: (old && old.pa) || "", pfo: (old && old.pfo) || "" };
+  await env.DB.prepare("INSERT INTO letters (uid, wk, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET wk = excluded.wk, data = excluded.data, at = excluded.at").bind(user.id, wk, JSON.stringify({ v: LETTER_V, ...hist }), Date.now()).run();
   const lang = LANGS.includes(b.lang) ? b.lang : "ru";
-  let text = null;
-  let why = "";
-  for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, focus, prev), 20000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f); if (!text) why = "check: " + String(o.data && o.data.text || "").slice(0, 120); } else { why = `or ${o.status || 0} ${String(o.err || "").slice(0, 120)}`; break; } }
-  await env.DB.prepare("UPDATE letters SET data = ?, at = ? WHERE uid = ?").bind(JSON.stringify(text ? { text, v: LETTER_V } : { none: 1, v: LETTER_V, prev }), Date.now(), user.id).run();
-  if (!text) await logErr(env, "letter: не вышло | " + why, "letter").catch(() => {});
+  const r = await letterWrite(env, f, lang, hist);
+  await env.DB.prepare("UPDATE letters SET data = ?, at = ? WHERE uid = ?").bind(JSON.stringify(r.text ? { text: r.text, v: LETTER_V, f, a: r.a, fo: r.fo } : { none: 1, v: LETTER_V, ...hist }), Date.now(), user.id).run();
+  if (!r.text) await logErr(env, "letter: не вышло | " + r.why, "letter").catch(() => {});
+  const text = r.text;
   return json(env, text ? { text, wk, v: LETTER_V } : { none: 1, wk });
 }
-// /lettertest (только ADMIN_IDS, 19.12, просьба владельца): 14 писем Gemini на придуманных неделях разных людей, чтобы оценить тексты. ~$0,0015
-const LT_CASES = [
-  ["Всё отлично, похудение", { name: "Эдем", sex: "m", goal: "lose", logged: 7, inNorm: 6, over: 1, under: 0, streak: 25, proDays: 6 }],
-  ["Всё отлично, девушка, набор", { name: "Динара", sex: "f", goal: "gain", logged: 7, inNorm: 5, over: 1, under: 1, streak: 12, proDays: 6 }],
-  ["Новичок, 3 дня записей", { name: "Азиз", sex: "m", goal: "lose", logged: 3, inNorm: 2, over: 1, under: 0, streak: 3, proDays: 1 }],
-  ["Мало записей, девушка", { name: "Мадина", sex: "f", goal: "keep", logged: 4, inNorm: 2, over: 1, under: 1, streak: 1, proDays: 2 }],
-  ["Часто выше нормы, похудение", { name: "Тимур", sex: "m", goal: "lose", logged: 7, inNorm: 2, over: 5, under: 0, streak: 14, proDays: 5 }],
-  ["Часто выше нормы, девушка, поддержание", { name: "Алина", sex: "f", goal: "keep", logged: 6, inNorm: 2, over: 4, under: 0, streak: 6, proDays: 4 }],
-  ["Часто ниже нормы, похудение (урезает)", { name: "Сабина", sex: "f", goal: "lose", logged: 7, inNorm: 2, over: 0, under: 5, streak: 20, proDays: 2 }],
-  ["Часто ниже нормы, набор", { name: "Рустам", sex: "m", goal: "gain", logged: 7, inNorm: 3, over: 0, under: 4, streak: 9, proDays: 5 }],
-  ["Мало белка, всё остальное хорошо", { name: "Эдем", sex: "m", goal: "gain", logged: 7, inNorm: 6, over: 1, under: 0, streak: 40, proDays: 2 }],
-  ["Мало белка, девушка, похудение", { name: "Лола", sex: "f", goal: "lose", logged: 6, inNorm: 5, over: 0, under: 1, streak: 6, proDays: 1 }],
-  ["Ручная норма, всё ровно", { name: "Иван", sex: "m", goal: "man", logged: 7, inNorm: 7, over: 0, under: 0, streak: 60, proDays: 7 }],
-  ["Скачет: и выше, и ниже", { name: "Камила", sex: "f", goal: "lose", logged: 7, inNorm: 1, over: 3, under: 3, streak: 10, proDays: 3 }],
-  ["Без имени", { name: "", sex: "m", goal: "keep", logged: 5, inNorm: 4, over: 1, under: 0, streak: 5, proDays: 5 }],
-  ["Английский язык", { name: "Alex", sex: "m", goal: "lose", logged: 6, inNorm: 4, over: 2, under: 0, streak: 8, proDays: 3 }, "en"],
+// /lettertest (только ADMIN_IDS, 19.12, просьба владельца): 3 придуманных человека × 3 недели подряд, каждое письмо пишется с памятью о прошлом,
+// как у настоящих людей (сравнение с прошлой неделей, новая похвала, повод). 9 писем, ~$0,001
+const LT_STORIES = [
+  ["Эдем, набор, всё ровно", [
+    { name: "Эдем", sex: "m", goal: "gain", logged: 7, inNorm: 5, over: 1, under: 1, streak: 18, proDays: 6, days: 18 },
+    { name: "Эдем", sex: "m", goal: "gain", logged: 7, inNorm: 5, over: 1, under: 1, streak: 25, proDays: 5, days: 25 },
+    { name: "Эдем", sex: "m", goal: "gain", logged: 7, inNorm: 6, over: 0, under: 1, streak: 32, proDays: 6, days: 32 }]],
+  ["Сабина, похудение, исправляется", [
+    { name: "Сабина", sex: "f", goal: "lose", logged: 5, inNorm: 1, over: 4, under: 0, streak: 3, proDays: 2, days: 7 },
+    { name: "Сабина", sex: "f", goal: "lose", logged: 6, inNorm: 3, over: 3, under: 0, streak: 6, proDays: 3, days: 14 },
+    { name: "Сабина", sex: "f", goal: "lose", logged: 7, inNorm: 5, over: 1, under: 1, streak: 13, proDays: 5, days: 21 }]],
+  ["Тимур, поддержание, забрасывает", [
+    { name: "Тимур", sex: "m", goal: "keep", logged: 7, inNorm: 4, over: 2, under: 1, streak: 9, proDays: 3, days: 9 },
+    { name: "Тимур", sex: "m", goal: "keep", logged: 5, inNorm: 3, over: 1, under: 1, streak: 2, proDays: 3, days: 16 },
+    { name: "Тимур", sex: "m", goal: "keep", logged: 3, inNorm: 1, over: 1, under: 1, streak: 1, proDays: 1, days: 23 }]],
 ];
 async function letterTest(env, id) {
   if (!env.OPENROUTER_KEY) return tg(env, "sendMessage", { chat_id: id, text: "Нет ключа OpenRouter." });
-  await tg(env, "sendMessage", { chat_id: id, text: `Пишу ${LT_CASES.length} писем, это займёт около минуты.` });
-  const out = await Promise.all(LT_CASES.map(async ([label, f, lang = "ru"]) => {
-    let text = null, why = "";
-    for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, letterFocus(f), ""), 25000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f); if (!text) why = "отклонено проверкой: " + String(o.data && o.data.text || "").slice(0, 200); } else { why = "ошибка " + (o.status || 0); break; } }
-    return `${label}\n(записи ${f.logged}/7, в норме ${f.inNorm}, выше ${f.over}, ниже ${f.under}, белок ${f.proDays} дн., серия ${f.streak})\n\n${text || "— " + why}`;
+  await tg(env, "sendMessage", { chat_id: id, text: "Пишу 9 писем: 3 человека по 3 недели подряд. Около минуты." });
+  const out = await Promise.all(LT_STORIES.map(async ([who, weeks]) => {
+    const h = { prev: "", pf: null, pa: "", pfo: "" }, res = [];
+    for (let i = 0; i < weeks.length; i++) {
+      const f = weeks[i], r = await letterWrite(env, f, "ru", h);
+      res.push(`${who} · неделя ${i + 1}\n(записи ${f.logged}/7, в норме ${f.inNorm}, выше ${f.over}, ниже ${f.under}, белок ${f.proDays} дн., серия ${f.streak})\n\n${r.text || "— " + r.why}`);
+      if (r.text) Object.assign(h, { prev: r.text, pf: f, pa: r.a, pfo: r.fo });
+    }
+    return res;
   }));
-  for (const t of out) await tg(env, "sendMessage", { chat_id: id, text: t });
+  for (const t of out.flat()) await tg(env, "sendMessage", { chat_id: id, text: t });
 }
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
 // • не больше одного сообщения в слот и не больше двух за день (днём и вечером), итоги недели отдельно;

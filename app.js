@@ -836,7 +836,7 @@
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
-  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 4 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 5 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
     const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
@@ -849,6 +849,7 @@
       const p = L.reduce((a, e) => a + (+e.p || 0), 0); if (p >= normFor(k).p * 0.9) f.proDays++;
       if (!best || dv < best.dv) best = { dv, d }; if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
     }
+    f.days = Math.max(0, Math.round((Date.parse(todayKey()) - Date.parse(diaryFrom())) / 864e5)); // сколько дней с Nomi: для поводов «месяц вместе»
     if (best && best.dv <= 0.1) f.best = LT_DAYS[best.d.getDay()];
     if (hard) f.hard = LT_DAYS[hard.d.getDay()];
     const c = {}; names.forEach((e) => { const nk = nameKey(e.n); if (nk) (c[nk] = c[nk] || []).push(e); });
