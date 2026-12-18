@@ -782,6 +782,107 @@
       <div class="nr-rhythm-meals">${NR_RHYTHM_MEALS.map((m, i) => i === r.lead ? "" : `<div><span>${m[1]}</span><b class="num">${r.pct[i]}%</b></div>`).join("")}</div>
     </section>`;
   }
+  // ── 18.12 ПРОБА только у аккаунта «А» (в браузере ?nr2=1, в тестах window.NOMI_NR2): «Карта аппетита» и «Письмо от Nomi» в разборе ──
+  const nrLab = () => { if (window.NOMI_NR2 != null) return !!window.NOMI_NR2; if (/[?&]nr2=1/.test(location.search)) return true; try { return String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } };
+  // Карта аппетита: калории по часам (6–23) и дням недели за 14 завершённых дней. Время у записи = когда её добавили, а не когда ели,
+  // поэтому запись засчитывается «как есть», только если добавлена в тот же день и в часы своего приёма пищи; иначе ставим её на обычный
+  // час этого приёма у человека (медиана «живых» записей), без него на типичный час. Если «живых» меньше половины калорий, карту не показываем.
+  const NR_AP_WIN = { breakfast: [5, 11, 8], lunch: [11, 16, 13], dinner: [16, 22, 19] };
+  function nrAppetite() {
+    const now = new Date(), rows = [], live = { breakfast: [], lunch: [], dinner: [] };
+    let days = 0, kAll = 0, kLive = 0;
+    for (let i = 1; i <= 14; i++) {
+      const d = addDays(now, -i), k = dkey(d), L = dayEntries(k);
+      if (!L.length) continue;
+      days++;
+      const wd = (d.getDay() + 6) % 7;
+      for (const e of L) {
+        const kc = +e.k; if (!(kc > 0) || !(+e.t > 0)) continue;
+        const at = new Date(+e.t), h = at.getHours(), same = dkey(at) === k, w = NR_AP_WIN[e.meal];
+        const ok = same && (w ? h >= w[0] && h < w[1] : h >= 6);
+        kAll += kc; if (ok) { kLive += kc; if (w) live[e.meal].push(h); }
+        rows.push({ wd, h: ok ? h : null, meal: e.meal, kc });
+      }
+    }
+    if (days < 5 || !kAll || kLive / kAll < 0.5) return null;
+    const med = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+    const typ = {}; Object.keys(NR_AP_WIN).forEach((m) => { typ[m] = med(live[m]) ?? NR_AP_WIN[m][2]; });
+    const grid = Array.from({ length: 7 }, () => new Array(18).fill(0)), wdSum = new Array(18).fill(0), weSum = new Array(18).fill(0);
+    const weDays = new Set();
+    for (const r of rows) {
+      const h = r.h != null ? r.h : typ[r.meal]; if (h == null || h < 6) continue;
+      grid[r.wd][h - 6] += r.kc; (r.wd >= 5 ? weSum : wdSum)[h - 6] += r.kc; if (r.wd >= 5) weDays.add(r.wd);
+    }
+    const max = Math.max(...grid.flat()); if (!(max > 0)) return null;
+    const arg = (a) => a.reduce((b, v, i) => v > a[b] ? i : b, 0) + 6;
+    const tot = wdSum.map((v, i) => v + weSum[i]), main = arg(tot), wdP = arg(wdSum), weP = weSum.some((v) => v > 0) ? arg(weSum) : null;
+    let s = "твой главный час дня";
+    if (weP != null && Math.abs(weP - wdP) >= 3) s = weP > wdP && weP >= 17 ? "твой главный час, а в выходные аппетит просыпается к вечеру" : `твой главный час, а в выходные чаще в ${weP}:00`;
+    return { grid, max, main, s };
+  }
+  function nrAppetiteHTML(a) {
+    if (!a) return "";
+    const D = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const cells = a.grid.map((row) => row.map((v) => { const x = v / a.max; return `<i${x >= 0.08 ? ` style="background:rgba(101,83,224,${(0.15 + x * 0.85).toFixed(2)})"` : ""}></i>`; }).join("")).join("");
+    return `<section class="card nr-ap" aria-label="Карта аппетита">
+      <div class="card-t">Карта аппетита</div><div class="card-s">Когда ты ешь, по часам и дням недели</div>
+      <div class="nr-ap-g"><div class="nr-ap-d">${D.map((x) => `<span>${x}</span>`).join("")}</div><div class="nr-ap-c">${cells}</div></div>
+      <div class="nr-ap-x"><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+      <div class="nr-rhythm-rule" aria-hidden="true"></div>
+      <div class="nr-ap-k"><b class="num">${a.main}:00</b><span>${a.s}</span></div>
+    </section>`;
+  }
+  // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
+  const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltFacts() {
+    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
+    let best = null, hard = null; const names = [];
+    for (let i = 1; i <= 7; i++) {
+      const d = addDays(now, -i), k = dkey(d), L = dayEntries(k); if (!L.length) continue;
+      f.logged++; L.forEach((e) => names.push(e));
+      const kc = L.reduce((a, e) => a + (+e.k || 0), 0), nk = dayNorm(k); if (!reviewDay(L, kc, nk)) continue;
+      const r = kc / nk, dv = Math.abs(r - 1);
+      if (dv <= 0.1) f.inNorm++; else if (r > 1.1) f.over++; else f.under++;
+      const p = L.reduce((a, e) => a + (+e.p || 0), 0); if (p >= normFor(k).p * 0.9) f.proDays++;
+      if (!best || dv < best.dv) best = { dv, d }; if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
+    }
+    if (best && best.dv <= 0.1) f.best = LT_DAYS[best.d.getDay()];
+    if (hard) f.hard = LT_DAYS[hard.d.getDay()];
+    const c = {}; names.forEach((e) => { const nk = nameKey(e.n); if (nk) (c[nk] = c[nk] || []).push(e); });
+    const topK = Object.keys(c).sort((a, b) => c[b].length - c[a].length)[0]; if (topK && c[topK].length >= 2) f.top = nameOf(c[topK]).slice(0, 40);
+    return f;
+  }
+  let ltBusy = false;
+  async function ltLoad() {
+    if (!nrLab() || DEMO || ltBusy || ltCached() || !API || !inTg || !tg.initData) return;
+    const f = ltFacts(); if (f.logged < 3) return;
+    ltBusy = true;
+    try {
+      const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk: ltWeek(), f, lang: I18N.LANG }) });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, u: meUid() || "" })); ltShow(); }
+    } catch (e) {} finally { ltBusy = false; }
+  }
+  const ltText = () => { if (window.NOMI_LETTER) return String(window.NOMI_LETTER); const c = nrLab() && ltCached(); return c ? c.text : ""; };
+  function ltHTML(t) {
+    if (!t) return "";
+    return `<section class="card nr-lt" aria-label="Письмо от Nomi"><div class="nr-lt-h"><div><div class="card-t">Письмо от Nomi</div><div class="card-s">На эту неделю</div></div><div class="nr-lt-m"></div></div>
+      <div class="nr-lt-b"><p>${esc(t)}</p><div class="nr-lt-sig">С заботой, Nomi</div></div><button class="nr-lt-more" type="button">Читать полностью${icon("down")}</button></section>`;
+  }
+  function ltBind() {
+    const c = $(".nr-lt"); if (!c || c._b) return; c._b = 1;
+    const m = c.querySelector(".nr-lt-m"); if (m) nmMake(m, 36);
+    const b = c.querySelector(".nr-lt-b"), btn = c.querySelector(".nr-lt-more");
+    if (b.scrollHeight <= 92) { c.classList.add("open"); return; } // короткое письмо: сразу целиком
+    btn.onclick = () => { haptic("light"); b.style.maxHeight = b.scrollHeight + "px"; c.classList.add("open"); setTimeout(() => { b.style.maxHeight = "none"; }, 420); };
+  }
+  function ltShow() { // письмо пришло, пока открыт разбор: добавить карточку в конец
+    if (!sheetOpen || !$("#nr-m") || $(".nr-lt")) return;
+    const end = $(".nr-end"), t = ltText(); if (!end || !t) return;
+    end.insertAdjacentHTML("beforebegin", ltHTML(t)); const c = $(".nr-lt"); c.classList.add("nr-lt-in"); ltBind();
+  }
   function nomiSheet() {
     haptic("light"); stAdd("v_nomi");
     const R = nomiReview(), rhythm = nrRhythm(), ic = (id, c) => `<svg class="nr-i c-${c}"><use href="#i-${id}"/></svg>`;
@@ -799,12 +900,15 @@
       ${R.prob ? card(R.prob, " nr-prob") : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${nrRhythmHTML(rhythm)}
+      ${nrLab() ? nrAppetiteHTML(nrAppetite()) : ""}
       ${R.swap ? card({ ic: "refresh", c: "carb", t: R.swap.t, s: R.swap.s }, " nr-swap") : ""}
       ${gl ? `<div class="card nr-card nr-goal"><div class="nr-row"><span class="nr-ic g-cal">${icon("target")}</span><div><b>${gl.t}</b><span>${gl.s}</span></div></div>${dots}</div>` : ""}
+      ${nrLab() ? ltHTML(ltText()) : ""}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
+    if (nrLab()) { ltBind(); ltLoad(); }
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
       if (nmReturnActive()) return;
@@ -6084,6 +6188,7 @@
       PREM.ref = { n: 0, cap: 5, days: 3 }; premT = Date.now(); premRefresh(); return PREM; }
     if (!premUse()) return null;
     try { const r = await fetch(API.replace(/\/$/, "") + "/me" + (open ? "?open=1" : ""), { method: "POST", headers: { "X-Init-Data": tg.initData } }); if (r.ok) { PREM = await r.json(); premT = Date.now(); try { const u = meUid(); if (u) localStorage.setItem(ME_KEY, JSON.stringify({ u, t: Date.now(), p: PREM })); } catch (e) {} premRefresh(); refNote(); } } catch (e) {}
+    if (nrLab()) setTimeout(ltLoad, 4000); // письмо от Nomi заранее, чтобы к открытию разбора было готово
     return PREM;
   }
   function premRefresh() {

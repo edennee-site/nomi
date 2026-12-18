@@ -268,7 +268,7 @@ async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(Math.max(3000, ms)),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENROUTER_KEY, "HTTP-Referer": env.APP_URL || "", "X-Title": "Nomi Fit" },
-    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, max_tokens: schema === SWAP_SCHEMA ? 400 : 1200, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
+    body: JSON.stringify({ model: models[0], ...(models.length > 1 ? { models } : {}), ...(/^google\//.test(models[0]) ? {} : { provider: { require_parameters: true } }), temperature: 0, max_tokens: schema === SWAP_SCHEMA || schema === LETTER_SCHEMA ? 400 : 1200, messages: [{ role: "user", content: image ? [{ type: "text", text: prompt || PROMPT(hint, lang) }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image } }] : [{ type: "text", text: prompt }] }],
       response_format: { type: "json_schema", json_schema: { name: "food", strict: false, schema: jsonSchema(schema) } } }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   const t = await r.text().catch(() => "");
@@ -943,6 +943,58 @@ async function swapNight(env, q) {
     await env.DB.prepare("INSERT INTO swaps (uid, day, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET day = excluded.day, data = excluded.data, at = excluded.at").bind(it.uid, it.day, JSON.stringify(res), Date.now()).run();
   }
 }
+// ---------- «Письмо от Nomi» (проба 18.12, только LETTER_IDS, по умолчанию аккаунт «А») ----------
+// Раз в неделю короткое личное письмо по фактам из приложения (приложение само считает факты прошлой недели).
+// Пишет платный OpenRouter (не бесплатный Gemini: его квота нужна распознаванию). Письмо проверяется: длина,
+// без диет/лекарств, все числа в тексте должны быть в фактах. Хранится одна строка на человека (неделя, текст).
+const LETTER_SCHEMA = { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] };
+const LETTER_LANG = { ru: "Russian, informal «ты»", en: "English, warm and simple", kk: "Kazakh (Cyrillic), polite «сіз»", uz: "Uzbek (Latin script), polite «siz»" };
+const LETTER_PROMPT = (f, lang) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short personal weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
+Facts about their last 7 days (use ONLY these, never invent numbers or details):
+${JSON.stringify(f)}
+Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm, best = weekday name that went best, hard = weekday that was hardest (may be empty), top = the dish eaten most often (may be empty).
+Write 2-4 short sentences, at most 300 characters. Start with the name if given. Mention one real success from the facts, then one gentle focus for this week (a concrete, small idea; e.g. make the hard day look like the best day). Warm, calm, like a caring friend. No emoji, no lists, no greetings like "Dear", no signature (the app adds it).
+Never: diets, starving, skipping meals, pills, doctors, shame, the words "срыв"/"срывы", promises about weight. Do not repeat raw field names.
+Return JSON {"text": "..."}.`;
+let letterReady = false;
+async function letterTable(env) { if (letterReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (uid INTEGER PRIMARY KEY, wk TEXT, data TEXT, at INTEGER)").run(); letterReady = true; }
+const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "7522707503").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
+function letterFacts(b) {
+  const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
+  return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
+    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), proDays: n(f.proDays, 7),
+    best: str(f.best, 16), hard: str(f.hard, 16), top: str(f.top, 40) };
+}
+function letterCheck(x, f) {
+  const t = String(x && x.text || "").replace(/\s+/g, " ").trim();
+  if (t.length < 40 || t.length > 420) return null;
+  if (/таблет|добавк|диет|голод|врач|лекарств|срыв|pill|supplement|diet|doctor|starv|fasting|\*|#|https?:/i.test(t)) return null;
+  const nums = new Set(Object.values(f).filter((v) => typeof v === "number").map(String).concat(["2", "7", "1"])); // «2 недели», «7 дней», «1 день» допустимы
+  for (const m of t.match(/\d+/g) || []) if (!nums.has(m)) return null; // числа только из фактов
+  return t;
+}
+async function letter(req, env, user) {
+  if (!letterOn(env, user.id)) return json(env, { off: 1 });
+  const b = await req.json().catch(() => ({}));
+  const wk = /^\d{4}-\d{2}-\d{2}$/.test(b.wk || "") ? b.wk : null; if (!wk) return json(env, { error: "bad" }, 400);
+  await letterTable(env);
+  const row = await env.DB.prepare("SELECT wk, data, at FROM letters WHERE uid = ?").bind(user.id).first();
+  if (row && row.wk === wk && row.data) { let d = null; try { d = JSON.parse(row.data); } catch (e) {} if (d && d.text) return json(env, { text: d.text, wk }); }
+  if (row && row.wk === wk && row.at > Date.now() - (row.data ? 3600e3 : 90e3)) return json(env, { none: 1, wk }); // недавно не вышло или уже пишется: не дёргаем ИИ снова
+  if (!env.OPENROUTER_KEY) return json(env, { none: 1, wk });
+  const f = letterFacts(b.f); if (f.logged < 3) return json(env, { none: 1, wk }); // мало данных за неделю
+  // общий потолок в день, чтобы не потратить лишнего (счётчик в usage, uid 0, день fblt:… — /pulse такие строки пропускает)
+  const day = new Date().toISOString().slice(0, 10);
+  const cap = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (0, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind("fblt:" + day).first().catch(() => null);
+  if (!cap || cap.n > +(env.LETTER_DAILY || 400)) return json(env, { none: 1, wk });
+  await env.DB.prepare("INSERT INTO letters (uid, wk, data, at) VALUES (?, ?, NULL, ?) ON CONFLICT(uid) DO UPDATE SET wk = excluded.wk, data = NULL, at = excluded.at").bind(user.id, wk, Date.now()).run();
+  const lang = LANGS.includes(b.lang) ? b.lang : "ru";
+  let text = null;
+  for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang), 20000, LETTER_SCHEMA); if (o.ok) text = letterCheck(o.data, f); else break; }
+  await env.DB.prepare("UPDATE letters SET data = ?, at = ? WHERE uid = ?").bind(JSON.stringify(text ? { text } : { none: 1 }), Date.now(), user.id).run();
+  if (!text) await logErr(env, "letter: не вышло", "letter").catch(() => {});
+  return json(env, text ? { text, wk } : { none: 1, wk });
+}
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
 // • не больше одного сообщения в слот и не больше двух за день (днём и вечером), итоги недели отдельно;
 // • дневные подсказки не шлём, если человек сидел в приложении последние 45 минут;
@@ -1329,6 +1381,7 @@ const H = {
     if (url.pathname === "/diary") return diary(req, env, user);
     if (url.pathname === "/support") return supportOpen(req, env, user);
     if (url.pathname === "/share") return refShare(req, env, user);
+    if (url.pathname === "/letter") return letter(req, env, user);
     return json(env, { error: "not_found" }, 404);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env).catch((e) => logErr(env, String(e && e.message || e), "cron"))); },
