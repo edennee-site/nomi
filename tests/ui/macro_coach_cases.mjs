@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const app=readFileSync(new URL('../../app.js',import.meta.url),'utf-8');
 const start=app.indexOf('  const MACRO_COACH = {'), end=app.indexOf('  function openMacroDetail(k)',start);
 assert(start>0 && end>start);
-const section=app.slice(start,end);
+const section=app.slice(app.indexOf("  const kcalOnly ="),app.indexOf("  const totals =")) + app.slice(start,end);
 const hooks=new Function('ctx',`
 const todayKey=()=>ctx.day, fromKey=k=>new Date(k+"T12:00:00Z"), dkey=d=>d.toISOString().slice(0,10),
  addDays=(d,n)=>new Date(+d+n*864e5), I18N=ctx.i18n, S=ctx.S, MEALS=[{id:"breakfast",n:"Завтрак"},{id:"lunch",n:"Обед"},{id:"dinner",n:"Ужин"},{id:"snack",n:"Перекус"}],
@@ -38,6 +38,8 @@ verify(()=>{reset();fill(7,()=>[...two(100,45,215),food('Неверные БЖУ
 verify(()=>{reset();fill(3,()=>two(60,70,230));for(const k of slots)check(k,'standard')});
 verify(()=>{reset();fill(14,i=>i<=3?two(60,90,200):i<=7?[]:two(60,90,200));for(const k of slots)check(k,'standard')});
 verify(()=>{reset();fill(7,()=>two(120,62,240));for(const k of slots)check(k,k+'Perfect');assert.equal(new Set(slots.map(k=>api.coach(k).text)).size,3)});
+verify(()=>{reset();fill(7,()=>[...two(125,45,215),food('Только ккал',0,0,0,'snack',{k:450})]);check('p','pPerfect');check('f','standard');check('c','standard')});
+verify(()=>{reset();fill(7,()=>[...two(100,65,220),food('Только ккал',0,0,0,'snack',{k:12})]);check('p','pLow')});
 verify(()=>{reset();fill(7,()=>two(175,62,240));assert.doesNotMatch(check('p','pPerfect'),/выше|меньше|сократи/)});
 verify(()=>{reset();fill(7,()=>two(100,80,200));check('p','pLow');check('f','fHigh');check('c','cLow')});
 verify(()=>{reset();fill(7,()=>two(100,45,275));check('f','fLow');check('c','cHigh')});

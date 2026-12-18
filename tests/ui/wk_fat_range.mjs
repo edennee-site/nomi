@@ -17,6 +17,7 @@ const dayEntries=k=>state.days[k]||[];
 const totals=k=>dayEntries(k).reduce((a,x)=>({k:a.k+x.k,p:a.p+(x.p||0),f:a.f+(x.f||0)}),{k:0,p:0,f:0});
 const write=(k, f, kcal=2000)=>{state.days[k]=[{meal:"lunch",k:kcal/2,p:80,f,sr:.05},{meal:"dinner",k:kcal/2,p:60,f:0,sr:.05}]};
 const code=[
+  part("  const kcalOnly =","  const totals ="),
   part("  const WK = {","  // демо-ссылки"),
   part("  const wkGoal =","  // статистика за последние"),
   part("  function wkPool(","  function wkFinish()"),
@@ -27,7 +28,7 @@ const code=[
 ].join("\n")+"\n({wkPass,wkItem,wkGot,wkSum,wkSavedItem,wkTodayLine,wkGoalTxt,wkAssign,wkBonus,wkNewItem,wkFatRule})";
 const wk=runInNewContext(code,{S:state,I18N,wkOn:()=>true,manualOn:()=>false,wkStats:()=>selection,
   dayEntries,totals,fromKey:date,todayKey:()=>now,dkey:key,addDays:(d,n)=>new Date(+d+86400000*n),
-  fmt:String,wkDn:String,r0:Math.round,dayNorm:()=>2000,normFor:()=>({f:fat,p:132}),catOf:()=>""});
+  fmt:String,esc:String,wkDn:String,r0:Math.round,dayNorm:()=>2000,normFor:()=>({f:fat,p:132}),catOf:()=>""});
 for (const [f,k,pass] of [[0,2000,false],[5,2000,false],[40.8,2000,false],[44.19,2000,false],[44.2,2000,true],[68,2000,true],[74.8,2000,true],[74.81,2000,false],[60,1399,false],[60,1400,true]]) {
   write(today,f,k);
   assert.equal(wk.wkPass("fat",today,true),pass,'new task '+f+'/'+k);

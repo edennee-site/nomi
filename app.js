@@ -561,11 +561,13 @@
       const dn = L.filter((e) => e.meal === "dinner").reduce((a, e) => a + (+e.k || 0), 0), wd = fromKey(k).getDay();
       const bp = L.filter((e) => e.meal === "breakfast").reduce((a, e) => a + (+e.p || 0), 0);
       const mk = 4 * t.p + 9 * t.f + 4 * t.c >= t.k * 0.6; if (!mk) noMk++; // 2.1.563: записи без БЖУ (только калории) не считаются нехваткой белка
-      D.push({ k, i, r: t.k / nk, p: !mk ? 1 : nm.p > 0 ? t.p / nm.p : 1, f: !mk ? 1 : nm.f > 0 ? t.f / nm.f : 1, c: !mk ? 1 : nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
+      const missing = unknownMacroKcal(L), ps = proteinStatus(L, t.p, nm.p * .9, missing);
+      const pr = ps === "unset" || ps === "unknown" || (!mk && !missing) ? null : t.p / nm.p;
+      D.push({ k, i, r: t.k / nk, p: pr, pComplete: mk && !missing, bfKnown: !L.some((e) => e.meal === "breakfast" && kcalOnly(e)), f: !mk ? 1 : nm.f > 0 ? t.f / nm.f : 1, c: !mk ? 1 : nm.c > 0 ? t.c / nm.c : 1, sg: t.k > 0 ? sugarK(L) / t.k : 0, bp: L.some((e) => e.meal === "breakfast") ? bp : -1, dn: t.k > 0 ? dn / t.k : 0, we: wd === 0 || wd === 6 });
     }
     const F = D.length, noMac = F > 0 && noMk / F > 0.3, cnt = (fn) => D.filter(fn).length, avg = (a) => (a.length ? a.reduce((s, d) => s + d.r, 0) / a.length : 0);
     const kin = cnt((d) => Math.abs(d.r - 1) <= 0.1), ov = cnt((d) => d.r > 1.1), un = cnt((d) => d.r < lowT);
-    const pOk = cnt((d) => d.p >= 0.9), pLow = cnt((d) => d.p < 0.75), fHi = cnt((d) => d.f > 1.2), din = cnt((d) => d.dn >= 0.5);
+    const proDays = D.filter((d) => d.p != null), pN = proDays.length, pOk = cnt((d) => d.p >= 0.9), pLow = cnt((d) => d.p != null && d.p < 0.75), fHi = cnt((d) => d.f > 1.2), din = cnt((d) => d.dn >= 0.5);
     const hi = cnt((d) => d.r > 1.3), lo = cnt((d) => d.r < 0.65);
     const W = D.filter((d) => d.we), Wd = D.filter((d) => !d.we), weX = W.length >= 2 && Wd.length >= 4 && avg(Wd) > 0 ? avg(W) / avg(Wd) : 0;
     const wdIn = Wd.length >= 4 && Wd.filter((d) => Math.abs(d.r - 1) <= 0.1).length / Wd.length >= 0.6;
@@ -603,9 +605,9 @@
     // 2.1.418 (владелец: «чтобы не увели человека куда не надо»): белок и жиры выбираются по тяжести (как часто × насколько × важность для цели),
     // а совет учитывает калории: при переборе не «добавь», а «замени»; при недоборе не «урежь», а «добавь»; на наборе при недоборе жиры не трогаем
     const cs = mode === "under" || lowEnergy ? "under" : mode === "over" || (mean > 1 && rOv >= 0.4) ? "over" : "ok";
-    const sev = (bad, f) => { const B = D.filter(bad); return B.length && B.length / F >= 0.5 ? (B.length / F) * (B.reduce((a, d) => a + f(d), 0) / B.length) : 0; };
+    const sev = (bad, f, sample = D) => { const B = sample.filter(bad); return B.length && B.length / sample.length >= 0.5 ? (B.length / sample.length) * (B.reduce((a, d) => a + f(d), 0) / B.length) : 0; };
     const NUT = [
-      { k: "pro", w: g === "keep" ? 1 : 1.3, s: sev((d) => d.p < 0.75, (d) => 0.9 - d.p) },
+      { k: "pro", w: g === "keep" ? 1 : 1.3, s: pLow >= 2 ? sev((d) => d.p < 0.75, (d) => 0.9 - d.p, proDays) : 0 },
       { k: "fat", w: g === "lose" ? 1.2 : g === "gain" ? (cs === "under" ? 0 : 0.7) : 1, s: sev((d) => d.f > 1.2, (d) => d.f - 1.1) },
       { k: "flo", w: g === "gain" ? 1.2 : 1.1, s: sev((d) => d.f < 0.6, (d) => 0.7 - d.f) },
     ].map((x) => ({ ...x, sc: x.s * x.w })).filter((x) => x.sc > 0)
@@ -616,7 +618,7 @@
     const floAct = cs === "over" ? ["Замени часть сладкого и гарнира орехами или рыбой", "Жиры нужны организму, в том числе для гормонов"] : cs === "under" ? ["Добавляй орехи, рыбу или масло в салаты", "Так проще добрать и жиры, и калории"] : ["Добавляй орехи, рыбу или масло в салаты", "Жиры нужны организму, в том числе для гормонов"];
     const fLo = cnt((d) => d.f < 0.6);
     const NT = {
-      pro: ["pro", "protein", "pro", "Белка часто не хватает", pOk ? `В норме ${ofN(pOk, F)}.` : "Ниже нормы почти каждый день.", ...proAct],
+      pro: ["pro", "protein", "pro", "Белка часто не хватает", `Белка было заметно меньше нормы ${ofN(pLow, pN)} с данными по белку.`, ...proAct],
       fat: ["fat", "fat", "fat", "Жиры часто выше нормы", `Выше нормы ${ofN(fHi, F)}.` + (cs === "under" ? " Лучше заменить часть жирного, а не урезать еду." : ""), ...fatAct],
       flo: ["flo", "fat", "fat", "Жиров часто мало", `Заметно меньше нормы ${ofN(fLo, F)}.`, ...floAct],
     };
@@ -627,7 +629,7 @@
       const RP = [];
       if (Y2.every((d) => d.f > 1.2) && fHi / F < 0.5 && cs !== "under") RP.push(["rfat", "fat", "fat", "Последние дни жиры выше нормы", "Вчера и позавчера заметно больше нормы. Ближайшие дни лучше не\u00a0перебирать.", "Выбирай менее жирные блюда", "Так жиры быстро вернутся в норму"]);
       if (g !== "gain" && Y2.every((d) => d.r > 1.15) && mode !== "over" && mode !== "swing" && mode !== "under") RP.push(["rkcal", "flame", "cal", "Последние дни калорий больше нормы", "Вчера и позавчера заметно больше нормы. Ближайшие дни лучше не\u00a0перебирать.", "Держись ближе к норме", "Пара спокойных дней, и всё выровняется"]);
-      if (Y2.every((d) => d.p < 0.75) && pLow / F < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы. Ближайшие дни лучше добрать.", ...(cs === "over" ? proAct : ["Добавляй больше белка в приёмы пищи", "Так белок быстро вернётся в норму"])]);
+      if (Y2.every((d) => d.p != null && d.p < 0.75) && pLow / pN < 0.5) RP.push(["rpro", "protein", "pro", "Последние дни мало белка", "Вчера и позавчера заметно меньше нормы. Ближайшие дни лучше добрать.", ...(cs === "over" ? proAct : ["Добавляй больше белка в приёмы пищи", "Так белок быстро вернётся в норму"])]);
       if (g === "gain" && Y2.every((d) => d.r < 0.85) && mode !== "under") RP.push(["rlow", "flame", "cal", "Последние дни калорий мало", "Вчера и позавчера заметно меньше нормы. Ближайшие дни лучше добрать.", "Добирай норму каждый день", "Для набора это самое важное"]);
       P.unshift(...RP.slice(0, 1));
     }
@@ -650,7 +652,7 @@
     // сначала «новое» (pri), остальные по кругу, порядок меняется раз в 3 дня; только то, что не спорит с выводом и слабым местом
     const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, ""), add = (ic, c, t, gr, pri) => C.push({ ic, c, t, gr, pri: !!pri });
     const ok = (fn) => F > 0 && cnt(fn) / F, cOk = ok((d) => Math.abs(d.c - 1) <= 0.15);
-    const bal = !noMac && F >= 5 && ok((d) => d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
+    const bal = !noMac && F >= 5 && ok((d) => d.pComplete && d.p >= 0.9 && d.f <= 1.15 && d.f >= 0.7 && Math.abs(d.c - 1) <= 0.15) >= 0.6 && pkb !== "pro" && pkb !== "fat" && okM(mP) && okM(mF) && okM(mC);
     if (rIn >= 0.6 && mode !== "good" && mode !== "great") add("flame", "cal", "Калории в норме", "n");
     if (bal) add("bal", "cal", "Баланс БЖУ", "np");
     if (!noMac && !bal && rP >= 0.7 && mode !== "great" && pkb !== "pro" && okM(mP)) add("protein", "pro", "Белок в норме", "np");
@@ -668,10 +670,10 @@
     else if (st >= 5) add("bolt-f", "cal", `Серия ${st} ${plural(st, "день", "дня", "дней")}`, "s");
     if (logged === 14) add("calchk-f", "carb", "Без пропусков", "z");
     else if (logged >= 7 && part === 0 && pk !== "part") add("list-f", "fat", "Полные записи", "z");
-    const bd = D.filter((d) => d.bp >= 0);
+    const bd = D.filter((d) => d.bp >= 0 && d.bfKnown);
     if (logged >= 7 && bf / logged >= 0.85) add("sun-f", "fat", "Завтрак каждый день", "b");
     if (!noMac && bd.length >= 5 && bd.filter((d) => d.bp >= 20).length / bd.length >= 0.7 && pkb !== "pro" && mP !== "Low") add("protein", "pro", "Белковый завтрак", "bp");
-    const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7), pw2 = D.filter((d) => d.i > 7);
+    const pa = (a) => a.reduce((x, d) => x + Math.min(d.p, 1.3), 0) / a.length, pw1 = D.filter((d) => d.i <= 7 && d.pComplete && d.p != null), pw2 = D.filter((d) => d.i > 7 && d.pComplete && d.p != null);
     if (!noMac && pw1.length >= 3 && pw2.length >= 3 && pa(pw1) - pa(pw2) >= 0.15 && pa(pw1) >= 0.8 && pk !== "rpro") add("up-f", "pro", "Белок растёт", "p", 1);
     const wr = !R.goal && g !== "keep" && !manualOn() ? wRate() : null;
     if (wr && (g === "lose" ? wr.kgw <= -0.1 && wr.pct >= -1 : wr.kgw >= 0.05 && wr.pct <= 0.5)) add("target-f", "cal", "Вес идёт к цели", "w");
@@ -1611,6 +1613,20 @@
     return d ? Object.assign({}, b, { k: b.k + d, c: Math.max(0, Math.round(b.c + d / 4)) }) : b;
   }
   const dayEntries = (k) => S.days[k] || [];
+  // У записей «только ккал» нули БЖУ не являются измеренными нулями.
+  const kcalOnly = (e) => +e.k > 0 && !Number(e.p) && !Number(e.f) && !Number(e.c);
+  const unknownMacroKcal = (L) => L.reduce((n, e) => n + (kcalOnly(e) ? +e.k : 0), 0);
+  function proteinStatus(L, p, target, missing = unknownMacroKcal(L)) {
+    if (!(target > 0)) return "unset";
+    if (p + 1e-8 >= target) return "ready";
+    return missing > 0 && p + missing / 4 + 1e-8 >= target ? "unknown" : "below";
+  }
+  const proteinDataText = (key) => ({
+    ru: { missing: "В части блюд БЖУ не указаны.", unknown: "Не хватает данных по белку: в части блюд указаны только ккал.", limited: "Среднее только по дням с полными данными." },
+    en: { missing: "Some foods don’t have macros recorded.", unknown: "There’s not enough protein data: some foods only have calories recorded.", limited: "Average based only on days with complete data." },
+    kk: { missing: "Кей тағамдарда БЖК көрсетілмеген.", unknown: "Ақуыз туралы дерек жеткіліксіз: кей тағамдарда тек ккал көрсетілген.", limited: "Орташа мән тек дерегі толық күндер бойынша есептелген." },
+    uz: { missing: "Ba’zi taomlarda oqsil, yog‘ va uglevodlar ko‘rsatilmagan.", unknown: "Oqsil bo‘yicha ma’lumot yetarli emas: ba’zi taomlarda faqat kkal yozilgan.", limited: "O‘rtacha qiymat faqat ma’lumoti to‘liq kunlar bo‘yicha hisoblangan." },
+  }[I18N.LANG] || { missing: "В части блюд БЖУ не указаны.", unknown: "Не хватает данных по белку: в части блюд указаны только ккал.", limited: "Среднее только по дням с полными данными." })[key];
   const totals = (k) => {
     const t = dayEntries(k).reduce((a, e) => { a.k += e.k; a.p += e.p; a.f += e.f; a.c += e.c; return a; }, { k: 0, p: 0, f: 0, c: 0 });
     // Записи содержат целые ккал и десятые грамма. Убираем погрешность сложения, не округляя до целых.
@@ -2614,7 +2630,7 @@
       const k = dkey(addDays(new Date(), -i)), L = dayEntries(k); if (!L.length || new Set(L.map((e) => e.meal)).size < 2) continue;
       const nk = dayNorm(k), np = normFor(k).p, t = totals(k); if (!(nk > 0)) continue;
       let ek = 0, ep = 0; L.forEach((e) => { if (e.t && new Date(e.t).getHours() < 17) { ek += +e.k || 0; ep += +e.p || 0; } });
-      K.push(ek / nk); if (np > 0 && t.p >= np * 0.8) P.push(ep / np);
+      K.push(ek / nk); if (np > 0 && t.p >= np * 0.8 && !unknownMacroKcal(L)) P.push(ep / np);
     }
     if (K.length < 3) return null;
     const med = (a) => { a = a.slice().sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }, r2 = (x) => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
@@ -2696,7 +2712,7 @@
     if (pi && pi.stage && !brk && pi.stage.frac >= 0.5 && pi.stage.frac < 1 && pi.diff > -0.5)
       add({ key: "half" + pid, cd: 36500, ic: "flag", col: "carb", t: "Половина этапа плана позади", x: `До следующей отметки веса (${dec(pi.stage.to)} кг) осталось ${dec(r1(Math.abs(pi.stage.to - pi.cur)))} кг. Срок по плану: ${fmtDY(pi.stage.d)}.` });
     // белок за неделю
-    const proteinDays = r7.filter((d) => reviewDay(dayEntries(d.k), d.t.k, dayNorm(d.k)));
+    const proteinDays = r7.filter((d) => { const L = dayEntries(d.k); return reviewDay(L, d.t.k, dayNorm(d.k)) && !unknownMacroKcal(L); });
     if (!brk && !manualOn() && (goal === "lose" || goal === "gain") && proteinDays.length >= 5) {
       const p = avg(proteinDays, (d) => d.t.p), np = avg(proteinDays, (d) => d.nm.p);
       const isOver = avg(proteinDays, (d) => d.t.k / dayNorm(d.k)) > 1.1;
@@ -2769,7 +2785,7 @@
     if (!(fatTarget > 0)) return "unset";
     const lo = wkFatNum(fatTarget, wkFatMin(rule)), hi = wkFatNum(fatTarget, WK_FAT_MAX);
     if (t.f > hi) return "above";
-    const missingKcal = L.reduce((k, e) => k + (e.k > 0 && !e.p && !e.f && !e.c ? e.k : 0), 0);
+    const missingKcal = unknownMacroKcal(L);
     const possible = Math.round((t.f + missingKcal / 9) * 1e8) / 1e8;
     if (possible < lo) return "below";
     if (missingKcal > 0 && (t.f < lo || possible > hi)) return "unknown";
@@ -2782,11 +2798,17 @@
     if (m === "log") return new Set(L.map((e) => e.meal || e.id)).size >= 2;
     if (m === "kcal") return Math.abs(t.k - nk) <= nk * 0.1;
     if (m === "enough") return t.k >= nk * 0.9; // 2.1.432: как зелёный день в календаре (status: от 90% нормы)
-    if (m === "pro") return t.p >= nf.p * 0.9;
+    if (m === "pro") return proteinStatus(L, t.p, nf.p * 0.9) === "ready";
     if (m === "fat") return fatRange ? wkFatState(L, t, nf.f, nk, fatRange) === "ready" : t.f <= nf.f * WK_FAT_MAX && t.k >= nk * WK_FAT_KCAL;
     if (m === "sweet") return sweetK(L) <= nk * 0.1 && t.k >= nk * 0.6; // как в «Цели на день»: сахара не больше 10% нормы
     return false;
   }
+  function wkDayMark(x, k) {
+    if (wkPass(x.m, k, wkFatRule(x))) return "ok";
+    return x.m === "pro" && proteinStatus(dayEntries(k), totals(k).p, normFor(k).p * .9) === "unknown" ? "unsure" : "miss";
+  }
+  const wkUncertain = (x) => x.m === "pro" && Array.isArray(x.marks) && x.g < x.n
+    && x.g + x.marks.filter((v) => v === "unsure").length >= x.n;
   const wkDays = (mon) => Array.from({ length: 7 }, (_, i) => dkey(addDays(fromKey(mon), i)));
   // сколько дней засчитано: прошедшие дни недели с дня выдачи; сегодня засчитывается сразу у тем «добрать», у тем «не больше» только когда день закончится
   function wkGot(mon, from, m, final, fatRange = false) {
@@ -2808,6 +2830,12 @@
       // Дни с недобором и без превышения не доказывают, что жиров или сладкого слишком много.
       // Тему по жирам по-прежнему выбираем по переборам, а не по недобору.
       // Поэтому для истории выбора используем верхний лимит, а не новый диапазон зачёта.
+      if (m === "pro") {
+        const statuses = full.map((k) => proteinStatus(dayEntries(k), totals(k).p, normFor(k).p * .9)).filter((v) => v === "ready" || v === "below");
+        const short = statuses.filter((v) => v === "below").length;
+        avg[m] = short >= 2 ? (statuses.length - short) / statuses.length * 7 : null;
+        return;
+      }
       const known = m === "fat" || m === "sweet" ? full.filter((k) => {
         const nk = dayNorm(k), t = totals(k);
         return m === "fat" ? t.k >= nk * 0.7 || t.f > normFor(k).f * 1.1
@@ -2837,11 +2865,11 @@
     if (!st || st.avg.log < 4) { m = "log"; it = [{ m, n: st ? wkLevel("log", st, left) : Math.max(1, Math.min(3, left)) }]; }
     else {
       // «не вышло» считаем по тому заданию, которое не выполнено (при двух заданиях первое могло получиться)
-      const failM = last && !last.ok && (last.it.find((x) => x.g < x.n) || {}).m, lastMs = last ? last.it.map((x) => x.m) : [];
+      const failM = last && !last.ok && (last.it.find((x) => x.g < x.n && !wkUncertain(x)) || {}).m, lastMs = last ? last.it.map((x) => x.m) : [];
       const pool = wkPool(st, except), prevM = failM || (last && last.it[0] && last.it[0].m), L0 = prevM && S.wk.lv[prevM];
       // не получилось: остаёмся на слабом месте, но на день легче; два раза подряд не вышло даже на 2 днях — другая тема.
       // получилось: на этой неделе другая тема, чтобы не было однообразно
-      const stay = !except && last && !last.ok && prevM && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2)
+      const stay = !except && last && !last.ok && prevM && (failM || !last.it.some(wkUncertain)) && prevM !== "log" && WK_W[wkGoal()][prevM] && !(L0 && L0.f >= 2 && L0.n <= 2)
         && (prevM !== "fat" || normFor(todayKey()).f > 0) && st.avg[prevM] != null && st.avg[prevM] <= 4.5;
       m = stay ? prevM : pool.find((x) => !lastMs.includes(x)) || pool[0] || null;
       // 2.1.269 (владелец): слабых мест нет — неделя без задания, на карточке похвала (раньше выдавалось запасное задание на калории)
@@ -2857,7 +2885,7 @@
   // Итоги фиксируются при закрытии недели: поздние правки дневника не меняют уже выданный итог.
   function wkSavedItem(w, x) {
     const from = x.from || w.from || w.w, tk = todayKey();
-    const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkPass(x.m, k, wkFatRule(x)) ? "ok" : "miss");
+    const marks = wkDays(w.w).map((k) => k < from ? "pre" : k > tk ? "fut" : wkDayMark(x, k));
     return { m: x.m, n: x.n, g: marks.filter((v) => v === "ok").length, from, marks, ...(wkFatRule(x) ? { fr: wkFatRule(x) } : {}) };
   }
   function wkFinish() {
@@ -2867,7 +2895,7 @@
       // короткая неделя (задание урезано оставшимися днями) лесенку не опускает: при удаче уровень не ниже прежнего, при неудаче −1 от выданного
       const L = w.lv[x.m] || (w.lv[x.m] = { n: Math.max(2, x.n), w: 0, f: 0 });
       if (x.g >= x.n) { L.n = Math.max(2, L.n, x.n); L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
-      else {
+      else if (!wkUncertain(x)) {
         L.f++; L.w = 0;
         const span = x.marks.filter((v) => v !== "pre").length;
         if (!(x.n === span && x.n < L.n)) L.n = Math.max(2, Math.min(L.n, x.n) - 1);
@@ -2927,7 +2955,7 @@
     const todayOk = days.includes(tk) && tk >= fr && wkPass(x.m, tk, wkFatRule(x)), cntToday = !WK[x.m].lim && todayOk; // 2.1.441: дополнительное может начаться завтра
     const leftDays = days.filter((k) => k >= tk && k >= fr).length - (cntToday ? 1 : 0);
     const done = g >= x.n, lost = !done && g + leftDays < x.n;
-    const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkPass(x.m, k, wkFatRule(x)) ? "ok" : "miss");
+    const marks = days.map((k) => k < fr ? "pre" : k > tk ? "fut" : k === tk ? (cntToday ? "ok" : "now") : wkDayMark(x, k));
     return { g, done, lost, need: x.n - g, marks, todayOk };
   }
   // дополнительное задание, когда основное выполнено раньше воскресенья: другая слабая тема, на оставшиеся дни (с запасом в день)
@@ -2964,7 +2992,7 @@
     }
     else if (x.m === "kcal") a = t.k <= nk * 1.1 ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : "Сегодня калорий уже больше нормы.";
     else if (x.m === "sweet") { const sk = sweetK(L); a = sk > nk * 0.1 ? "Сладкого сегодня уже многовато." : t.k < nk * 0.6 && new Date().getHours() >= 19 ? "Голодать не нужно: полупустой день не засчитается" : `Сладкого сегодня <b>${fmt(sk)} ккал</b>, это в меру.`; }
-    else if (x.m === "pro") a = !s.todayOk ? `Сегодня <b>${r0(t.p)} из ${r0(nf.p)} г</b> белка.` : t.p < nf.p - 2 ? `День уже засчитан, до полной нормы белка осталось ${r0(nf.p - t.p)} г.` : "Сегодня белка уже хватает."; // 2.1.444: как у калорий, показываем саму норму, засчитывается с 90%
+    else if (x.m === "pro") a = proteinStatus(L, t.p, nf.p * .9) === "unknown" ? `<span data-notr>${esc(proteinDataText("unknown"))}</span>` : !s.todayOk ? `Сегодня <b>${r0(t.p)} из ${r0(nf.p)} г</b> белка.` : t.p < nf.p - 2 ? `День уже засчитан, до полной нормы белка осталось ${r0(nf.p - t.p)} г.` : "Сегодня белка уже хватает."; // 2.1.444: как у калорий, показываем саму норму, засчитывается с 90%
     else if (x.m === "enough") a = !s.todayOk ? `Сегодня <b>${fmt(t.k)} из ${fmt(nk)} ккал</b>.` : t.k < nk - 5 ? `День уже засчитан, до полной нормы осталось ${fmt(nk - t.k)} ккал.` : "Сегодня калорий уже хватает."; // 2.1.443 (владелец): показываем саму норму, засчитывается молча с 90%
     if (short) return s.done ? "" : a;
     return s.done ? "" : `${a} ${s.todayOk && !WK[x.m].lim && s.need <= 0 ? "" : more}`;
@@ -3151,6 +3179,7 @@
     }
     if (x.m === "enough") return note(W.enough(fmt(t.k), fmt(Math.ceil(nk * 0.9))));
     if (x.m === "pro") {
+      if (proteinStatus(L, t.p, nf.p * .9) === "unknown") return note(proteinDataText("unknown"));
       const gap = wkFatNum(nf.p * 0.9 - t.p, 1);
       const grams = (n) => Number.isInteger(n) ? fmt(n) : String(n);
       const logged = grams(wkFatNum(t.p, 1));
@@ -3216,21 +3245,21 @@
     wkResT = 0; const w = S.wk; if (!w || !w.res || w.rs === w.res) return;
     if (sheetOpen || stageBusy || coachClose || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkResN < 60) wkResT = setTimeout(wkResult, 1500); return; }
     const h = w.h.find((x) => x.w === w.res); w.rs = w.res; save(); if (!h) return;
-    const p = (!h.ok && h.it.find((x) => x.g < x.n)) || h.it[0], T = WK[p.m], cur0 = w.it[0] || null;
+    const p = (!h.ok && h.it.find((x) => x.g < x.n && !wkUncertain(x))) || (!h.ok && h.it.find(wkUncertain)) || h.it[0], T = WK[p.m], cur0 = w.it[0] || null;
     const from = p.from || h.from || h.w, days = wkDays(h.w), span = days.filter((k) => k >= from).length;
     const validMarks = (a) => Array.isArray(a) && a.length === 7
-      && a.every((v, i) => days[i] < from ? v === "pre" : v === "ok" || v === "miss")
+      && a.every((v, i) => days[i] < from ? v === "pre" : v === "ok" || v === "miss" || (p.m === "pro" && v === "unsure"))
       && a.filter((v) => v === "ok").length === p.g;
-    const live = () => days.map((k) => k < from ? "pre" : wkPass(p.m, k, wkFatRule(p)) ? "ok" : "miss");
+    const live = () => days.map((k) => k < from ? "pre" : wkDayMark(p, k));
     // У старых итогов нет снимка. Не рисуем противоречащие сохранённому числу галочки.
     const marks = validMarks(p.marks) ? p.marks : live();
-    const L = w.lv[p.m], lowered = L && L.n < p.n;
+    const uncertain = wkUncertain(p), L = w.lv[p.m], lowered = L && L.n < p.n;
     const bxOk = !!(h.ok && ((h.bx && h.bx.g >= h.bx.n) || h.it.length > 1)); // выполнены все задания: основное + дополнительное или два основных
     const g0 = cur0 ? wkGoalTxt(cur0.m, wkFatRule(cur0))[0].split(",")[0] : ""; let sub = cur0 ? "Цель на день: " + g0.charAt(0).toLowerCase() + g0.slice(1) : "";
     if (cur0 && cur0.m === p.m) sub = cur0.n > p.n ? "На день больше: получается всё лучше" : cur0.n < p.n ? "На день меньше, чтобы было проще" : "Попробуем ещё раз";
     const body = `<div class="wk-res"><div class="wk-badge${h.ok ? " c-" + T.c : " soft"}">${icon(h.ok ? "trophy" : "sprout")}</div>
-      <h4>${h.ok ? (bxOk ? "Отличная неделя!" : "Задание выполнено!") : "Неделя не задалась"}</h4>
-      <p>${h.ok ? (bxOk ? "Все задания выполнены. Так\u00a0держать!" : (p.g > p.n ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!` : `${T.lbl} ${wkDn(p.g)}, как и нужно было. Так держать!`)) : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0 && cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
+      <h4>${h.ok ? (bxOk ? "Отличная неделя!" : "Задание выполнено!") : uncertain ? "Не хватило данных" : "Неделя не задалась"}</h4>
+      <p>${h.ok ? (bxOk ? "Все задания выполнены. Так\u00a0держать!" : (p.g > p.n ? `${T.lbl} ${wkDn(p.g)}, а нужно было ${p.n}. Так держать!` : `${T.lbl} ${wkDn(p.g)}, как и нужно было. Так держать!`)) : uncertain ? `<span data-notr>${esc(proteinDataText("unknown"))}</span>` : `Так бывает. ${T.lbl} ${wkDn(p.g)} из ${p.n} нужных.${cur0 && cur0.m === p.m && cur0.n < p.n ? ` Снизим до ${cur0.n}\u00a0${plural(cur0.n, "дня", "дней", "дней")}, так будет проще.` : lowered ? ` Следующее задание ${T.po} будет полегче.` : " В следующий раз попробуем снова."}`}</p>
       ${h.ok && w.st >= 2 ? `<div class="wk-chip">${icon("bolt")}${w.st} ${plural(w.st, "неделя", "недели", "недель")} подряд</div>` : ""}</div>
       <div class="wk-week c-${T.c}"><h6><span>${T.lbl}</span><b>${p.g} из ${span} ${plural(span, "дня", "дней", "дней")}</b></h6>${validMarks(marks) ? wkCircles(marks) : ""}</div>
       <div class="wk-nh">Задание на новую неделю</div>
@@ -3345,11 +3374,13 @@
       if (diff >= 250 && wr > 1.1 && wr - avg(wd, ratio) > 0.1 && mean >= 0.9)
         return { ic: "cal", col: "cal", t: `По выходным на ${fmt(diff)} ккал больше`, x: "В выходные калорий больше нормы. Старайся держаться своей нормы." };
     }
-    const pClosed = days.filter((x) => x.t.p >= x.np * 0.95).length;
-    if (pClosed / days.length < 0.5) {
-      const withBf = days.filter((x) => x.list.some((e) => e.meal === "breakfast")), noBf = days.filter((x) => !x.list.some((e) => e.meal === "breakfast"));
+    const proDays = days.map((x) => ({ ...x, status: proteinStatus(x.list, x.t.p, x.np * .95) })).filter((x) => x.status !== "unknown" && x.status !== "unset");
+    const pClosed = proDays.filter((x) => x.status === "ready").length;
+    if (proDays.length >= 4 && pClosed / proDays.length < 0.5) {
+      const complete = proDays.filter((x) => !unknownMacroKcal(x.list));
+      const withBf = complete.filter((x) => x.list.some((e) => e.meal === "breakfast")), noBf = complete.filter((x) => !x.list.some((e) => e.meal === "breakfast"));
       const tail = withBf.length >= 3 && noBf.length >= 3 && avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p) > 15 ? ` В дни с завтраком белка у тебя в среднем на ${r0(avg(withBf, (x) => x.t.p) - avg(noBf, (x) => x.t.p))} г больше.` : " Проще всего добирать его за завтраком и на перекусе.";
-      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${days.length} дней`, x: mean > 1.1 ? "Белка часто не хватает. Замени часть гарнира белковым." : `Белок важнее всего для результата, а его чаще всего не хватает.${tail}` };
+      return { ic: "protein", col: "pro", t: `Белок закрыт в ${pClosed} из ${proDays.length} дней`, x: mean > 1.1 ? "Белка часто не хватает. Замени часть гарнира белковым." : `Белок важнее всего для результата, а его чаще всего не хватает.${tail}` };
     }
     const din = avg(days, (x) => x.list.filter((e) => e.meal === "dinner").reduce((a, e) => a + e.k, 0) / Math.max(1, x.t.k));
     if (din > 0.45) return { ic: "dinner", col: "cal", t: `${Math.round(din * 100)}% калорий на ужин`, x: "Большая часть еды у тебя вечером. Если днём бывает тяжело и тянет переесть, попробуй перенести часть ужина на обед." };
@@ -3573,6 +3604,8 @@
         col = "pro"; ic = "sweet"; title = "Сладкое: " + sp + "% нормы дня";
         text = "Сахара в день лучше не больше 10% нормы, поэтому остаток советую добрать без сахара.";
       }
+    } else if (unknownMacroKcal(list) && pLeft > 0) {
+      return `<div class="gap"></div><div class="card tip c-cal"><div class="tip-h"><span class="tip-ic">${icon("bulb")}</span><b data-notr>${esc(proteinDataText("missing"))}</b></div></div>`;
     } else if (isToday && h >= 22 && kLeft > nm.k * 0.25 && goal !== "gain") {
       col = "carb"; ic = "moon"; title = "До нормы ещё " + fmt(kLeft) + " ккал";
       text = "Ложиться голодным не нужно, но и доедать всё необязательно. Лучше что-то лёгкое и белковое.";
@@ -5547,7 +5580,10 @@
         } else if (e.k > 0 && energy === 0) unknown += e.k;
         else if (e.k !== 0 || energy !== 0) { unknown = Infinity; break; }
       }
-      if (meals.size < 2 || unknown > t.k * .05) continue;
+      if (k === "p") {
+        const nMeals = new Set(entries.filter((e) => e.k >= 60).map((e) => e.meal)).size;
+        if (nMeals < 2 || !Number.isFinite(unknown) || proteinStatus(entries, t.p, norm.p * .9, unknown) === "unknown") continue;
+      } else if (meals.size < 2 || unknown > t.k * .05) continue;
       const v = t[k], n = norm[k];
       // Те же границы, что у графика. Для белка достаточное количество не считается перебором.
       const low = k === "f" ? n - v > n * .2 : v < n * (k === "p" ? .9 : .85);
@@ -5612,9 +5648,13 @@
     const srcs = list.filter((e) => e[k] > 0.5).sort((a, b) => b[k] - a[k]).slice(0, 5);
     const rest = Math.max(0, nm[k] - t[k]);
     // 7 дней
-    const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], n: normFor(kk)[k], has: isLogged(kk) }; });
-    const logged = days.filter((x) => x.has), avg = (prop) => logged.length ? r0(logged.reduce((a, x) => a + x[prop], 0) / logged.length) : 0;
-    const okDays = logged.filter(({v,n}) => (k === "f" ? Math.abs(v - n) <= n * 0.2 : k === "c" ? v >= n * 0.85 && v <= n * 1.12 : v >= n * 0.9)).length;
+    const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], n: normFor(kk)[k], has: isLogged(kk), missing: k === "p" ? unknownMacroKcal(dayEntries(kk)) : 0 }; });
+    const logged = days.filter((x) => x.has);
+    const reliable = k === "p" ? logged.filter((x) => { const s = proteinStatus([], x.v, x.n * .9, x.missing); return s === "ready" || s === "below"; }) : logged;
+    const averaged = logged.filter((x) => !x.missing);
+    const avg = (prop) => averaged.length ? r0(averaged.reduce((a, x) => a + x[prop], 0) / averaged.length) : 0;
+    const partial = k === "p" && unknownMacroKcal(list) > 0;
+    const okDays = reliable.filter(({v,n}) => (k === "f" ? Math.abs(v - n) <= n * 0.2 : k === "c" ? v >= n * 0.85 && v <= n * 1.12 : proteinStatus([], v, n * .9, 0) === "ready")).length;
     const rows = 10, unit = Math.max(1, ...days.map((x) => x.n * 1.3)) / rows;
     // главные источники за 30 дней
     const agg = {};
@@ -5627,11 +5667,11 @@
         <div class="c-head"><span class="c-title"><span class="ic">${aIcon(M.i)}</span>${dayLabel(selDay)}</span><span class="chip">${percentOf(t[k], nm[k])}% нормы</span></div>
         <div class="big"><span class="num">${r0(t[k])}</span><span class="of">из ${nm[k]} г</span></div>
         ${dotRow(24)}
-        <div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / (weightAt(selDay) || S.profile.weight))} г</b></div></div>
+        ${partial ? `<div class="stats3"><div><span data-notr>${esc(proteinDataText("missing"))}</span></div></div>` : `<div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / (weightAt(selDay) || S.profile.weight))} г</b></div></div>`}
       </div>
       <div class="gap"></div>
-      <div class="card"><div class="c-head"><span class="card-t">7 дней</span><span class="muted">${logged.length ? `в норме ${okDays} из ${logged.length}` : "нет записей"}</span></div>
-        <div class="card-s" style="margin-top:4px">${logged.length ? `В среднем ${avg("v")} г в день, норма ${avg("n")} г` : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
+      <div class="card"><div class="c-head"><span class="card-t">7 дней</span><span class="muted">${reliable.length ? `в норме ${okDays} из ${reliable.length}` : logged.length ? `<span data-notr>${esc(proteinDataText("missing"))}</span>` : "нет записей"}</span></div>
+        <div class="card-s" style="margin-top:4px">${averaged.length ? `В среднем ${avg("v")} г в день, норма ${avg("n")} г${averaged.length < logged.length ? ` <span data-notr>${esc(proteinDataText("limited"))}</span>` : ""}` : logged.length ? "" : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
         <div class="wbal mw k-${M.kind}" id="mw">${days.map((x, i) => { const on = Math.min(rows, Math.round(x.v / unit)), nRow = Math.round(x.n / unit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= nRow ? "ov" : "on") : r < nRow ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.02).toFixed(3)}s"></i>`; return `<div class="wb ${x.kk === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
       </div>
       <div class="gap"></div>
@@ -6009,7 +6049,7 @@
   function serverSync() {
     if (DEMO || !API || !inTg || !tg.initData || !S.onboarded) return;
     const tk = todayKey(), t = totals(tk), nm = normFor(tk), st = streakInfo(), wk = weightDates();
-    const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: nm.p, streak: st.n, best: st.best,
+    const body = JSON.stringify({ tz: -new Date().getTimezoneOffset(), day: tk, logged: isLogged(tk), k: r0(t.k), p: r0(t.p), nk: dayNorm(tk), np: unknownMacroKcal(dayEntries(tk)) ? 0 : nm.p, streak: st.n, best: st.best,
       goal: S.profile.goal, plan: S.plan && !manualOn() ? { type: S.plan.type, start: S.plan.start, target: S.plan.target } : null, weight: curWeight(), lastWeigh: wk[wk.length - 1] || null, ...weekPair(), wk: wkSum(), ...(svCan() && !SM.dirty && SM.rev > 0 ? { weekRev: SM.rev } : {}), h17: (() => { try { return h17(); } catch (e) { return null; } })(), pat: (() => { try { const x = normPat(); return Object.assign({ g: x.g, n: x.n, o: x.o, u: x.u, overDays: x.overDays }, x.sw ? { sw: 1 } : {}); } catch (e) { return null; } })(),
       last: Object.keys(S.days).filter(isLogged).sort().pop() || null, name: S.profile.name || "", rh: remindHour(),
       nb: norm().k, tr: trainSet() ? Object.fromEntries(Array.from({ length: 8 }, (_, i) => dkey(addDays(new Date(), i))).filter(isTrainDay).map((k) => [k, trainDelta(k)])) : null,

@@ -75,6 +75,21 @@ def main():
             assert bubble.inner_text()==before,(lang,before,bubble.inner_text())
             assert not errors,errors
             ctx.close()
+        # Real protein detail and Nomi review, not just the classifier.
+        data=dataset("light")
+        for d, entries in data["days"].items():
+            entries.append(dict(id=d+"-unknown",n="Только ккал",p=0,f=0,c=0,k=450,g=180,t=int(NOW.timestamp()*1000),meal="snack"))
+        data["days"][DAY]=[dict(id="today-unknown",n="Только ккал",p=0,f=0,c=0,k=450,g=180,t=int(NOW.timestamp()*1000),meal="lunch")]
+        ctx,p,errors=page_for(b,"ru",data,width=390,now=NOW)
+        assert p.evaluate("() => !['pro','rpro'].includes(__porsiya.nomi.review().prob?.k)")
+        assert p.evaluate("() => __porsiya.nomi.macKey('p')")== "standard"
+        p.locator("#sh-close").click()
+        p.locator("#c-p").click()
+        assert "БЖУ не указаны" in p.locator(".d-hero").inner_text()
+        assert "Осталось" not in p.locator(".d-hero").inner_text()
+        assert p.locator("#sh-body").get_by_text("в норме 0 из 7",exact=True).count()==0
+        assert not errors,errors
+        ctx.close()
         ctx,p,errors=page_for(b,"ru",dataset("light"),width=320,now=NOW)
         p.locator("#sh-close").click()
         p.evaluate("window.NOMI_MASCOT = 0")
