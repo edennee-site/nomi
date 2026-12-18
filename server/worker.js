@@ -597,6 +597,8 @@ async function botUpdate(env, u) {
     await tg(env, "sendMessage", { chat_id: id, text: T.stop[l] });
   } else if (m.text.startsWith("/setava") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await setAva(env) });
+  } else if (m.text.startsWith("/lettertest") && admins(env).includes(String(id))) {
+    await letterTest(env, id);
   } else if (m.text.startsWith("/restore") && admins(env).includes(String(id))) {
     await tg(env, "sendMessage", { chat_id: id, text: await restoreCmd(env, m.text) });
   } else {
@@ -1023,6 +1025,33 @@ async function letter(req, env, user) {
   await env.DB.prepare("UPDATE letters SET data = ?, at = ? WHERE uid = ?").bind(JSON.stringify(text ? { text, v: LETTER_V } : { none: 1, v: LETTER_V, prev }), Date.now(), user.id).run();
   if (!text) await logErr(env, "letter: не вышло | " + why, "letter").catch(() => {});
   return json(env, text ? { text, wk, v: LETTER_V } : { none: 1, wk });
+}
+// /lettertest (только ADMIN_IDS, 19.12, просьба владельца): 14 писем Gemini на придуманных неделях разных людей, чтобы оценить тексты. ~$0,0015
+const LT_CASES = [
+  ["Всё отлично, похудение", { name: "Эдем", sex: "m", goal: "lose", logged: 7, inNorm: 6, over: 1, under: 0, streak: 25, proDays: 6 }],
+  ["Всё отлично, девушка, набор", { name: "Динара", sex: "f", goal: "gain", logged: 7, inNorm: 5, over: 1, under: 1, streak: 12, proDays: 6 }],
+  ["Новичок, 3 дня записей", { name: "Азиз", sex: "m", goal: "lose", logged: 3, inNorm: 2, over: 1, under: 0, streak: 3, proDays: 1 }],
+  ["Мало записей, девушка", { name: "Мадина", sex: "f", goal: "keep", logged: 4, inNorm: 2, over: 1, under: 1, streak: 1, proDays: 2 }],
+  ["Часто выше нормы, похудение", { name: "Тимур", sex: "m", goal: "lose", logged: 7, inNorm: 2, over: 5, under: 0, streak: 14, proDays: 5 }],
+  ["Часто выше нормы, девушка, поддержание", { name: "Алина", sex: "f", goal: "keep", logged: 6, inNorm: 2, over: 4, under: 0, streak: 6, proDays: 4 }],
+  ["Часто ниже нормы, похудение (урезает)", { name: "Сабина", sex: "f", goal: "lose", logged: 7, inNorm: 2, over: 0, under: 5, streak: 20, proDays: 2 }],
+  ["Часто ниже нормы, набор", { name: "Рустам", sex: "m", goal: "gain", logged: 7, inNorm: 3, over: 0, under: 4, streak: 9, proDays: 5 }],
+  ["Мало белка, всё остальное хорошо", { name: "Эдем", sex: "m", goal: "gain", logged: 7, inNorm: 6, over: 1, under: 0, streak: 40, proDays: 2 }],
+  ["Мало белка, девушка, похудение", { name: "Лола", sex: "f", goal: "lose", logged: 6, inNorm: 5, over: 0, under: 1, streak: 6, proDays: 1 }],
+  ["Ручная норма, всё ровно", { name: "Иван", sex: "m", goal: "man", logged: 7, inNorm: 7, over: 0, under: 0, streak: 60, proDays: 7 }],
+  ["Скачет: и выше, и ниже", { name: "Камила", sex: "f", goal: "lose", logged: 7, inNorm: 1, over: 3, under: 3, streak: 10, proDays: 3 }],
+  ["Без имени", { name: "", sex: "m", goal: "keep", logged: 5, inNorm: 4, over: 1, under: 0, streak: 5, proDays: 5 }],
+  ["Английский язык", { name: "Alex", sex: "m", goal: "lose", logged: 6, inNorm: 4, over: 2, under: 0, streak: 8, proDays: 3 }, "en"],
+];
+async function letterTest(env, id) {
+  if (!env.OPENROUTER_KEY) return tg(env, "sendMessage", { chat_id: id, text: "Нет ключа OpenRouter." });
+  await tg(env, "sendMessage", { chat_id: id, text: `Пишу ${LT_CASES.length} писем, это займёт около минуты.` });
+  const out = await Promise.all(LT_CASES.map(async ([label, f, lang = "ru"]) => {
+    let text = null, why = "";
+    for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, letterFocus(f), ""), 25000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f); if (!text) why = "отклонено проверкой: " + String(o.data && o.data.text || "").slice(0, 200); } else { why = "ошибка " + (o.status || 0); break; } }
+    return `${label}\n(записи ${f.logged}/7, в норме ${f.inNorm}, выше ${f.over}, ниже ${f.under}, белок ${f.proDays} дн., серия ${f.streak})\n\n${text || "— " + why}`;
+  }));
+  for (const t of out) await tg(env, "sendMessage", { chat_id: id, text: t });
 }
 // Логика напоминаний (время местное у каждого пользователя, по его часовому поясу из приложения):
 // • не больше одного сообщения в слот и не больше двух за день (днём и вечером), итоги недели отдельно;
