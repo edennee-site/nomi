@@ -6,7 +6,7 @@ import fs from "node:fs";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
 const mk = (sql) => { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); return {}; }, async all() { return { results: st.all(...a) }; } }; return o; };
 const DB = { prepare: mk, async batch(l) { for (const s of l) await s.run(); } };
-let answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. Попробуй на этой неделе добавлять овощи к обеду, это простой шаг." }, calls = 0, gem = 0;
+let answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. Продолжай в том же духе, это уже привычка." }, calls = 0, gem = 0;
 globalThis.fetch = async (u) => {
   if (u.includes("generativelanguage")) { gem++; return new Response("{}", { status: 500 }); }
   if (u.includes("openrouter")) { calls++; return new Response(JSON.stringify({ model: "or", choices: [{ message: { content: JSON.stringify(answer) } }] })); }

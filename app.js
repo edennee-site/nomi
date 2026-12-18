@@ -836,7 +836,7 @@
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
-  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 3 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 4 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
     const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
@@ -2197,7 +2197,7 @@
     unlockPage(); if (cur === "today") bulkQueueDock(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
-    if (cur === "today") setTimeout(() => { if (!sheetOpen) updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков
+    if (cur === "today") setTimeout(() => { if (sheetOpen || cur !== "today") return; if (builtDay !== todayKey()) { rollDay(); buildToday(); } else updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков; 19.12: если пока было открыто окно наступила полночь, экран собирается заново на новый день
     updateBack();
   }
   function sheetFades() { const b = $("#sh-body"); $("#sheet").classList.toggle("scrolled", b.scrollTop > 2); const rest = b.scrollHeight - b.clientHeight - b.scrollTop; $("#sheet").classList.toggle("more", rest > 2 && !!$("#sh-foot").innerHTML); }
@@ -2554,6 +2554,8 @@
   // =====================================================================
   let weekAnchor = null;
   let builtDay = null;
+  // смена дня: если был выбран прошлый «сегодня», выбираем новый (lastToday объявлен ниже, вызывается только после запуска)
+  function rollDay() { const tk = todayKey(); if (lastToday === tk) return; if (selDay === lastToday) { selDay = tk; weekAnchor = null; } lastToday = tk; }
   function buildToday() {
     builtDay = todayKey();
     const s = $("#s-today");
@@ -8416,13 +8418,15 @@
   }));
   let hiddenAt = 0, lastToday = todayKey();
   setInterval(() => { if (document.visibilityState === "visible" && lastToday !== todayKey()) document.dispatchEvent(new Event("visibilitychange")); }, 60000);
+  // 19.12 (владелец: в 00:01 цифры обнулились, а в полоске дней осталась пятница): ровно в полночь сразу переходим на новый день, не ждём минуту
+  (function midnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1); setTimeout(() => { if (document.visibilityState === "visible" && lastToday !== todayKey()) document.dispatchEvent(new Event("visibilitychange")); midnight(); }, Math.min(m - n, 2 ** 31 - 1)); })();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { hiddenAt = Date.now(); if (SM.dirty) { clearTimeout(svT); svPush(true); } }
     else {
       if (svBooted && Date.now() - hiddenAt > 5000) svPull();
       const tk = todayKey(); coachLater(1500); trackDay();
       if (premUse() && !DEMO && Date.now() - premT > 20000) loadMe(); // в т. ч. окно «приглашение принято», если друг записал еду, пока нас не было
-      if (lastToday !== tk) { if (selDay === lastToday) { selDay = tk; weekAnchor = null; } lastToday = tk; if (cur === "today" && !sheetOpen) { buildToday(); return; } }
+      if (lastToday !== tk) { rollDay(); if (cur === "today" && !sheetOpen) { buildToday(); return; } }
       if (cur === "today" && !sheetOpen && Date.now() - hiddenAt > 10 * 60 * 1000) buildToday();
     }
   });
