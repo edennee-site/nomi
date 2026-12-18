@@ -1,4 +1,4 @@
-"""Sensory-only trial for account A: local Telegram stubs, no live service calls."""
+"""Check that both accounts use the original menu, with local Telegram stubs."""
 import functools
 import json
 import os
@@ -50,20 +50,10 @@ with sync_playwright() as p:
         page.add_init_script("localStorage.setItem('porsiya.v1',"+json.dumps(json.dumps(data))+");")
         page.goto(url+"?lang=ru",wait_until="domcontentloaded")
         page.locator("#tabbar:not(.hide)").wait_for()
-        eligible=who==A and has_init
-        assert page.locator("html.nav-glass-a").count()==int(eligible)
-        enabled=eligible and touch
+        assert page.locator("html.nav-glass-a").count()==0
         blur=page.locator(".bfade").evaluate("(e)=>getComputedStyle(e,'::before').backdropFilter")
         inner=page.locator("#navp").evaluate("(e)=>getComputedStyle(e).backdropFilter")
-        if enabled:
-            assert blur=="blur(8px) saturate(0.95)" and inner=="none",(blur,inner)
-            assert page.locator(".bfade").evaluate("(e)=>getComputedStyle(e,'::before').pointerEvents")=="none"
-            assert page.locator(".bfade").evaluate("(e)=>e.clientHeight")==120
-            if os.getenv("NOMI_NAV_PREVIEW"):
-                page.evaluate("scrollTo(0,28)")
-                page.screenshot(path=Path(os.environ["NOMI_NAV_PREVIEW"])/("nav-a-"+theme+".png"),scale="device")
-        else:
-            assert blur=="none" and inner==("blur(20px) saturate(1.4)" if touch else "none"),(blur,inner)
+        assert blur=="none" and inner==("blur(20px) saturate(1.4)" if touch else "none"),(blur,inner)
         if touch:
             page.locator('.tab[data-tab="history"]').tap()
             page.locator("#s-history.active").wait_for()
@@ -71,7 +61,7 @@ with sync_playwright() as p:
             page.wait_for_function("document.querySelector('#tabbar').classList.contains('hide')")
             assert page.locator(".bfade").evaluate("(e)=>getComputedStyle(e,'::before').content")=="none"
         assert not errors, errors
-        print("OK",i,"preview" if enabled else "unchanged",theme,width,flush=True)
+        print("OK",i,"original menu",theme,width,flush=True)
         context.close()
     b.close()
 server.shutdown()

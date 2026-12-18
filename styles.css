@@ -843,28 +843,6 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .sheet.scrolled .sh-head::after, .sheet.more .sh-foot::before { opacity: 1; }
 .bfade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(96px + var(--safe-b)); z-index: 29; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 82%, transparent) 72%); transition: opacity .4s; }
 .tabbar.hide ~ .bfade { opacity: 0; }
-/* Temporary test for account A. Keep the existing menu on desktop and in unsupported WebViews. */
-@media (hover: none) and (pointer: coarse), (hover: none) and (any-pointer: coarse) {
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    :root.nav-glass-a .navp { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    :root.nav-glass-a .bfade { height: calc(min(120px, 17vh) + var(--safe-b)); background: none; }
-    :root.nav-glass-a .tabbar:not(.hide) ~ .bfade::before,
-    :root.nav-glass-a .bfade::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
-    :root.nav-glass-a .tabbar:not(.hide) ~ .bfade::before {
-      -webkit-backdrop-filter: blur(8px) saturate(.95); backdrop-filter: blur(8px) saturate(.95);
-      --nav-glass-mask: linear-gradient(to bottom, transparent 8%, rgba(0,0,0,.035) 20%, rgba(0,0,0,.17) 34%, rgba(0,0,0,.46) 50%, rgba(0,0,0,.79) 67%, #000 86%);
-      -webkit-mask-image: var(--nav-glass-mask); mask-image: var(--nav-glass-mask);
-    }
-    :root.nav-glass-a .bfade::after {
-      background: linear-gradient(to bottom, transparent 22%, color-mix(in srgb, var(--bg) 4%, transparent) 42%, color-mix(in srgb, var(--bg) 13%, transparent) 66%, color-mix(in srgb, var(--bg) 36%, transparent) 100%);
-    }
-    @media (prefers-reduced-transparency: reduce) {
-      :root.nav-glass-a .navp { background: var(--card); }
-      :root.nav-glass-a .tabbar:not(.hide) ~ .bfade::before { content: none; }
-    }
-  }
-}
-
 /* плавное раскрытие */
 .collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s var(--ease-out), opacity .3s var(--ease); }
 .collapse.open { grid-template-rows: 1fr; opacity: 1; }
