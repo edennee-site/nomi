@@ -26,7 +26,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const T = {
   supHello: {
-    ru: (n) => `Здравствуйте! Это поддержка Nomi Fit.\nОбращение №${n} открыто. Опишите вопрос или проблему, при необходимости приложите скриншоты.`,
+    ru: (n) => `Здравствуйте! Это поддержка Nomi Fit 👋\n\nОбращение №${n} открыто.\n\nРасскажите, чем можем помочь. Если есть скриншоты, приложите их к сообщению.`,
     en: (n) => `Hello! This is Nomi Fit support.\nRequest #${n} is open. Please describe your question or issue and attach screenshots if needed.`,
     kk: (n) => `Сәлеметсіз бе! Бұл Nomi Fit қолдау қызметі.\n№${n} өтініш ашылды. Сұрағыңызды немесе мәселені сипаттаңыз, қажет болса скриншот тіркеңіз.`,
     uz: (n) => `Assalomu alaykum! Bu Nomi Fit yordam xizmati.\n№${n} murojaat ochildi. Savol yoki muammoni tasvirlab bering, kerak bo‘lsa skrinshot biriktiring.`,
