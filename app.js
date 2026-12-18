@@ -6135,10 +6135,11 @@
 
     function draw() {
       const rect = card.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
-      const r = Math.min(parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20, w/2, h/2);
+      const style = getComputedStyle(card), thick = parseFloat(style.getPropertyValue("--np-outline")) || 2.2;
+      const r = Math.min(parseFloat(style.borderTopLeftRadius) || 20, w/2, h/2);
       if (w < 20 || h < 20) return;
       const dark = root.dataset.theme === "dark", moving = !mq.matches;
-      const key = [w, h, r, dark, moving, window.devicePixelRatio,
+      const key = [w, h, r, thick, dark, moving, window.devicePixelRatio,
         dark && card.textContent, dark && document.fonts?.status].join("|");
       if (key === layoutKey) { syncPlayback(); return; }
       layoutKey = key;
@@ -6154,7 +6155,7 @@
           ring.className = "np-ring"; rotor.className = "np-rotor";
           const d = Math.ceil(Math.hypot(w,h)) + 6;
           rotor.style.cssText = "width:"+d+"px;height:"+d+"px;left:"+((w-d)/2)+"px;top:"+((h-d)/2)+"px";
-          const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), v = .5, x = w*.16;
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), v = thick/2, x = w*.16;
           path.setAttribute("d", "M "+x+" "+(h-v)+" H "+r+" Q "+v+" "+(h-v)+" "+v+" "+(h-r)+" V "+r+" Q "+v+" "+v+" "+r+" "+v+" H "+(w-r)+" Q "+(w-v)+" "+v+" "+(w-v)+" "+r+" V "+(h-r)+" Q "+(w-v)+" "+(h-v)+" "+(w-r)+" "+(h-v)+" H "+x);
           const len = path.getTotalLength(), frames = [];
           let prev = -Infinity;
@@ -6197,7 +6198,7 @@
         }
         syncPlayback(); return;
       }
-      const thick = 1.9, scale = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement("canvas");
+      const scale = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement("canvas");
       cv.className = "np-canvas"; cv.width = Math.ceil(w*scale); cv.height = Math.ceil(h*scale);
       const cx = cv.getContext("2d", { willReadFrequently: true });
       if (!cx || typeof Path2D === "undefined" || !Path2D.prototype.roundRect) return;

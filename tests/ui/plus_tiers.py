@@ -104,6 +104,7 @@ with sync_playwright() as p:
                 assert cards.locator(".tr-h").evaluate_all("(xs)=>xs.every(e=>e.scrollWidth<=e.clientWidth)")
                 assert cards.nth(1).evaluate("el=>getComputedStyle(el).backgroundColor===getComputedStyle(el.previousElementSibling).backgroundColor")
                 assert page.locator(".np-pro .np-canvas, .np-pro .np-ring").count() == 1
+                assert cards.nth(1).evaluate("e=>getComputedStyle(e).getPropertyValue('--np-outline').trim()")=="2.2px"
                 screenshot("subscribed" if active else "plus-picked")
                 if theme == "light":
                     assert page.locator(".np-dot").count() == 0
@@ -114,6 +115,7 @@ with sync_playwright() as p:
                     page.wait_for_timeout(160)
                     assert (canvas.evaluate("(e)=>e.toDataURL()") == snapshot) == reduced
                 else:
+                    expect(page.locator(".np-ring")).to_have_css("padding-top","2.2px")
                     assert page.locator(".np-dot").count() >= 7
                     assert page.locator(".np-rotor").evaluate("(e)=>e.getAnimations().length") == int(not reduced)
                 if long_case:
@@ -196,7 +198,7 @@ with sync_playwright() as p:
                 if not active:
                     assert cards.nth(0).get_attribute("aria-pressed")=="true"
                     assert cards.nth(1).get_attribute("aria-pressed")=="false"
-                    expect(cards.nth(0)).to_have_css("box-shadow", "rgb(255, 255, 255) 0px 0px 0px 1px inset" if theme=="dark" else "rgb(0, 0, 0) 0px 0px 0px 1.9px inset")
+                    expect(cards.nth(0)).to_have_css("box-shadow", "rgb(255, 255, 255) 0px 0px 0px 2.2px inset" if theme=="dark" else "rgb(0, 0, 0) 0px 0px 0px 2.2px inset")
                     assert cards.nth(0).evaluate("e=>e.getAnimations().every(a=>a.animationName!=='orbit')")
                     assert page.locator("#pm-buy").count()==0
                     expect(page.locator(".np-fx")).to_be_hidden()
