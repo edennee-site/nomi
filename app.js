@@ -27,6 +27,10 @@
   try { history.scrollRestoration = "manual"; } catch (e) {}
   window.scrollTo(0, 0);
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
+  // Account A only: try one shallow frosted layer behind the bottom menu.
+  if (inTg && tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503") {
+    document.documentElement.classList.add("nav-glass-a");
+  }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
   const r1 = (n) => Math.round((n || 0) * 10) / 10;
