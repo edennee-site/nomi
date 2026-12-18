@@ -6,7 +6,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from meal_rhythm import fixture, TG
 
 
@@ -25,6 +25,8 @@ with sync_playwright() as p:
     launch = dict(executable_path=chromium, args=["--no-sandbox", "--no-zygote", "--disable-dev-shm-usage", "--disable-gpu"]) if chromium else {}
     browser = p.chromium.launch(**launch)
     for idx, lang in enumerate(prefix):
+        if os.environ.get("NOMI_TEST_LANG") and os.environ["NOMI_TEST_LANG"] != lang:
+            continue
         for theme in ("light", "dark"):
             for active in (False, True):
                 width = 320 if idx % 2 == 0 else 390
@@ -62,25 +64,46 @@ with sync_playwright() as p:
                     return r.abort()
 
                 page.route("**/*", route)
-                page.clock.install(time="2026-12-18T18:47:00+05:00")
+                long_case = lang == "ru" and theme == "light" and active
+                if not long_case:
+                    page.clock.install(time="2026-12-18T18:47:00+05:00")
                 page.add_init_script("localStorage.setItem('porsiya.v1',"+json.dumps(json.dumps(fixture([], theme=theme)))+");")
                 page.goto(url+"?lang="+lang, wait_until="domcontentloaded")
                 page.locator('.tab[data-tab="profile"]').click()
+                if long_case:
+                    cdp = context.new_cdp_session(page)
+                    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+                    page.evaluate("""()=>{
+                      window.plusFrameCosts=[];
+                      const original=requestAnimationFrame.bind(window);
+                      window.requestAnimationFrame=(cb)=>original(cb.name==='paint' ? t=>{
+                        const before=performance.now();cb(t);
+                        window.plusFrameCosts.push(performance.now()-before);
+                      } : cb);
+                    }""")
                 page.locator("#pr-ai").click()
                 cards = page.locator("#sheet.open .np-plans .tier")
                 assert cards.count() == 2
-                assert cards.evaluate_all("(xs)=>xs.every(x=>x.tagName==='DIV'&&x.tabIndex===-1&&!x.onclick)")
-                assert cards.locator(".t-now").count() == 1
-                assert cards.nth(int(active)).locator(".t-now").count() == 1
-                assert cards.nth(1).locator(".np-fx").count() == 1
+                expect(cards.nth(int(active)).locator(".t-now")).to_be_visible()
+                assert cards.locator(".t-now").count()==1
+                assert cards.nth(int(active)).get_attribute("aria-current")=="true"
+                assert cards.evaluate_all("(xs,on)=>xs.every(x=>on?x.tagName==='DIV'&&x.tabIndex===-1&&!x.onclick:x.tagName==='BUTTON'&&x.tabIndex===0&&!!x.onclick)",active)
+                assert cards.nth(1).evaluate("e=>e.classList.contains('np-selected')")
+                if not active:
+                    assert cards.nth(1).get_attribute("aria-pressed")=="true"
+                    assert cards.nth(0).get_attribute("aria-pressed")=="false"
+                preview = os.environ.get("NOMI_PLUS_PREVIEW") if lang=="ru" else None
+                def screenshot(name):
+                    if preview: page.locator("#sheet.open").screenshot(path=Path(preview)/(theme+"-"+name+".png"))
                 desc = page.locator("#sheet.open .why [data-notr]").inner_text()
                 assert desc.startswith(prefix[lang]) and all(n in desc for n in ("5","50")), desc
                 if lang == "ru":
                     assert "В бесплатном тарифе" in desc and "Free" not in desc
                 page.wait_for_function("!!document.querySelector('.np-pro.np-painted')")
                 assert cards.locator(".tr-h").evaluate_all("(xs)=>xs.every(e=>e.scrollWidth<=e.clientWidth)")
-                assert page.locator(".np-pro").evaluate("el=>getComputedStyle(el).backgroundColor===getComputedStyle(el.previousElementSibling).backgroundColor")
+                assert cards.nth(1).evaluate("el=>getComputedStyle(el).backgroundColor===getComputedStyle(el.previousElementSibling).backgroundColor")
                 assert page.locator(".np-pro .np-canvas, .np-pro .np-ring").count() == 1
+                screenshot("subscribed" if active else "plus-picked")
                 if theme == "light":
                     assert page.locator(".np-dot").count() == 0
                     canvas = page.locator(".np-canvas")
@@ -92,12 +115,63 @@ with sync_playwright() as p:
                 else:
                     assert page.locator(".np-dot").count() >= 7
                     assert page.locator(".np-rotor").evaluate("(e)=>e.getAnimations().length") == int(not reduced)
+                if long_case:
+                    b = cards.nth(0).bounding_box()
+                    page.mouse.move(b["x"]+b["width"]/2, b["y"]+b["height"]/2)
+                    page.mouse.down()
+                    page.wait_for_timeout(150)
+                    assert cards.nth(0).evaluate("(e)=>getComputedStyle(e).transform") == "none"
+                    page.mouse.up()
+                    page.wait_for_timeout(7400)
+                    old = canvas.evaluate("(e)=>e.toDataURL()")
+                    page.wait_for_timeout(180)
+                    assert canvas.evaluate("(e)=>e.toDataURL()") != old, "stopped after the first orbit"
+                    costs=page.evaluate("plusFrameCosts")
+                    assert len(costs)>60
+                    print("4x CPU slowdown light callback: frames",len(costs),"p95 ms",round(sorted(costs)[int(len(costs)*.95)],2),flush=True)
+                    page.evaluate("""()=>{
+                      const sc=document.querySelector('#sh-body'), filler=document.createElement('div');
+                      filler.style.height='950px';sc.append(filler);sc.scrollTop=sc.scrollHeight;
+                    }""")
+                    page.wait_for_function("""()=>{
+                      const sh=document.querySelector('#sh-body').getBoundingClientRect();
+                      return document.querySelector('.np-pro').getBoundingClientRect().bottom<sh.top;
+                    }""")
+                    page.wait_for_timeout(250)
+                    off = canvas.evaluate("(e)=>e.toDataURL()")
+                    count=page.evaluate("plusFrameCosts.length")
+                    page.wait_for_timeout(170)
+                    assert canvas.evaluate("(e)=>e.toDataURL()") == off and page.evaluate("plusFrameCosts.length")==count
+                    page.evaluate("document.querySelector('#sh-body').scrollTop=0")
+                    page.wait_for_timeout(300)
+                    assert canvas.evaluate("(e)=>e.toDataURL()") != off
+                    page.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));}""")
+                    count=page.evaluate("plusFrameCosts.length")
+                    page.wait_for_timeout(170)
+                    assert page.evaluate("plusFrameCosts.length")==count
+                    page.evaluate("""()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));}""")
+                    page.wait_for_timeout(170)
+                    assert page.evaluate("plusFrameCosts.length")>count
+                    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
                 expected_buy = int(not active and state["ready"])
                 assert page.locator("#pm-buy").count() == expected_buy
                 cards.nth(0).click()
+                if not active:
+                    assert cards.nth(0).get_attribute("aria-pressed")=="true"
+                    assert cards.nth(1).get_attribute("aria-pressed")=="false"
+                    expect(cards.nth(0)).to_have_css("box-shadow", "rgb(154, 142, 242) 0px 0px 0px 1px inset" if theme=="dark" else "rgb(186, 176, 236) 0px 0px 0px 1.9px inset")
+                    assert cards.nth(0).evaluate("e=>e.getAnimations().every(a=>a.animationName!=='orbit')")
+                    assert page.locator(".np-fx,#pm-buy").count()==0
+                    screenshot("free-picked")
                 cards.nth(1).click()
                 assert page.locator("#pm-buy").count() == expected_buy
-                assert cards.nth(int(active)).locator(".t-now").count() == 1 and state["invoice"] == 0
+                assert cards.nth(int(active)).locator(".t-now").count()==1 and state["invoice"] == 0
+                if not active:
+                    assert cards.nth(1).get_attribute("aria-pressed")=="true"
+                    assert cards.nth(0).get_attribute("aria-pressed")=="false"
+                    assert cards.nth(0).get_attribute("aria-current")=="true"
+                    assert cards.nth(1).get_attribute("aria-current") is None
+                    page.wait_for_function("!!document.querySelector('.np-pro.np-painted')")
                 if not active and state["ready"] and lang == "ru" and theme == "light":
                     page.locator("#pm-buy").click()
                     page.wait_for_function("window.invoiceURL==='https://t.me/fake-invoice'")
@@ -113,7 +187,7 @@ with sync_playwright() as p:
                 else:
                     page.locator("#sh-close").click()
                     page.wait_for_function("document.querySelectorAll('.np-fx').length===0")
-                    if lang == "en" and theme == "dark":
+                    if active and lang == "en" and theme == "dark":
                         page.locator("#pr-ai").click()
                         page.locator("#sheet.open .np-ring").wait_for()
                         page.evaluate("document.documentElement.dataset.theme='light'")

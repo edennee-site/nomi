@@ -6063,13 +6063,15 @@
     const mq = matchMedia("(prefers-reduced-motion: reduce)"), layer = document.createElement("span");
     layer.className = "np-fx"; layer.setAttribute("aria-hidden", "true"); layer.setAttribute("data-notr", "");
     card.prepend(layer);
-    let animations = [], tick = 0, pending = 0, ended = false, observer, size;
+    let animations = [], tick = 0, pending = 0, ended = false, observer, size, visibility;
+    let inView = true, lightMotion = null;
     const live = () => card.isConnected && sheet.classList.contains("open");
-    const clear = () => { cancelAnimationFrame(tick); tick = 0; animations.forEach((a) => a.cancel()); animations = []; };
+    const clear = () => { if (lightMotion) lightMotion(false); lightMotion = null; cancelAnimationFrame(tick); tick = 0; animations.forEach((a) => a.cancel()); animations = []; };
     const dispose = () => {
       ended = true; clear(); cancelAnimationFrame(pending);
       if (observer) observer.disconnect();
       if (size) size.disconnect();
+      if (visibility) visibility.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       if (mq.removeEventListener) mq.removeEventListener("change", schedule);
       window.removeEventListener("resize", schedule); layer.remove(); card.classList.remove("np-painted");
@@ -6078,7 +6080,11 @@
       if (ended || pending) return;
       pending = requestAnimationFrame(() => { pending = 0; if (live()) draw(); else dispose(); });
     }
-    const onVisibility = () => { if (document.hidden) clear(); else schedule(); };
+    const syncLight = () => { if (lightMotion) lightMotion(inView && !document.hidden && !mq.matches); };
+    const onVisibility = () => {
+      if (lightMotion) syncLight();
+      else if (document.hidden) clear(); else schedule();
+    };
     observer = new MutationObserver((changes) => {
       if (!live()) return dispose();
       if (changes.some(({target}) => target !== sheet && target !== layer && !layer.contains(target))) schedule();
@@ -6090,6 +6096,13 @@
     if (typeof ResizeObserver === "function") { size = new ResizeObserver(schedule); size.observe(card); }
     else window.addEventListener("resize", schedule);
     if (mq.addEventListener) mq.addEventListener("change", schedule);
+    if (typeof IntersectionObserver === "function") {
+      visibility = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting && entry.intersectionRatio >= .2;
+        syncLight();
+      }, { threshold: [.2] });
+      visibility.observe(card);
+    }
     document.addEventListener("visibilitychange", onVisibility);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule, () => {});
     schedule();
@@ -6172,29 +6185,45 @@
         else if (y>h-r) s=horiz+vert+2*arc+w-r-x;
         else if (x>w-r) s=horiz+arc+y-r;
         else s=length-arc-(y-r);
-        offsets.push(i-3); positions.push(s/length); coverage.push(rgba[i]/255);
+        offsets.push((i-3)>>2); positions.push(Math.round((s/length+.5)*K)&(K-1)); coverage.push(rgba[i]/255);
       }
       const colors = Array.from({length:K},(_,i) => {
         const q=i/K-.5, dist=Math.abs(q)/.39, mix=(Math.tanh(q*5.4)+1)*.5;
         return [151+51*mix,138+20*mix,239+7*mix,dist>=1?0:255*Math.pow(.5+.5*Math.cos(Math.PI*dist),.85)];
       });
-      const started = performance.now(), start = (length-arc-vert-arc-horiz*.85)/length;
-      let last = -100;
-      const paint = (now) => {
-        if (!live() || document.hidden && moving) return;
-        const f = moving ? Math.min(1,(now-started)/duration) : .22;
-        // One small local paint, no per-frame layout, timers or observers elsewhere.
-        if (now-last>=10 || f>=1) {
-          last=now;
-          for(let k=0;k<offsets.length;k++) {
-            const i=offsets[k], c=colors[Math.floor(((positions[k]-f-start+2.5)%1)*K)];
-            rgba[i]=c[0]; rgba[i+1]=c[1]; rgba[i+2]=c[2]; rgba[i+3]=c[3]*coverage[k];
-          }
-          cx.putImageData(frame,0,0);
+      const start = (length-arc-vert-arc-horiz*.85)/length;
+      const frame32 = new Uint32Array(rgba.buffer), littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+      // Store only the ring pixels and pack their color once into the local canvas.
+      const rgb = colors.map(([red,green,blue]) =>
+        littleEndian ? (red | (green<<8) | (blue<<16)) : ((red<<24) | (green<<16) | (blue<<8)));
+      const paintAt = (f) => {
+        const shift=Math.round((f+start)*K), mask=K-1;
+        for(let k=0;k<offsets.length;k++) {
+          const i=offsets[k], sample=(positions[k]-shift)&mask, alpha=colors[sample][3]*coverage[k];
+          frame32[i]=rgb[sample] | (littleEndian ? (alpha<<24) : (alpha|0));
         }
-        if (moving && f<1) tick = requestAnimationFrame(paint);
+        cx.putImageData(frame,0,0);
       };
-      layer.append(cv); card.classList.add("np-painted"); paint(started);
+      let elapsed=0, started=null, last=-100;
+      const paint = (now) => {
+        tick=0;
+        if (!live() || !inView || document.hidden || mq.matches || started===null) return;
+        if (now-last>=10) {
+          last=now;
+          paintAt(((elapsed+now-started)%duration)/duration);
+        }
+        tick=requestAnimationFrame(paint);
+      };
+      lightMotion = (run) => {
+        if (!run || !live()) {
+          if (started!==null) elapsed=(elapsed+performance.now()-started)%duration;
+          started=null; cancelAnimationFrame(tick); tick=0;
+        } else if (started===null) {
+          started=performance.now(); tick=requestAnimationFrame(paint);
+        }
+      };
+      layer.append(cv); card.classList.add("np-painted");
+      paintAt(mq.matches ? .22 : 0); syncLight();
     }
   }
   function premiumSheet(back = null) {
@@ -6207,19 +6236,37 @@
       uz: `Limit yuklamani boshqarishga yordam beradi. Bepul tarifda kuniga ${P.free} ta suratni tanish mumkin, ba’zan kutishga to‘g‘ri keladi. Nomi Plus’da kuniga ${P.max} tagacha surat navbatsiz taniladi.`,
       kk: `Лимит жүктемені реттеуге көмектеседі. Тегін тарифте күніне ${P.free} фотоны тануға болады, кейде күтуге тура келеді. Nomi Plus-та күніне ${P.max} фотоға дейін кезексіз танылады.`
     };
-    const tier = (pro, name, n, q) => `<div class="tier${pro ? " pro np-pro" : ""}"><span class="tr-h"><span class="tr-n">${name}</span>${pro === on ? '<span class="t-now">Сейчас</span>' : ""}</span><b class="num">${pro ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></div>`;
+    const tier = (pro, name, n, q) => {
+      const current = pro === on, tag = on ? "div" : "button";
+      return `<${tag} class="tier${pro ? " pro np-pro np-selected" : ""}"${on ? "" : ` type="button" aria-pressed="${pro}"`}${current ? ' aria-current="true"' : ""}><span class="tr-h"><span class="tr-n">${name}</span>${current ? '<span class="t-now">Сейчас</span>' : ""}</span><b class="num">${pro ? upTo(n) : n}</b><span class="t-u">фото в день</span><span class="t-q">${q}</span></${tag}>`;
+    };
     const body = `<div class="ai-hero"><div class="nl-hero">${NL}${NL_SP("a")}${NL_SP("b")}${NL_SP("c")}</div><b>Nomi AI</b><span>Распознаёт блюда на фото и сразу записывает их в дневник</span></div>
       <div class="tiers np-plans">${tier(false, "Free", P.free, "Общая очередь")}${tier(true, "Nomi Plus", P.max, "Без очереди")}</div>
       <div class="why"><span class="why-ic">${icon("info")}</span><div><b>Почему есть лимит</b><span data-notr>${esc(limits[I18N.LANG] || limits.ru)}</span></div></div>
       ${on && !P.owner && P.until > Date.now() ? `<div class="pm-until"><span>${P.gift || P.sub === false ? "Действует до" : "Оплачено до"}</span><b>${fmtD(new Date(P.until))}</b></div>` : ""}
       ${!on || P.sub !== false ? `<p class="note" style="margin-top:14px">Отменить подписку можно в любой момент в настройках Telegram, раздел «Звёзды».</p>` : ""}
       <div class="pw-by">${GEM}<span>Работает на Google Gemini</span></div>`;
-    const foot = on ? "" : P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : '<button class="btn pop" disabled>Nomi Plus скоро появится</button>';
+    const foot = () => on ? "" : P.ready ? `<button class="btn pop" id="pm-buy">${buyLbl()}</button>` : '<button class="btn pop" disabled>Nomi Plus скоро появится</button>';
+    const bindBuy = () => { const buy = $("#pm-buy"); if (buy) buy.onclick = buyPremium; };
     let stop = () => {};
-    openSheet("Доступ к Nomi AI", body, foot, { back, onClose: () => stop() });
-    stop = plusCardMotion($("#sh-body .np-pro"));
-    if ($("#pm-buy")) $("#pm-buy").onclick = buyPremium;
+    openSheet("Доступ к Nomi AI", body, foot(), { back, onClose: () => stop() });
+    const [free, plus] = $$("#sh-body .np-plans .tier");
+    stop = plusCardMotion(plus);
+    bindBuy();
+    if (!on) {
+      let chosePlus = true;
+      const pick = (pro) => {
+        if (pro === chosePlus || $("#pm-buy")?.disabled) return;
+        chosePlus = pro; haptic("sel");
+        free.classList.toggle("np-selected", !pro); plus.classList.toggle("np-selected", pro);
+        free.setAttribute("aria-pressed", String(!pro)); plus.setAttribute("aria-pressed", String(pro));
+        stop(); stop = pro ? plusCardMotion(plus) : () => {};
+        sheetFoot(pro ? foot() : ""); bindBuy();
+      };
+      free.onclick = () => pick(false); plus.onclick = () => pick(true);
+    }
   }
+
   async function buyPremium() {
     stAdd("buy");
     if (DEMO) { toast("В демо оплата недоступна"); return; }
