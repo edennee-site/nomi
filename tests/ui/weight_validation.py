@@ -90,6 +90,11 @@ with sync_playwright() as p:
   input_weight(pg,120);save(pg)
   expect(pg.locator(REPEAT)).to_be_visible();expect(pg.locator('#wg-save')).to_be_disabled()
   assert pg.locator('#sheet').bounding_box()['height']<420
+  assert pg.locator('.weight-review-repeat p').inner_text().endswith({
+   'ru':'Уточни ещё раз.','en':'Double-check it.','uz':'Yana bir bor tekshir.','kk':'Тағы бір рет тексер.'
+  }[lang])
+  if lang=='ru' and os.getenv('NOMI_SCREENSHOT'):
+   pg.screenshot(path=os.environ['NOMI_SCREENSHOT'],animations='disabled')
   assert native_field_style(pg,REPEAT)==same_style,(lang,native_field_style(pg,REPEAT),same_style)
   assert pg.locator('#sheet input').count()==0
   assert not pg.locator('#sheet').evaluate("e=>e.classList.contains('pin')")
