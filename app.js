@@ -7377,6 +7377,7 @@
     const change = Math.abs(w - prev) / prev + 1e-10;
     return change < 0.05 ? null : { mode: !k ? "first" : change >= 0.20 ? "repeat" : "check", prev };
   }
+  const weightInputHTML = (w, unit = "кг") => stepperHTML("w", w, unit, 0.1, "big");
   const weightErrorHTML = '<p class="note weight-guard-error" id="wg-error" role="status" data-notr hidden></p>';
   function bindWeightGuard(st, key, saveId, onChanged, back, done) {
     const root = $("#sh-body"), err = $("#wg-error"), btn = $(saveId);
@@ -7391,37 +7392,30 @@
       reviewWeight(st[key], () => back(st[key]), done);
     };
   }
-  let weightViewportBound = false;
-  function weightReviewViewport() {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const resize = () => {
-      const sh = $("#sheet");
-      if (sh.classList.contains("open") && $("#wg-repeat", sh)) sh.style.setProperty("--wg-bottom", `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`);
-    };
-    if (!weightViewportBound) { vv.addEventListener("resize", resize); vv.addEventListener("scroll", resize); weightViewportBound = true; }
-    resize();
-  }
   function reviewWeight(w, back, done) {
     const today = todayKey(), review = weightGuardFor(w, today);
     if (!review) { done(w, today); return; }
     const tx = weightWords(), kg = v => `${dec(v)} ${tx.kg}`, next = kg(w), prev = kg(review.prev), repeated = review.mode === "repeat";
     const context = (review.mode === "first" ? tx.seed : tx.previous)(prev);
     const entered = (tx.enteredF && S.profile.sex === "f" ? tx.enteredF : tx.entered)(next);
+    const reentry = { w: review.prev };
     setSheet(tx[review.mode], `<div class="portion weight-review${repeated ? " weight-review-repeat" : ""}" data-notr>
       ${repeated ? "" : `<span class="ins-ic t-fat">${icon("scale")}</span>`}
       <h4>${repeated ? tx.again : tx.question(next)}</h4><p>${context}${repeated ? ` ${entered}` : ""}</p>
-      ${repeated ? `<label class="weight-repeat-field"><input type="text" id="wg-repeat" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(tx.again)}" placeholder="${esc(tx.kg)}"></label>` : ""}
+      ${repeated ? weightInputHTML(reentry.w, tx.kg) : ""}
     </div>`, `<button class="btn" id="wg-save" data-notr ${repeated ? "disabled" : ""}>${repeated ? tx.save : tx.confirm}</button>`, back, 1);
     measureHead();
-    const btn = $("#wg-save"), inp = $("#wg-repeat");
-    if (inp) {
-      weightReviewViewport();
-      inp.oninput = () => { btn.disabled = readWeight(inp.value).n !== w; };
-      inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+    const btn = $("#wg-save"), stepper = repeated ? $(".weight-review-repeat [data-step=w]") : null;
+    if (stepper) {
+      const update = n => { btn.disabled = n !== w; };
+      bindSteppers(stepper.parentElement, reentry, { w: WEIGHT_LIMITS }, (_, n) => update(n), { typed: { w: raw => {
+        const { n } = readWeight(raw); update(n); return n ?? null;
+      } } });
+      stepper.addEventListener("input", e => update(readWeight(e.target.value).n));
     }
     btn.onclick = () => {
-      if (btn.disabled || (inp && readWeight(inp.value).n !== w)) return;
+      if (stepper) $(".val-in", stepper)?.blur();
+      if (btn.disabled || (stepper && reentry.w !== w)) return;
       if (today !== todayKey()) { reviewWeight(w, back, done); return; }
       done(w, today);
     };
@@ -7435,7 +7429,7 @@
   function weightSheet(resume) {
     const back = typeof resume === "number", st = { w: back ? resume : curWeight() };
     const body = `<div class="portion" style="display:flex;flex-direction:column;align-items:center;padding:30px 22px">
-        ${stepperHTML("w", st.w, "кг", 0.1, "big")}
+        ${weightInputHTML(st.w)}
         <div class="ws-bmi" id="ws-bmi">${bmiTxt(st.w)}</div>${weightErrorHTML}
         <p class="note" style="text-align:center;padding:14px 0 0">Лучше взвешиваться утром натощак. ${S.profile.manual.on ? "" : "Норма калорий пересчитается под новый вес."}</p></div>`;
     const foot = '<button class="btn" id="ws-save">Сохранить</button>';

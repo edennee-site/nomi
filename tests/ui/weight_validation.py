@@ -47,6 +47,18 @@ def input_weight(page,value,profile=False):
 def save(page,profile=False):
  page.locator('#ep-save' if profile else '#ws-save').dispatch_event('click')
 def st(page):return page.evaluate('weightSmoke.view()')
+REPEAT = '.weight-review-repeat [data-step=w]'
+def native_field_style(page, step):
+ return page.locator(step).evaluate("""e=>[...e.querySelectorAll('.val,button')].map(n=>{
+  const c=getComputedStyle(n);return [Math.round(n.getBoundingClientRect().width),Math.round(n.getBoundingClientRect().height),c.fontSize,c.backgroundColor,c.borderRadius];
+ })""")
+def repeat(page, raw, commit=True):
+ page.locator(REPEAT+' .val').tap()
+ inp=page.locator(REPEAT+' .val-in');expect(inp).to_be_focused()
+ assert inp.get_attribute('inputmode')=='decimal'
+ inp.fill(raw)
+ if commit: inp.press('Enter')
+
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'])
  for lang in ('ru','en','uz','kk'):
@@ -71,27 +83,40 @@ with sync_playwright() as p:
   assert st(pg)['today']==71.4 and st(pg)['old']==before['old']
   before=setup(pg)
   input_weight(pg,65);save(pg)
-  expect(pg.locator('#wg-save')).to_be_visible();assert not pg.locator('#wg-repeat').count() and st(pg)==before
+  expect(pg.locator('#wg-save')).to_be_visible();assert not pg.locator(REPEAT).count() and st(pg)==before
   pg.locator('#wg-save').dispatch_event('click');assert st(pg)['today']==65
   before=setup(pg)
+  same_style=native_field_style(pg,'[data-step=w]')
   input_weight(pg,120);save(pg)
-  expect(pg.locator('#wg-repeat')).to_be_visible();expect(pg.locator('#wg-save')).to_be_disabled()
+  expect(pg.locator(REPEAT)).to_be_visible();expect(pg.locator('#wg-save')).to_be_disabled()
   assert pg.locator('#sheet').bounding_box()['height']<420
-  pg.locator('#wg-repeat').fill('70');expect(pg.locator('#wg-save')).to_be_disabled();assert st(pg)==before
-  pg.locator('#wg-repeat').fill('120.01');expect(pg.locator('#wg-save')).to_be_disabled()
-  pg.locator('#wg-repeat').fill('120,0');expect(pg.locator('#wg-save')).to_be_enabled();assert st(pg)==before
+  assert native_field_style(pg,REPEAT)==same_style,(lang,native_field_style(pg,REPEAT),same_style)
+  assert pg.locator('#sheet input').count()==0
+  assert not pg.locator('#sheet').evaluate("e=>e.classList.contains('pin')")
+  repeat(pg,'70');expect(pg.locator('#wg-save')).to_be_disabled();assert st(pg)==before
+  repeat(pg,'120.01');expect(pg.locator('#wg-save')).to_be_disabled()
+  repeat(pg,'120,0');expect(pg.locator('#wg-save')).to_be_enabled();assert st(pg)==before
   pg.locator('#sh-back').dispatch_event('click');assert st(pg)==before
   expect(pg.locator('#ws-save')).to_be_visible()
   assert '120' in pg.locator('[data-step=w] [data-v]').inner_text()
   save(pg)
-  pg.locator('#wg-repeat').fill('120');pg.locator('#wg-save').dispatch_event('click');assert st(pg)['today']==120
+  repeat(pg,'120',False);pg.locator('#wg-save').tap();assert st(pg)['today']==120
   if lang=='ru':
    for mode in ('question','legacy'):
     before=setup(pg,mode,50);input_weight(pg,70);save(pg);expect(pg.locator('#wg-save')).to_be_visible()
-    assert not pg.locator('#wg-repeat').count() and st(pg)==before
+    assert not pg.locator(REPEAT).count() and st(pg)==before
     pg.locator('#wg-save').dispatch_event('click');assert st(pg)['today']==70 and st(pg)['weights']['2026-12-16']==50 and st(pg)['seed'] is None
    setup(pg,'stale');input_weight(pg,120);save(pg);assert st(pg)['today']==120
-   before=setup(pg,'boundary');input_weight(pg,120);save(pg);expect(pg.locator('#wg-repeat')).to_be_visible()
+   before=setup(pg,'boundary');input_weight(pg,120);save(pg);expect(pg.locator(REPEAT)).to_be_visible()
+   pg.locator(REPEAT+' .val').tap()
+   expect(pg.locator(REPEAT+' .val-in')).to_be_focused()
+   # Telegram/WebKit can briefly shrink the layout viewport during a keyboard resize.
+   # The repeat window must not independently pin itself or collapse its body.
+   pg.set_viewport_size({'width':390,'height':460})
+   expect(pg.locator(REPEAT+' .val-in')).to_be_visible()
+   assert pg.locator('#sh-body').bounding_box()['height']>115
+   assert pg.locator(REPEAT+' .val-in').bounding_box()['y'] > pg.locator('#sh-title').bounding_box()['y'] + pg.locator('#sh-title').bounding_box()['height']
+   pg.set_viewport_size({'width':390,'height':844})
    pg.locator('#sh-close').dispatch_event('click');assert st(pg)==before
    setup(pg,'same');input_weight(pg,71);save(pg);assert len(st(pg)['weights'])==2 and st(pg)['today']==71
    before=setup(pg,profile=True);input_weight(pg,7,True);expect(pg.locator('#ep-save')).to_be_disabled();assert st(pg)==before

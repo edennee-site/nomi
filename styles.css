@@ -2904,8 +2904,5 @@ button.nv-btn:active { transform: scale(.94); }
 .weight-review { display:grid; justify-items:center; text-align:center; gap:7px; padding:24px 12px; }
 .weight-review h4 { font-size:19px; font-weight:500; letter-spacing:-.02em; margin:5px 0 0; }
 .weight-review p { font-size:14px; color:var(--g60); margin:0; line-height:1.35; }
-.sheet.pin:has(.weight-review-repeat) { top:auto !important; bottom:var(--wg-bottom, 0px); max-height:min(380px, calc(92vh - var(--wg-bottom, 0px))); }
-.sheet:has(.weight-review-repeat) .sh-body { padding-bottom:10px; }
 .weight-review-repeat { padding:15px 12px; }
-.weight-repeat-field { display:flex; justify-content:center; width:100%; margin-top:8px; }
-.weight-repeat-field input { border:0; background:var(--bg); text-align:center; border-radius:14px; width:122px; height:44px; color:inherit; font-size:22px; font-weight:500; }
+.weight-review-repeat .stepper { margin-top:8px; }
