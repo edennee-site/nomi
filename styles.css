@@ -842,6 +842,22 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .sheet .sh-foot::before { top: 0; }
 .sheet.scrolled .sh-head::after, .sheet.more .sh-foot::before { opacity: 1; }
 .bfade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(96px + var(--safe-b)); z-index: 29; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 82%, transparent) 72%); transition: opacity .4s; }
+/* Dark navigation fade: ease gently off the content without a horizontal edge. */
+:root[data-theme="dark"] .bfade {
+  height: calc(112px + var(--safe-b));
+  background: linear-gradient(to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 2%, transparent) 10%,
+    color-mix(in srgb, var(--bg) 7%, transparent) 20%,
+    color-mix(in srgb, var(--bg) 14%, transparent) 30%,
+    color-mix(in srgb, var(--bg) 23%, transparent) 40%,
+    color-mix(in srgb, var(--bg) 32%, transparent) 50%,
+    color-mix(in srgb, var(--bg) 41%, transparent) 60%,
+    color-mix(in srgb, var(--bg) 50%, transparent) 70%,
+    color-mix(in srgb, var(--bg) 57%, transparent) 80%,
+    color-mix(in srgb, var(--bg) 62%, transparent) 90%,
+    color-mix(in srgb, var(--bg) 64%, transparent) 100%);
+}
 .tabbar.hide ~ .bfade { opacity: 0; }
 /* плавное раскрытие */
 .collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s var(--ease-out), opacity .3s var(--ease); }
