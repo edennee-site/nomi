@@ -1186,6 +1186,9 @@
     out.my = lst("my", 0, "n", B && B.m); out.combos = lst("combos", 0, "id", B && B.c);
     const W = {}; new Set([...Object.keys(loc.weights || {}), ...Object.keys(srv.weights || {})]).forEach((k) => { const v = tw((loc.weights || {})[k], (srv.weights || {})[k], B ? B.w[k] : undefined, pL); if (v !== undefined) W[k] = v; });
     out.weights = W;
+    // Подтверждённое взвешивание важнее старой отметки анкеты на втором устройстве.
+    if (loc.profile?.weightSeed === null || srv.profile?.weightSeed === null) out.profile = Object.assign({}, out.profile, { weightSeed: null });
+    else if (out.profile?.weightSeed === undefined && dateKeyOK(other.profile?.weightSeed) && W[other.profile.weightSeed] != null) out.profile = Object.assign({}, out.profile, { weightSeed: other.profile.weightSeed });
     // Нормы объединяем по датам независимо от того, с какого устройства взят профиль.
     out.normDays = mergeNormDays(loc.normDays, srv.normDays, pL);
     out.onboarded = !!(loc.onboarded || srv.onboarded);
@@ -2145,16 +2148,21 @@
     const show = STEP_FMT[field] ? STEP_FMT[field](val) : dec(val);
     return `<div class="stepper ${cls}" data-step="${field}" data-inc="${step}" data-unit="${unit}"><button data-d="-1" aria-label="Меньше">${icon("minus")}</button><span class="val"><span data-v>${show}</span>${unit ? " " + unit : ""}</span><button data-d="1" aria-label="Больше">${icon("plus")}</button></div>`;
   }
-  function bindSteppers(root, obj, limits, onChange, { touchTapOnly = false } = {}) {
+  function bindSteppers(root, obj, limits, onChange, { touchTapOnly = false, typed = null } = {}) {
     $$("[data-step]", root).forEach((st) => {
-      const f = st.dataset.step, inc = parseFloat(st.dataset.inc) || 1;
+      const f = st.dataset.step, inc = parseFloat(st.dataset.inc) || 1, edit = typed?.[f];
       if (!(f in limits) || st._sb) return; // поле привязывает свой обработчик (например, тренировки), второй не нужен
       st._sb = 1;
       const L = () => limits[f] || [0, 99999];
       const out = $("[data-v]", st);
       const show = () => { out.textContent = STEP_FMT[f] ? STEP_FMT[f](obj[f]) : dec(obj[f]); };
-      let stopPress;
-      const bump = (dir) => { const [mn, mx] = L(); const nv = clamp(Math.round((obj[f] + dir * inc) * 10) / 10, mn, mx); if (nv === obj[f]) return; obj[f] = nv; show(); haptic("sel"); onChange && onChange(f, obj[f]); };
+      let stopPress, invalidRaw = null;
+      const bump = (dir) => {
+        if (edit) $("input", st)?.blur();
+        const [mn, mx] = L(), nv = clamp(Math.round((obj[f] + dir * inc) * 10) / 10, mn, mx);
+        if (nv === obj[f] && invalidRaw === null) return;
+        invalidRaw = null; obj[f] = nv; show(); haptic("sel"); onChange && onChange(f, obj[f]);
+      };
       $$("button", st).forEach((b) => {
         const dir = +b.dataset.d;
         b.addEventListener("pointerdown", (e) => {
@@ -2201,9 +2209,24 @@
       val.addEventListener("click", () => {
         if ($("input", val)) return;
         const inp = document.createElement("input");
-        inp.type = "text"; inp.inputMode = inc < 1 ? "decimal" : "numeric"; inp.value = String(obj[f]).replace(".", ","); inp.className = "val-in";
+        inp.type = "text"; inp.inputMode = inc < 1 ? "decimal" : "numeric"; inp.value = invalidRaw ?? String(obj[f]).replace(".", ","); inp.className = "val-in";
         out.style.display = "none"; val.prepend(inp); inp.focus(); inp.select();
-        const commit = () => { const n = parseFloat(inp.value.replace(",", ".").replace(/\s/g, "")); if (!isNaN(n)) { const [mn, mx] = L(); obj[f] = clamp(Math.round(n * 10) / 10, mn, mx); onChange && onChange(f, obj[f]); } show(); inp.remove(); out.style.display = ""; };
+        let committed = false;
+        const commit = () => {
+          if (committed || !inp.isConnected) return;
+          committed = true;
+          if (edit) {
+            const n = edit(inp.value);
+            invalidRaw = n === null ? inp.value : null;
+            if (n !== null) { obj[f] = n; onChange && onChange(f, n); }
+          } else {
+            const n = parseFloat(inp.value.replace(",", ".").replace(/\s/g, ""));
+            if (!isNaN(n)) { const [mn, mx] = L(); obj[f] = clamp(Math.round(n * 10) / 10, mn, mx); onChange && onChange(f, obj[f]); }
+          }
+          if (invalidRaw === null) show(); else out.textContent = invalidRaw.slice(0, 12);
+          inp.remove(); out.style.display = "";
+        };
+        if (edit) inp.addEventListener("input", () => { if (invalidRaw !== null) edit(inp.value); });
         inp.addEventListener("blur", commit); inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
       });
     });
@@ -2395,7 +2418,7 @@
       S.profile = Object.assign(S.profile, ob.d);
       if (!first && S.profile.manual) S.profile.manual.on = false; // анкета считает норму заново: ручная норма выключается (цифры сохраняются)
       if (S.plan && S.plan.type !== S.profile.goal) S.plan = null;
-      if (first) { S.diaryStart = todayKey(); S.weights[S.diaryStart] = ob.d.weight; }
+      if (first) { S.diaryStart = todayKey(); S.weights[S.diaryStart] = ob.d.weight; S.profile.weightSeed = S.diaryStart; }
       if (first && FS_ON && !hasFood()) S.settings.fs = { at: todayKey() }; // «Первые шаги» на главном только новичкам
       S.onboarded = true; save(); gameInit(); haptic("ok"); lastVals.clear(); show("today", { force: true });
       // разрешение боту писать напоминания (нужно, если приложение открыли не из чата с ботом)
@@ -3033,9 +3056,18 @@
   }
   // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
   function wkBxOn() { const w = S.wk; try { return !!(w && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
-  const WK_FAT_MISS = {
+  const WK_MISS = {
     ru: {
       title: "Вчерашний день не засчитан", empty: "Вчера в дневнике не было записей о еде.",
+      log: "Записан только один приём пищи. Для зачёта нужно хотя бы два.",
+      kcalLow: (v, lo, hi) => `Записано ${v} ккал. Для зачёта нужно ${lo}–${hi} ккал.`,
+      kcalHigh: (v, hi) => `Записано ${v} ккал. Для зачёта нужно не больше ${hi} ккал.`,
+      enough: (v, lo) => `Записано ${v} ккал. Для зачёта нужно хотя бы ${lo} ккал.`,
+      pro: (v, gap) => `В дневнике записано ${v} г белка. Для зачёта не хватило ${gap} г.`,
+      proNear: (v) => `В дневнике записано ${v} г белка. Для зачёта не хватило меньше 1 г.`,
+      sweetHigh: (v, hi) => `Из добавленного сахара набралось примерно ${v} ккал. Для зачёта нужно не больше ${hi} ккал.`,
+      sweetNear: (hi) => `Добавленный сахар чуть выше лимита. Для зачёта нужно не больше ${hi} ккал из сахара.`,
+      sweetLow: (p) => `Сладкое в пределах цели. Записано ${p}% цели по ккал, для зачёта нужно хотя бы 60%.`,
       pending: (p, min) => "Жиры в норме. Записано " + p + "% цели по ккал, для зачёта нужно хотя бы " + min + "%.",
       legacyPending: (p, min) => "Записано " + p + "% цели по ккал, для зачёта нужно хотя бы " + min + "%.",
       below: (f, min) => "Записано " + f + " г жиров. Для зачёта нужно хотя бы " + min + " г.",
@@ -3045,6 +3077,15 @@
     },
     en: {
       title: "Yesterday didn’t count", empty: "No food was logged yesterday.",
+      log: "Only one meal was logged. Log at least two for the day to count.",
+      kcalLow: (v, lo, hi) => `You logged ${v} kcal. The day counts at ${lo}–${hi} kcal.`,
+      kcalHigh: (v, hi) => `You logged ${v} kcal. The limit is ${hi} kcal.`,
+      enough: (v, lo) => `You logged ${v} kcal. At least ${lo} kcal is needed.`,
+      pro: (v, gap) => `You logged ${v} g of protein, ${gap} g short of counting.`,
+      proNear: (v) => `You logged ${v} g of protein, less than 1 g short of counting.`,
+      sweetHigh: (v, hi) => `Added sugar contributed about ${v} kcal. The limit is ${hi} kcal.`,
+      sweetNear: (hi) => `Added sugar was just over the limit of ${hi} kcal.`,
+      sweetLow: (p) => `Added sugar was within the limit. You logged ${p}% of your calorie target; at least 60% is needed.`,
       pending: (p, min) => "Fat was in range. You logged " + p + "% of your calorie target; at least " + min + "% is needed.",
       legacyPending: (p, min) => "You logged " + p + "% of your calorie target; at least " + min + "% is needed.",
       below: (f, min) => "You logged " + f + " g of fat. At least " + min + " g is needed.",
@@ -3054,6 +3095,15 @@
     },
     kk: {
       title: "Кешегі күн есептелмеді", empty: "Кеше күнделікке тағам жазылмаған.",
+      log: "Бір ғана ас ішу жазылған. Күн есептелуі үшін кемінде екі рет ас ішкеніңді жазу керек.",
+      kcalLow: (v, lo, hi) => `${v} ккал жазылған. Күннің есептелу аралығы: ${lo}–${hi} ккал.`,
+      kcalHigh: (v, hi) => `${v} ккал жазылған. Күн есептелуі үшін ${hi} ккал-дан аспауы керек.`,
+      enough: (v, lo) => `${v} ккал жазылған. Күн есептелуі үшін кемінде ${lo} ккал қажет.`,
+      pro: (v, gap) => `${v} г ақуыз жазылған. Күн есептелуі үшін ${gap} г жетпеді.`,
+      proNear: (v) => `${v} г ақуыз жазылған. Күн есептелуі үшін 1 г-нан аз мөлшер жетпеді.`,
+      sweetHigh: (v, hi) => `Қосылған қанттан шамамен ${v} ккал жиналған. Шегі — ${hi} ккал.`,
+      sweetNear: (hi) => `Қосылған қант ${hi} ккал шегінен сәл асты.`,
+      sweetLow: (p) => `Қосылған қант шектен аспаған. Ккал мақсатының ${p}%-ы жазылған, күн есептелуі үшін кемінде 60% қажет.`,
       pending: (p, min) => "Май мөлшері нормада. Ккал мақсатының " + p + "%-ы тіркелген, есептелуі үшін кемінде " + min + "% қажет.",
       legacyPending: (p, min) => "Ккал мақсатының " + p + "%-ы тіркелген, есептелуі үшін кемінде " + min + "% қажет.",
       below: (f, min) => f + " г май тіркелген. Есептелуі үшін кемінде " + min + " г қажет.",
@@ -3063,6 +3113,15 @@
     },
     uz: {
       title: "Kechagi kun hisobga olinmadi", empty: "Kecha kundalikka ovqat yozilmagan.",
+      log: "Faqat bir mahal ovqat yozilgan. Kun hisobga olinishi uchun kamida ikki mahal ovqat yozish kerak.",
+      kcalLow: (v, lo, hi) => `${v} kkal yozilgan. Kun hisobga olinadigan oraliq: ${lo}–${hi} kkal.`,
+      kcalHigh: (v, hi) => `${v} kkal yozilgan. Kun hisobga olinishi uchun ${hi} kkal dan oshmasligi kerak.`,
+      enough: (v, lo) => `${v} kkal yozilgan. Kun hisobga olinishi uchun kamida ${lo} kkal kerak.`,
+      pro: (v, gap) => `${v} g oqsil yozilgan. Kun hisobga olinishi uchun ${gap} g yetmadi.`,
+      proNear: (v) => `${v} g oqsil yozilgan. Kun hisobga olinishi uchun 1 g dan kam oqsil yetmadi.`,
+      sweetHigh: (v, hi) => `Qo‘shilgan shakardan taxminan ${v} kkal yig‘ilgan. Chegara — ${hi} kkal.`,
+      sweetNear: (hi) => `Qo‘shilgan shakar ${hi} kkal chegarasidan biroz oshgan.`,
+      sweetLow: (p) => `Qo‘shilgan shakar me’yorda. Kkal maqsadining ${p}%i yozilgan, kun hisobga olinishi uchun kamida 60% kerak.`,
       pending: (p, min) => "Yog‘ me’yorda. Kkal maqsadining " + p + "%i yozilgan, hisobga olinishi uchun kamida " + min + "% kerak.",
       legacyPending: (p, min) => "Kkal maqsadining " + p + "%i yozilgan, hisobga olinishi uchun kamida " + min + "% kerak.",
       below: (f, min) => f + " g yog‘ yozilgan. Hisobga olinishi uchun kamida " + min + " g kerak.",
@@ -3071,25 +3130,46 @@
       unset: "Kecha uchun yog‘ maqsadi belgilanmagan.",
     },
   };
-  function wkFatYesterday(x, w, done) {
+  function wkYesterday(x, w, done) {
     const tk = todayKey();
-    if (x.m !== "fat" || done || selDay !== tk || w.w !== dkey(monday(fromKey(tk)))) return null;
+    if (done || selDay !== tk || w.w !== dkey(monday(fromKey(tk)))) return null;
     const k = dkey(addDays(fromKey(tk), -1));
     if (k < w.w || k < (x.from || w.from || w.w)) return null;
     const range = wkFatRule(x);
-    if (wkPass("fat", k, range)) return null;
-    const L = dayEntries(k), W = WK_FAT_MISS[I18N.LANG] || WK_FAT_MISS.ru;
-    if (!L.length) return { title: W.title, text: W.empty };
+    if (wkPass(x.m, k, range)) return null;
+    const L = dayEntries(k), W = WK_MISS[I18N.LANG] || WK_MISS.ru;
+    const note = (text) => ({ title: W.title, text });
+    if (!L.length) return note(W.empty);
     const t = totals(k), nk = dayNorm(k), nf = normFor(k);
+    const pctOf = (v, n) => n > 0 ? Math.floor(v * 100 / n) : 0;
+    if (x.m === "log") return note(W.log);
+    if (x.m === "kcal") {
+      const spread = nk * 0.1, lo = fmt(Math.ceil(nk - spread)), hi = fmt(Math.floor(nk + spread));
+      return note(t.k > nk ? W.kcalHigh(fmt(t.k), hi) : W.kcalLow(fmt(t.k), lo, hi));
+    }
+    if (x.m === "enough") return note(W.enough(fmt(t.k), fmt(Math.ceil(nk * 0.9))));
+    if (x.m === "pro") {
+      const gap = wkFatNum(nf.p * 0.9 - t.p, 1);
+      const grams = (n) => Number.isInteger(n) ? fmt(n) : String(n);
+      const logged = grams(wkFatNum(t.p, 1));
+      return note(gap < 1 ? W.proNear(logged) : W.pro(logged, grams(Math.ceil(wkFatNum(gap, 10)) / 10)));
+    }
+    if (x.m === "sweet") {
+      const sugar = sweetK(L), max = nk * 0.1;
+      if (sugar <= max) return note(W.sweetLow(pctOf(t.k, nk)));
+      const limit = Math.floor(max);
+      return note(r0(sugar) <= limit ? W.sweetNear(fmt(limit)) : W.sweetHigh(fmt(sugar), fmt(limit)));
+    }
+    if (x.m !== "fat") return null;
     // Дневник хранит десятые грамма: показываем достижимые границы без ложных совпадений при округлении.
     const fat = wkFatNum(t.f, 1), lo = wkFatNum(nf.f, WK_FAT_MIN), hi = wkFatNum(nf.f, WK_FAT_MAX);
     const floor = Math.ceil(wkFatNum(lo, 10)) / 10, limit = Math.floor(wkFatNum(hi, 10)) / 10;
-    const pct = nk > 0 ? Math.floor(t.k * 100 / nk) : 0, min = WK_FAT_KCAL * 100;
+    const pct = pctOf(t.k, nk), min = WK_FAT_KCAL * 100;
     const state = range ? wkFatState(L, t, nf.f, nk) : t.f > nf.f * WK_FAT_MAX ? "above" : "legacyPending";
     const reason = state === "pending" ? W.pending(pct, min) : state === "legacyPending" ? W.legacyPending(pct, min)
       : state === "below" ? W.below(fat, floor) : state === "above" ? W.above(fat, limit)
       : state === "unknown" ? W.unknown : W.unset;
-    return { title: W.title, text: reason };
+    return note(reason);
   }
   function wkSheet(only) {
     const w = S.wk, mon = dkey(monday(new Date()));
@@ -3097,8 +3177,8 @@
     const nmOf = (m) => ({ log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[m]);
     const block = (x, bonus) => {
       const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m, wkFatRule(x)), nm = nmOf(x.m);
-      const miss = wkFatYesterday(x, w, s.done);
-      const missRow = miss ? `<div class="wk-r wk-fat-yesterday"><span class="wk-ri">${icon("info")}</span><div class="wk-rt"><b data-notr>${esc(miss.title)}</b><span data-notr>${esc(miss.text)}</span></div></div>` : "";
+      const miss = wkYesterday(x, w, s.done);
+      const missRow = miss ? `<div class="wk-r wk-yesterday"><span class="wk-ri">${icon("info")}</span><div class="wk-rt"><b data-notr>${esc(miss.title)}</b><span data-notr>${esc(miss.text)}</span></div></div>` : "";
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
         <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${missRow}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
@@ -7270,21 +7350,103 @@
   }
   // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
   function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }
-  function weightSheet() {
-    const st = { w: curWeight() };
-    openSheet("Вес сегодня", `<div class="portion" style="display:flex;flex-direction:column;align-items:center;padding:30px 22px">
+  const WEIGHT_LIMITS = [30, 250];
+  const WEIGHT_WORDS = {
+    ru: { kg: "кг", malformed: "Введи вес в килограммах.", min: "Проверь вес: минимум 30 кг.", max: "Проверь вес: максимум 250 кг.", first: "Первое взвешивание", check: "Подтверди вес", repeat: "Перепроверь вес", again: "Введи вес ещё раз", save: "Сохранить", confirm: "Подтвердить", previous: w => `Последний вес был ${w}.`, seed: w => `В анкете было ${w}.`, entered: w => `Сейчас ты ввёл ${w}.`, enteredF: w => `Сейчас ты ввела ${w}.`, question: w => `Сохранить ${w}?` },
+    en: { kg: "kg", malformed: "Enter your weight in kilograms.", min: "Check your weight: the minimum is 30 kg.", max: "Check your weight: the maximum is 250 kg.", first: "First weigh-in", check: "Confirm your weight", repeat: "Double-check your weight", again: "Enter your weight again", save: "Save", confirm: "Confirm", previous: w => `Your last weight was ${w}.`, seed: w => `Your profile started at ${w}.`, entered: w => `You entered ${w}.`, question: w => `Save ${w}?` },
+    uz: { kg: "kg", malformed: "Vazningni kilogrammda kirit.", min: "Vazningni tekshir: eng kami 30 kg.", max: "Vazningni tekshir: eng ko‘pi 250 kg.", first: "Birinchi o‘lchov", check: "Vazningni tasdiqla", repeat: "Vazningni qayta tekshir", again: "Vazningni yana bir bor kirit", save: "Saqlash", confirm: "Tasdiqlash", previous: w => `Oxirgi vazning ${w} edi.`, seed: w => `Anketada ${w} ko‘rsatilgan.`, entered: w => `Hozir ${w} kiritding.`, question: w => `${w} saqlansinmi?` },
+    kk: { kg: "кг", malformed: "Салмағыңды килограммен енгіз.", min: "Салмағыңды тексер: ең азы 30 кг.", max: "Салмағыңды тексер: ең көбі 250 кг.", first: "Алғашқы өлшеу", check: "Салмағыңды раста", repeat: "Салмағыңды қайта тексер", again: "Салмағыңды қайта енгіз", save: "Сақтау", confirm: "Растау", previous: w => `Соңғы салмағың ${w} болған.`, seed: w => `Сауалнамада ${w} көрсетілген.`, entered: w => `Қазір ${w} енгіздің.`, question: w => `${w} сақталсын ба?` },
+  };
+  const weightWords = () => WEIGHT_WORDS[I18N.LANG] || WEIGHT_WORDS.ru;
+  function readWeight(raw) {
+    const s = String(raw).trim(), n = /^\d+(?:[.,]\d*)?$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+    if (!Number.isFinite(n)) return { why: "malformed" };
+    if (n < WEIGHT_LIMITS[0]) return { why: "min" };
+    if (n > WEIGHT_LIMITS[1]) return { why: "max" };
+    return { n };
+  }
+  function weightGuardFor(w, today) {
+    const keys = weightDates().filter(k => Number.isFinite(readWeight(S.weights[k]).n));
+    // До этой версии анкета и первое взвешивание в ту же дату неотличимы.
+    // В старом дневнике с одной записью на старте просим только мягкое подтверждение.
+    const seed = S.profile.weightSeed === undefined && keys.length === 1 && keys[0] === S.diaryStart ? keys[0] : S.profile.weightSeed;
+    const k = keys.filter(k => k !== seed).pop();
+    if (k && dayIndex(today) - dayIndex(k) > 7) return null;
+    const prev = k ? S.weights[k] : keys.includes(seed) ? S.weights[seed] : null;
+    if (prev === null) return null;
+    const change = Math.abs(w - prev) / prev + 1e-10;
+    return change < 0.05 ? null : { mode: !k ? "first" : change >= 0.20 ? "repeat" : "check", prev };
+  }
+  const weightErrorHTML = '<p class="note weight-guard-error" id="wg-error" role="status" data-notr hidden></p>';
+  function bindWeightGuard(st, key, saveId, onChanged, back, done) {
+    const root = $("#sh-body"), err = $("#wg-error"), btn = $(saveId);
+    const feedback = (why) => { err.textContent = why ? weightWords()[why] : ""; err.hidden = !why; btn.disabled = !!why; };
+    bindSteppers(root, st, { [key]: WEIGHT_LIMITS }, () => { feedback(""); onChanged?.(); }, { typed: { [key]: raw => {
+      const { n, why } = readWeight(raw); feedback(why); return why ? null : r1(n);
+    } } });
+    feedback(readWeight(st[key]).why);
+    btn.onclick = () => {
+      $(".val-in", root)?.blur();
+      if (btn.disabled || readWeight(st[key]).why) return;
+      reviewWeight(st[key], () => back(st[key]), done);
+    };
+  }
+  let weightViewportBound = false;
+  function weightReviewViewport() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const resize = () => {
+      const sh = $("#sheet");
+      if (sh.classList.contains("open") && $("#wg-repeat", sh)) sh.style.setProperty("--wg-bottom", `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`);
+    };
+    if (!weightViewportBound) { vv.addEventListener("resize", resize); vv.addEventListener("scroll", resize); weightViewportBound = true; }
+    resize();
+  }
+  function reviewWeight(w, back, done) {
+    const today = todayKey(), review = weightGuardFor(w, today);
+    if (!review) { done(w, today); return; }
+    const tx = weightWords(), kg = v => `${dec(v)} ${tx.kg}`, next = kg(w), prev = kg(review.prev), repeated = review.mode === "repeat";
+    const context = (review.mode === "first" ? tx.seed : tx.previous)(prev);
+    const entered = (tx.enteredF && S.profile.sex === "f" ? tx.enteredF : tx.entered)(next);
+    setSheet(tx[review.mode], `<div class="portion weight-review${repeated ? " weight-review-repeat" : ""}" data-notr>
+      ${repeated ? "" : `<span class="ins-ic t-fat">${icon("scale")}</span>`}
+      <h4>${repeated ? tx.again : tx.question(next)}</h4><p>${context}${repeated ? ` ${entered}` : ""}</p>
+      ${repeated ? `<label class="weight-repeat-field"><input type="text" id="wg-repeat" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(tx.again)}" placeholder="${esc(tx.kg)}"></label>` : ""}
+    </div>`, `<button class="btn" id="wg-save" data-notr ${repeated ? "disabled" : ""}>${repeated ? tx.save : tx.confirm}</button>`, back, 1);
+    measureHead();
+    const btn = $("#wg-save"), inp = $("#wg-repeat");
+    if (inp) {
+      weightReviewViewport();
+      inp.oninput = () => { btn.disabled = readWeight(inp.value).n !== w; };
+      inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+    }
+    btn.onclick = () => {
+      if (btn.disabled || (inp && readWeight(inp.value).n !== w)) return;
+      if (today !== todayKey()) { reviewWeight(w, back, done); return; }
+      done(w, today);
+    };
+  }
+  function recordWeight(w, day) {
+    freezePastNorms();
+    S.weights[day] = w;
+    S.profile.weight = w;
+    S.profile.weightSeed = null; // Сохраняется с профилем при синхронизации, даже если первая запись пришлась на день анкеты.
+  }
+  function weightSheet(resume) {
+    const back = typeof resume === "number", st = { w: back ? resume : curWeight() };
+    const body = `<div class="portion" style="display:flex;flex-direction:column;align-items:center;padding:30px 22px">
         ${stepperHTML("w", st.w, "кг", 0.1, "big")}
-        <div class="ws-bmi" id="ws-bmi">${bmiTxt(st.w)}</div>
-        <p class="note" style="text-align:center;padding:14px 0 0">Лучше взвешиваться утром натощак. ${S.profile.manual.on ? "" : "Норма калорий пересчитается под новый вес."}</p></div>`,
-      `<button class="btn" id="ws-save">Сохранить</button>`);
-    bindSteppers($("#sh-body"), st, { w: [30, 250] }, () => { const b = $("#ws-bmi"); if (b) b.textContent = bmiTxt(st.w); });
-    $("#ws-save").onclick = () => {
-      S.weights[todayKey()] = st.w; S.profile.weight = st.w; save(); haptic("ok");
+        <div class="ws-bmi" id="ws-bmi">${bmiTxt(st.w)}</div>${weightErrorHTML}
+        <p class="note" style="text-align:center;padding:14px 0 0">Лучше взвешиваться утром натощак. ${S.profile.manual.on ? "" : "Норма калорий пересчитается под новый вес."}</p></div>`;
+    const foot = '<button class="btn" id="ws-save">Сохранить</button>';
+    if (back && sheetOpen) setSheet("Вес сегодня", body, foot, null, -1); else openSheet("Вес сегодня", body, foot);
+    bindWeightGuard(st, "w", "#ws-save", () => { const b = $("#ws-bmi"); if (b) b.textContent = bmiTxt(st.w); }, weightSheet, (w, day) => {
+      recordWeight(w, day); save(); haptic("ok");
       if (cur === "history") drawWeight(); if (cur === "today") updateToday();
       const a = checkAch();
       if (S.plan && !manualOn()) { planCheck(); if (a) celebrate(a); return; }
       closeSheet(); toast("Вес записан"); if (a) celebrate(a);
-    };
+    });
   }
 
   // =====================================================================
@@ -7600,18 +7762,29 @@
     $("#nm-save").onclick = () => { S.profile.name = $("#nm-in").value.trim(); save(); closeSheet(); haptic("ok"); renderProfile(); };
     if ($("#nm-ava")) $("#nm-ava").onclick = () => { const old = S.profile.avatar; S.profile.avatar = ""; save(); closeSheet(); renderProfile(); toast("Фото удалено", () => { S.profile.avatar = old; save(); renderProfile(); }); };
   }
+  function editWeightParam(resume) {
+    const back = typeof resume === "number", st = { weight: back ? resume : S.profile.weight };
+    const body = `<div class="nrow"><span><b>Вес</b></span>${stepperHTML("weight", st.weight, "кг", 0.5)}</div>${weightErrorHTML}` + (manualOn() ? '<p class="note">При ручной норме эти данные не меняют норму.</p>' : '');
+    const foot = '<button class="btn" id="ep-save">Сохранить</button>';
+    if (back && sheetOpen) setSheet("Вес", body, foot, null, -1); else openSheet("Вес", body, foot);
+    bindWeightGuard(st, "weight", "#ep-save", null, editWeightParam, (w, day) => {
+      if (w === S.profile.weight) { closeSheet(); return; }
+      const k0 = norm().k;
+      recordWeight(w, day); closeSheet(); save(); haptic("ok"); renderProfile(); renderWeek(); toast(norm().k !== k0 ? "Норма пересчитана" : "Сохранено");
+    });
+  }
   function editParam(which) {
+    if (which === "pw") return editWeightParam();
     const p = S.profile;
     const st = { age: p.age, height: p.height, weight: p.weight, sex: p.sex, train: Object.assign({}, p.train, { days: (p.train.days || []).slice() }), steps: p.steps };
     let body = "";
     if (which === "pa") body = `<div class="nrow"><span><b>Пол</b></span>${segHTML("sx", [["m", "Мужской"], ["f", "Женский"]], st.sex)}</div><div class="nrow"><span><b>Возраст</b></span>${stepperHTML("age", st.age, "")}</div>`;
     if (which === "ph") body = `<div class="nrow"><span><b>Рост</b></span>${stepperHTML("height", st.height, "см")}</div>`;
-    if (which === "pw") body = `<div class="nrow"><span><b>Вес</b></span>${stepperHTML("weight", st.weight, "кг", 0.5)}</div>`;
     if (which === "pt" || which === "ps") body = trainFields(st) + `<p class="note">Тренировки и шаги добавляют к норме средний расход за день. Например, 3 силовые по часу дают около ${fmt((3 * 60 * 5 * 3.5 * p.weight) / 200 / 7)} ккал в день.</p>`;
     if (manualOn()) body += `<p class="note">При ручной норме эти данные не меняют норму.</p>`;
-    openSheet({ pa: "Пол и возраст", ph: "Рост", pw: "Вес", pt: "Активность", ps: "Активность" }[which], body, `<button class="btn" id="ep-save">Сохранить</button>`);
+    openSheet({ pa: "Пол и возраст", ph: "Рост", pt: "Активность", ps: "Активность" }[which], body, `<button class="btn" id="ep-save">Сохранить</button>`);
     const root = $("#sh-body");
-    bindSteppers(root, st, { age: [14, 90], height: [130, 220], weight: [30, 250] });
+    bindSteppers(root, st, { age: [14, 90], height: [130, 220] });
     bindSeg(root, "sx", (v) => (st.sex = v));
     bindTrain(root, st);
     $("#ep-save").onclick = () => {
@@ -7619,7 +7792,6 @@
       Object.assign(p, { age: st.age, height: st.height, weight: st.weight, sex: st.sex, train: st.train, steps: st.steps });
       closeSheet();
       if (JSON.stringify([p.age, p.height, p.weight, p.sex, p.train, p.steps]) === before) return;
-      if (which === "pw") S.weights[todayKey()] = st.weight;
       save(); haptic("ok"); renderProfile(); renderWeek(); toast(norm().k !== k0 ? "Норма пересчитана" : "Сохранено");
     };
   }
