@@ -2980,3 +2980,9 @@ button.nv-btn:active { transform: scale(.94); }
 .nr-lt-in { animation: nrLtIn .45s var(--ease-out) both; }
 @keyframes nrLtIn { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .nr-lt-b { transition: none; } .nr-lt-in { animation: none; } }
+
+/* 2.1.641 карта аппетита: квадраты проявляются волной по диагонали, когда карта докручена до экрана */
+.nr-ap.pre .nr-ap-c i { opacity: 0; transform: scale(.4); }
+.nr-ap.go .nr-ap-c i { animation: apIn .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+@keyframes apIn { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nr-ap.pre .nr-ap-c i { opacity: 1; transform: none; } .nr-ap.go .nr-ap-c i { animation: none; } }

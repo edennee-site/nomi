@@ -824,8 +824,9 @@
   function nrAppetiteHTML(a) {
     if (!a) return "";
     const D = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-    const cells = a.grid.map((row) => row.map((v) => { const x = v / a.max; return `<i${x >= 0.08 ? ` style="background:rgba(101,83,224,${(0.15 + x * 0.85).toFixed(2)})"` : ""}></i>`; }).join("")).join("");
-    return `<section class="card nr-ap" aria-label="Карта аппетита">
+    // 19.12 (владелец): при прокрутке до карты квадраты проявляются волной по диагонали (--d = задержка клетки)
+    const cells = a.grid.map((row, r) => row.map((v, c) => { const x = v / a.max; return `<i style="--d:${(r + c) * 22}ms${x >= 0.08 ? `;background:rgba(101,83,224,${(0.15 + x * 0.85).toFixed(2)})` : ""}"></i>`; }).join("")).join("");
+    return `<section class="card nr-ap${reduced ? "" : " pre"}" aria-label="Карта аппетита">
       <div class="card-t">Карта аппетита</div><div class="card-s">Когда ты ешь, по часам и дням недели</div>
       <div class="nr-ap-g"><div class="nr-ap-d">${D.map((x) => `<span>${x}</span>`).join("")}</div><div class="nr-ap-c">${cells}</div></div>
       <div class="nr-ap-x"><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
@@ -875,6 +876,13 @@
     return `<section class="card nr-lt" aria-label="Письмо от Nomi"><div class="nr-lt-h"><div><div class="card-t">Письмо от Nomi</div><div class="card-s">На эту неделю</div></div><div class="nr-lt-m"></div></div>
       <div class="nr-lt-b"><p>${esc(t)}</p><div class="nr-lt-sig">С заботой, Nomi</div></div><button class="nr-lt-more" type="button">Читать полностью${icon("down")}</button></section>`;
   }
+  function apReveal() {
+    const el = document.querySelector(".nr-ap.pre"); if (!el) return;
+    const go = () => { el.classList.add("go"); el.classList.remove("pre"); };
+    if (!("IntersectionObserver" in window)) return go();
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.45 });
+    io.observe(el);
+  }
   function ltBind() {
     const c = $(".nr-lt"); if (!c || c._b) return; c._b = 1;
     const m = c.querySelector(".nr-lt-m"); if (m) nmMake(m, 36);
@@ -912,7 +920,7 @@
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
-    if (nrLab()) { ltBind(); ltLoad(); }
+    if (nrLab()) { ltBind(); ltLoad(); apReveal(); }
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
       if (nmReturnActive()) return;
