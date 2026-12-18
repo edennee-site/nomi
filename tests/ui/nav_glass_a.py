@@ -56,9 +56,9 @@ with sync_playwright() as p:
         blur=page.locator(".bfade").evaluate("(e)=>getComputedStyle(e,'::before').backdropFilter")
         inner=page.locator("#navp").evaluate("(e)=>getComputedStyle(e).backdropFilter")
         if enabled:
-            assert blur=="blur(12px) saturate(0.9)" and inner=="none",(blur,inner)
+            assert blur=="blur(8px) saturate(0.95)" and inner=="none",(blur,inner)
             assert page.locator(".bfade").evaluate("(e)=>getComputedStyle(e,'::before').pointerEvents")=="none"
-            assert page.locator(".bfade").evaluate("(e)=>e.clientHeight")>=145
+            assert page.locator(".bfade").evaluate("(e)=>e.clientHeight")==120
             if os.getenv("NOMI_NAV_PREVIEW"):
                 page.evaluate("scrollTo(0,28)")
                 page.screenshot(path=Path(os.environ["NOMI_NAV_PREVIEW"])/("nav-a-"+theme+".png"),scale="device")
