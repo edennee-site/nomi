@@ -840,8 +840,9 @@
   function ltFacts() {
     const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
+    const mon = addDays(now, -((now.getDay() + 6) % 7)); // 19.12 (владелец): письмо про прошлую неделю целиком, пн–вс
     for (let i = 1; i <= 7; i++) {
-      const d = addDays(now, -i), k = dkey(d), L = dayEntries(k); if (!L.length) continue;
+      const d = addDays(mon, -i), k = dkey(d), L = dayEntries(k); if (!L.length) continue;
       f.logged++; L.forEach((e) => names.push(e));
       const kc = L.reduce((a, e) => a + (+e.k || 0), 0), nk = dayNorm(k); if (!reviewDay(L, kc, nk)) continue;
       const r = kc / nk, dv = Math.abs(r - 1);

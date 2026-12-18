@@ -990,7 +990,7 @@ function letterDiff(f, pf) {
   return ch.length ? `Compared with last week: ${ch.join("; ")}. You may mention one clear change (fewer days above norm is good, fewer days in norm is a reason for gentle support).` : "Last week looked the same: you may say they kept the same steady level.";
 }
 const LETTER_PROMPT = (f, lang, focus, prev, o = {}) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short, warm weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
-Facts about their last 7 days (use ONLY these, never invent numbers or details):
+Facts about their last full week (use ONLY these, never invent numbers or details):
 ${JSON.stringify(f)}
 Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm, days = days since they started the diary.
 ${letterDiff(f, o.pf)}
