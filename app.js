@@ -836,7 +836,7 @@
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
-  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 2 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 3 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
     const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
@@ -865,8 +865,7 @@
       const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk: ltWeek(), f, lang: I18N.LANG }) });
       const j = r.ok ? await r.json() : null;
       if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, v: j.v || 1, u: meUid() || "" })); ltShow(); }
-      else if (!ltLoad.rep) { ltLoad.rep = 1; reportErr("letter none: " + r.status + " " + JSON.stringify(j || {}).slice(0, 80) + " logged " + f.logged, "letter"); } // ВРЕМЕННО 18.12: почему письмо не пришло
-    } catch (e) { if (!ltLoad.rep) { ltLoad.rep = 1; reportErr(e, "letter fetch"); } } finally { ltBusy = false; }
+    } catch (e) {} finally { ltBusy = false; }
   }
   const ltText = () => { if (window.NOMI_LETTER) return String(window.NOMI_LETTER); const c = nrLab() && ltCached(); return c ? c.text : ""; };
   function ltHTML(t) {

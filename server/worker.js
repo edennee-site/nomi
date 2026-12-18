@@ -960,18 +960,25 @@ const LETTER_THEMES = [
   "curiosity: invite them to try one small new thing in their meals this week",
   "balance: enjoying food and staying close to the norm can go together, no guilt",
 ];
-const LETTER_PROMPT = (f, lang, theme, prev) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short personal weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
+const LETTER_PROMPT = (f, lang, theme, prev) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a very short weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
 Facts about their last 7 days (use ONLY these, never invent numbers or details):
 ${JSON.stringify(f)}
-Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm, top = the dish eaten most often (may be empty).
+Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm.
 Theme of this week's note: ${theme}.
-Tone: if the week went well, praise warmly and specifically; if it went not so well, encourage gently and with confidence, never blame. Either way the note should leave a good feeling.
-Write 2-3 short sentences, at most 260 characters. Start with the name if given. Give one simple, general idea for the coming week that fits the theme.
-Never mention specific weekdays or dates. No emoji, no lists, no greetings like "Dear", no signature (the app adds it).
-Never: diets, starving, skipping meals, pills, doctors, shame, the words "срыв"/"срывы", promises about weight. Do not repeat raw field names.${prev ? `
-Last week's note was: "${prev}". Write about something different, with different wording and a different idea.` : ""}
+Style, strictly:
+- 2 or 3 short sentences, at most 200 characters in total. Start with the name if given.
+- Plain everyday words, like a friend texting. Simple sentences, perfect grammar. No metaphors, no poetic or "deep" phrases (no "journey", "path", "companion", "remember that", "take care of yourself"), no participle or gerund clauses.
+- First sentence: one real fact from the data, said simply. Then one small, concrete idea for this week that fits the theme.
+- If the week went well, praise simply; if not, encourage calmly. Never blame.
+- Never mention weekdays, dates, specific dishes or foods from their diary. No emoji, no greetings like "Dear", no signature.
+- Never: diets, starving, skipping meals, pills, doctors, shame, "срыв", promises about weight.
+Good examples in Russian (do not copy, write your own):
+"Эдем, 7 дней из 7 в дневнике и серия 25 дней. Это уже привычка. На этой неделе попробуй добавлять овощи к обеду."
+"Эдем, неделя вышла неровной, и это нормально. Главное, что ты продолжаешь записывать. Начни с простого: завтракай каждый день."
+"Эдем, белок был в норме 5 дней из 7, отлично. Попробуй и дальше добавлять что-то белковое к каждому приёму пищи."${prev ? `
+Last week's note was: "${prev}". Write about something different, with different words and a different idea.` : ""}
 Return JSON {"text": "..."}.`;
-const LETTER_V = 2; // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
+const LETTER_V = 3; // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
 let letterReady = false;
 async function letterTable(env) { if (letterReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (uid INTEGER PRIMARY KEY, wk TEXT, data TEXT, at INTEGER)").run(); letterReady = true; }
 const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "7522707503").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
@@ -979,11 +986,12 @@ function letterFacts(b) {
   const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
   return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
     logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), proDays: n(f.proDays, 7),
-    top: str(f.top, 40) }; // дни недели не передаём: письмо без привязки к конкретному дню
+  }; // дни недели и блюда не передаём: письмо без привязки к конкретному дню и без «банан стал твоим спутником»
 }
 function letterCheck(x, f) {
   const t = String(x && x.text || "").replace(/\s+/g, " ").trim();
-  if (t.length < 40 || t.length > 420) return null;
+  if (t.length < 40 || t.length > 260) return null;
+  if (/путь|пути|путешеств|спутник|помни|вдохнов|заботиться о себе|journey|companion|remember/i.test(t)) return null; // без «красивостей»
   if (/таблет|добавк|диет|голод|врач|лекарств|срыв|pill|supplement|diet|doctor|starv|fasting|\*|#|https?:/i.test(t)) return null;
   if (/понедельн|вторник|сред[ауые](?![а-яё])|четверг|пятниц|суббот|воскресен|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|выходн|дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жұма|сенбі|жексенбі|dushanba|seshanba|chorshanba|payshanba|juma|shanba|yakshanba/i.test(t)) return null; // без дней недели
   const nums = new Set(Object.values(f).filter((v) => typeof v === "number").map(String).concat(["2", "7", "1"])); // «2 недели», «7 дней», «1 день» допустимы
