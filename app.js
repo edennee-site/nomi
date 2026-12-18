@@ -6065,6 +6065,8 @@
     card.prepend(layer);
     let animations = [], tick = 0, pending = 0, ended = false, observer, size, visibility;
     let inView = true, selected = true, paintLight = null, layoutKey = "";
+    let viewFrame = 0, outsideTimer = 0;
+    const viewport = window.visualViewport;
     // The whole visit shares one playhead. Redraws and changing the selected card
     // may replace or hide the render layers, but must not zero the playhead.
     const duration = 6800;
@@ -6084,11 +6086,10 @@
       if (!run && tick) { cancelAnimationFrame(tick); tick = 0; }
       if (run && paintLight && !tick) tick = requestAnimationFrame(paintLight);
       for (const animation of animations) {
-        const t = Math.min(time, duration);
-        if (!run || t >= duration) {
-          animation.pause(); animation.currentTime = t;
+        if (!run) {
+          animation.pause(); animation.currentTime = time;
         } else if (animation.playState !== "running") {
-          animation.currentTime = t; animation.play();
+          animation.currentTime = time; animation.play();
         }
       }
     }
@@ -6098,6 +6099,11 @@
       if (observer) observer.disconnect();
       if (size) size.disconnect();
       if (visibility) visibility.disconnect();
+      cancelAnimationFrame(viewFrame); clearTimeout(outsideTimer);
+      body.removeEventListener("scroll", checkView);
+      viewport?.removeEventListener("resize", checkView);
+      viewport?.removeEventListener("scroll", checkView);
+      window.removeEventListener("pageshow", onVisibility);
       document.removeEventListener("visibilitychange", onVisibility);
       if (mq.removeEventListener) mq.removeEventListener("change", schedule);
       window.removeEventListener("resize", schedule); layer.remove(); card.classList.remove("np-painted");
@@ -6106,7 +6112,30 @@
       if (ended || pending) return;
       pending = requestAnimationFrame(() => { pending = 0; if (live()) draw(); else dispose(); });
     }
-    const onVisibility = () => syncPlayback();
+    // A changing sheet can report a transient intersection while its footer reflows.
+    // Confirm with the current visible bounds, and pause only after remaining outside.
+    const actuallyVisible = () => {
+      if (!live()) return false;
+      const c = card.getBoundingClientRect(), clip = body.getBoundingClientRect();
+      const top = viewport?.offsetTop || 0, bottom = top + (viewport?.height || innerHeight);
+      return Math.min(c.bottom, clip.bottom, bottom) - Math.max(c.top, clip.top, top) > 1;
+    };
+    function checkView() {
+      if (ended || viewFrame || document.hidden) return;
+      viewFrame = requestAnimationFrame(() => {
+        viewFrame = 0;
+        if (actuallyVisible()) {
+          clearTimeout(outsideTimer); outsideTimer = 0;
+          if (!inView) { inView = true; syncPlayback(); }
+        } else if (inView && !outsideTimer) {
+          outsideTimer = setTimeout(() => {
+            outsideTimer = 0;
+            if (!actuallyVisible()) { inView = false; syncPlayback(); }
+          }, 200);
+        }
+      });
+    }
+    const onVisibility = () => { syncPlayback(); checkView(); };
     observer = new MutationObserver((changes) => {
       if (!live()) return dispose();
       if (changes.some(({target}) => target !== sheet && target !== layer && !layer.contains(target))) schedule();
@@ -6115,22 +6144,24 @@
     observer.observe(body, { childList: true });
     observer.observe(card, { childList: true, subtree: true, characterData: true });
     observer.observe(sheet, { attributes: true, attributeFilter: ["class"] });
-    if (typeof ResizeObserver === "function") { size = new ResizeObserver(schedule); size.observe(card); }
+    if (typeof ResizeObserver === "function") { size = new ResizeObserver(() => { schedule(); checkView(); }); size.observe(card); }
     else window.addEventListener("resize", schedule);
     if (mq.addEventListener) mq.addEventListener("change", schedule);
     if (typeof IntersectionObserver === "function") {
-      visibility = new IntersectionObserver(([entry]) => {
-        const visible = entry.isIntersecting && entry.intersectionRatio >= .2;
-        if (inView !== visible) { inView = visible; syncPlayback(); }
-      }, { threshold: [.2] });
+      visibility = new IntersectionObserver(checkView, { threshold: [0, .03] });
       visibility.observe(card);
     }
+    body.addEventListener("scroll", checkView, {passive:true});
+    viewport?.addEventListener("resize", checkView);
+    viewport?.addEventListener("scroll", checkView, {passive:true});
+    window.addEventListener("pageshow", onVisibility);
     document.addEventListener("visibilitychange", onVisibility);
+    checkView();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule, () => {});
     schedule();
     return { dispose, setSelected(on) {
       if (ended || selected === on) return;
-      selected = on; layer.hidden = !on; syncPlayback();
+      selected = on; layer.classList.toggle("np-faded", !on); syncPlayback(); if (on) checkView();
     } };
 
     function draw() {
@@ -6146,8 +6177,8 @@
       clearRender(); layer.replaceChildren(); card.classList.remove("np-painted");
       const animate = (el, frames) => {
         if (!moving || !el.animate) return;
-        const a = el.animate(frames, {duration, fill:"both"});
-        a.pause(); a.currentTime = Math.min(phase(), duration); animations.push(a);
+        const a = el.animate(frames, {duration, iterations:Infinity, fill:"both"});
+        a.pause(); a.currentTime = phase(); animations.push(a);
       };
       if (dark) {
         if ((CSS.supports("mask-composite", "exclude") || CSS.supports("-webkit-mask-composite", "xor"))) {

@@ -118,6 +118,15 @@ with sync_playwright() as p:
                     expect(page.locator(".np-ring")).to_have_css("padding-top","2.2px")
                     assert page.locator(".np-dot").count() >= 7
                     assert page.locator(".np-rotor").evaluate("(e)=>e.getAnimations().length") == int(not reduced)
+                    if not reduced:
+                        assert page.locator(".np-rotor").evaluate("e=>e.getAnimations()[0].effect.getTiming().iterations===Infinity")
+                    if lang=="en" and active:
+                        page.locator(".np-rotor").evaluate("e=>{e.getAnimations()[0].currentTime=6780}")
+                        page.wait_for_function("document.querySelector('.np-rotor').getAnimations()[0].currentTime>6850")
+                if not active:
+                    for target in (cards.nth(0), page.locator(".np-fx")):
+                        duration=target.evaluate("e=>parseFloat(getComputedStyle(e).transitionDuration)")
+                        assert (duration<=.001 if reduced else abs(duration-.2)<.001), duration
                 if long_case:
                     b = cards.nth(0).bounding_box()
                     page.mouse.move(b["x"]+b["width"]/2, b["y"]+b["height"]/2)
@@ -187,7 +196,7 @@ with sync_playwright() as p:
                     assert not old_ribbon.evaluate("e=>e.isConnected"), "resize did not rebuild the renderer"
                     after_resize=fx.evaluate(phase_reader)
                     if theme=="dark":
-                        assert before_resize>700 and before_resize-60<=after_resize<=min(6800, before_resize+page.evaluate("performance.now()")-before_resize_clock+250),(before_resize,after_resize)
+                        assert before_resize>700 and before_resize-60<=after_resize<=before_resize+page.evaluate("performance.now()")-before_resize_clock+250,(before_resize,after_resize)
                     else:
                         assert abs(math.atan2(math.sin(after_resize-before_resize),math.cos(after_resize-before_resize)))<.8,(before_resize,after_resize)
                         page.clock.resume()
@@ -201,7 +210,7 @@ with sync_playwright() as p:
                     expect(cards.nth(0)).to_have_css("box-shadow", "rgb(255, 255, 255) 0px 0px 0px 2.2px inset" if theme=="dark" else "rgb(0, 0, 0) 0px 0px 0px 2.2px inset")
                     assert cards.nth(0).evaluate("e=>e.getAnimations().every(a=>a.animationName!=='orbit')")
                     assert page.locator("#pm-buy").count()==0
-                    expect(page.locator(".np-fx")).to_be_hidden()
+                    expect(page.locator(".np-fx")).to_have_css("opacity","0")
                     if replay:
                         paused=fx.evaluate(phase_reader)
                         page.wait_for_timeout(460)
@@ -223,21 +232,21 @@ with sync_playwright() as p:
                     assert cards.nth(0).get_attribute("aria-current")=="true"
                     assert cards.nth(1).get_attribute("aria-current") is None
                     page.wait_for_function("!!document.querySelector('.np-pro.np-painted')")
-                    expect(page.locator(".np-fx")).to_be_visible()
+                    expect(page.locator(".np-fx")).to_have_css("opacity","1")
                     if replay:
                         assert fx.get_attribute("data-test-same-layer")=="yes", "redrew on selection"
                         page.wait_for_timeout(140)
                         resumed=fx.evaluate(phase_reader)
                         if theme=="dark":
-                            assert paused-25<=resumed<=min(6800,paused+page.evaluate("performance.now()")-click_clock+250), (paused,resumed)
+                            assert paused-25<=resumed<=paused+page.evaluate("performance.now()")-click_clock+250, (paused,resumed)
                         else:
                             step=abs(math.atan2(math.sin(resumed-paused),math.cos(resumed-paused)))
                             assert .02<step, (paused,resumed,step)
                         for _ in range(3):
                             cards.nth(0).click()
-                            expect(page.locator(".np-fx")).to_be_hidden()
+                            expect(page.locator(".np-fx")).to_have_css("opacity","0")
                             cards.nth(1).click()
-                            expect(page.locator(".np-fx")).to_be_visible()
+                            expect(page.locator(".np-fx")).to_have_css("opacity","1")
                             assert fx.get_attribute("data-test-same-layer")=="yes"
                 if not active and state["ready"] and lang == "ru" and theme == "light":
                     page.locator("#pm-buy").click()
