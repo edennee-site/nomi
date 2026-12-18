@@ -165,6 +165,23 @@ with sync_playwright() as p:
                     page.wait_for_timeout(170)
                     assert page.evaluate("plusFrameCosts.length")>count
                     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+                if lang=="ru" and not active:
+                    # Both Free-user buttons have the native .mc press motion. The paid-user
+                    # read-only case is covered below and must remain unchanged.
+                    for pos in (0,1):
+                        target=cards.nth(pos); hit=target.bounding_box()
+                        page.mouse.move(hit["x"]+hit["width"]/2,hit["y"]+hit["height"]/2)
+                        page.mouse.down()
+                        try:
+                            page.wait_for_function("""pos=>{
+                              const node=document.querySelectorAll('.np-plans .tier')[pos], t=getComputedStyle(node).transform;
+                              return t!=='none' && new DOMMatrixReadOnly(t).a < .997;
+                            }""", arg=pos)
+                        finally:
+                            page.mouse.up()
+                        expect(target).to_have_attribute("aria-pressed","true")
+                    expect(cards.nth(1)).to_have_css("transform","none")
+                    page.wait_for_function("getComputedStyle(document.querySelector('.np-fx')).opacity==='1'")
                 replay = lang=="en" and not active
                 phase_reader = """e=>{
                    if(e.tagName!=='CANVAS') return e.getAnimations()[0]?.currentTime;
