@@ -33,7 +33,7 @@ with sync_playwright() as p:
                 width = 320 if idx % 2 == 0 else 390
                 reduced = lang in ("kk", "uz")
                 context = browser.new_context(viewport={"width": width, "height": 800},
-                    is_mobile=True, has_touch=True, reduced_motion="reduce" if reduced else "no-preference")
+                    is_mobile=True, has_touch=True, device_scale_factor=3 if os.environ.get("NOMI_PLUS_PREVIEW") else 1, reduced_motion="reduce" if reduced else "no-preference")
                 page = context.new_page()
                 page.set_default_timeout(10000)
                 state = {"invoice": 0, "paid": False, "ready": lang != "uz" or active}
@@ -196,7 +196,7 @@ with sync_playwright() as p:
                 if not active:
                     assert cards.nth(0).get_attribute("aria-pressed")=="true"
                     assert cards.nth(1).get_attribute("aria-pressed")=="false"
-                    expect(cards.nth(0)).to_have_css("box-shadow", "rgb(154, 142, 242) 0px 0px 0px 1px inset" if theme=="dark" else "rgb(186, 176, 236) 0px 0px 0px 1.9px inset")
+                    expect(cards.nth(0)).to_have_css("box-shadow", "rgb(255, 255, 255) 0px 0px 0px 1px inset" if theme=="dark" else "rgb(0, 0, 0) 0px 0px 0px 1.9px inset")
                     assert cards.nth(0).evaluate("e=>e.getAnimations().every(a=>a.animationName!=='orbit')")
                     assert page.locator("#pm-buy").count()==0
                     expect(page.locator(".np-fx")).to_be_hidden()
