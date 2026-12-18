@@ -817,8 +817,8 @@
     const arg = (a) => a.reduce((b, v, i) => v > a[b] ? i : b, 0) + 6;
     const tot = wdSum.map((v, i) => v + weSum[i]), main = arg(tot), wdP = arg(wdSum), weP = weSum.some((v) => v > 0) ? arg(weSum) : null;
     // подпись в 2 строки рядом с часом (владелец: «главный час» непонятно)
-    let s = "самый сытный<br>час твоего дня", hour = main;
-    if (weP != null && Math.abs(weP - wdP) >= 3) { hour = wdP; s = weP > wdP && weP >= 17 ? "самый сытный час будней,<br>в выходные ближе к вечеру" : `самый сытный час будней,<br>в выходные около ${weP}:00`; }
+    let s = "больше всего калорий<br>приходится на это время", hour = main;
+    if (weP != null && Math.abs(weP - wdP) >= 3) { hour = wdP; s = weP > wdP && weP >= 17 ? "так в будни, а в выходные<br>больше ближе к вечеру" : `так в будни, а в выходные<br>больше около ${weP}:00`; }
     return { grid, max, main: hour, s };
   }
   function nrAppetiteHTML(a) {
