@@ -3033,14 +3033,74 @@
   }
   // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
   function wkBxOn() { const w = S.wk; try { return !!(w && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
+  const WK_FAT_MISS = {
+    ru: {
+      title: "Вчерашний день не засчитан", empty: "Вчера в дневнике не было записей о еде.",
+      pending: (p, min) => "Жиры в норме. Записано " + p + "% цели по ккал, для зачёта нужно хотя бы " + min + "%.",
+      legacyPending: (p, min) => "Записано " + p + "% цели по ккал, для зачёта нужно хотя бы " + min + "%.",
+      below: (f, min) => "Записано " + f + " г жиров. Для зачёта нужно хотя бы " + min + " г.",
+      above: (f, max) => "Записано " + f + " г жиров. Для зачёта нужно не больше " + max + " г.",
+      unknown: "В части блюд записаны только ккал. По ним нельзя проверить, уложились ли жиры в норму.",
+      unset: "На вчера не была задана цель по жирам.",
+    },
+    en: {
+      title: "Yesterday didn’t count", empty: "No food was logged yesterday.",
+      pending: (p, min) => "Fat was in range. You logged " + p + "% of your calorie target; at least " + min + "% is needed.",
+      legacyPending: (p, min) => "You logged " + p + "% of your calorie target; at least " + min + "% is needed.",
+      below: (f, min) => "You logged " + f + " g of fat. At least " + min + " g is needed.",
+      above: (f, max) => "You logged " + f + " g of fat. The limit is " + max + " g.",
+      unknown: "Some foods have calories but no macros. There isn’t enough data to check your fat intake.",
+      unset: "There was no fat target for yesterday.",
+    },
+    kk: {
+      title: "Кешегі күн есептелмеді", empty: "Кеше күнделікке тағам жазылмаған.",
+      pending: (p, min) => "Май мөлшері нормада. Ккал мақсатының " + p + "%-ы тіркелген, есептелуі үшін кемінде " + min + "% қажет.",
+      legacyPending: (p, min) => "Ккал мақсатының " + p + "%-ы тіркелген, есептелуі үшін кемінде " + min + "% қажет.",
+      below: (f, min) => f + " г май тіркелген. Есептелуі үшін кемінде " + min + " г қажет.",
+      above: (f, max) => f + " г май тіркелген. Есептелуі үшін " + max + " г-нан аспауы керек.",
+      unknown: "Кей тағамдарда тек ккал көрсетілген. Май мөлшерінің нормаға сай болғанын тексеру мүмкін емес.",
+      unset: "Кешегі күнге май мөлшерінің мақсаты қойылмаған.",
+    },
+    uz: {
+      title: "Kechagi kun hisobga olinmadi", empty: "Kecha kundalikka ovqat yozilmagan.",
+      pending: (p, min) => "Yog‘ me’yorda. Kkal maqsadining " + p + "%i yozilgan, hisobga olinishi uchun kamida " + min + "% kerak.",
+      legacyPending: (p, min) => "Kkal maqsadining " + p + "%i yozilgan, hisobga olinishi uchun kamida " + min + "% kerak.",
+      below: (f, min) => f + " g yog‘ yozilgan. Hisobga olinishi uchun kamida " + min + " g kerak.",
+      above: (f, max) => f + " g yog‘ yozilgan. Hisobga olinishi uchun " + max + " g dan oshmasligi kerak.",
+      unknown: "Ba’zi taomlarda faqat kkal yozilgan. Yog‘ me’yorda bo‘lganini tekshirib bo‘lmaydi.",
+      unset: "Kecha uchun yog‘ maqsadi belgilanmagan.",
+    },
+  };
+  function wkFatYesterday(x, w, done) {
+    const tk = todayKey();
+    if (x.m !== "fat" || done || selDay !== tk || w.w !== dkey(monday(fromKey(tk)))) return null;
+    const k = dkey(addDays(fromKey(tk), -1));
+    if (k < w.w || k < (x.from || w.from || w.w)) return null;
+    const range = wkFatRule(x);
+    if (wkPass("fat", k, range)) return null;
+    const L = dayEntries(k), W = WK_FAT_MISS[I18N.LANG] || WK_FAT_MISS.ru;
+    if (!L.length) return { title: W.title, text: W.empty };
+    const t = totals(k), nk = dayNorm(k), nf = normFor(k);
+    // Дневник хранит десятые грамма: показываем достижимые границы без ложных совпадений при округлении.
+    const fat = wkFatNum(t.f, 1), lo = wkFatNum(nf.f, WK_FAT_MIN), hi = wkFatNum(nf.f, WK_FAT_MAX);
+    const floor = Math.ceil(wkFatNum(lo, 10)) / 10, limit = Math.floor(wkFatNum(hi, 10)) / 10;
+    const pct = nk > 0 ? Math.floor(t.k * 100 / nk) : 0, min = WK_FAT_KCAL * 100;
+    const state = range ? wkFatState(L, t, nf.f, nk) : t.f > nf.f * WK_FAT_MAX ? "above" : "legacyPending";
+    const reason = state === "pending" ? W.pending(pct, min) : state === "legacyPending" ? W.legacyPending(pct, min)
+      : state === "below" ? W.below(fat, floor) : state === "above" ? W.above(fat, limit)
+      : state === "unknown" ? W.unknown : W.unset;
+    return { title: W.title, text: reason };
+  }
   function wkSheet(only) {
     const w = S.wk, mon = dkey(monday(new Date()));
     const row = (ic, t, x, sub) => `<div class="wk-r"><span class="wk-ri">${icon(ic)}</span><div class="wk-rt"><b>${t}</b><span>${x}</span>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
     const nmOf = (m) => ({ log: "записи", kcal: "калории", enough: "калории", pro: "белок", fat: "жиры", sweet: "сладкое" }[m]);
     const block = (x, bonus) => {
       const s = wkItem(x), T = WK[x.m], g = wkGoalTxt(x.m, wkFatRule(x)), nm = nmOf(x.m);
+      const miss = wkFatYesterday(x, w, s.done);
+      const missRow = miss ? `<div class="wk-r wk-fat-yesterday"><span class="wk-ri">${icon("info")}</span><div class="wk-rt"><b data-notr>${esc(miss.title)}</b><span data-notr>${esc(miss.text)}</span></div></div>` : "";
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
-        <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
+        <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${missRow}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
     const blocks = only ? block(only, false) : wkBxOn() ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
@@ -5500,14 +5560,140 @@
   const addMeal = () => { const d = new Date(), m = mealByTime(d); return m === "lunch" && d.getHours() < 12 && !dayEntries(todayKey()).some((e) => e.meal === "breakfast") ? "breakfast" : m; };
   const newAdd = (tab) => ({ tab: tab || "home", day: selDay, meal: selDay === todayKey() ? addMeal() : "lunch", photo: null, thumb: null, items: [], hint: "", q: "", man: null, txt: "", lastTxt: "" });
   let add = newAdd();
-  function openAdd(tab) { if (!foodDayOK(selDay)) { foodDateNotice(selDay); return false; } add = newAdd(tab); openSheet("Добавить еду", ""); renderAdd(0); tfLoad(); return true; }
+  // Один готовый результат на этом устройстве и аккаунте. Без фотографий и без облачной копии.
+  const ADD_DRAFT_TTL = 24 * 60 * 60 * 1000;
+  const addDraftKey = () => {
+    if (DEMO || acctBad) return "";
+    if (!inTg) return KEY + ".food-draft.local";
+    const id = String(tg.initDataUnsafe?.user?.id || "");
+    return /^\d{1,15}$/.test(id) ? KEY + ".food-draft." + id : "";
+  };
+  const ADD_DRAFT_WORDS = {
+    ru: { title: "Черновик", resume: "Продолжить черновик", remove: "Удалить черновик", photo: "Фото еды", text: "Описание словами", barcode: "Штрихкод", count: n => `${n} ${plural(n, "блюдо", "блюда", "блюд")}`, empty: "Добавь блюдо вручную или начни заново." },
+    en: { title: "Draft", resume: "Continue draft", remove: "Delete draft", photo: "Food photo", text: "Food description", barcode: "Barcode", count: n => `${n} ${n === 1 ? "dish" : "dishes"}`, empty: "Add a dish manually or start over." },
+    uz: { title: "Qoralama", resume: "Qoralamani davom ettirish", remove: "Qoralamani o‘chirish", photo: "Ovqat surati", text: "Ovqat tavsifi", barcode: "Shtrixkod", count: n => `${n} ta taom`, empty: "Taomni qo‘lda qo‘sh yoki yangidan boshla." },
+    kk: { title: "Нобай", resume: "Нобайды жалғастыру", remove: "Нобайды жою", photo: "Тағам суреті", text: "Тағам сипаттамасы", barcode: "Штрихкод", count: n => `${n} тағам`, empty: "Тағамды қолмен қос немесе қайта баста." },
+  };
+  const addDraftWords = () => ADD_DRAFT_WORDS[I18N.LANG] || ADD_DRAFT_WORDS.ru;
+  const addDraftMacrosOK = x => x && ["k", "p", "f", "c"].every(k => Number.isFinite(x[k]) && x[k] >= 0);
+  const addDraftItemOK = x => addDraftMacrosOK(x) && typeof x.n === "string" && x.g > 0 && x.g <= 3000;
+  function addDraftRead() {
+    const key = addDraftKey(); if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key); if (!raw) return null;
+      const d = JSON.parse(raw);
+      const base = d && typeof d.id === "string" && Number.isFinite(d.at) && d.at > 0 && d.at <= Date.now() && Date.now() - d.at < ADD_DRAFT_TTL &&
+        foodDayOK(d.day) && MEALS.some(m => m.id === d.meal);
+      const valid = base && (d.source === "barcode"
+        ? addDraftItemOK(d.food) && /^\d{8}$|^\d{12,14}$/.test(d.food.bc) && d.grams > 0 && d.grams <= 3000
+        : ["photo", "text"].includes(d.source) && Array.isArray(d.items) && d.items.length && d.items.every(x => addDraftItemOK(x) && addDraftMacrosOK(x.per)));
+      if (valid) return d;
+      localStorage.removeItem(key);
+    } catch (e) { try { localStorage.removeItem(key); } catch (e2) {} }
+    return null;
+  }
+  function addDraftForget(id) {
+    const key = addDraftKey();
+    if (!key) return;
+    try {
+      if (!id || addDraftRead()?.id === id) localStorage.removeItem(key);
+    } catch (e) {}
+  }
+  function addDraftCloseResult(session) {
+    if (session?.draftId) addDraftForget(session.draftId);
+    if (session) session.draftId = null;
+  }
+  const addDraftItem = x => ({
+    n: x.n, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, cat: x.cat, ok: x.ok, sr: x.sr,
+    nameForCalc: x.nameForCalc, per: x.per, bc: x.bc, bcl: x.bcl, pk: x.pk, sv: x.sv,
+  });
+  function addDraftSave(session, fresh = false, barcode = null) {
+    const key = addDraftKey();
+    if (!key || session !== add || !sheetOpen || !foodDayOK(session.day)) return;
+    const old = fresh ? null : addDraftRead();
+    if (!fresh && (!session.draftId || old?.id !== session.draftId)) return;
+    const source = barcode ? "barcode" : session.tab;
+    if (!["photo", "text", "barcode"].includes(source)) return;
+    const base = { id: old?.id || uid(), at: old?.at || Date.now(), source, day: session.day, meal: session.meal };
+    let data;
+    if (barcode && addDraftItemOK(barcode.food) && barcode.grams > 0 && barcode.grams <= 3000) {
+      data = { ...base, food: addDraftItem(barcode.food), grams: barcode.grams };
+    } else if (source === "text" || source === "photo") {
+      const items = session.items.filter(x => (x.k > 0 || x.n.trim()) && addDraftItemOK(x) && addDraftMacrosOK(x.per)).map(addDraftItem);
+      if (items.length) data = { ...base, items, ...(source === "text" ? { txt: session.lastTxt.slice(0, 3000), lastTxt: session.lastTxt.slice(0, 3000) } : {}) };
+    }
+    if (!data) { if (!fresh) addDraftCloseResult(session); return; }
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+      session.draftId = data.id;
+    } catch (e) {} // недостаток места не мешает добавить блюдо сейчас
+  }
+  let addDraftExpiry = 0;
+  function closeAddWindow() {
+    clearTimeout(addDraftExpiry); anReq++;
+    addDraftCloseResult(add);
+  }
+  function openAdd(tab) {
+    if (!foodDayOK(selDay)) { foodDateNotice(selDay); return false; }
+    add = newAdd(tab); openSheet("Добавить еду", "", "", { onClose: closeAddWindow }); renderAdd(0); tfLoad(); return true;
+  }
+  function addDraftHTML() {
+    const d = addDraftRead(); if (!d) return "";
+    const w = addDraftWords(), n = d.source === "barcode" ? 1 : d.items.length;
+    const date = d.day === add.day ? "" : ` · ${tr(dayLabel(d.day))}`;
+    return `<div class="add-draft" id="add-draft" data-notr><div class="add-draft-inner"><button class="add-draft-open" id="add-draft-open" type="button"><span class="add-draft-icon">${icon("edit")}</span><span class="add-draft-copy"><b>${w.resume}</b><small>${w[d.source]} · ${w.count(n)}${date}</small></span></button><button class="add-draft-del" id="add-draft-del" type="button" aria-label="${w.remove}">${icon("trash")}</button></div></div>`;
+  }
+  function addDraftHome() {
+    const { day, meal: m } = add;
+    add = Object.assign(newAdd(), { day, meal: m });
+    closeGuard(false); anReq++; renderAdd(-1);
+  }
+  function addDraftRestore() {
+    const d = addDraftRead();
+    if (!d) { $("#add-draft")?.remove(); return; }
+    const homeDay = add.day, homeMeal = add.meal;
+    add = Object.assign(newAdd(d.source), {
+      day: d.day, meal: d.meal, draftId: d.id, restored: true, done: true,
+      items: d.items || [], txt: typeof d.txt === "string" ? d.txt.slice(0, 3000) : "", lastTxt: typeof d.lastTxt === "string" ? d.lastTxt.slice(0, 3000) : "",
+      draftGoBack: () => { add.day = homeDay; add.meal = homeMeal; addDraftHome(); },
+    });
+    if (d.source !== "barcode") closeGuard(true);
+    if (d.source === "barcode") portion(d.food, add.draftGoBack, d.grams, add);
+    else renderAdd(1);
+  }
+  function bindAddDraft() {
+    const row = $("#add-draft"); if (!row) return;
+    const d = addDraftRead();
+    if (!d) { row.remove(); return; }
+    const hide = () => {
+      if (!row.isConnected || row.classList.contains("removing")) return;
+      if (reduced) { row.remove(); return; }
+      row.classList.add("removing"); row.inert = true;
+      setTimeout(() => row.remove(), 235);
+    };
+    addDraftExpiry = setTimeout(() => { if (row.isConnected && !addDraftRead()) hide(); }, Math.max(0, d.at + ADD_DRAFT_TTL - Date.now()));
+    $("#add-draft-open", row).onclick = addDraftRestore;
+    $("#add-draft-del", row).onclick = () => { haptic("light"); addDraftForget(d.id); hide(); };
+  }
+  function addDraftDateHTML() {
+    if (!add.restored || add.day === selDay) return "";
+    return `<p class="add-draft-date">${esc(dayLabel(add.day))}</p>`;
+  }
   const ADD_T = { home: "Добавить еду", photo: "Фото еды", search: "Найти блюдо", manual: "Ввести вручную", text: "Описать словами", barcode: "Штрихкод", mine: "Мои блюда" };
   function renderAdd(dir = 0) {
+    clearTimeout(addDraftExpiry);
+    if (sheetOpen) onSheetClose = closeAddWindow;
     const home = add.tab === "home";
     const body = home ? addHomeHTML() : `<div id="a-body"></div>`;
     if (home) bcStop();
-    const back = home ? null : () => { bcStop(); if (add.label) { const code = add.label; add.label = null; add.photo = null; add.items = []; add.done = false; anReq++; add.tab = "barcode"; add.bc = { code, st: "nf" }; renderAdd(-1); return; } add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1); };
-    const ttl = add.label && add.tab === "photo" ? "Этикетка" : ADD_T[add.tab];
+    const back = home ? null : () => {
+      bcStop();
+      if (add.draftGoBack) { add.draftGoBack(); return; }
+      addDraftCloseResult(add); closeGuard(false);
+      if (add.label) { const code = add.label; add.label = null; add.photo = null; add.items = []; add.done = false; anReq++; add.tab = "barcode"; add.bc = { code, st: "nf" }; renderAdd(-1); return; }
+      add.tab = "home"; add.photo = null; add.items = []; add.done = false; anReq++; renderAdd(-1);
+    };
+    const ttl = add.restored ? addDraftWords().title : add.label && add.tab === "photo" ? "Этикетка" : ADD_T[add.tab];
     if (dir) setSheet(ttl, body, "", back, dir);
     else { $("#sh-title").textContent = ttl; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     if (home) bindAddHome(); else renderAddBody(false);
@@ -5519,7 +5705,7 @@
   }
   function addHomeHTML() {
     const mine = addMineHTML();
-    return `${mealLine("mp-btn", add.meal)}
+    return `${mealLine("mp-btn", add.meal)}${addDraftHTML()}
       <div id="hs-box">${shotHTML()}</div>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
@@ -5657,6 +5843,7 @@
   function bindAddHome() {
     const go = (t) => { haptic("light"); add.tab = t; renderAdd(1); };
     bindMealLine("mp-btn", (v) => (add.meal = v));
+    bindAddDraft();
     bindShot();
     if (premOut() && Date.now() - premT > 60000) loadMe(); // вдруг уже новый день и лимит обновился
     $("#h-man").onclick = () => go("manual");
@@ -5936,6 +6123,7 @@
   }
   function renderPhoto() {
     const b = $("#a-body");
+    if (add.restored && !add.photo) { b.innerHTML = `${addDraftDateHTML()}<div id="p-res"></div>`; renderResults(); return; }
     if (!add.photo) { add.tab = "home"; renderAdd(0); return; }
     const has = add.items.length > 0;
     b.innerHTML = `<div class="preview" id="pv"><img src="${add.photo}" alt=""><span class="scan food-wave"></span><span class="status" id="pv-st"><span class="spin"></span><span id="pv-tx">Смотрю на тарелку</span></span><button class="retake" id="p-retake">${icon("refresh")}Другое фото</button></div>
@@ -5950,7 +6138,7 @@
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
     ta.oninput = () => { add.hint = ta.value; grow(); if (add.done) renderFoot(); };
     raf2(grow);
-    $("#p-retake").onclick = () => { add.tab = "home"; add.photo = null; add.items = []; add.done = false; add.hint = ""; anReq++; haptic("light"); renderAdd(-1); };
+    $("#p-retake").onclick = () => { add.draftId = null; add.tab = "home"; add.photo = null; add.items = []; add.done = false; add.hint = ""; closeGuard(false); anReq++; haptic("light"); renderAdd(-1); };
     if (has || add.done) renderResults();
     else if (!canRecognize()) noService();
     else { sheetFoot(`<button class="btn" id="p-go">${icon("bolt")}Распознать</button>`); $("#p-go").onclick = analyze; if (add.label && add.auto !== add.photo) { add.auto = add.photo; analyze(); } }
@@ -6034,14 +6222,18 @@
   }
   async function onFile(file) {
     if (!file) return;
+    const start = add, request = anReq, hadSheet = sheetOpen;
+    const stillHere = () => add === start && anReq === request && (!hadSheet || sheetOpen);
     try {
       // 2.1.476 (владелец, экономия): фото еды 768 px (меньше токенов у нейросети), этикетка из сканера штрихкода по-прежнему 1024
       const { full, thumb } = await compress(file, sheetOpen && add && add.label ? 1024 : 768, 120);
+      if (!stillHere()) return;
       const wasOpen = sheetOpen;
-      if (!sheetOpen) { add = newAdd("photo"); openSheet("Фото еды", ""); }
+      if (!sheetOpen) { add = newAdd("photo"); openSheet("Фото еды", "", "", { onClose: closeAddWindow }); }
       anReq++; // новое фото: ответ по прежнему фото, если он ещё идёт, уже не показываем
+      add.draftId = null; add.restored = false; add.draftGoBack = null;
       add.photo = full; add.thumb = thumb; add.items = []; add.done = false; add.hint = ""; add.tab = "photo"; renderAdd(wasOpen ? 1 : 0);
-    } catch (e) { toast("Не удалось открыть фото"); }
+    } catch (e) { if (stillHere()) toast("Не удалось открыть фото"); }
   }
   $("#f-cam").addEventListener("change", (e) => { onFile(e.target.files[0]); e.target.value = ""; });
   $("#f-gal").addEventListener("change", (e) => { onFile(e.target.files[0]); e.target.value = ""; });
@@ -6067,6 +6259,7 @@
   async function analyze() {
     if (!canRecognize()) return noService();
     const my = ++anReq, pv = $("#pv");
+    add.draftId = null;
     const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
@@ -6082,6 +6275,7 @@
       if (!alive()) return;
       if (add.label) { labelDone(items); return; }
       add.items = items; add.done = true; add.cleared = false; closeGuard(true); add.lastHint = add.hint; haptic(items.length ? "ok" : "err");
+      if (items.length) addDraftSave(add, true);
       renderPhoto();
     } catch (err) {
       if (!alive()) return;
@@ -6262,7 +6456,7 @@
   }
   function renderText() {
     const b = $("#a-body");
-    b.innerHTML = `<div class="hint-box tx-box">
+    b.innerHTML = `${addDraftDateHTML()}<div class="hint-box tx-box">
         <label for="t-in">Что ты съел${gx("", "а")}</label>
         <textarea id="t-in" rows="3" enterkeyhint="enter" maxlength="${hasVoicePlus() ? 3000 : 500}" placeholder="Например: гречка 200 г, куриная грудка 150 г, 2 яйца, кофе с молоком">${esc(add.txt)}</textarea>
         <span class="hb-note">Пиши вес или количество, если знаешь: так точнее</span>
@@ -6282,6 +6476,7 @@
       return;
     }
     const my = ++anReq, ta = $("#t-in");
+    add.draftId = null;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); 
     if (ta) ta.readOnly = true; haptic("light");
     // окно могли закрыть или уйти на другую вкладку, пока шёл расчёт: тогда ответ просто не показываем
@@ -6292,6 +6487,7 @@
       const items = await recognizeText(text);
       if (!alive()) return;
       add.items = items; add.done = true; add.cleared = false; add.lastTxt = text; closeGuard(true); haptic(items.length ? "ok" : "err");
+      if (items.length) addDraftSave(add, true);
       renderResults();
     } catch (err) {
       if (!alive()) return;
@@ -6307,8 +6503,10 @@
   }
   function renderFoot() {
     const tx = add.tab === "text", run = tx ? analyzeText : analyze;
-    const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
+    const restoredPhoto = !tx && add.restored && !add.photo;
+    const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : !restoredPhoto && (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
+    if (restoredPhoto && !add.items.length) { sheetFoot(""); return; }
     if (tx && !add.done) { sheetFoot(`<button class="btn" id="p-re" ${add.txt.trim().length < 2 ? "disabled" : ""}>Посчитать</button>`); $("#p-re").onclick = run; return; }
     if (!add.items.length) { sheetFoot(`<button class="btn" id="p-re">${icon("refresh")}${changed || tx ? "Пересчитать" : "Распознать ещё раз"}</button>`); if ($("#p-re")) $("#p-re").onclick = run; return; }
     sheetFoot(changed ? `<div class="btn-row" style="margin:0"><button class="btn ghost" id="p-re">${icon("refresh")}Пересчитать</button><button class="btn" id="r-add">Добавить · ${fmt(sum)}</button></div>` : `<button class="btn" id="r-add">Добавить ${add.items.length} ${plural(add.items.length, "позицию", "позиции", "позиций")} · ${fmt(sum)} ккал</button>`);
@@ -6347,10 +6545,12 @@
   }
   function renderResults() {
     const box = $("#p-res"); 
-    if (add.items.length && !add.recT) { add.recT = add.tab === "text" ? "x" : "p"; add.recO = recSig(add.items); stAdd("rec_" + add.recT); }
+    if (add.items.length && !add.recT && !add.restored) { add.recT = add.tab === "text" ? "x" : "p"; add.recO = recSig(add.items); stAdd("rec_" + add.recT); }
     if (!add.items.length) {
-      box.innerHTML = add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
-      $("#r-more").onclick = addBlank; renderFoot(); return;
+      box.innerHTML = add.restored && add.tab === "photo" && !add.photo
+        ? `<p class="note" data-notr>${addDraftWords().empty}</p><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`
+        : add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
+      $("#r-more").onclick = addBlank; if (add.cleared) addDraftSave(add); renderFoot(); return;
     }
     box.innerHTML = `<div class="subh">${add.tab === "text" ? "Посчитано" : "Распознано"}</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
         <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done" readonly>${esc(x.n)}</textarea><button class="food-macro-pen" type="button" data-edit="${i}" aria-label="${foodFixText().edit}" aria-expanded="false">${icon("edit")}</button><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
@@ -6373,7 +6573,7 @@
         sum += v.k;
       });
       $("#r-sum").textContent = fmt(sum);
-      renderFoot();
+      addDraftSave(add); renderFoot();
     };
     const lim = {}; add.items.forEach((x, i) => (lim["g" + i] = [5, 3000]));
     const proxy = new Proxy({}, { get: (_, k) => add.items[+String(k).slice(1)].g, set: (_, k, v) => { add.items[+String(k).slice(1)].g = v; return true; } });
@@ -6399,7 +6599,7 @@
       name.oninput = () => {
         name.value = name.value.replace(/\n/g, " ").slice(0, 160);
         item.n = name.value.trim(); item.cat = undefined; item.ok = undefined;
-        fitName(name); invalidate();
+        fitName(name); invalidate(); addDraftSave(session);
       };
       name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
       pen.onclick = () => {
@@ -6438,15 +6638,21 @@
       };
     });
     $("#r-more").onclick = addBlank;
-    bindMealLine("rs-meal", (v) => { add.meal = v; renderFoot(); });
+    bindMealLine("rs-meal", (v) => { add.meal = v; addDraftSave(add); renderFoot(); });
     $$("[data-del]", box).forEach((b) => (b.onclick = () => {
       const i = +b.dataset.del, card = b.closest(".res-item");
       card.style.transition = "opacity .25s, transform .35s var(--ease-out)"; card.style.opacity = "0"; card.style.transform = "scale(.96)"; haptic("light");
-      setTimeout(() => { add.items.splice(i, 1); if (!add.items.length) add.cleared = true; renderResults(); }, 240);
+      b.disabled = true;
+      const item = session.items[i];
+      setTimeout(() => {
+        if (!sheetOpen || add !== session || !box.isConnected) return;
+        const j = session.items.indexOf(item); if (j < 0) return;
+        session.items.splice(j, 1); if (!session.items.length) session.cleared = true; renderResults();
+      }, 240);
     }));
     upd();
   }
-  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); if (addEntries(arr, add.meal, add.day)) afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); }
+  function commitPhoto() { if (add.recT) { stAdd(recSig(add.items) === add.recO ? "rec_ok" : "rec_edit"); add.recT = 0; } const arr = add.items.filter((x) => x.k > 0 || x.n.trim()).map((x) => ({ n: x.n.trim() || "Блюдо", cat: x.cat || catOf(x.n.trim()), ok: x.ok, sr: x.sr, g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, img: add.tab === "text" ? undefined : add.thumb, src: add.tab === "text" ? "text" : "photo" })); if (addEntries(arr, add.meal, add.day)) { addDraftCloseResult(add); afterAdd(arr.reduce((a, x) => a + x.k, 0), add.day); } }
   function afterAdd(k, day = selDay) {
     // Если день сменился в открытом окне, покажем дату, в которую действительно сохранили запись.
     if (selDay !== day) { selDay = day; weekAnchor = fromKey(day); }
@@ -6717,8 +6923,13 @@
   const bcFmt = (c) => (c.length === 13 ? c[0] + " " + c.slice(1, 7) + " " + c.slice(7) : c.length === 8 ? c.slice(0, 4) + " " + c.slice(4) : c);
   const bcFood = (code, o) => ({ n: o.n, cat: o.cat || catOf(o.n), sr: o.sr, g: (o.gu && o.g) || (o.pk && o.pk <= 350 ? o.pk : 0) || o.sv || 100, k: o.k, p: o.p, f: o.f, c: o.c, sv: o.sv || 0, pk: o.pk || 0, bc: code, bcl: o.src === "label" });
   function bcShow(code, o) {
-    const back = () => { add.tab = "barcode"; add.bc = { st: "scan", skip: code, until: Date.now() + 2500 }; renderAdd(-1); };
-    portion(bcFood(code, o), back);
+    const f = bcFood(code, o);
+    addDraftSave(add, true, { food: f, grams: f.g });
+    const back = () => {
+      addDraftCloseResult(add); closeGuard(false);
+      add.tab = "barcode"; add.bc = { st: "scan", skip: code, until: Date.now() + 2500 }; renderAdd(-1);
+    };
+    portion(f, back, undefined, add);
   }
   const num0 = (x) => { const v = typeof x === "string" ? parseFloat(x.replace(",", ".")) : +x; return isFinite(v) && v >= 0 ? v : null; };
   // вес из текста на упаковке: «270 g», «270г», «0,33 л», «2 x 135 g», «1 kg» → граммы (мл считаем как граммы)
@@ -6788,11 +6999,11 @@
     bcShow(code, o);
   }
 
-  function portion(f, backFn, g0) {
+  function portion(f, backFn, g0, draftSession) {
     if (!f) return; haptic("light");
     if (!f.g) return portionQ(f, backFn);
     const st = { g: g0 || f.g };
-    const body = `<div class="portion">
+    const body = `${draftSession ? addDraftDateHTML() : ""}<div class="portion">
       <div class="pn">${ficHTML(f)}<div style="min-width:0;flex:1">${f.bc || S.my.includes(f) ? `<label class="pe-wrap"><input class="pe-name" id="po-n" value="${esc(f.n)}" maxlength="60" aria-label="Название" enterkeyhint="done">${icon("edit", "pe-ed")}</label>` : `<b>${esc(f.n)}</b>`}${f.bc ? `<span class="bc-src">${icon("barcode")}<span class="bc-t">${f.bcl ? "Перенесено с этикетки" : "Найдено по штрихкоду"}</span></span>` : ""}<span>${fmt(f.k)} ккал на 100 г</span></div></div>
       <div class="kbig"><span class="num" id="po-k">0</span><span class="u">ккал</span></div>
       <div class="macros" id="po-m"></div>
@@ -6802,8 +7013,10 @@
     </div>
     ${mealLine("po-meal", add.meal)}`;
     const back = backFn || (() => renderAdd(-1));
-    if (sheetOpen) setSheet("Порция", body, poFoot(f), back, 1); else openSheet("Порция", body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
+    const title = draftSession?.restored ? addDraftWords().title : "Порция";
+    if (sheetOpen) setSheet(title, body, poFoot(f), back, 1); else openSheet(title, body, poFoot(f), { back }); // название уже крупно в карточке, в заголовке не повторяем
     bindPoDel(f);
+    const draftUpdate = () => { if (draftSession) addDraftSave(draftSession, false, { food: f, grams: st.g }); };
     let first = true;
     const upd = () => {
       const v = scaleFood(f, st.g);
@@ -6811,21 +7024,21 @@
       $("#po-m").innerHTML = macroTags(v, true, true);
       const r = $("#po-r"); r.value = st.g; setRangeFill(r);
       $$("[data-pm]").forEach((b) => b.classList.toggle("on", Math.round(f.g * +b.dataset.pm) === st.g));
-      $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`;
+      $("#po-add").textContent = `Добавить · ${fmt(v.k)} ккал`; draftUpdate();
     };
     bindSteppers($("#sh-body"), st, { g: [5, 3000] }, upd, { touchTapOnly: true });
     $("#po-r").oninput = (e) => { st.g = +e.target.value; $('[data-step="g"] [data-v]').textContent = st.g; upd(); };
     $$("[data-pm]").forEach((b) => (b.onclick = () => { st.g = Math.round(f.g * +b.dataset.pm); $('[data-step="g"] [data-v]').textContent = st.g; haptic("sel"); upd(); }));
-    bindMealLine("po-meal", (v) => (add.meal = v));
+    bindMealLine("po-meal", (v) => { add.meal = v; draftUpdate(); });
     // название можно исправить: у продукта из базы оно запоминается под штрихкодом, у «Моих блюд» сохраняется сразу
-    bindPoName(f);
-    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); if (!addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : S.my.includes(f) ? "mine" : undefined }], add.meal, add.day)) return; if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); afterAdd(v.k, add.day); };
+    bindPoName(f, draftUpdate);
+    $("#po-add").onclick = () => { const v = scaleFood(f, st.g); if (!addEntries([{ n: f.n, cat: f.cat, ok: f.ok, sr: f.sr, g: st.g, ...v, src: f.bc ? (f.bcl ? "label" : "barcode") : S.my.includes(f) ? "mine" : undefined }], add.meal, add.day)) return; if (f.bc) bcRemember(f.bc, { g: st.g, gu: 1, n: f.n }); if (draftSession) addDraftCloseResult(draftSession); afterAdd(v.k, add.day); };
     upd();
   }
 
-  function bindPoName(f) {
+  function bindPoName(f, onChange = null) {
     const pn = $("#po-n"); if (!pn) return;
-    pn.oninput = () => { const t = pn.value.replace(/\s+/g, " ").trim(); if (t) f.n = t; };
+    pn.oninput = () => { const t = pn.value.replace(/\s+/g, " ").trim(); if (t) { f.n = t; if (onChange) onChange(); } };
     pn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); pn.blur(); } };
     pn.onblur = () => { if (!pn.value.trim()) pn.value = f.n; if (S.my.includes(f)) save(); };
   }
@@ -7459,6 +7672,7 @@
         if (result === "changed" || SM.wipeUnclear) svPull(); // старый запрос мог пройти: сначала сверяем дневник, но не повторяем удаление
         return;
       }
+      addDraftForget();
       const theme = S.settings.theme; S = defaults(); S.settings.theme = theme; S.ep = Date.now(); save();
       if (CS) { try { CS.getKeys((e, keys) => { if (keys && keys.length) CS.removeItems(keys); }); } catch (e) {} }
       closeSheet(); lastVals.clear(); haptic("medium"); selDay = todayKey(); weekAnchor = null; calMonth = null; calSel = null; startOnboarding();
