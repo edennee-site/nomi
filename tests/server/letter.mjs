@@ -6,7 +6,7 @@ import fs from "node:fs";
 const sq = new DatabaseSync(":memory:"); sq.exec(fs.readFileSync("/home/claude/nomi/server/schema.sql", "utf8"));
 const mk = (sql) => { const st = sq.prepare(sql); let a = []; const o = { bind(...x) { a = x; return o; }, async first() { return st.get(...a) ?? null; }, async run() { st.run(...a); return {}; }, async all() { return { results: st.all(...a) }; } }; return o; };
 const DB = { prepare: mk, async batch(l) { for (const s of l) await s.run(); } };
-let answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. В будни ты почти идеален, а суббота даётся труднее. Давай сделаем её такой же, как вторник?" }, calls = 0, gem = 0;
+let answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. Попробуй на этой неделе добавлять овощи к обеду, это простой шаг." }, calls = 0, gem = 0;
 globalThis.fetch = async (u) => {
   if (u.includes("generativelanguage")) { gem++; return new Response("{}", { status: 500 }); }
   if (u.includes("openrouter")) { calls++; return new Response(JSON.stringify({ model: "or", choices: [{ message: { content: JSON.stringify(answer) } }] })); }
@@ -24,10 +24,14 @@ if (gem) I.push("письмо тратит бесплатный Gemini");
 answer = { text: "Эдем, держись 1200 ккал и попробуй диету без хлеба, тогда за 3 недели уйдёт 5 кг." }; // диета и придуманные числа
 r = await lt(6, { wk: "2026-12-14", f: F, lang: "ru" }); if (r.text) I.push("плохое письмо принято");
 c0 = calls; r = await lt(6, { wk: "2026-12-14", f: F, lang: "ru" }); if (calls !== c0) I.push("после неудачи сразу снова ИИ");
-answer = { text: "Эдем, 99 дней подряд, ты супер. В будни всё ровно, давай и в субботу так же, как во вторник." }; // число не из фактов
+answer = { text: "Эдем, 99 дней подряд, ты супер. Так держать и дальше." }; // число не из фактов
 r = await lt(7, { wk: "2026-12-14", f: F, lang: "ru" }); if (r.text) I.push("число не из фактов принято");
 r = await lt(8, { wk: "2026-12-14", f: { ...F, logged: 2 }, lang: "ru" }); if (r.text) I.push("письмо при 2 днях записей");
-answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. Давай в субботу так же, как во вторник." };
+answer = { text: "Эдем, 13 дней подряд без пропусков, это сильно. Давай и дальше в том же ритме." };
 r = await lt(5, { wk: "2026-12-21", f: F, lang: "ru" }); if (r.text) I.push("потолок в день не сработал"); // 3 обращения к ИИ за день уже были
 r = await lt(5, { wk: "bad", f: F }); if (!r.error) I.push("плохая неделя принята");
+
+// день недели в письме не пропускаем
+answer = { text: "Эдем, 13 дней подряд, отлично. Давай сделаем субботу такой же ровной, как вторник." };
+r = await lt(8, { wk: "2026-12-14", f: F, lang: "ru" }); if (r.text) I.push("письмо с днём недели принято");
 console.log("ISSUES", I.length ? I.join("; ") : "none");

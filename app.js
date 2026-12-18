@@ -836,7 +836,7 @@
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
-  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 2 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
     const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
@@ -863,7 +863,7 @@
     try {
       const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk: ltWeek(), f, lang: I18N.LANG }) });
       const j = r.ok ? await r.json() : null;
-      if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, u: meUid() || "" })); ltShow(); }
+      if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, v: j.v || 1, u: meUid() || "" })); ltShow(); }
     } catch (e) {} finally { ltBusy = false; }
   }
   const ltText = () => { if (window.NOMI_LETTER) return String(window.NOMI_LETTER); const c = nrLab() && ltCached(); return c ? c.text : ""; };
@@ -2881,6 +2881,8 @@
   const wkFatRule = x => x?.m === "fat" && (x.fr === 2 || x.fr === 3) ? x.fr : false;
   const wkFatMin = rule => rule === 3 ? 0.60 : WK_FAT_MIN;
   const wkNewItem = x => x.m === "fat" ? { ...x, fr: 3 } : x;
+  // 18.12: «жиров мало» в подсказке на главной с той же границы, что у текущего задания по жирам (новые 60%, выданные раньше 65%)
+  const tipFatMin = () => { const w = S.wk || {}, x = (w.it || []).concat(w.bx ? [w.bx] : []).find((i) => i && i.m === "fat"); return x ? wkFatMin(wkFatRule(x)) : wkFatMin(3); };
   // Не пересчитываем уже выданные задания по новому правилу.
   const wkFatNum = (n, ratio) => Math.round(n * ratio * 1e8) / 1e8;
   const wkFatInRange = (f, target, rule) => target > 0 && f >= wkFatNum(target, wkFatMin(rule)) && f <= wkFatNum(target, WK_FAT_MAX);
@@ -3747,12 +3749,12 @@
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && fLeft < -Math.max(10, nm.f * 0.15)) { // 2.1.297 (владелец: жиры на 70 г выше нормы, а карточка «Отличный день»)
       col = "fat"; ic = "fat"; title = "Жиры выше нормы на " + r0(-fLeft) + " г";
       text = isToday && noDin ? "Калории почти в норме, а жиры уже выше. На ужин лучше что-то лёгкое и нежирное." : "Калории в норме, но жиры заметно выше нормы." + (isToday ? " Завтра выбирай менее жирные блюда." : "");
-    } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10 && !(isToday && noDin && h < 18) && (cLeft < -Math.max(15, nm.c * 0.15) || fLeft > Math.max(10, nm.f * (1 - WK_FAT_MIN)) || cLeft > Math.max(20, nm.c * 0.2))) {
+    } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10 && !(isToday && noDin && h < 18) && (cLeft < -Math.max(15, nm.c * 0.15) || fLeft > Math.max(10, nm.f * (1 - tipFatMin())) || cLeft > Math.max(20, nm.c * 0.2))) {
       // 2.1.298 (владелец): «Отличный день» только когда в норме и калории, и белок, и жиры, и углеводы; иначе говорим, что не так
       col = "carb"; ic = "bulb"; title = "Калории в норме";
       const fLow = fLeft / nm.f, cLow = cLeft / nm.c;
       text = cLeft < -Math.max(15, nm.c * 0.15) ? `Но углеводов больше нормы на ${r0(-cLeft)} г.` + (isToday ? " Завтра часть гарнира и сладкого лучше заменить белком и овощами." : "")
-        : fLeft > Math.max(10, nm.f * (1 - WK_FAT_MIN)) && (fLow >= cLow || !(cLeft > Math.max(20, nm.c * 0.2))) ? `Но жиров мало: ${r0(Math.max(0, t.f))} из ${r0(nm.f)} г. Жиры тоже нужны организму: подойдут орехи, рыба, яйца.`
+        : fLeft > Math.max(10, nm.f * (1 - tipFatMin())) && (fLow >= cLow || !(cLeft > Math.max(20, nm.c * 0.2))) ? `Но жиров мало: ${r0(Math.max(0, t.f))} из ${r0(nm.f)} г. Жиры тоже нужны организму: подойдут орехи, рыба, яйца.`
         : `Но углеводов мало: ${r0(Math.max(0, t.c))} из ${r0(nm.c)} г. Углеводы дают энергию: подойдут крупы, хлеб, фрукты.`;
     } else if (Math.abs(kLeft) <= nm.k * 0.1 && pLeft <= 10) {
       col = "carb"; ic = "check";
