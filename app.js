@@ -589,11 +589,11 @@
     const mean = avg(D), lowEnergy = mean < 0.9;
     let mode;
     if (swing) { mode = "swing"; R.head = { t: "Калории сильно скачут", s: "То заметно меньше нормы, то заметно больше." }; }
-    else if (rIn >= 0.7 && rP >= 0.7 && okM(mP) && !noMac) { mode = "great"; R.head = { t: w2 ? "Отличные две недели" : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
+    else if (rIn >= 0.7 && rP >= 0.7 && okM(mP) && !noMac) { mode = "great"; R.head = { t: w2 ? nrRot(["Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Всё на своих местах"], nrPer3()) : "Отличное начало", s: "Калории и белок в норме почти каждый день." }; }
     else if (rOv >= 0.5 && mean > 1) { mode = "over"; R.head = { t: "Калории часто выше нормы", s: hd(`Выше нормы ${ofN(ov, F)}.`) }; }
     else if (rUn >= 0.5 && mean < 1) { mode = "under";
       R.head = g === "gain" ? { t: "Калорий не хватает для набора", s: hd(`Ниже нормы ${ofN(un, F)}.`) } : g === "lose" ? { t: "Калорий часто намного меньше нормы", s: hd(`Так было ${ofN(un, F)}. Слишком мало еды мешает результату.`) } : { t: "Калорий часто меньше нормы", s: hd(`Ниже нормы ${ofN(un, F)}.`) }; }
-    else if (rIn >= 0.5) { mode = "good"; R.head = { t: "Ты на верном пути", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
+    else if (rIn >= 0.5) { mode = "good"; R.head = { t: NR_GOOD_HEAD(), s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     else { mode = "mixed"; R.head = { t: "Есть над чем поработать", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     // слабые места по важности: сначала полнота записей, потом причины перебора, белок, жиры
     const P = [];
@@ -637,7 +637,7 @@
     R.mode = mode;
     if (pr) { R.prob = { k: pr[0], ic: pr[1], c: pr[2], t: pr[3], s: pr[4] }; R.act = { t: pr[5], s: pr[6] }; }
     // «отличные две недели» только без слабых мест; иначе «на верном пути» и одно слабое место
-    if (mode === "great" && pr) { mode = "good"; R.head = { t: "Ты на верном пути", s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
+    if (mode === "great" && pr) { mode = "good"; R.head = { t: NR_GOOD_HEAD(), s: hd(`Калории в норме ${ofN(kin, F)}.`) }; }
     const WEAK = { pro: "белок", fat: "жиры", flo: "жиры", we: "выходные" };
     if (mode === "good" && pr && WEAK[pr[0]]) R.head.s += ` Слабое место одно: ${WEAK[pr[0]]}.`;
     // если отдельной причины нет, совет на неделю по общему состоянию
@@ -647,7 +647,11 @@
         under: g === "gain" ? ["Ешь немного больше обычного", "Для набора важно добирать норму каждый день"] : g === "lose" ? ["Не урезай еду слишком сильно", "Так вес уходит стабильнее"] : ["Старайся добирать норму", "Так проще держать вес и силы"] };
       if (A[mode]) R.act = { t: A[mode][0], s: A[mode][1] };
     }
-    if (!R.act) R.act = mode === "great" || mode === "good" ? { t: "Продолжай в том же ритме", s: "Всё получается, так держать" } : { t: "Старайся держаться ближе к норме", s: "Чем ровнее дни, тем лучше результат" };
+    const wn = nrWeekN(), pair = (a) => { const x = nrRot(a, wn); return { t: x[0], s: x[1] }; };
+    if (!R.act) R.act = mode === "great" || mode === "good" ? pair(NR_ACT_OK) : pair([["Старайся держаться ближе к норме", "Чем ровнее дни, тем лучше результат"], ["Начни с одного ровного дня", "Потом второй, и неделя наладится"], ["Записывай всё, что ешь", "Так проще понять, где перебор или недобор"]]);
+    // 2.1.650: давние слабые места (выходные, перебор) говорим каждую неделю по-разному, смысл тот же
+    else if (pr && pr[0] === "we") R.act = pair([["Держи выходные ближе к будням", "Тогда вся неделя будет в норме"], ["Спланируй выходные заранее", "Так проще удержаться в норме"], ["В выходные ешь как в будни", "Без строгих запретов, просто ровнее"]]);
+    else { const V = NR_ACT_VAR[R.act.t + "|" + R.act.s]; if (V) R.act = pair([[R.act.t, R.act.s], ...V]); }
     // успехи (2.1.410, владелец): 19 плашек, показываем 3; из каждой группы не больше одной (n «в норме», p белок, b завтрак, s серия, z записи),
     // сначала «новое» (pri), остальные по кругу, порядок меняется раз в 3 дня; только то, что не спорит с выводом и слабым местом
     const C = [], pk = pr ? pr[0] : "", pkb = pk.replace(/^r(?=fat|pro)/, ""), add = (ic, c, t, gr, pri) => C.push({ ic, c, t, gr, pri: !!pri });
@@ -684,6 +688,7 @@
     const ord = C.filter((x) => x.pri).concat(rest.slice(sh), rest.slice(0, sh)), out = [], used = new Set();
     ord.forEach((x) => { if (out.length < 3 && ![...x.gr].some((q) => used.has(q))) { out.push(x); [...x.gr].forEach((q) => used.add(q)); } });
     R.chips = out.map((x) => ({ ic: x.ic, c: x.c, t: x.t }));
+    try { R.mem = nrMemory(R, pk); } catch (e) { R.mem = null; }
     const ai = typeof PREM !== "undefined" && PREM && PREM.swap; // ночная замена от Nomi AI (сервер), иначе запасные правила
     // Замена рассчитана на экономию калорий; не предлагать её при недоборе или сомнительных записях.
     const swapOk = g !== "gain" && !brkOn() && mode !== "under" && mode !== "swing" && !lowEnergy
@@ -732,6 +737,52 @@
     if (F.length < 3) return 12 * 60;
     F.sort((a, b) => a - b); return Math.max(7 * 60, F[F.length >> 1] + 60);
   }
+  const NR_GOOD_HEAD = () => nrRot(["Ты на верном пути", "Курс верный", "Всё идёт в нужную сторону"], nrPer3());
+  const NR_ACT_OK = [["Продолжай в том же ритме", "Всё получается, так держать"], ["Ничего не меняй", "То, что ты делаешь, работает"], ["Держи этот темп", "Ровные дни дают лучший результат"], ["Записывай так же подробно", "Точные записи дают точный разбор"], ["Похвали себя", "Ровные недели даются непросто"], ["Попробуй новое блюдо на неделе", "Разнообразие помогает не заскучать"], ["Планируй еду заранее", "Так проще держаться нормы и дальше"]];
+  // 2.1.650: другие формулировки тех же советов (смысл тот же), чтобы давнее слабое место не звучало одинаково неделями
+  const NR_ACT_VAR = {
+    "Держись ближе к норме|Небольшие порции работают лучше запретов": [["Бери порции чуть меньше", "Так проще уложиться в норму"], ["Не торопись за едой", "Сытость приходит не сразу"]],
+    "Добавляй больше белка в приёмы пищи|Так белок будет в норме чаще": [["Начинай день с белкового завтрака", "Яйца, творог или йогурт подойдут"], ["Держи под рукой белковый перекус", "Творог, кефир или яйцо выручат"]],
+    "Выбирай менее жирные блюда|Так жиры придут в норму": [["Готовь чаще на пару или в духовке", "Так жира в блюдах меньше"], ["Следи за соусами и маслом", "Чаще всего лишние жиры прячутся там"]],
+  };
+  const NR_GREET_OK = ["Всё идёт хорошо.", "Есть чему порадоваться.", "Хорошо держишься.", "Мне нравится, как идут дела.", "Всё получается.", "Приятно смотреть на твои записи.", "Так держать.", "Ты молодец, правда.", "Хороший ритм.", "Спокойно и ровно, как надо.", "Дела идут отлично.", "Приятно тебя видеть."];
+  const NR_GREET_SO = ["Посмотрим, что можно улучшить.", "Свежий разбор готов.", "Давай посмотрим, как дела.", "Разберёмся вместе.", "Каждый день можно начать заново.", "Без спешки, шаг за шагом.", "Немного подправим, и всё получится."];
+  // 2.1.650: смена формулировки «спокойных» мест (заголовок, совет на неделю): заголовок раз в 3 дня, совет раз в неделю (с понедельника)
+  const nrPer3 = () => Math.floor(fromKey(todayKey()) / 864e5 / 3);
+  const nrWeekN = () => Math.floor(monday(fromKey(todayKey())) / 864e5 / 7);
+  const nrRot = (a, n) => a[((n % a.length) + a.length) % a.length];
+  // 2.1.650 (владелец: «Nomi помнит историю»): одно наблюдение из истории записей (закрытые недели, месяц назад), меняется раз в 3 дня
+  function nrMemory(R, pk) {
+    const tk = todayKey(), M = [], dayInfo = (k) => {
+      const L = dayEntries(k); if (!L.length) return { log: 0 };
+      const nk = dayNorm(k), t = totals(k), full = reviewDay(L, t.k, nk), r = full ? t.k / nk : 0, nm = normFor(k);
+      const mk = full && 4 * t.p + 9 * t.f + 4 * t.c >= t.k * 0.6 && nm.p > 0;
+      return { log: 1, full, r, inN: full && Math.abs(r - 1) <= 0.1, ov: full && r > 1.1, p: mk ? Math.min(t.p / nm.p, 1.3) : null, bf: L.some((e) => e.meal === "breakfast") };
+    };
+    const mon = monday(fromKey(tk)), wk = (j) => { const a = []; for (let i = 0; i < 7; i++) a.push(dayInfo(dkey(addDays(mon, -7 * j + i)))); return { L: a.filter((d) => d.log).length, n: a.filter((d) => d.inN).length, bf: a.filter((d) => d.bf).length, D: a }; };
+    const W = [null, wk(1), wk(2), wk(3), wk(4)];
+    const rng = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(dayInfo(dkey(addDays(fromKey(tk), -i)))); return o.filter((d) => d.full); };
+    const A = rng(1, 14), B = rng(15, 28), C = rng(15, 42);
+    // уже N дней с записями (только в ту неделю, когда рубеж пройден)
+    const all = Object.keys(S.days).filter((k) => k <= tk && isLogged(k)).length, last7 = Array.from({ length: 7 }, (_, i) => isLogged(dkey(addDays(fromKey(tk), -i)))).filter(Boolean).length;
+    const ms = [30, 50, 100, 150, 200, 300, 365, 500, 730, 1000].filter((m) => all >= m && all - last7 < m).pop();
+    if (ms) M.push({ t: `Уже ${ms} дней с записями`, s: "Это большой путь, так держать.", pri: 1 });
+    let full = 0; while (full < 52) { const w = full + 1 <= 4 ? W[full + 1] : wk(full + 1); if (w.L !== 7) break; full++; }
+    if (full >= 2) M.push({ t: `${full} ${plural(full, "неделя", "недели", "недель")} подряд без пропусков`, s: "Записи каждый день, это уже привычка." });
+    if (R.mode !== "over" && R.mode !== "swing") {
+      if (W[1].n >= 4 && [2, 3, 4].every((j) => W[j].L >= 3 && W[j].n < W[1].n)) M.push({ t: "Прошлая неделя лучшая за\u00a0месяц", s: `Калории в норме ${W[1].n} из 7 дней.` });
+      else if (W[2].L >= 4 && W[1].n - W[2].n >= 2) M.push({ t: "Прошлая неделя лучше позапрошлой", s: `В норме ${W[1].n} из 7 дней, неделей раньше ${W[2].n}.` });
+    }
+    const oA = A.filter((d) => d.ov).length, oB = B.filter((d) => d.ov).length;
+    if (R.g !== "gain" && R.mode !== "over" && A.length >= 8 && B.length >= 8 && oB >= 4 && oA <= oB - 3) M.push({ t: "Переборов стало меньше", s: `Выше нормы ${oA} из 14 дней, а раньше ${oB}.` });
+    const pa = (a) => { const x = a.filter((d) => d.p != null); return x.length >= 5 ? x.reduce((s, d) => s + d.p, 0) / x.length : null; }, pA = pa(A), pC = pa(C);
+    if (pA != null && pC != null && pA - pC >= 0.12 && pA >= 0.85 && !/pro/.test(pk)) M.push({ t: "Белка стало больше", s: "Чем месяц назад. Это видно по записям." });
+    const sd = (a) => { const m = a.reduce((s, d) => s + d.r, 0) / a.length; return Math.sqrt(a.reduce((s, d) => s + (d.r - m) ** 2, 0) / a.length); };
+    if (R.mode !== "swing" && A.length >= 8 && B.length >= 8 && sd(B) >= 0.18 && sd(A) <= sd(B) * 0.65) M.push({ t: "Дни стали ровнее", s: "Калории скачут меньше, чем раньше." });
+    if (W[1].L >= 6 && W[1].bf >= 6 && W[3].L >= 5 && W[4].L >= 5 && W[3].bf + W[4].bf <= (W[3].L + W[4].L) * 0.5) M.push({ t: "Завтрак стал привычкой", s: "Месяц назад его часто не было." });
+    if (!M.length) return null;
+    const P = M.find((x) => x.pri); return P || nrRot(M, nrPer3());
+  }
   function nrGreet(R) {
     const h = new Date().getHours(), hi = h < 5 ? "Доброй ночи!" : h < 12 ? "Доброе утро!" : h < 18 ? "Привет!" : "Добрый вечер!";
     if (nmReturnActive(performance.now(), true)) return `<span data-notr>${NM_RETURN_GREET[I18N.LANG] || NM_RETURN_GREET.ru}</span>`;
@@ -743,8 +794,9 @@
     const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
     // фраза в облачке по общему итогу, а не по мелочам: при «на верном пути» не звучит тревожно
     const ok = R.mode === "great" || R.mode === "good";
-    const ph = ok ? ["Всё идёт хорошо.", "Есть чему порадоваться.", "Хорошие две недели."] : ["Посмотрим, что можно улучшить.", "Вот как прошли две недели.", "Свежий разбор готов."];
-    return `${hi} ${ph[doy % 3]}`;
+    // 2.1.650 (владелец: «больше разных общих фраз»): по дню из набора, соседние дни никогда не совпадают, весь набор проходит по кругу
+    const ph = ok ? NR_GREET_OK : NR_GREET_SO;
+    return `${hi} ${ph[(doy * 5) % ph.length]}`;
   }
   const NR_RHYTHM_MEALS = [
     ["breakfast", "Завтрак", "ккал приходится на завтрак"],
@@ -918,6 +970,7 @@
     const body = `<div class="nr-top"><div class="nr-bub">${greeting()}</div><div class="nr-mw"><div class="nr-halo"></div><div id="nr-m" class="nr-m"></div></div>
       <div class="nr-h">${heading()}</div><div class="nr-s">${headText(1, R.head.s)}</div></div>
       ${R.chips.length ? `<div class="nr-chips">${R.chips.map((c) => `<span class="nr-chip">${ic(c.ic, c.c)}${c.t}</span>`).join("")}</div>` : ""}
+      ${R.mem ? card({ ic: "sparkles", c: "cal", t: R.mem.t, s: R.mem.s }, " nr-mem") : ""}
       ${R.prob ? card(R.prob, " nr-prob") : ""}
       ${R.act ? `<div class="d-hero g-cal nr-act"><div class="nr-lab">${icon("sparkles")}Совет на неделю</div><div class="nr-at">${R.act.t}</div><div class="nr-as">${R.act.s}</div></div>` : ""}
       ${nrRhythmHTML(rhythm)}
@@ -5658,17 +5711,19 @@
   function macroStandardRu(k, historical, canAdd) {
     const training = !historical && trainSet();
     const goal = historical || manualOn() || brkOn() ? "keep" : (S.plan?.type || S.profile.goal);
+    // 2.1.650 (владелец: «чтобы не повторялось»): у обычных реплик по 3 формулировки, меняются по дням (у каждого окна свой сдвиг)
+    const day = Math.floor(fromKey(todayKey()) / 864e5), pick = (a) => a[(day + { p: 0, f: 1, c: 2 }[k]) % a.length];
     if (k === "p") {
-      if (training) return "Белок помогает мышцам восстановиться после тренировки. Его можно распределить между несколькими приёмами пищи.";
-      return "Белок можно добирать в течение дня. Например, добавить яйца к завтраку или бобовые к обеду.";
+      if (training) return pick(["Белок помогает мышцам восстановиться после тренировки. Его можно распределить между несколькими приёмами пищи.", "После тренировки мышцам нужен белок. Удобно, когда он есть в каждом приёме пищи.", "В дни тренировок белок особенно важен. Например, творог или яйца после занятия."]);
+      return pick(["Белок можно добирать в течение дня. Например, добавить яйца к завтраку или бобовые к обеду.", "Белок легче добрать, если он есть в каждом приёме пищи. Например, курица, рыба, творог или яйца.", "Белок дольше держит сытость. Хорошо, когда он есть и на завтрак, и на обед."]);
     }
     if (k === "f") {
-      if (goal === "gain" && canAdd) return "Если хочется добрать калории, можно добавить к привычной еде немного орехов или растительного масла.";
-      return "Жиры есть, например, в рыбе, орехах и растительном масле. Сравнивать с нормой удобнее итог за день, а не отдельные блюда.";
+      if (goal === "gain" && canAdd) return pick(["Если хочется добрать калории, можно добавить к привычной еде немного орехов или растительного масла.", "Жиры помогают добрать калории для набора. Например, горсть орехов или масло в салате.", "Для набора подойдут сытные источники жиров: орехи, сыр, рыба."]);
+      return pick(["Жиры есть, например, в рыбе, орехах и растительном масле. Сравнивать с нормой удобнее итог за день, а не отдельные блюда.", "Лучше всего подойдут жиры из рыбы, орехов и растительного масла. Смотреть удобнее на итог за день.", "Жиры нужны организму, в том числе для гормонов. Главное, чтобы итог за день был в пределах нормы."]);
     }
     if (training) return macroQuietRu(k, normFor(todayKey()));
-    if (goal === "gain" && canAdd) return "Если нужен более сытный обед, можно добавить немного привычного гарнира. Например, крупу или макароны.";
-    return "Углеводы можно добирать из привычных продуктов. Например, добавить крупу к обеду или взять фрукт на перекус.";
+    if (goal === "gain" && canAdd) return pick(["Если нужен более сытный обед, можно добавить немного привычного гарнира. Например, крупу или макароны.", "Для набора подойдут крупы, хлеб и макароны. Можно взять порцию гарнира чуть больше.", "Углеводы дают энергию и помогают добрать калории. Например, банан или каша на перекус."]);
+    return pick(["Углеводы можно добирать из привычных продуктов. Например, добавить крупу к обеду или взять фрукт на перекус.", "Лучше всего подойдут крупы, цельнозерновой хлеб, овощи и фрукты. Они дольше насыщают.", "Углеводы дают энергию на день. Удобнее, когда они есть в каждом приёме пищи понемногу."]);
   }
   function macroStandard(k, historical = false, canAdd = true) {
     const P = S.profile, g = historical || manualOn() || brkOn() ? "keep" : S.plan ? S.plan.type : P.goal;
@@ -8632,7 +8687,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.nomi = { ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
+  window.__porsiya.nomi = { freeze: () => freezePastNorms(), greet: () => nrGreet(nomiReview()), ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);
