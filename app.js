@@ -518,7 +518,7 @@
     if (!NM.list.length || document.hidden) { NM.run = false; return; }
     const dt = Math.min(0.05, (now - NM.last) / 1000); NM.last = now;
     if (NM.fed && !sheetOpen) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
-    NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} });
+    if (!NM.hold) NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} }); // 2.1.646: пока смахивают запись, Nomi не рисуем, весь кадр отдаём жесту
     requestAnimationFrame(nmTick);
   }
   // 2.1.382 проба: касание экрана, и Nomi коротко смотрит в ту сторону
@@ -4175,21 +4175,26 @@
   document.addEventListener("touchstart", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, { passive: true, capture: true });
   document.addEventListener("pointerdown", (e) => { if (swOpen && !swOpen.contains(e.target)) swClose(swOpen); }, true);
   function bindSwipe(el) {
-    const wrap = el.parentElement, del = $(".item-del", wrap); let x0, y0, dx = 0, base = 0, mode = null;
+    const wrap = el.parentElement, del = $(".item-del", wrap), dc = del && $(".dc", del); let x0, y0, dx = 0, base = 0, mode = null, fr = 0;
     if (del) del.onclick = (ev) => { ev.stopPropagation(); if (bulkActive() || !wrap.classList.contains("open")) return; swOpen = null; haptic("light"); collapseDel(el.dataset.id); };
+    // 2.1.646: сдвиг рисуем раз в кадр (rAF), только transform записи и кружка, без пересчёта стилей всей строки
+    const paint = () => { fr = 0; el.style.transform = `translate3d(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px,0,0)`; if (dc) { const p = Math.min(1, -dx / SW_OPEN); dc.style.transform = `scale(${(0.4 + 0.6 * p).toFixed(3)})`; dc.style.opacity = p.toFixed(3); } };
     el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; base = wrap.classList.contains("open") ? -SW_OPEN : 0; delete el.dataset.sw; }, { passive: true });
     el.addEventListener("touchmove", (e) => {
       if (bulkActive() || e.touches.length !== 1) return;
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-      if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 8) mode = "y"; }
+      if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) { mode = "x"; NM.hold = true; el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping"); } else if (Math.abs(my) > 8) mode = "y"; }
       if (mode === "y") return;
       if (e.cancelable && Math.abs(mx) >= Math.abs(my)) e.preventDefault(); // 2.1.645: пока палец идёт вбок, страница вверх-вниз не прокручивается
       if (mode !== "x") return;
-      dx = Math.min(0, base + mx); el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping");
-      el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`; wrap.style.setProperty("--sp", Math.min(1, -dx / SW_OPEN).toFixed(3));
+      dx = Math.min(0, base + mx);
+      if (!fr) fr = requestAnimationFrame(paint);
     }, { passive: false });
+    el.addEventListener("touchcancel", () => { NM.hold = false; });
     el.addEventListener("touchend", () => {
-      if (bulkActive() || mode !== "x") return; el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
+      NM.hold = false;
+      if (bulkActive() || mode !== "x") return; if (fr) { cancelAnimationFrame(fr); fr = 0; } el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
+      if (dc) { dc.style.transform = ""; dc.style.opacity = ""; }
       if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.style.removeProperty("--sp"); wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
       else swClose(wrap);
       setTimeout(() => delete el.dataset.sw, 60);

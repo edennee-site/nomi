@@ -229,7 +229,7 @@ svg.i { width: 20px; height: 20px; flex: none; }
   }
 }
 .item:active { background: var(--card-2); }
-.item.dragging { transition: none; }
+.item.dragging { transition: none; will-change: transform; }
 /* Дневник: отклик сразу, фон затухает плавно после тапа или свайпа. */
 .item-wrap > .item:not(.dragging) { transition: transform .45s var(--ease-out), background-color .42s ease; }
 .item-wrap > .item:active:not(.dragging) { transition-duration: .45s, 0s; }
