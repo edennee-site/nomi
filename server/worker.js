@@ -975,23 +975,23 @@ function letterFocus(f) {
 // 19.12 (владелец: «чтобы не было одинаковых писем с разными цифрами»): у каждого письма свой угол.
 // Сервер помнит цифры прошлой недели (pf), прошлую похвалу (pa) и прошлый совет (pfo): сравнение с прошлой неделей, новая похвала, повод.
 const LT_ANGLES = {
-  logged: (f) => f.logged >= 6, streak: (f) => f.streak >= 5, inNorm: (f) => f.inNorm >= 4, protein: (f) => f.proDays >= 5,
+  logged: (f) => f.logged >= 6, inNorm: (f) => f.inNorm >= 4, protein: (f) => f.proDays >= 5,
   effort: (f) => f.logged >= 3, // запасной: «не бросил дневник»
 };
-const LT_ANGLE_TXT = { logged: "how regularly they logged food this week", streak: "their streak of days in a row", inNorm: "the days their calories were within the norm", protein: "the days they got enough protein", effort: "that they kept the diary going even in a harder week" };
+const LT_ANGLE_TXT = { logged: "how regularly they logged food this week", inNorm: "the days their calories were within the norm", protein: "the days they got enough protein", effort: "that they kept the diary going even in a harder week" };
 function letterAngle(f, pf, last) {
   // сначала то, что стало лучше, чем неделю назад; иначе по кругу, не то, что хвалили в прошлый раз
   const ok = Object.keys(LT_ANGLES).filter((k) => LT_ANGLES[k](f)), better = pf ? ok.filter((k) => (k === "logged" && f.logged > pf.logged) || (k === "inNorm" && f.inNorm > pf.inNorm) || (k === "protein" && f.proDays > pf.proDays)) : [];
   return better.find((k) => k !== last) || ok.find((k) => k !== last && k !== "effort") || ok.find((k) => k !== last) || "effort";
 }
-function letterMilestone(f, pf) {
-  const d = f.days || 0, s = f.streak || 0;
-  if (s >= 100 && (!pf || pf.streak < 100)) return "their streak has just passed 100 days";
-  if (s >= 30 && (!pf || pf.streak < 30)) return "their streak has just passed 30 days";
-  if (d >= 365 && d < 372) return "it has been a year since they started the diary";
-  if (d >= 90 && d < 97) return "it has been three months since they started the diary";
-  if (d >= 28 && d < 35) return "it has been about a month since they started the diary";
-  if (f.logged === 7 && pf && pf.logged < 7) return "this is a full week without gaps, better than last week";
+function letterMilestone(f) {
+  // 2.1.649: только то, что случилось за прошлую неделю (не устареет до следующего письма): серия на её начало s0 и конец streak, дни с Nomi на её конец
+  const d = f.days || 0, s = f.streak || 0, s0 = f.s0 == null ? Math.max(0, s - 7) : f.s0, was = (n) => d >= n && d - 7 < n;
+  if (s >= 100 && s0 < 100) return "during that week they passed 100 days in a row with logs";
+  if (s >= 30 && s0 < 30) return "during that week they passed 30 days in a row with logs";
+  if (was(365)) return "that week marked a year since they started the diary";
+  if (was(90)) return "that week marked three months since they started the diary";
+  if (was(30)) return "that week marked a month since they started the diary";
   return "";
 }
 function letterDiff(f, pf) {
@@ -1002,8 +1002,9 @@ function letterDiff(f, pf) {
 }
 const LETTER_PROMPT = (f, lang, focus, prev, o = {}) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short, warm weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
 Facts about their last full week (use ONLY these, never invent numbers or details):
-${JSON.stringify(f)}
-Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, streak = current days in a row with logs, proDays = days protein was at least 90% of the norm, days = days since they started the diary.
+${JSON.stringify({ name: f.name, sex: f.sex, goal: f.goal, logged: f.logged, inNorm: f.inNorm, over: f.over, under: f.under, proDays: f.proDays })}
+Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, proDays = days protein was at least 90% of the norm.
+The note is read during the whole next week, so talk ONLY about that finished week (past tense). Never mention a current streak, "today", "now" or totals that keep growing.
 ${letterDiff(f, o.pf)}
 ${o.ms ? `Occasion worth celebrating first: ${o.ms}.` : `What to praise this week: ${LT_ANGLE_TXT[o.angle] || LT_ANGLE_TXT.effort}.`}
 The only advice allowed this week: ${focus}.${o.sameFocus ? " Last week's note gave the same advice, so do not repeat it word for word: link it to how things changed since last week, or say it in a fresh way." : ""} Do NOT give any other tips (no water, vegetables, sleep, walking, cooking or anything not in this line).
@@ -1014,19 +1015,19 @@ Style, strictly:
 - Never mention weekdays, dates or specific foods. No emoji, no greetings like "Dear", no signature.
 - Never: diets, starving, skipping meals, pills, doctors, shame, "срыв", promises about weight.
 Good examples in Russian (do not copy):
-"Эдем, ты записывал еду все 7 дней, и серия уже 25 дней. Это настоящая привычка. Продолжай в том же духе!"
-"Эдем, в норме уже 5 дней, а неделю назад было 3. Видно, что получается всё лучше."
+"Эдем, на прошлой неделе ты записал еду все 7 дней, ни одного пропуска. Это настоящая привычка. Продолжай в том же духе!"
+"Эдем, в норме было 5 дней, а неделей раньше 3. Видно, что получается всё лучше."
 "Эдем, ты не бросил дневник даже в непростую неделю, и это главное. Попробуй держаться чуть ближе к норме калорий."${prev ? `
 Last week's note was: "${prev}". This note must feel clearly different: another opening, another thing to praise, other words.` : ""}
 Return JSON {"text": "..."}.`;
-const LETTER_V = 5; // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
+const LETTER_V = 6; // 19.12 v6: только закрытая неделя, без текущей серии // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
 let letterReady = false;
 async function letterTable(env) { if (letterReady) return; await env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (uid INTEGER PRIMARY KEY, wk TEXT, data TEXT, at INTEGER)").run(); letterReady = true; }
 const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "*").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
 function letterFacts(b) {
   const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
   return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
-    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), proDays: n(f.proDays, 7), days: n(f.days, 36500),
+    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), s0: f.s0 == null ? undefined : n(f.s0, 3650), proDays: n(f.proDays, 7), days: n(f.days, 36500),
   }; // дни недели и блюда не передаём: письмо без привязки к конкретному дню и без «банан стал твоим спутником»
 }
 function letterCheck(x, f, pf) {
@@ -1035,13 +1036,14 @@ function letterCheck(x, f, pf) {
   if (/путь|пути|путешеств|спутник|помни|вдохнов|заботиться о себе|стакан|вод[уыае](?![а-яё])|овощ|journey|companion|remember|water|vegetable/i.test(t)) return null; // без «красивостей»
   if (/таблет|добавк|диет|голод|врач|лекарств|срыв|pill|supplement|diet|doctor|starv|fasting|\*|#|https?:/i.test(t)) return null;
   if (/понедельн|вторник|сред[ауые](?![а-яё])|четверг|пятниц|суббот|воскресен|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|выходн|дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жұма|сенбі|жексенбі|dushanba|seshanba|chorshanba|payshanba|juma|shanba|yakshanba/i.test(t)) return null; // без дней недели
-  const nums = new Set(Object.values(f).concat(pf ? Object.values(pf) : []).filter((v) => typeof v === "number").map(String).concat(["2", "3", "7", "1", "30", "100"]));
+  const pick = (o) => o ? [o.logged, o.inNorm, o.over, o.under, o.proDays] : []; // 2.1.649: серия и «дней с Nomi» в тексте только как круглый повод (30, 100)
+  const nums = new Set(pick(f).concat(pick(pf)).filter((v) => typeof v === "number").map(String).concat(["2", "3", "7", "1", "30", "100"]));
   if (pf) for (const k of ["logged", "inNorm", "over", "under", "proDays"]) { const d = Math.abs((f[k] || 0) - (pf[k] || 0)); if (d) nums.add(String(d)); } // «на 2 дня больше» // «2 недели», «7 дней», «1 день» допустимы
   for (const m of t.match(/\d+/g) || []) if (!nums.has(m)) return null; // числа только из фактов
   return t;
 }
 async function letterWrite(env, f, lang, h = {}) {
-  const fo = letterFocus(f), a = letterAngle(f, h.pf, h.pa), ms = letterMilestone(f, h.pf);
+  const fo = letterFocus(f), a = letterAngle(f, h.pf, h.pa), ms = letterMilestone(f) || (f.logged === 7 && h.pf && h.pf.logged < 7 ? "this is a full week without gaps, better than the week before" : "");
   let text = null, why = "";
   for (let i = 0; i < 2 && !text; i++) { const o = await openrouter(env, "", null, lang, LETTER_PROMPT(f, lang, fo, h.prev, { pf: h.pf, angle: a, ms, sameFocus: h.pfo === fo }), 25000, LETTER_SCHEMA); if (o.ok) { text = letterCheck(o.data, f, h.pf); if (!text) why = "check: " + String(o.data && o.data.text || "").slice(0, 160); } else { why = `or ${o.status || 0} ${String(o.err || "").slice(0, 120)}`; break; } }
   return { text, why, a, fo };

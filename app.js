@@ -843,11 +843,14 @@
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
-  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 5 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
+  function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 6 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
-    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, streak: streakInfo().n, best: "", hard: "", top: "" };
+    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
     const mon = addDays(now, -((now.getDay() + 6) % 7)); // 19.12 (владелец): письмо про прошлую неделю целиком, пн–вс
+    // 2.1.649 (владелец: «серия уже 25» устаревает за день): серия на конец прошлой недели (streak) и на её начало (s0), только для повода «прошёл 30 дней подряд»
+    const runTo = (d) => { let n = 0; while (isLogged(dkey(d)) || isFrozen(dkey(d))) { if (isLogged(dkey(d))) n++; d = addDays(d, -1); } return n; };
+    f.streak = runTo(addDays(mon, -1)); f.s0 = runTo(addDays(mon, -8));
     for (let i = 1; i <= 7; i++) {
       const d = addDays(mon, -i), k = dkey(d), L = dayEntries(k); if (!L.length) continue;
       f.logged++; L.forEach((e) => names.push(e));
@@ -857,7 +860,7 @@
       const p = L.reduce((a, e) => a + (+e.p || 0), 0); if (p >= normFor(k).p * 0.9) f.proDays++;
       if (!best || dv < best.dv) best = { dv, d }; if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
     }
-    f.days = Math.max(0, Math.round((Date.parse(todayKey()) - Date.parse(diaryFrom())) / 864e5)); // сколько дней с Nomi: для поводов «месяц вместе»
+    f.days = Math.max(0, Math.round((Date.parse(dkey(addDays(mon, -1))) - Date.parse(diaryFrom())) / 864e5) + 1); // дней с Nomi на конец прошлой недели: для поводов «месяц вместе»
     if (best && best.dv <= 0.1) f.best = LT_DAYS[best.d.getDay()];
     if (hard) f.hard = LT_DAYS[hard.d.getDay()];
     const c = {}; names.forEach((e) => { const nk = nameKey(e.n); if (nk) (c[nk] = c[nk] || []).push(e); });
@@ -879,7 +882,7 @@
   const ltText = () => { if (window.NOMI_LETTER) return String(window.NOMI_LETTER); const c = nrLab() && ltCached(); return c ? c.text : ""; };
   function ltHTML(t) {
     if (!t) return "";
-    return `<section class="card nr-lt" aria-label="Письмо от Nomi"><div class="nr-lt-h"><div><div class="card-t">Письмо от Nomi</div><div class="card-s">На эту неделю</div></div><div class="nr-lt-m"></div></div>
+    return `<section class="card nr-lt" aria-label="Письмо от Nomi"><div class="nr-lt-h"><div><div class="card-t">Письмо от Nomi</div><div class="card-s">Итоги прошлой недели</div></div><div class="nr-lt-m"></div></div>
       <div class="nr-lt-b"><p>${esc(t)}</p><div class="nr-lt-sig">С заботой, Nomi</div></div><button class="nr-lt-more" type="button">Читать полностью${icon("down")}</button></section>`;
   }
   function apReveal() {
@@ -8629,7 +8632,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
-  window.__porsiya.nomi = { goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
+  window.__porsiya.nomi = { ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);
