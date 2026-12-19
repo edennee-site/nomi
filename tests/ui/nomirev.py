@@ -84,7 +84,7 @@ with sync_playwright() as p:
                 if pk == "pro" and "Белок в норме" in chips: bad("белок и проблема, и успех")
                 if pk in ("fat", "rfat") and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
                 if pk in ("pro", "rpro") and "Белок в норме" in chips: bad("белок и проблема, и успех (недавние)")
-                if R.get("prob") and ht == "Отличные две недели": bad("отличные, но есть проблема")
+                if R.get("prob") and ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Очень хорошие две недели"): bad("отличные, но есть проблема")
                 # 2.1.418: совет не уводит калории не туда
                 at = (R.get("act") or {}).get("t", "")
                 if R["mode"] == "under" and any(w in at for w in ("менее жирн", "снизить", "Держись ближе")): bad("недобор, а совет урезать: " + at)
@@ -125,7 +125,7 @@ with sync_playwright() as p:
                        "new5": lambda: pk != "rare" and "из 14" not in str(R),  # 2.1.461: новичок 5 дней без «3 из 14»
                        "recentfat": lambda: pk == "rfat",
                        "recentover": lambda: pk == "rkcal" or goal == "gain",
-                       "ideal": lambda: ht in ("Отличные две недели", "Ты на верном пути") and not pk,
+                       "ideal": lambda: ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Очень хорошие две недели", "Ты на верном пути", "Хороший результат", "Всё идёт в нужную сторону") and not pk,
                        "under": lambda: ht.startswith(("Калорий не хватает", "Калорий часто намного", "Калорий часто меньше"))}
                 if arch in exp and not exp[arch](): bad("не узнан тип")
                 if arch == "under" and goal == "lose" and not ht.startswith("Калорий часто намного"): bad("недоедание на похудении")

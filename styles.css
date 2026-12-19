@@ -710,8 +710,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .prow .pi { width: 34px; height: 34px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; flex: none; color: var(--g70); }
 .prow .pi svg { width: 17px; height: 17px; }
 .prow .pl { flex: 1; min-width: 0; }
-.prow .pl b { font-weight: 500; display: block; font-size: 15px; letter-spacing: -0.01em; }
-.prow .pl span { font-size: 12.5px; color: var(--g60); display: block; margin-top: 1px; }
+.prow .pl b { font-weight: 500; display: block; font-size: 15px; letter-spacing: -0.01em; line-height: 1.25; }
+.prow .pl span { font-size: 12.5px; color: var(--g60); display: block; margin-top: 4px; }
 .prow .pv { color: var(--g60); font-size: 14.5px; display: flex; align-items: center; gap: 6px; text-align: right; }
 .prow .pv svg { width: 15px; height: 15px; }
 .prow.danger b { color: var(--warn); }
@@ -1220,7 +1220,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .tip-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--card-2); }
 .tip-ic svg { width: 15px; height: 15px; }
 .c-cal .tip-ic { color: var(--cal-t); } .c-pro .tip-ic { color: var(--pro-t); } .c-carb .tip-ic { color: var(--carb-t); }
-.tip-h b { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; }
+.tip-h b { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
 .sug { margin-top: 12px; display: grid; gap: 2px; }
 .sug-r { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line, rgba(0,0,0,.06)); font-size: 14px; }
 .sug-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2504,9 +2504,12 @@ button.link { color: var(--cal-t); font: inherit; padding: 0; text-decoration: u
 .nr-rhythm-head .card-t,
 .nr-prob b,
 .nr-swap b,
+.nr-mem b,
 .nr-goal .nr-row b { font-size: 16px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; margin: 0; color: var(--ink); }
 .nr-rhythm-head .card-s,
 .nr-prob span:not(.nr-ic),
+.nr-swap span:not(.nr-ic),
+.nr-mem span:not(.nr-ic),
 .nr-goal .nr-row span:not(.nr-ic) { font-size: 12.5px; line-height: 1.3; margin: 3px 0 0; color: var(--g60); }
 .nr-rhythm-days { color: var(--g70); background: var(--card-2); flex: none; padding: 5px 9px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
 .nr-rhythm-focus { display: flex; align-items: baseline; gap: 10px; margin-top: 15px; }
