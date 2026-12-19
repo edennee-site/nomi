@@ -4177,26 +4177,22 @@
   function bindSwipe(el) {
     const wrap = el.parentElement, del = $(".item-del", wrap), dc = del && $(".dc", del); let x0, y0, dx = 0, base = 0, mode = null, fr = 0;
     if (del) del.onclick = (ev) => { ev.stopPropagation(); if (bulkActive() || !wrap.classList.contains("open")) return; swOpen = null; haptic("light"); collapseDel(el.dataset.id); };
-    // 2.1.646: сдвиг рисуем раз в кадр (rAF), только transform записи и кружка, без пересчёта стилей всей строки
-    // ВРЕМЕННО 2.1.647: замер плавности смахивания на телефоне владельца (кадры и касания), 3 раза за запуск в /errors
-    const SWD = (() => { try { return String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } })();
-    let dg = null; const dgFrame = (t) => { if (!dg) return; dg.f.push(t); requestAnimationFrame(dgFrame); };
-    const paint = () => { if (dg) dg.p++; fr = 0; el.style.transform = `translate3d(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px,0,0)`; if (dc) { const p = Math.min(1, -dx / SW_OPEN); dc.style.transform = `scale(${(0.4 + 0.6 * p).toFixed(3)})`; dc.style.opacity = p.toFixed(3); } };
+    // 2.1.646: сдвиг рисуем только transform записи и кружка, без пересчёта стилей всей строки
+    const paint = () => { fr = 0; el.style.transform = `translate3d(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px,0,0)`; if (dc) { const p = Math.min(1, -dx / SW_OPEN); dc.style.transform = `scale(${(0.4 + 0.6 * p).toFixed(3)})`; dc.style.opacity = p.toFixed(3); } };
     el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; base = wrap.classList.contains("open") ? -SW_OPEN : 0; delete el.dataset.sw; }, { passive: true });
     el.addEventListener("touchmove", (e) => {
       if (bulkActive() || e.touches.length !== 1) return;
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-      if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) { mode = "x"; NM.hold = true; if (SWD && (window.__swdN || 0) < 3) { dg = { t0: performance.now(), m: [], f: [], p: 0 }; requestAnimationFrame(dgFrame); } el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping"); } else if (Math.abs(my) > 8) mode = "y"; }
+      if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) { mode = "x"; NM.hold = true; el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping"); } else if (Math.abs(my) > 8) mode = "y"; }
       if (mode === "y") return;
       if (e.cancelable && Math.abs(mx) >= Math.abs(my)) e.preventDefault(); // 2.1.645: пока палец идёт вбок, страница вверх-вниз не прокручивается
       if (mode !== "x") return;
-      dx = Math.min(0, base + mx); if (dg) dg.m.push(performance.now());
-      if (!fr) fr = requestAnimationFrame(paint);
+      dx = Math.min(0, base + mx);
+      paint(); // 2.1.648: сразу в обработчике касания, как в 2.1.645: через rAF часть кадров пропускалась (замер на iPhone: 23 сдвига на 29 касаний), запись шла рывками
     }, { passive: false });
     el.addEventListener("touchcancel", () => { NM.hold = false; });
     el.addEventListener("touchend", () => {
       NM.hold = false;
-      if (dg) { const g = dg; dg = null; window.__swdN = (window.__swdN || 0) + 1; const gaps = (a) => a.slice(1).map((t, i) => t - a[i]); const st = (a) => { const v = gaps(a); if (!v.length) return "0"; const av = v.reduce((x, y) => x + y, 0) / v.length; return `${v.length + 1}/avg${av.toFixed(1)}/max${Math.max(...v).toFixed(0)}/long${v.filter((x) => x > 25).length}`; }; reportErr({ message: `SWDIAG dur ${(performance.now() - g.t0).toFixed(0)} moves ${st(g.m)} frames ${st(g.f)} paints ${g.p} dpr ${devicePixelRatio} nm ${NM.list.length}` }, "swipe"); }
       if (bulkActive() || mode !== "x") return; if (fr) { cancelAnimationFrame(fr); fr = 0; } el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
       if (dc) { dc.style.transform = ""; dc.style.opacity = ""; }
       if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.style.removeProperty("--sp"); wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }

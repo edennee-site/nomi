@@ -2986,3 +2986,6 @@ button.nv-btn:active { transform: scale(.94); }
 .nr-ap.go .nr-ap-c i { animation: apIn .75s cubic-bezier(.33,0,.2,1) both; animation-delay: var(--d, 0ms); } /* 2.1.642: плавнее, без пружинки */
 @keyframes apIn { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nr-ap.pre .nr-ap-c i { opacity: 1; transform: none; } .nr-ap.go .nr-ap-c i { animation: none; } }
+/* 2.1.648: запись дневника всегда на своём слое, чтобы при смахивании iPhone не перерисовывал её заново в каждом кадре */
+.item-wrap { isolation: isolate; }
+.item-wrap > .item { will-change: transform; }
