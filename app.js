@@ -4182,10 +4182,12 @@
       if (bulkActive() || e.touches.length !== 1) return;
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
       if (!mode) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 8) mode = "y"; }
+      if (mode === "y") return;
+      if (e.cancelable && Math.abs(mx) >= Math.abs(my)) e.preventDefault(); // 2.1.645: пока палец идёт вбок, страница вверх-вниз не прокручивается
       if (mode !== "x") return;
       dx = Math.min(0, base + mx); el.dataset.sw = "1"; el.classList.add("dragging"); wrap.classList.add("swiping");
       el.style.transform = `translateX(${dx < -SW_OPEN ? -SW_OPEN + (dx + SW_OPEN) * 0.3 : dx}px)`; wrap.style.setProperty("--sp", Math.min(1, -dx / SW_OPEN).toFixed(3));
-    }, { passive: true });
+    }, { passive: false });
     el.addEventListener("touchend", () => {
       if (bulkActive() || mode !== "x") return; el.classList.remove("dragging"); wrap.classList.remove("swiping"); el.style.transition = "";
       if (dx < -SW_OPEN * 0.45) { if (swOpen && swOpen !== wrap) swClose(swOpen); el.style.transform = `translateX(${-SW_OPEN}px)`; wrap.style.removeProperty("--sp"); wrap.classList.add("open"); swOpen = wrap; if (!base) haptic("light"); }
