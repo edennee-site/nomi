@@ -250,13 +250,24 @@ const jsonSchema = (x) => { if (Array.isArray(x)) return x.map(jsonSchema); if (
 // «Access denied by security policy», 403). Тогда сразу повторяем на модели не от Google (OR_ALT, по умолчанию Qwen с картинками),
 // а следующие 10 минут идём к ней сразу (orBlockUntil, на один экземпляр Worker)
 let orBlockUntil = 0;
-const orBlocked = (r) => r && !r.ok && (r.status === 403 || /region|security policy|not available|access denied/i.test(r.err || ""));
+// 19.12: «Access denied by security policy» (403) — отказ на входе OpenRouter, а не по модели: в одну минуту отказывали и Google, и Qwen,
+// а через минуту всё проходило. На такой отказ повторяем ТОТ ЖЕ запрос через паузу (до 2 раз, в пределах времени), без 10-минутного блока
+// (раньше блок уводил всех на Qwen, который отказывал так же, и Plus получали сбой). Отказ по региону модели — как раньше, сразу на OR_ALT.
+const orRegion = (r) => r && !r.ok && /region|not available/i.test(r.err || "");
+const orSec = (r) => r && !r.ok && !orRegion(r) && (r.status === 403 || /security policy|access denied/i.test(r.err || ""));
 async function openrouter(env, hint, image, lang, prompt, ms = 30000, schema = SCHEMA) {
   if (!env.OPENROUTER_KEY) return { ok: false, status: 0, err: "no_key" };
   const t0 = Date.now(), alt = env.OR_ALT || "qwen/qwen4-35b-a3b";
-  if (Date.now() < orBlockUntil) return orCall(env, hint, image, lang, prompt, ms, schema, [alt]);
-  const r = await orCall(env, hint, image, lang, prompt, ms, schema, [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"]);
-  if (!orBlocked(r)) return r;
+  const models = Date.now() < orBlockUntil ? [alt] : [env.OR_MODEL || "google/gemini-3.1-flash-lite", env.OR_MODEL2 || "google/gemini-3.5-flash-lite"];
+  let r = await orCall(env, hint, image, lang, prompt, ms, schema, models);
+  for (let i = 0; orSec(r) && i < 2; i++) {
+    const wait = 700 + i * 1100, left = ms - (Date.now() - t0) - wait;
+    if (left < 4000) break;
+    await new Promise((ok) => setTimeout(ok, wait));
+    const r2 = await orCall(env, hint, image, lang, prompt, left, schema, models);
+    r = r2.ok ? r2 : { ...r2, err: (r2.err || "").slice(0, 200) + ` | повтор ${i + 1}` };
+  }
+  if (models[0] === alt || !orRegion(r)) return r;
   orBlockUntil = Date.now() + 10 * 60e3;
   const left = ms - (Date.now() - t0);
   if (left < 3000) return r;
