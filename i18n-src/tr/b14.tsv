@@ -45,7 +45,7 @@
 Выбирай менее жирные блюда	Choose meals with less fat	Майы азырақ тағамдарды таңдаңыз	Yog‘i kamroq taomlarni tanlang
 Так жиры придут в норму	Then fat will get back on target	Сонда май нормаға келеді	Shunda yog‘ me’yorga keladi
 Старайся есть примерно поровну каждый день	Try to eat about the same amount every day	Күн сайын шамамен бірдей жеуге тырысыңыз	Har kuni taxminan bir xil yeyishga harakat qiling
-Так меньше голода и тяги к перекусам	It means less hunger and fewer cravings	Сонда аштық пен тамақтануға құмарлық азаяды	Shunda ochlik va gazakka ishtiyoq kamroq bo‘ladi
+Так меньше голода и тяги к перекусам	It means less hunger and fewer cravings	Сонда аштық азаяды	Shunda ochlik kamroq bo‘ladi
 Держись ближе к норме	Stay closer to your norm	Нормаға жақынырақ болыңыз	Me’yorga yaqinroq turing
 Небольшие порции работают лучше запретов	Smaller portions work better than bans	Шағын порциялар тыйымдардан жақсы әсер етеді	Kichik porsiyalar taqiqlardan yaxshiroq ishlaydi
 Ешь немного больше обычного	Eat a little more than usual	Әдеттегіден сәл көбірек жеңіз	Odatdagidan biroz ko‘proq yeng
@@ -100,7 +100,7 @@
 Слабое место одно: жиры.	One weak spot: fat.	Бір ғана әлсіз жер: май.	Bitta zaif joy: yog‘.
 Слабое место одно: выходные.	One weak spot: weekends.	Бір ғана әлсіз жер: демалыс күндері.	Bitta zaif joy: dam olish kunlari.
 Старайся держаться ближе к норме	Try to stay closer to your norm	Нормаға жақынырақ болуға тырысыңыз	Me’yorga yaqinroq turishga harakat qiling
-Чем ровнее дни, тем лучше результат	The steadier your days, the better the result	Күндер біркелкі болған сайын нәтиже жақсырақ	Kunlar qanchalik bir tekis bo‘lsa, natija shunchalik yaxshi
+Чем ровнее дни, тем лучше результат	The steadier your days, the better the result	Күндер біркелкі болса, нәтиже жақсы	Kunlar tekis bo‘lsa, natija yaxshi
 Ниже нормы почти каждый день.	Below the norm almost every day.	Күн сайын дерлік нормадан төмен.	Deyarli har kuni me’yordan past.
 Серия {n} день	{n}-day streak	{n} күндік серия	{n} kunlik seriya
 Серия {n} дня	{n}-day streak	{n} күндік серия	{n} kunlik seriya
@@ -109,7 +109,7 @@
 Вчера и позавчера заметно больше нормы.	Yesterday and the day before, well above the norm.	Кеше және алдыңғы күні нормадан айтарлықтай көп.	Kecha va o‘tgan kuni me’yordan ancha ko‘p.
 Пара таких дней, и жиры вернутся в норму	A couple of such days, and fat will be back on target	Осындай бірнеше күн, және май нормаға оралады	Bir-ikki shunday kun, va yog‘ me’yorga qaytadi
 Последние дни калорий больше нормы	Calories have been above the norm lately	Соңғы күндері калория нормадан көп	So‘nggi kunlarda kaloriya me’yordan ko‘p
-Пара спокойных дней, и всё выровняется	A couple of calm days, and it will even out	Бірнеше сабырлы күн, және бәрі теңеледі	Bir-ikki osoyishta kun, va hammasi tekislanadi
+Пара спокойных дней, и всё выровняется	A couple of calm days, and it will even out	Бірнеше сабырлы күн, және бәрі теңеледі	Bir-ikki kun va hammasi tekislanadi
 Последние дни мало белка	Protein has been low lately	Соңғы күндері ақуыз аз	So‘nggi kunlarda oqsil kam
 Вчера и позавчера заметно меньше нормы.	Yesterday and the day before, well below the norm.	Кеше және алдыңғы күні нормадан айтарлықтай аз.	Kecha va o‘tgan kuni me’yordan ancha kam.
 Так белок быстро вернётся в норму	Then protein will quickly get back on target	Сонда ақуыз тез нормаға оралады	Shunda oqsil tezda me’yorga qaytadi

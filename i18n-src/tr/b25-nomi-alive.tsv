@@ -150,3 +150,86 @@
 Попробуй новое блюдо	Try a new dish	Жаңа тағам байқап көріңіз	Yangi taom tatib ko‘ring
 С разным меню есть не надоедает	Varied meals keep eating interesting	Әртүрлі мәзір жалықтырмайды	Turli menyu zeriktirmaydi
 Сканируй штрихкоды на упаковках	Scan barcodes on packages	Қаптамадағы штрихкодтарды сканерлеңіз	Qadoqlardagi shtrixkodlarni skanerlang
+Даже примерно, разбор станет точнее	Even roughly, the review gets more accurate	Шамамен болса да, дәлірек болады	Taxminan bo‘lsa ham, tahlil aniqroq bo‘ladi
+Записывай хотя бы завтрак, обед и ужин	Log at least breakfast, lunch and dinner	Кем дегенде таңғы, түскі және кешкі асты жазыңыз	Kamida nonushta, tushlik va kechki ovqatni yozing
+Так разбор уже будет точнее	The review will be more accurate	Сонда талдау дәлірек болады	Shunda tahlil aniqroq bo‘ladi
+Фотографируй еду перед тем, как есть	Take a photo of your food before eating	Тамақты жер алдында суретке түсіріңіз	Ovqatni yeyishdan oldin rasmga oling
+Это займёт пару секунд	It only takes a couple of seconds	Бұл бірнеше секунд алады	Bu bir necha soniya oladi
+Записывай сразу, а не вечером	Log right away, not in the evening	Кешке қалдырмай, бірден жазыңыз	Kechga qoldirmay, darhol yozing
+Так ничего не забудется	That way nothing gets forgotten	Сонда ештеңе ұмытылмайды	Shunda hech narsa unutilmaydi
+Тогда разбор будет точнее	Then the review will be more accurate	Сонда талдау дәлірек болады	Shunda tahlil aniqroq bo‘ladi
+Не забывай про перекусы и напитки	Don’t forget snacks and drinks	Жеңіл тамақ пен сусындарды ұмытпаңыз	Yengil tamaddi va ichimliklarni unutmang
+Из них тоже набирается немало	They add up too	Олардан да едәуір жиналады	Ulardan ham ancha yig‘iladi
+Записывай и то, что ешь на ходу	Log what you eat on the go too	Жүріп жеген тамақты да жазыңыз	Yo‘l-yo‘lakay yeganingizni ham yozing
+Это чаще всего забывают	That’s what people forget most often	Мұны көбіне ұмытып кетеді	Buni ko‘pincha unutishadi
+Не пропускай обед	Don’t skip lunch	Түскі асты өткізіп алмаңыз	Tushlikni o‘tkazib yubormang
+Иначе вечером тянет съесть больше	Or you’ll want more in the evening	Әйтпесе кешке көбірек жегіңіз келеді	Aks holda kechqurun ko‘proq yegingiz keladi
+Перенеси часть еды на обед	Move some of your food to lunch	Тамақтың бір бөлігін түскі асқа ауыстырыңыз	Ovqatning bir qismini tushlikka o‘tkazing
+Вечером будет легче остановиться	It will be easier to stop in the evening	Кешке тоқтау оңайырақ болады	Kechqurun to‘xtash osonroq bo‘ladi
+Добавь перекус между обедом и ужином	Add a snack between lunch and dinner	Түскі және кешкі ас арасына жеңіл тамақ қосыңыз	Tushlik va kechki ovqat orasiga tamaddi qo‘shing
+Например, творог, йогурт или фрукт	For example, cottage cheese, yogurt or fruit	Мысалы, сүзбе, йогурт немесе жеміс	Masalan, tvorog, yogurt yoki meva
+Замени часть гарнира мясом или рыбой	Swap part of your side dish for meat or fish	Гарнирдің бір бөлігін етпен немесе балықпен алмастырыңыз	Garnirning bir qismini go‘sht yoki baliq bilan almashtiring
+Калорий столько же, а белка больше	Same calories, more protein	Калория сол күйі, ал ақуыз көбірек	Kaloriya o‘sha-o‘sha, oqsil esa ko‘proq
+Бери белковое вместо сладкого перекуса	Choose protein instead of a sweet snack	Тәтті тағамның орнына ақуызды таңдаңыз	Shirinlik o‘rniga oqsilli narsa tanlang
+Например, творог или йогурт	For example, cottage cheese or yogurt	Мысалы, сүзбе немесе йогурт	Masalan, tvorog yoki yogurt
+Начинай приём пищи с белкового	Start your meal with protein	Тамақты ақуызды тағамнан бастаңыз	Ovqatni oqsilli taomdan boshlang
+Так сытость приходит быстрее	You feel full sooner that way	Сонда тоқтық тезірек келеді	Shunda to‘qlik tezroq keladi
+Так легче добрать и белок, и калории	Easier to reach protein and calories	Ақуыз бен калорияны толтыру оңай	Oqsil va kaloriyani to‘ldirish oson
+Добавь к завтраку яйца или творог	Add eggs or cottage cheese to breakfast	Таңғы асқа жұмыртқа немесе сүзбе қосыңыз	Nonushtaga tuxum yoki tvorog qo‘shing
+Это сразу около 15 г белка	That’s about {n} g of protein right away	Бұл бірден шамамен {n} г ақуыз	Bu darhol taxminan {n} g oqsil
+Так белка будет хватать чаще	You’ll get enough protein more often	Сонда ақуыз жиірек жетеді	Shunda oqsil tez-tez yetadi
+Добавляй мясо, рыбу или бобовые к обеду	Add meat, fish or beans to lunch	Түскі асқа ет, балық немесе бұршақ қосыңыз	Tushlikka go‘sht, baliq yoki dukkaklilar qo‘shing
+Калорий столько же, а жиров меньше	Same calories, less fat	Калория сол күйі, ал май азырақ	Kaloriya o‘sha-o‘sha, yog‘ esa kamroq
+Меньше масла и соусов, больше круп	Less oil and sauces, more grains	Май мен соусты азырақ, жарманы көбірек	Moy va souslarni kamroq, yormani ko‘proq
+Сытно, но без лишних жиров	Filling, without extra fat	Тойымды, бірақ артық майсыз	To‘yimli, lekin ortiqcha yog‘siz
+Так проще всего снизить калории	It’s the easiest way to cut calories	Калорияны азайтудың ең оңай жолы	Kaloriyani kamaytirishning eng oson yo‘li
+Готовь на пару или в духовке	Steam or bake your food	Буға немесе пеште пісіріңіз	Bug‘da yoki duxovkada pishiring
+Лишний жир чаще всего прячется там	That’s where extra fat usually hides	Артық май көбіне сонда жасырынады	Ortiqcha yog‘ ko‘pincha o‘sha yerda bo‘ladi
+Бери мясо и молочное понежирнее	Choose leaner meat and dairy	Майсыздау ет пен сүт өнімдерін таңдаңыз	Yog‘sizroq go‘sht va sut mahsulotlarini tanlang
+Курица, индейка, нежирный творог	Chicken, {f}, low-fat cottage cheese	Тауық, {f}, майсыз сүзбе	Tovuq, {f}, yog‘siz tvorog
+Пару дней поменьше масла и соусов	Use less oil and sauces for a couple of days	Бірнеше күн май мен соусты азайтыңыз	Bir necha kun moy va souslarni kamaytiring
+Этого хватит, чтобы выровнять жиры	That’s enough to even out your fat	Майды теңестіруге осы жеткілікті	Yog‘ni tenglashtirishga shu yetarli
+Вместо сладкого перекуса бери орехи	Have nuts instead of a sweet snack	Тәтті тағамның орнына жаңғақ жеңіз	Shirinlik o‘rniga yong‘oq yeng
+Жиры тоже нужны организму	Your body needs fat too	Ағзаға май да керек	Organizmga yog‘ ham kerak
+Ешь рыбу пару раз в неделю	Eat fish a couple of times a week	Аптасына бірнеше рет балық жеңіз	Haftasiga bir necha marta baliq yeng
+В ней много полезных жиров	It has plenty of healthy fats	Онда пайдалы май көп	Unda foydali yog‘lar ko‘p
+Добавь к обеду немного сыра или авокадо	Add a little cheese or {f} to lunch	Түскі асқа аздап ірімшік немесе {f} қосыңыз	Tushlikka ozgina pishloq yoki {f} qo‘shing
+Это добавит полезных жиров	That adds healthy fats	Бұл пайдалы май қосады	Bu foydali yog‘ qo‘shadi
+Так легче добрать и жиры, и калории	Easier to reach fat and calories	Май мен калорияны толтыру оңай	Yog‘ va kaloriyani to‘ldirish oson
+Бери горсть орехов на перекус	Have a handful of nuts as a snack	Жеңіл тамаққа бір уыс жаңғақ алыңыз	Tamaddiga bir hovuch yong‘oq oling
+Это сытно и полезно	It’s filling and healthy	Бұл тойымды әрі пайдалы	Bu to‘yimli va foydali
+Добавляй в салаты ложку масла	Add a spoon of oil to salads	Салатқа бір қасық май қосыңыз	Salatga bir qoshiq moy qo‘shing
+Пару дней ешь чуть легче	Eat a bit lighter for a couple of days	Бірнеше күн сәл жеңілірек жеңіз	Bir necha kun biroz yengilroq yeng
+И всё быстро выровняется	And everything will even out soon	Сонда бәрі тез теңеледі	Shunda hammasi tez tenglashadi
+Добавь ещё один перекус	Add one more snack	Тағы бір жеңіл тамақ қосыңыз	Yana bitta tamaddi qo‘shing
+Так легче добрать калории	That makes it easier to reach your calories	Сонда калорияны толтыру оңай	Shunda kaloriyani to‘ldirish oson
+Старайся есть одинаково каждый день	Try to eat about the same every day	Күн сайын шамамен бірдей жеуге тырысыңыз	Har kuni taxminan bir xil yeyishga harakat qiling
+Не пропускай приёмы пищи	Don’t skip meals	Тамақтануды өткізіп алмаңыз	Ovqatlanishni o‘tkazib yubormang
+Тогда не будет дней с перебором	Then there won’t be days over the norm	Нормадан асқан күн болмайды	Me’yordan oshgan kun bo‘lmaydi
+После плотного дня не голодай	Don’t starve yourself after a heavy day	Тойымды күннен кейін аш жүрмеңіз	Mo‘l ovqatli kundan keyin och qolmang
+Просто ешь как обычно	Just eat as usual	Әдеттегідей жей беріңіз	Odatdagidek ovqatlaning
+Небольшие порции лучше запретов	Smaller portions work better than bans	Кішірек порция тыйымнан жақсы	Kichikroq porsiya taqiqlardan yaxshiroq
+Записывай еду до того, как съешь	Log your food before you eat it	Тамақты жемес бұрын жазыңыз	Ovqatni yeyishdan oldin yozing
+Так легче вовремя остановиться	That makes it easier to stop in time	Сонда уақытында тоқтау оңай	Shunda vaqtida to‘xtash oson
+Для набора важно добирать норму	Reaching your norm matters for gaining	Салмақ қосуға норма маңызды	Vazn olish uchun me’yorni to‘ldirish muhim
+Например, творог, орехи или банан	Cottage cheese, nuts or {f}	Мысалы, сүзбе, жаңғақ немесе {f}	Masalan, tvorog, yong‘oq yoki {f}
+Бери порции чуть больше	Take slightly bigger portions	Порцияны сәл үлкенірек алыңыз	Porsiyani biroz kattaroq oling
+Так легче добрать норму	That makes it easier to reach your norm	Сонда норманы толтыру оңай	Shunda me’yorni to‘ldirish oson
+Добавляй сытные напитки	Add filling drinks	Тойымды сусындар қосыңыз	To‘yimli ichimliklar qo‘shing
+Молоко, кефир или смузи	Milk, kefir or a smoothie	Сүт, айран немесе смузи	Sut, kefir yoki smuzi
+Ешь хотя бы три раза в день	Eat at least three times a day	Күніне кем дегенде үш рет тамақтаныңыз	Kuniga kamida uch marta ovqatlaning
+Сильный голод мешает похудению	Strong hunger slows weight loss	Қатты аштық арықтауға кедергі	Kuchli ochlik ozishga xalaqit beradi
+Не бойся съедать свою норму	Don’t be afraid to eat your norm	Өз нормаңызды жеуден қорықпаңыз	O‘z me’yoringizni yeyishdan qo‘rqmang
+Она уже рассчитана для похудения	It’s already set for weight loss	Ол арықтауға есептелген	U ozish uchun hisoblangan
+Тогда и сил будет больше	Then you’ll have more energy too	Сонда күш те көбірек болады	Shunda kuch ham ko‘proq bo‘ladi
+Тогда норму добрать легче	Then it’s easier to reach your norm	Сонда норманы толтыру оңай	Shunda me’yorni to‘ldirish oson
+Добавь небольшой перекус	Add a small snack	Шағын жеңіл тамақ қосыңыз	Kichik tamaddi qo‘shing
+Например, йогурт или фрукт	For example, yogurt or fruit	Мысалы, йогурт немесе жеміс	Masalan, yogurt yoki meva
+В кафе выбирай блюда попроще	At a café, choose simpler dishes	Кафеде қарапайым тағам таңдаңыз	Kafeda oddiyroq taom tanlang
+Например, мясо или рыбу с овощами	For example, meat or fish with vegetables	Мысалы, көкөніспен ет немесе балық	Masalan, sabzavotli go‘sht yoki baliq
+Не пропускай завтрак в выходные	Don’t skip breakfast on weekends	Демалыста таңғы асты өткізіп алмаңыз	Dam olish kunlari nonushtani o‘tkazib yubormang
+Тогда к вечеру меньше голода	Then you’re less hungry by evening	Сонда кешке қарай аштық азырақ	Shunda kechgacha ochlik kamroq
+Записывай еду сразу после приёма пищи	Log your food right after a meal	Тамақты ішкен соң бірден жазыңыз	Ovqatni yegandan keyin darhol yozing
+Так видно, сколько ещё осталось	Then you can see how much is left	Сонда қанша қалғаны көрінеді	Shunda qancha qolgani ko‘rinadi
+Перед ужином загляни в остаток	Check what’s left before dinner	Кешкі ас алдында қалдықты қараңыз	Kechki ovqatdan oldin qoldiqqa qarang
+Так видно, где ешь больше нормы	You’ll see where you go over	Қай жерде асатыныңыз көрінеді	Qayerda oshayotganingiz ko‘rinadi
