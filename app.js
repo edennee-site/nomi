@@ -5847,11 +5847,9 @@
     // 7 дней
     const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], n: normFor(kk)[k], has: isLogged(kk), missing: k === "p" ? unknownMacroKcal(dayEntries(kk)) : 0 }; });
     const logged = days.filter((x) => x.has);
-    const reliable = k === "p" ? logged.filter((x) => { const s = proteinStatus([], x.v, x.n * .9, x.missing); return s === "ready" || s === "below"; }) : logged;
     const averaged = logged.filter((x) => !x.missing);
     const avg = (prop) => averaged.length ? r0(averaged.reduce((a, x) => a + x[prop], 0) / averaged.length) : 0;
     const partial = k === "p" && unknownMacroKcal(list) > 0;
-    const okDays = reliable.filter(({v,n}) => (k === "f" ? Math.abs(v - n) <= n * 0.2 : k === "c" ? v >= n * 0.85 && v <= n * 1.12 : proteinStatus([], v, n * .9, 0) === "ready")).length;
     const rows = 10, unit = Math.max(1, ...days.map((x) => x.n * 1.3)) / rows;
     // главные источники за 30 дней
     const agg = {};
@@ -5867,8 +5865,8 @@
         ${partial ? `<div class="stats3"><div><span data-notr>${esc(proteinDataText("missing"))}</span></div></div>` : `<div class="stats3 two"><div><span>${rest >= 0.5 ? "Осталось" : t[k] - nm[k] >= 0.5 ? "Сверх нормы" : "Норма"}</span><b class="num">${rest >= 0.5 ? r0(rest) + " г" : t[k] - nm[k] >= 0.5 ? r0(t[k] - nm[k]) + " г" : "закрыта"}</b></div><div><span>На кг веса</span><b class="num">${dec(t[k] / (weightAt(selDay) || S.profile.weight))} г</b></div></div>`}
       </div>
       <div class="gap"></div>
-      <div class="card"><div class="c-head"><span class="card-t">7 дней</span><span class="muted">${reliable.length ? `в норме ${okDays} из ${reliable.length}` : logged.length ? `<span data-notr>${esc(proteinDataText("missing"))}</span>` : "нет записей"}</span></div>
-        <div class="card-s" style="margin-top:4px">${averaged.length ? `В среднем ${avg("v")} г в день, норма ${avg("n")} г${averaged.length < logged.length ? ` <span data-notr>${esc(proteinDataText("limited"))}</span>` : ""}` : logged.length ? "" : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
+      <div class="card"><div class="card-t">7 дней</div>
+        <div class="card-s">${averaged.length ? `В среднем ${avg("v")} г в день, норма ${avg("n")} г${averaged.length < logged.length ? ` <span data-notr>${esc(proteinDataText("limited"))}</span>` : ""}` : logged.length ? `<span data-notr>${esc(proteinDataText("missing"))}</span>` : "Здесь появится неделя, когда начнёшь записывать еду"}</div>
         <div class="wbal mw k-${M.kind}" id="mw">${days.map((x, i) => { const on = Math.min(rows, Math.round(x.v / unit)), nRow = Math.round(x.n / unit); let c = ""; for (let r = 0; r < rows; r++) c += `<i class="${r < on ? (r >= nRow ? "ov" : "on") : r < nRow ? "" : "x"}" style="transition-delay:${(i * 0.05 + r * 0.02).toFixed(3)}s"></i>`; return `<div class="wb ${x.kk === selDay ? "today" : ""}"><div class="dcol">${c}</div><span>${WD[x.d.getDay()]}</span></div>`; }).join("")}</div>
       </div>
       <div class="gap"></div>
