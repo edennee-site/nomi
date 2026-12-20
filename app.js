@@ -1095,7 +1095,7 @@
     const m = c.querySelector(".nr-lt-m"); if (m) nmMake(m, 36);
     const b = c.querySelector(".nr-lt-b"), btn = c.querySelector(".nr-lt-more");
     if (b.scrollHeight <= 92) { c.classList.add("open"); return; } // короткое письмо: сразу целиком
-    btn.onclick = () => { haptic("light"); b.style.maxHeight = b.scrollHeight + "px"; c.classList.add("open"); setTimeout(() => { b.style.maxHeight = "none"; }, 420); };
+    btn.onclick = () => { stAdd("v_letter"); haptic("light"); b.style.maxHeight = b.scrollHeight + "px"; c.classList.add("open"); setTimeout(() => { b.style.maxHeight = "none"; }, 420); };
   }
   function ltShow() { // письмо пришло, пока открыт разбор: добавить карточку в конец
     if (!sheetOpen || !$("#nr-m") || $(".nr-lt")) return;
@@ -3466,6 +3466,7 @@
   const wkCirclesPz = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   const wkLinePz = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : s === "pz" ? PZ_IC : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   function wkPauseSheet() {
+    stAdd("v_wkpz");
     const w = S.wk, tk = todayKey(), x = w.it.find((y) => !wkItem(y).done) || w.it[0], s = wkItem(x), sun = tk === dkey(addDays(fromKey(w.w), 6));
     const body = `<div class="wk-res"><div class="wk-badge soft pzb">${PZ_IC}</div><h4>Пауза до конца недели</h4><p>Пропуски до конца недели не испортят задание. Записывать еду можно как обычно.</p></div>
       <div class="wk-week pzw c-${WK[x.m].c}"><h6><b>Выполнено ${s.g} из ${x.n} ${wkOf(x.n)}</b><span>Эта неделя</span></h6>${wkCirclesPz(wkDays(w.w).map((k, i) => (k >= tk ? "pz" : s.marks[i])))}</div>
@@ -4206,7 +4207,7 @@
   function bulkToggle(id) {
     if (!canMoveEntryDate() || !foodDayOK(selDay) || cur !== "today" || sheetOpen || !dayEntries(selDay).some(e => e.id === id)) return;
     if (bulkDay !== selDay) { bulkIds.clear(); bulkDay = selDay; }
-    if (bulkIds.has(id)) bulkIds.delete(id); else bulkIds.add(id);
+    if (bulkIds.has(id)) bulkIds.delete(id); else { bulkIds.add(id); if (bulkIds.size === 1) stAdd("v_pick"); }
     if (!bulkIds.size) bulkDay = "";
     haptic("sel"); bulkPaint(); updateBack();
   }
@@ -4620,6 +4621,7 @@
     if (!canMoveEntryDate() || !foodDayOK(to)) return false;
     const f = findEntry(id);
     if (!f || f.k === to) return false;
+    stAdd("v_move");
     // Сохраняем id: сервер объединяет записи по id. Меняем и ключ дня, и время, чтобы перенос был виден при объединении.
     f.e.t = time ?? entryTimeAt(f.e.t, to);
     S.days[f.k].splice(f.i, 1);
@@ -7415,6 +7417,7 @@
     sheetFoot(`<button class="btn" id="photo-to-text">${icon("sparkles")}Описать словами</button>`);
     $("#photo-to-text").onclick = () => {
       if (!sheetOpen || add.tab !== "photo" || add.label) return;
+      stAdd("v_p2t");
       const txt = $("#p-hint").value;
       anReq++;
       closeGuard(false);
@@ -8439,6 +8442,7 @@
     if (b.isConnected) { b.disabled = false; b.innerHTML = lbl; }
   }
   function diaryFindSheet(state = { query:"", limit:DIARY_FIND_PAGE, scroll:0 }, fromEntry = false) {
+    if (!fromEntry) stAdd("v_find");
     const W = diaryFindWords(), entries = diaryFindIndex();
     const body = `<div class="diary-find" data-notr>
       <div class="search">${icon("search")}<input type="search" id="diary-query" value="${esc(state.query)}" aria-label="${esc(W.placeholder)}" placeholder="${esc(W.placeholder)}" maxlength="100" autocomplete="off" enterkeyhint="search">
@@ -9128,6 +9132,7 @@
     return [...QUICK_ADD].sort((x, y) => count(y.id) - count(x.id) || recent(x.id) - recent(y.id)).slice(0, 3);
   }
   function quickLaunch(id) {
+    stAdd("v_qplus");
     if (id === "photo") {
       if (!openAdd()) return;
       // Use the normal entry point, including the existing limit, camera, and fallback.
