@@ -5355,7 +5355,7 @@
     const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return df > 0 ? `На ${days(df)} больше, чем в прошлом месяце` : df < 0 ? `На ${days(-df)} меньше, чем в прошлом месяце` : "Столько же, сколько в прошлом месяце"; };
     const name = "Твои итоги месяца";
     // 1. обложка
-    const S1 = `<div class="wr-s g1 wr-v-cover">${wrapArt("cover")}${wrapMascot("wink","wr-m-cover")}<div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>${d.preview ? "Предпросмотр" : "Итоги месяца"}</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
+    const S1 = `<div class="wr-s g1 wr-v-cover">${wrapArt("cover")}${wrapMascot("wink","wr-m-cover")}<div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>Итоги месяца</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
       ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
     // 2. дневник: календарь, где яркость клетки = насколько полно записан день
     const wdOff = (new Date(d.y, d.m, 1).getDay() + 6) % 7;
@@ -5545,7 +5545,7 @@
     const svg = host.querySelector("svg"); svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const [logo, nomi] = await Promise.all([img("logo.png"), img("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.outerHTML))]);
     const W=1080,H=1920,c=document.createElement("canvas"); c.width=W;c.height=H;
-    const x=c.getContext("2d"), k=2.8, cw=318,ch=425,p=20,right=cw-p;
+    const x=c.getContext("2d"), k=2.8, cw=318,ch=464,p=22,right=cw-p;
     x.fillStyle="#121217";x.fillRect(0,0,W,H);x.translate((W-cw*k)/2,(H-ch*k)/2);x.scale(k,k);
     const tc=({cal:["#4636C4","#7C6EEA","#CBCAFB"],pro:["#D9405F","#F07C7A","#FDBE86"],carb:["#2F8A52","#4FAE6C","#B9D766"],fat:["#3A5ED6","#6E95EF","#BBD0FB"]})[d.type[3]] || ["#D9405F","#F07C7A","#FDBE86"];
     const g=x.createLinearGradient(0,0,cw*.52,ch);tc.forEach((v,i)=>g.addColorStop(i/2,v));
@@ -5557,24 +5557,25 @@
     const fit=(s,sz,w,min=12)=>{x.font=font(sz);while(sz>min&&x.measureText(s).width>w)x.font=font(--sz);return sz;};
     const trim=(s,sz,w)=>{x.font=font(sz);if(x.measureText(s).width<=w)return s;const a=Array.from(s);while(a.length&&x.measureText(a.join("")+"…").width>w)a.pop();return a.join("").trim()+"…";};
     if(logo){x.save();x.beginPath();x.roundRect ? x.roundRect(p,20,22,22,7) : x.rect(p,20,22,22);x.clip();x.drawImage(logo,p,20,22,22);x.restore();}
-    txt(d.preview ? "Nomi Fit · Предпросмотр" : "Nomi Fit",50,36,12,500);txt(tr(`${cap(MONN[d.m])} ${d.y}`),right,36,12,400,dim,"right");
+    txt("Nomi Fit",52,36,12,500);txt(tr(`${cap(MONN[d.m])} ${d.y}`),right,36,12,400,dim,"right");
     const title=tr(d.type[1]);const words=title.split(" ");let lines=[title], ts=fit(title,32,cw-2*p,24);
     if(x.measureText(title).width>cw-2*p&&words.length>1){let cut=1;while(cut<words.length-1&&x.measureText(words.slice(0,cut+1).join(" ")).width<cw-2*p)cut++;lines=[words.slice(0,cut).join(" "),words.slice(cut).join(" ")];ts=Math.min(...lines.map(t=>fit(t,29,cw-2*p,16)));}
-    lines.forEach((t,i)=>txt(trim(t,ts,cw-2*p),p,136-(lines.length-1-i)*31,ts));
-    const step=(cw-2*p-4)/Math.max(1,d.daily.length-1);d.daily.forEach((v,i)=>{x.fillStyle=v?"#fff":"rgba(255,255,255,.33)";x.beginPath();x.arc(p+2+i*step,162,2.35,0,Math.PI*2);x.fill();});
+    lines.forEach((t,i)=>txt(trim(t,ts,cw-2*p),p,137-(lines.length-1-i)*31,ts));
+    const step=(cw-2*p-4)/Math.max(1,d.daily.length-1);d.daily.forEach((v,i)=>{x.fillStyle=v?"#fff":"rgba(255,255,255,.33)";x.beginPath();x.arc(p+2+i*step,169,2.35,0,Math.PI*2);x.fill();});
     const dw = d.w ? r1(d.w.to-d.w.from) : null;
     const cells=[[String(d.n),tr(plural(d.n,"день","дня","дней")+" в дневнике")],[String(d.best),tr(plural(d.best,"день","дня","дней")+" подряд без пропусков")],[r0(d.pct*100)+"%",tr("нормы калорий в среднем")],[dw==null?fmt(d.entries):(dw>0?"+":dw<0?"−":"")+dec(Math.abs(dw))+" "+tr("кг"),dw==null?tr(plural(d.entries,"блюдо","блюда","блюд")+" записано"):tr("вес за месяц")]];
     const cw2=(cw-2*p)/2;
-    [180,254,328].forEach(y=>line(p,y,right,y));line(p+cw2,180,p+cw2,328);
+    const gridTop=190, rowH=85, gridEnd=gridTop+2*rowH;
+    [gridTop,gridTop+rowH,gridEnd].forEach(y=>line(p,y,right,y));line(p+cw2,gridTop,p+cw2,gridEnd);
     cells.forEach(([v,l],i)=>{
-      const u=p+(i%2?(cw2+15):0),y=180+Math.floor(i/2)*74;
-      txt(v,u,y+29,24,500);
+      const u=p+(i%2?(cw2+16):0),y=gridTop+Math.floor(i/2)*rowH;
+      txt(v,u,y+32,fit(v,24,cw2-18,16),500);
       let parts=[""];x.font=font(12);
       for(const word of l.split(" ")){const a=parts.at(-1),b=a?a+" "+word:word;if(a&&x.measureText(b).width>cw2-16)parts.push(word);else parts[parts.length-1]=b;}
-      parts.slice(0,2).forEach((part,j)=>txt(trim(part,12,cw2-16),u,y+47+j*14,12,400,dim));
+      parts.slice(0,2).forEach((part,j)=>txt(trim(part,12,cw2-16),u,y+52+j*14.5,12,400,dim));
     });
-    if(d.top[0]){txt(tr("Блюдо месяца"),p,350,12,400,dim);txt(trim(d.top[0].n,16,cw-2*p-54),p,373,16,500);}
-    if(nomi)x.drawImage(nomi,right-42,355,42,42);txt("@nomifit_bot",p,402,12,400,dim);x.restore();
+    if(d.top[0]){txt(tr("Блюдо месяца"),p,383,12,400,dim);txt(trim(d.top[0].n,16,cw-2*p-54),p,406,16,500);}
+    if(nomi)x.drawImage(nomi,right-42,393,42,42);txt("@nomifit_bot",p,438,12,400,dim);x.restore();
     return c;
   }
   async function shareWrap(d, redesign) {
@@ -8564,7 +8565,7 @@
       </div>
       ${premUse() ? `<div id="pr-prem-box">${prBoxHTML()}</div>` : ""}
       <div class="ptitle">Цель</div>
-      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("trophy")}</span><span class="pl"><b>${pw.preview ? "Итоги месяца · предпросмотр" : "Итоги прошлого месяца"}</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
+      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("trophy")}</span><span class="pl"><b>${pw.preview ? "Итоги месяца" : "Итоги прошлого месяца"}</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
       <p class="seg-note" id="pr-gnote"${p.manual.on ? "" : " hidden"}>При ручной норме не используется. Чтобы выбрать режим, выключи «Задать вручную».</p>
       <div class="ptitle">Параметры</div>
