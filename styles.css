@@ -3243,3 +3243,20 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-redesign .wr-v-character .wr-art:has(> img[data-wrap-src*="/medal.webp"]) {
   top:calc(33.815% - clamp(8px,(100cqw - 46.24cqh) / 2,4.1cqh))!important;
 }
+
+/* Боковой календарь реагирует на ширину, сохраняя исходный аспект и запас снизу. */
+.wr-redesign .wr-v-diary { --wr-cal-art:min(1.04cqw,.55cqh); }
+.wr-redesign .wr-v-diary .wr-art:has(> img[data-wrap-src*="/calendar.webp"]) {
+  width:calc(49.5172 * var(--wr-cal-art))!important;
+  height:calc(53.3517 * var(--wr-cal-art))!important;
+  right:calc(-.1379 * var(--wr-cal-art));
+}
+.wr-redesign .wr-v-dish { --wr-plate-lift:calc(3.6 * var(--u)); }
+.wr-redesign .wr-v-dish:has(.wr-dish.long) { --wr-plate-lift:calc(2.4 * var(--u)); }
+.wr-redesign .wr-v-dish .wr-art:has(> img[data-wrap-src*="/cloche.webp"]) { top:calc(22.6722% - var(--wr-plate-lift))!important; }
+.wr-redesign .wr-v-dish .wr-art-beam { top:calc(50.0319% - var(--wr-plate-lift))!important; }
+.wr-redesign .wr-v-share .wr-body.c { top:18%; }
+.wr-redesign .wr-v-share .wr-card { min-height:calc(113.5 * var(--u));padding-block-end:calc(5.75 * var(--u)); }
+.wr-redesign .wr-v-share .wc-grid > div { min-height:calc(21.2 * var(--u));padding-block:calc(3.1 * var(--u)); }
+.wr-redesign .wr-v-share .wc-grid span { margin-top:calc(1.05 * var(--u)); }
+@container (max-height: 620px) { .wr-redesign .wr-v-share .wr-body.c { top:16%; } }
