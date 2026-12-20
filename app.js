@@ -8085,7 +8085,8 @@
     measureHead();
     const btn = $("#wg-save"), stepper = repeated ? $(".weight-review-repeat [data-step=w]") : null;
     if (stepper) {
-      const update = n => { btn.disabled = n !== w; };
+      // 2.1.679: «Сохранить» включается, как только вес поправили (любой допустимый), а не только при вводе того же числа
+      const update = n => { btn.disabled = !Number.isFinite(n); };
       bindSteppers(stepper.parentElement, reentry, { w: WEIGHT_LIMITS }, (_, n) => update(n), { typed: { w: raw => {
         const { n } = readWeight(raw); update(n); return n ?? null;
       } } });
@@ -8093,7 +8094,8 @@
     }
     btn.onclick = () => {
       if (stepper) $(".val-in", stepper)?.blur();
-      if (btn.disabled || (stepper && reentry.w !== w)) return;
+      if (btn.disabled) return;
+      if (stepper && reentry.w !== w) { reviewWeight(reentry.w, back, done); return; } // ввели другое число: проверяем его как новый вес
       if (today !== todayKey()) { reviewWeight(w, back, done); return; }
       done(w, today);
     };

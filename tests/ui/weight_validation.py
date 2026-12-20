@@ -98,14 +98,17 @@ with sync_playwright() as p:
   assert native_field_style(pg,REPEAT)==same_style,(lang,native_field_style(pg,REPEAT),same_style)
   assert pg.locator('#sheet input').count()==0
   assert not pg.locator('#sheet').evaluate("e=>e.classList.contains('pin')")
-  repeat(pg,'70');expect(pg.locator('#wg-save')).to_be_disabled();assert st(pg)==before
-  repeat(pg,'120.01');expect(pg.locator('#wg-save')).to_be_disabled()
+  repeat(pg,'70');expect(pg.locator('#wg-save')).to_be_enabled();assert st(pg)==before  # 2.1.679: поправленный вес тоже можно сохранить
+  repeat(pg,'120.01');expect(pg.locator('#wg-save')).to_be_enabled()
   repeat(pg,'120,0');expect(pg.locator('#wg-save')).to_be_enabled();assert st(pg)==before
   pg.locator('#sh-back').dispatch_event('click');assert st(pg)==before
   expect(pg.locator('#ws-save')).to_be_visible()
   assert '120' in pg.locator('[data-step=w] [data-v]').inner_text()
   save(pg)
   repeat(pg,'120',False);pg.locator('#wg-save').tap();assert st(pg)['today']==120
+  # 2.1.679: ошиблись (ввели 120), в окне перепроверки ввели верный вес: сохраняется он
+  before=setup(pg);input_weight(pg,120);save(pg)
+  repeat(pg,'71',False);pg.locator('#wg-save').tap();assert st(pg)['today']==71,st(pg)
   if lang=='ru':
    for mode in ('question','legacy'):
     before=setup(pg,mode,50);input_weight(pg,70);save(pg);expect(pg.locator('#wg-save')).to_be_visible()
