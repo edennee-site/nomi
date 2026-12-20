@@ -1,8 +1,8 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
 TG="""window.Telegram={WebApp:{initData:'',initDataUnsafe:{user:{id:1,first_name:'Эдем'}},version:'8.0',platform:'ios',colorScheme:'light',themeParams:{},ready(){},expand(){},onEvent(){},offEvent(){},setHeaderColor(){},setBackgroundColor(){},setBottomBarColor(){},disableVerticalSwipes(){},isVersionAtLeast(){return true},BackButton:{show(){},hide(){},onClick(){},offClick(){}},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},CloudStorage:{getItem(k,c){c(null,'')},setItem(k,v,c){c&&c(null,true)},getKeys(c){c(null,[])},removeItems(k,c){c&&c(null,true)}},lockOrientation(){},checkHomeScreenStatus(c){c('unsupported')}}};"""
-async def page(b, theme="light", url="?demo=1&wk=fat&lang=ru"):
-  ctx=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,color_scheme=theme)
+async def page(b, theme="light", url="?demo=1&wk=fat&lang=ru", *, timezone="UTC"):
+  ctx=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,color_scheme=theme,timezone_id=timezone)
   pg=await ctx.new_page()
   async def h(r):
     u=r.request.url

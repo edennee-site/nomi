@@ -11,10 +11,10 @@ async def m():
     W="(o)=>{const S=__porsiya.wk.S(); for(const k of Object.keys(S.weights)) if(k>=o.a&&k<=o.b) delete S.weights[k]; for(const k of Object.keys(S.weights)) if(o.nobefore && k<o.a) delete S.weights[k]; Object.assign(S.weights,o.set); return __porsiya.ws.data().dw}"
     ck(await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{},"nobefore":False}) is None or True,"")
     r=await pg.evaluate(W,{"a":wk[0],"b":wk[6],"set":{},"nobefore":False}); ck(r is None,f"нет взвешиваний в неделе → без строки: {r}")
-    r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{pre:80,wk[3]:79.4},"nobefore":False}); ck(r==-0.6,f"до недели 80, в неделе 79,4 → −0,6: {r}")
+    r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{pre:80,wk[3]:79.4},"nobefore":False}); ck(r is None,f"до недели 80, в неделе 79,4 → без строки: {r}")
     r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{wk[1]:80,wk[5]:80.3},"nobefore":True}); ck(r==0.3,f"только в неделе 80 → 80,3: {r}")
     r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{wk[2]:80},"nobefore":True}); ck(r is None,f"одно взвешивание без прошлого → без строки: {r}")
-    r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{pre:80,wk[2]:80},"nobefore":False}); ck(r==0,f"без изменений → 0: {r}")
+    r=await pg.evaluate(W,{"a":pre,"b":wk[6],"set":{pre:83,wk[2]:80,wk[5]:80},"nobefore":False}); ck(r==0,f"без изменений → 0: {r}")
     # дата будущей недели не попадает
     rng=await pg.evaluate("[__porsiya.ws.range(new Date(2026,10,30),new Date(2026,11,6)),__porsiya.ws.range(new Date(2026,11,7),new Date(2026,11,13))]")
     ck(rng==["30 ноября – 6 декабря","7–13 декабря"],f"даты {rng}")

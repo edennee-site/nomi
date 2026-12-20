@@ -897,12 +897,13 @@
   }
   // Письмо от Nomi: раз в неделю (неделя с понедельника), пишет сервер (/letter) по фактам прошлых 7 дней. Пока письма нет, карточки нет.
   const LT_KEY = "porsiya.v1.letter", LT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
+  const ltMonday = (d) => addDays(d, -((d.getDay() + 6) % 7));
+  const ltWeek = (d = new Date()) => dkey(ltMonday(d));
   function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 6 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
-  function ltFacts() {
-    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, proBelow: 0, best: "", hard: "", top: "" };
+  function ltFacts(now = new Date()) {
+    const f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, proBelow: 0, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
-    const mon = addDays(now, -((now.getDay() + 6) % 7)); // 19.12 (владелец): письмо про прошлую неделю целиком, пн–вс
+    const mon = ltMonday(now); // 19.12 (владелец): письмо про прошлую неделю целиком, пн–вс
     // 2.1.649 (владелец: «серия уже 25» устаревает за день): серия на конец прошлой недели (streak) и на её начало (s0), только для повода «прошёл 30 дней подряд»
     const runTo = (d) => { let n = 0; while (isLogged(dkey(d)) || isFrozen(dkey(d))) { if (isLogged(dkey(d))) n++; d = addDays(d, -1); } return n; };
     f.streak = runTo(addDays(mon, -1)); f.s0 = runTo(addDays(mon, -8));
@@ -910,14 +911,15 @@
       const d = addDays(mon, -i), k = dkey(d), L = dayEntries(k); if (!L.length) continue;
       f.logged++; L.forEach((e) => names.push(e));
       const kc = L.reduce((a, e) => a + (+e.k || 0), 0), nk = dayNorm(k); if (!reviewDay(L, kc, nk)) continue;
-      const r = kc / nk, dv = Math.abs(r - 1);
-      if (dv <= 0.1) f.inNorm++; else if (r > 1.1) f.over++; else f.under++;
+      const band = weeklyKcalBand(kc, nk), dv = Math.abs(kc - nk) / nk;
+      f[band]++;
       const p = L.reduce((a, e) => a + (+e.p || 0), 0), ps = proteinStatus(L, p, normFor(k).p * 0.9);
       if (ps === "ready") f.proDays++; else if (ps === "below" && !unknownMacroKcal(L)) f.proBelow++;
-      if (!best || dv < best.dv) best = { dv, d }; if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
+      if (band === "inNorm" && (!best || dv < best.dv)) best = { dv, d };
+      if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
     }
     f.days = Math.max(0, Math.round((Date.parse(dkey(addDays(mon, -1))) - Date.parse(diaryFrom())) / 864e5) + 1); // дней с Nomi на конец прошлой недели: для поводов «месяц вместе»
-    if (best && best.dv <= 0.1) f.best = LT_DAYS[best.d.getDay()];
+    if (best) f.best = LT_DAYS[best.d.getDay()];
     if (hard) f.hard = LT_DAYS[hard.d.getDay()];
     const c = {}; names.forEach((e) => { const nk = nameKey(e.n); if (nk) (c[nk] = c[nk] || []).push(e); });
     const topK = Object.keys(c).sort((a, b) => c[b].length - c[a].length)[0]; if (topK && c[topK].length >= 2) f.top = nameOf(c[topK]).slice(0, 40);
@@ -926,11 +928,12 @@
   let ltBusy = false;
   async function ltLoad() {
     if (!nrLab() || DEMO || ltBusy || ltCached() || !API || !inTg || !tg.initData) return;
-    let f; try { f = ltFacts(); } catch (e) { reportErr(e, "letter facts"); return; }
+    const now = new Date(), wk = ltWeek(now);
+    let f; try { f = ltFacts(now); } catch (e) { reportErr(e, "letter facts"); return; }
     if (f.logged < 3) return;
     ltBusy = true;
     try {
-      const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk: ltWeek(), f, lang: I18N.LANG }) });
+      const r = await fetch(API.replace(/\/$/, "") + "/letter", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ wk, f, lang: I18N.LANG }) });
       const j = r.ok ? await r.json() : null;
       if (j && j.text && j.wk === ltWeek()) { localStorage.setItem(LT_KEY, JSON.stringify({ wk: j.wk, text: j.text, v: j.v || 1, u: meUid() || "" })); ltShow(); }
     } catch (e) {} finally { ltBusy = false; }
@@ -6257,9 +6260,13 @@
   // сводка дня для сервера: по ней бот шлёт напоминания (серия, белок, взвешивание, итоги недели)
   let lastSync = "";
   // итоги последних 7 дней (без сегодня) для недельной сводки бота
+  function weeklyKcalBand(k, n) {
+    const delta = k - n, edge = n * 0.1, eps = Math.max(1, Math.abs(k), Math.abs(n)) * Number.EPSILON * 4;
+    return Math.abs(delta) <= edge + eps ? "inNorm" : delta > 0 ? "over" : "under";
+  }
   function weekSum(mon, n = 7) { // 2.1.427: итоги за календарную неделю с понедельника (mon), n дней от него
     let days = 0, k = 0, p = 0, inN = 0, ov = 0, un = 0;
-    for (let i = 0; i < n; i++) { const d = dkey(addDays(mon, i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; if (Math.abs(t.k - nk) <= nk * 0.1) inN++; else if (t.k > nk) ov++; else un++; }
+    for (let i = 0; i < n; i++) { const d = dkey(addDays(mon, i)); if (!isLogged(d)) continue; const t = totals(d), nk = dayNorm(d); days++; k += t.k; p += t.p; const band = weeklyKcalBand(t.k, nk); if (band === "inNorm") inN++; else if (band === "over") ov++; else un++; }
     // Десятые грамма при сложении не должны превращать ровно 137,5 в 137,49999999999997.
     const avg = (v) => days ? r0(Math.round(v / days * 1e8) / 1e8) : 0;
     return { w: dkey(mon), days, avgK: avg(k), avgP: avg(p), inNorm: inN, o: ov, u: un }; // o/u = дни выше/ниже нормы
@@ -7792,14 +7799,26 @@
   function weekShareData() {
     const mon = addDays(monday(new Date()), -7), days = Array.from({ length: 7 }, (_, i) => dkey(addDays(mon, i)));
     const ws = weekSum(mon, 7); if (!ws.days) return null;
-    const S0 = { k: 0, p: 0, f: 0, c: 0 }, N0 = { k: 0, p: 0, f: 0, c: 0 };
-    days.filter(isLogged).forEach((k) => { const t = totals(k), n = normFor(k); S0.k += t.k; S0.p += t.p; S0.f += t.f; S0.c += t.c; N0.k += dayNorm(k); N0.p += n.p; N0.f += n.f; N0.c += n.c; });
-    const av = (o) => ({ k: r0(o.k / ws.days), p: r0(o.p / ws.days), f: r0(o.f / ws.days), c: r0(o.c / ws.days) });
-    // вес: последнее взвешивание недели минус последнее до неё (или первое в неделе); без взвешиваний в неделе строки нет
-    const inW = Object.keys(S.weights).filter((k) => dateKeyOK(k) && k >= days[0] && k <= days[6]).sort();
-    let dw = null;
-    if (inW.length) { const end = +S.weights[inW[inW.length - 1]], b0 = weightAt(dkey(addDays(mon, -1))), st = b0 != null ? +b0 : inW.length > 1 ? +S.weights[inW[0]] : null; if (st != null && isFinite(st) && isFinite(end)) dw = r1(end - st); }
-    return { mon, sun: addDays(mon, 6), a: av(S0), n: av(N0), days: ws.days, inN: ws.inNorm, dw };
+    const sums = { k: 0, p: 0, f: 0, c: 0 }, targets = { k: 0, p: 0, f: 0, c: 0 };
+    let macDays = 0;
+    days.filter(isLogged).forEach((k) => {
+      const t = totals(k);
+      sums.k += t.k; targets.k += dayNorm(k);
+      // Не сравниваем неполную сумму БЖУ с полной нормой дня.
+      if (unknownMacroKcal(dayEntries(k))) return;
+      const n = normFor(k);
+      macDays++;
+      for (const m of ["p", "f", "c"]) { sums[m] += t[m]; targets[m] += n[m]; }
+    });
+    const av = (o) => {
+      const macro = (m) => macDays ? r0(Math.round(o[m] / macDays * 1e8) / 1e8) : null;
+      return { k: r0(o.k / ws.days), p: macro("p"), f: macro("f"), c: macro("c") };
+    };
+    // Показываем изменение только между фактическими взвешиваниями внутри этой недели.
+    const inW = days.filter((k) => k !== S.profile.weightSeed)
+      .map((k) => readWeight(S.weights[k]).n).filter(Number.isFinite);
+    const dw = inW.length > 1 ? r1(inW[inW.length - 1] - inW[0]) : null;
+    return { mon, sun: addDays(mon, 6), a: av(sums), n: av(targets), days: ws.days, macDays, inN: ws.inNorm, dw };
   }
   function weekRange(a, b) {
     const L = I18N.LANG, d1 = a.getDate(), d2 = b.getDate(), m1 = a.getMonth(), m2 = b.getMonth();
@@ -7813,18 +7832,20 @@
   }
   function weekShareRows(d) {
     const g = tr("г");
+    const macro = (l, m) => d.macDays ? [l, fmt(d.a[m]), `/ ${fmt(d.n[m])} ${g}`] : [l, tr("Нет данных"), ""];
     return {
-      avg: [["Калории", fmt(d.a.k), "/ " + fmt(d.n.k)], ["Белки", fmt(d.a.p), `/ ${fmt(d.n.p)} ${g}`], ["Жиры", fmt(d.a.f), `/ ${fmt(d.n.f)} ${g}`], ["Углеводы", fmt(d.a.c), `/ ${fmt(d.n.c)} ${g}`]],
+      avg: [["Калории", fmt(d.a.k), "/ " + fmt(d.n.k)], macro("Белки", "p"), macro("Жиры", "f"), macro("Углеводы", "c")],
+      macNote: d.macDays > 0 && d.macDays < d.days ? tr(`Дни с полными БЖУ: ${d.macDays} из ${d.days}`) : "",
       wk: [["Записи", tr(`${d.days} из 7 ${plural(7, "дня", "дней", "дней")}`), ""]].concat(d.dw != null ? [["Вес", (d.dw > 0 ? "+" : d.dw < 0 ? "−" : "") + dec(Math.abs(d.dw)) + " " + tr("кг"), ""]] : []),
     };
   }
   function weekShareSheet() {
     const d = weekShareData();
     if (!d) { toast("За прошлую неделю записей нет"); return; }
-    const R = weekShareRows(d), row = ([l, v, m]) => `<div class="ws-rw"><span>${tr(l)}</span><u></u><b>${v}${m ? ` <small>${m}</small>` : ""}</b></div>`;
+    const R = weekShareRows(d), row = ([l, v, m]) => `<div class="ws-rw" data-notr><span>${tr(l)}</span><u></u><b>${v}${m ? ` <small>${m}</small>` : ""}</b></div>`;
     const body = `<div class="ws-card"><img class="ws-art l" src="wkshare.png?v=1" alt=""><img class="ws-art d" src="wkshare-d.png?v=1" alt="">
       <div class="ws-lg"><img src="logo.png" alt="">Nomi Fit</div><h3 class="ws-h">${tr("Итоги недели")}</h3><div class="ws-dt" data-notr>${weekRange(d.mon, d.sun)}</div>
-      <div class="ws-lb"><span>${tr("В среднем за день")}</span><span>${tr("факт / норма")}</span></div>${R.avg.map(row).join("")}
+      <div class="ws-lb"><span>${tr("В среднем за день")}</span><span>${tr("факт / норма")}</span></div>${R.avg.map(row).join("")}${R.macNote ? `<p class="ws-mn" data-notr>${esc(R.macNote)}</p>` : ""}
       <div class="ws-lb"><span>${tr("За неделю")}</span></div>${R.wk.map(row).join("")}
       <div class="ws-sep"></div><div class="ws-tot"><span>${tr("Дней в норме")}</span><span>${tr(`${d.inN} из 7`)}</span></div>
       <div class="ws-ft">@nomifit_bot ${tr("в Telegram")}</div></div>
@@ -7840,7 +7861,7 @@
     const W = 1080, H = 1920, K = 2.6, CX = 72, CW = W - CX * 2, P = 22 * K, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
     const F = (w, s) => `${w} ${s * K}px Inter, system-ui, sans-serif`;
     const R = weekShareRows(d), rows = R.avg.length + R.wk.length;
-    const CH = K * (284 + rows * 33); // отступы и строки как в окне: шапка 108, две подписи 72, итог 78, низ 26
+    const CH = K * (284 + rows * 33 + (R.macNote ? 22 : 0)); // отступы и строки как в окне: шапка 108, две подписи 72, итог 78, низ 26
     const CY = Math.round((H - CH) / 2);
     x.fillStyle = "#F2F2F5"; x.fillRect(0, 0, W, H);
     x.save(); x.beginPath(); x.roundRect ? x.roundRect(CX, CY, CW, CH, 28 * K) : x.rect(CX, CY, CW, CH); x.fillStyle = "#fff"; x.fill(); x.clip();
@@ -7862,6 +7883,7 @@
       y += 6 * K;
     };
     lbl(tr("В среднем за день"), tr("факт / норма")); R.avg.forEach(row);
+    if (R.macNote) { y += 17 * K; t(R.macNote, L, y, F(400, 12), "#8A8A90"); y += 5 * K; }
     lbl(tr("За неделю")); R.wk.forEach(row);
     y += 18 * K; x.strokeStyle = "#D7D7DC"; x.lineWidth = 1.5 * K; x.setLineDash([4 * K, 3 * K]); x.beginPath(); x.moveTo(L, y); x.lineTo(Rr, y); x.stroke(); x.setLineDash([]);
     y += 30 * K; t(tr("Дней в норме"), L, y, F(600, 16), "#111"); t(tr(`${d.inN} из 7`), Rr, y, F(600, 16), "#111", "right");

@@ -93,7 +93,7 @@ assert.equal(prompt, "");
 
 const app = fs.readFileSync(new URL("../../app.js", import.meta.url), "utf8");
 const between = (a,b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a) + a.length));
-const helpers = [between("  const reviewDay =", "\n"), between("  const kcalOnly =", "  const proteinDataText"), between("  function ltFacts()", "  let ltBusy")].join("\n");
+const helpers = [between("  const reviewDay =", "\n"), between("  const kcalOnly =", "  const proteinDataText"), between("  const ltMonday =", "\n"), between("  function ltFacts(", "  let ltBusy"), between("  function weeklyKcalBand(", "  function weekSum(")].join("\n");
 const stories = [
   [{ k: 1000 }, { k: 1000 }],     // only calories
   [{ k: 1000, p: 100 }, { k: 1000 }], // already enough despite missing macros
@@ -116,4 +116,6 @@ assert.equal(facts.inNorm, 5);
 assert.equal(facts.under, 1);
 assert.equal(facts.proDays, 2);
 assert.equal(facts.proBelow, 1);
+const boundaryCases = vm.runInNewContext(helpers + "\n[1799, 1800, 1801, 2199, 2200, 2201].map(k => weeklyKcalBand(k, 2000))");
+assert.deepEqual(Array.from(boundaryCases), ["under", "inNorm", "inNorm", "inNorm", "inNorm", "over"]);
 console.log("Letter regressions: passed (week gaps, retries, cached letters, four languages, unknown macros)");
