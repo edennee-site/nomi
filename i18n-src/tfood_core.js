@@ -85,7 +85,8 @@
     return IDX;
   }
   // ---------- разбор ----------
-  const SPLIT = /[\n;,+&]|\s(?:и|а также|and|va|hamda|және|мен|плюс|plus)\s/;
+  const SPLIT = /([\n;,+&]|\s(?:и|а также|and|va|hamda|және|мен|плюс|plus)\s)/;
+  const SWEET_LINK = /^(?:и|and|va|hamda|және|мен)$/i;
   function parseSeg(seg) {
     let T = mergeSpoons(tokens(prep(seg))).filter((t) => t !== "of");
     if (!T.length) return null;
@@ -129,7 +130,7 @@
       if (fl.includes("D") && hit.gen && (u === "g" || u === "kg" || (u === null && n >= 20)) && g < 90) return null;
     }
     if (!(g >= 1) || g > (fl.includes("L") ? 3000 : 2000)) return null;
-    return { i: hit.i, g: Math.round(g) };
+    return { i: hit.i, g: Math.round(g), measured: !!q };
   }
   function match(text, lang) {
     const raw = String(text || "").trim();
@@ -137,13 +138,24 @@
     if (/[¼-¾⅐-⅟⁄]/u.test(raw) || /(?:^|[^\d])[-−]\s*(?=\d|\.\d)/u.test(raw)) return null;
     const s = raw.replace(/(\d),(\d)/g, "$1.$2").replace(/(^|[^\d])\.(?=\d)/g, (_, lead) => lead + "0.");
     if (s.length < 2 || s.length > 300) return null;
-    const segs = s.split(SPLIT).map((x) => x.trim()).filter(Boolean);
+    const segs = [], pieces = s.split(SPLIT);
+    for (let i = 0; i < pieces.length; i += 2) {
+      const part = pieces[i].trim();
+      if (part) segs.push([part, (pieces[i - 1] || "").trim()]);
+    }
     if (!segs.length || segs.length > 12) return null;
     const li = Math.max(0, LANGS.indexOf(lang));
     const out = [];
-    for (const seg of segs) {
+    let prev = "";
+    for (const [seg, link] of segs) {
       const m = parseSeg(seg); if (!m) return null;
       const r = D[m.i], g = m.g, x = g / 100, r1 = (v) => Math.round(v * 10) / 10;
+      const food = r[0][0].split("|")[0];
+      // «Чай с лимоном и мёдом» не означает отдельную стандартную порцию мёда.
+      // Для связанной добавки нужен размер, а для перечисления сохраняем обычные порции.
+      if (prev === "Чёрный чай с лимоном" && !m.measured && SWEET_LINK.test(link) &&
+          (food === "Сахар" || food === "Мёд")) return null;
+      prev = food;
       out.push({ name: (r[0][li] || r[0][0]).split("|")[0].replace(/^~/, "").replace(/(\d)\.(\d)/g, li === 1 ? "$1.$2" : "$1,$2"), category: r[7], grams: g, kcal: Math.round(r[1] * x), protein: r1(r[2] * x), fat: r1(r[3] * x), carbs: r1(r[4] * x), sugar: r1(r[9] * x), ok: !!r[8] });
     }
     return { items: out };
