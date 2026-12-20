@@ -29,6 +29,21 @@ const check=(k,w,d=day)=>{const a=api.coach(k,d);assert.equal(a.key,w,JSON.strin
 
 let cases=0;
 function verify(fn){fn();cases++;}
+verify(()=>{
+  reset();fill(7,i=>two(120,70,i===1?285:i<=3?200:240));
+  assert.equal(check("c","cMixed"),"С углеводами было по-разному: в один день их было больше нормы, а два дня не хватало. В норме 4 дня из 7.");
+});
+verify(()=>{
+  reset();fill(6,i=>two(120,70,i<=2?285:i===3?200:240));
+  assert.equal(check("c","cMixed"),"С углеводами было по-разному: 2 дня их было больше нормы, а в один день не хватало. В норме 3 дня из 6.");
+});
+verify(()=>{
+  reset();fill(6,i=>two(i<=3?120:85,70,240));
+  const text=check("p","pMixed");
+  assert.match(text,/3 дня из 6/);
+  assert.doesNotMatch(text,/больше половины/i);
+  assert.match(text,/что помогло добрать белок/);
+});
 verify(()=>{reset();for(const k of slots)check(k,'standard')});
 verify(()=>{reset();fill(7,()=>[food('Один ужин',140,80,175)]);for(const k of slots)check(k,'standard')});
 verify(()=>{reset();fill(7,()=>two(20,20,60));for(const k of slots)check(k,'standard')});
@@ -126,7 +141,7 @@ verify(()=>{
 verify(()=>{
   reset();fill(7,i=>two(120,i===1?80:i<=4?45:62,i<=3?275:i===4?200:240));
   assert.match(check('f','fMixed'),/Жиры скачут: один день больше нормы, а иногда меньше/);
-  assert.match(check('c','cMixed'),/С углеводами неровно: 3 дня их было больше нормы, а иногда не хватало/);
+  assert.match(check('c','cMixed'),/С углеводами было по-разному: 3 дня их было больше нормы, а в один день не хватало/);
 });
 verify(()=>{
   reset();fill(6,i=>two(120,i<=3?80:62,240));
