@@ -63,7 +63,7 @@ verify(()=>{reset();fill(7,()=>two(120,62,240),{...base,k:4000,effective:1800});
 
 verify(()=>{reset();fill(21,()=>two(120,62,240));const text=new Set();
   for(let i=0;i<7;i++){ctx.day=key(i);text.add(check('p','pPerfect',ctx.day));}
-  assert.equal(text.size,3);assert(text.has('Белка хватало каждый день, вся неделя в норме. Отлично!'));
+  assert.equal(text.size,3);assert(text.has('Белка хватало каждый день. Мышцы скажут спасибо!'));
 });
 verify(()=>{reset();fill(7,()=>two(119,62,240));assert.doesNotMatch(check('p','pOk'),/каждый день|всю неделю|закрываешь/)});
 verify(()=>{reset();fill(7,i=>i===1?two(80,90,280):two(120,62,240));for(const k of slots)check(k,k+'Near')});
@@ -125,8 +125,8 @@ verify(()=>{
 });
 verify(()=>{
   reset();fill(7,i=>two(120,i===1?80:i<=4?45:62,i<=3?275:i===4?200:240));
-  assert.match(check('f','fMixed'),/С жирами по-разному: один день больше нормы, были дни и с недобором/);
-  assert.match(check('c','cMixed'),/С углеводами по-разному: 3 дня больше нормы, были дни и с недобором/);
+  assert.match(check('f','fMixed'),/Жиры скачут: один день больше нормы, а иногда меньше/);
+  assert.match(check('c','cMixed'),/С углеводами неровно: 3 дня их было больше нормы, а иногда не хватало/);
 });
 verify(()=>{
   reset();fill(6,i=>two(120,i<=3?80:62,240));
