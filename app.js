@@ -2233,7 +2233,7 @@
   function goBack() { if (menuOpen) { menuOpen.close(); return; } if (camClose) { camClose(); return; } if (stageClose) { stageClose(); return; } if (sheetOpen) { if (sheetBack) sheetBack(); else closeSheet(); return; } if (cur === "today" && bulkActive()) { bulkClear(); return; } if (cur === "onboard") { const b = $("#ob-back"); if (b) b.click(); else if (S.onboarded) show("profile"); setTimeout(updateBack, 50); return; } if (TABS.includes(cur) && cur !== "today") show("today"); }
 
   // ---------- sheet ----------
-  let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0;
+  let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0, clearSheetTouch = () => {};
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
   const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
@@ -2290,7 +2290,7 @@
     if (!sheetOpen) {
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
-      shEl.classList.remove("now"); scEl.classList.remove("now");
+      shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       lockPage();
@@ -2382,7 +2382,9 @@
       const shEl = $("#sheet"), scEl = $("#scrim");
       const now = shEl.classList.contains("pin") && !shEl.style.transform && (performance.now() - footTapAt < 1000 || performance.now() - xKbAt < 1000);
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
-      scEl.classList.remove("open"); shEl.classList.remove("open"); shEl.style.transform = "";
+      clearSheetTouch();
+      scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
+      shEl.style.transform = ""; scEl.style.opacity = "";
     }
     if (cur !== "onboard") tabWhenSettled();
     unlockPage(); if (cur === "today") bulkQueueDock(); if (menuOpen) menuOpen.close(true);
@@ -2399,42 +2401,51 @@
   $("#sh-back").addEventListener("click", () => { if (sheetBack) { haptic("light"); sheetBack(); } });
   (function () { // перетаскивание окна вниз
     const sh = $("#sheet"), scrim = $("#scrim"), body = $("#sh-body");
-    let y0 = null, t0 = 0, dy = 0, decided = false, drag = false, raf = 0, lastY = 0, lastT = 0, vel = 0, H = 1, tid = null;
-    const myTouch = (e) => { for (const t of e.touches) if (t.identifier === tid) return t; return null; }; // следим только за первым пальцем
-    // высоту окна меряем один раз в начале жеста: чтение размеров в каждом кадре заставляло браузер пересчитывать вёрстку и давало рывки
-    const apply = () => { raf = 0; const d = Math.max(0, dy); sh.style.transform = `translate3d(0,${d}px,0)`; scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9))); };
+    let x0 = 0, y0 = null, dy = 0, drag = false, lastY = 0, lastT = 0, vel = 0, H = 1, tid = null;
+    const myTouch = (e) => { for (const t of e.touches) if (t.identifier === tid) return t; return null; };
+    clearSheetTouch = () => { y0 = null; tid = null; drag = false; };
+    const restore = () => {
+      const wasDragging = drag;
+      clearSheetTouch();
+      if (!wasDragging) return;
+      sh.classList.remove("pulling"); scrim.classList.remove("pulling");
+      sh.style.transform = ""; scrim.style.opacity = "";
+    };
     sh.addEventListener("touchstart", (e) => {
-      if (y0 != null || !sheetOpen) return; // второй палец не перехватывает жест; закрывающееся окно не тянем
-      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar,.food-macro-fields.is-edit")) { y0 = null; return; }
-      tid = e.changedTouches[0].identifier; y0 = lastY = e.changedTouches[0].clientY; t0 = lastT = performance.now(); dy = 0; vel = 0; decided = false; drag = false;
+      if (e.touches.length !== 1) { restore(); return; }
+      if (y0 != null || !sheetOpen) return;
+      if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar,.food-macro-fields.is-edit")) return;
+      const t = e.changedTouches[0]; if (!t) return;
+      tid = t.identifier; x0 = t.clientX; y0 = lastY = t.clientY; lastT = performance.now(); dy = vel = 0;
     }, { passive: true });
     sh.addEventListener("touchmove", (e) => {
       if (y0 == null) return;
-      if (!sheetOpen) { y0 = null; if (drag) { drag = false; sh.style.transition = ""; scrim.style.transition = ""; sh.style.transform = ""; scrim.style.opacity = ""; } return; }
-      const tt = myTouch(e); if (!tt) return;
-      const y = tt.clientY, now = performance.now(); dy = y - y0;
-      if (!decided) { if (Math.abs(dy) < 6) return; decided = true; drag = dy > 0 && (!body.contains(e.target) || body.scrollTop <= 0); if (drag) { H = sh.offsetHeight || 1; sh.style.transition = "none"; scrim.style.transition = "none"; y0 = y; dy = 0; } }
-      if (!drag) return;
-      e.preventDefault();
-      vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
-      apply(); // сразу в обработчике касания: без лишнего кадра задержки окно идёт точно за пальцем
-    }, { passive: false });
-    const end = (e) => {
-      if (y0 == null) return;
-      if (e && e.touches && myTouch(e)) return; // поднят другой палец, первый ещё на экране
-      y0 = null; tid = null;
-      if (!drag) return; drag = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      if (!sheetOpen) { sh.style.transition = ""; scrim.style.transition = ""; sh.style.transform = ""; scrim.style.opacity = ""; return; } // окно уже закрыли другим способом
-      sh.style.transition = ""; scrim.style.transition = "";
-      if (dy > H * 0.28 || (vel > 0.45 && dy > 30)) {
-        // после смаха окно уезжает спокойно и с замедлением, независимо от скорости пальца
-        const dur = 0.5;
-        sh.style.transition = `transform ${dur}s cubic-bezier(.32,.72,0,1), visibility 0s ${dur}s`; scrim.style.transition = `opacity ${dur}s ease`;
-        scrim.style.opacity = ""; closeSheet(); setTimeout(() => { sh.style.transition = ""; scrim.style.transition = ""; }, dur * 1000 + 60);
+      if (!sheetOpen || e.touches.length !== 1) { restore(); return; }
+      const t = myTouch(e); if (!t) return;
+      const y = t.clientY, now = performance.now(), dx = t.clientX - x0;
+      dy = y - y0;
+      if (!drag) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+        if (dy <= Math.abs(dx) || (body.contains(e.target) && body.scrollTop > 1) || !e.cancelable) { clearSheetTouch(); return; }
+        H = sh.offsetHeight || 1;
+        drag = true; y0 = lastY = y; lastT = now; dy = vel = 0;
+        sh.classList.add("pulling"); scrim.classList.add("pulling");
       }
-      else { sh.style.transform = ""; scrim.style.opacity = ""; }
-    };
-    sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
+      if (!e.cancelable) { restore(); return; }
+      e.preventDefault();
+      if (y !== lastY) { vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now; }
+      const d = Math.max(0, dy);
+      sh.style.transform = `translate3d(0,${d}px,0)`;
+      scrim.style.opacity = String(Math.max(0, 1 - d / (H * 0.9)));
+    }, { passive: false });
+    sh.addEventListener("touchend", (e) => {
+      if (y0 == null || myTouch(e)) return;
+      if (drag && sheetOpen && (dy > H * 0.28 || (performance.now() - lastT < 100 && vel > 0.45 && dy > 30))) {
+        sh.classList.add("swipe-away"); scrim.classList.add("swipe-away");
+        closeSheet();
+      } else restore();
+    });
+    sh.addEventListener("touchcancel", (e) => { if (y0 != null && !myTouch(e)) restore(); });
   })();
 
   // segmented control
