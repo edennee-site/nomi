@@ -24,7 +24,7 @@ async def m():
       await pg.click("#t-wk #wk-open, #t-wk .wk-ln[data-i]"); await pg.wait_for_timeout(700)
       ck(await pg.query_selector("#wk-pz") is not None,"строка паузы в окне")
       await pg.click("#wk-pz"); await pg.wait_for_timeout(600)
-      t=N(await pg.inner_text("#sheet")); ck("Пауза до воскресенья" in t and "Выполнено" in t,"окно паузы: "+t[:80])
+      t=N(await pg.inner_text("#sheet")); ck("Пауза до конца недели" in t and "Выполнено" in t,"окно паузы: "+t[:80])
       n=await pg.evaluate("document.querySelectorAll('#sh-body .wk-cd .pz').length"); ck(n==5,f"5 дней паузы со среды: {n}")
       if W==390: await pg.screenshot(path="/tmp/pz/t_p2.png")
       await pg.click("#pz-no"); await pg.wait_for_timeout(500); ck(await pg.query_selector("#wk-pz") is not None,"Отмена вернула окно задания")

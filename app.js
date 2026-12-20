@@ -3078,6 +3078,8 @@
     const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
     if (wkPz()) { // 2.1.669: неделя на паузе — без итогов, лесенка и серия не меняются
       const it = w.it.map((x) => { const r = wkSavedItem(w, x); r.marks = r.marks.map((v, i) => (wkDays(w.w)[i] >= w.pz ? "pz" : v)); r.g = r.marks.filter((v) => v === "ok").length; return r; });
+      // 2.1.674: из двух заданий одно выполнено до паузы: оно засчитывается в лесенку своей темы, невыполненное ничего не меняет
+      w.it.forEach((x) => { const r = wkSavedItem(w, x); if (r.g < r.n) return; const L = w.lv[x.m] || (w.lv[x.m] = { n: Math.max(2, x.n), w: 0, f: 0 }); L.n = Math.max(2, L.n, x.n); L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } });
       w.h.push({ w: w.w, from: w.from || w.w, it, ok: false, bx: null, pz: w.pz }); if (w.h.length > 26) w.h.splice(0, w.h.length - 26);
       w.res = null; w.pz = null; return;
     }
@@ -3099,6 +3101,7 @@
       if (bx.g >= bx.n) { const L = w.lv[bx.m] || (w.lv[bx.m] = { n: Math.max(2, bx.n), w: 0, f: 0 }); L.n = Math.max(2, L.n); L.w++; L.f = 0; if (L.w >= 2) { if (L.n >= 5) L.ms = w.w; L.n = Math.min(6, L.n + 1); L.w = 0; } }
     }
     w.st = ok ? (w.st || 0) + 1 : 0; w.best = Math.max(+w.best || 0, w.st);
+    w.pz = null; // 2.1.674
     w.h.push({ w: w.w, from: w.from || w.w, it, ok, bx }); if (w.h.length > 26) w.h.splice(0, w.h.length - 26);
     w.res = w.w;
   }
@@ -3297,14 +3300,16 @@
   // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
   function wkBxOn() { const w = S.wk; try { return !!(w && !wkPz() && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
   // 2.1.669 (владелец, вариант p1–p3): пауза задания до воскресенья. w.pz — день, с которого пауза, w.pzAt — когда нажали (для двух телефонов)
-  function wkPz() { const w = S.wk; return !!(w && w.pz && w.w && Array.isArray(w.it) && w.it.length && w.pz >= w.w && w.pz <= dkey(addDays(fromKey(w.w), 6))); }
+  function wkPz() { const w = S.wk; return !!(w && w.pz && w.w && Array.isArray(w.it) && w.it.length && w.pz >= w.w && w.pz <= dkey(addDays(fromKey(w.w), 6)) && !wkAllDone()); }
+  // 2.1.674: задание всё же выполнено (например, дописал еду задним числом): паузы больше нет, неделя считается как обычная удачная
+  function wkAllDone() { try { return S.wk.it.every((x) => wkItem(x).done); } catch (e) { return false; } }
   const PZ_IC = '<svg class="pzi" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1.7" fill="currentColor"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1.7" fill="currentColor"/></svg>';
   const wkPzMarks = (marks) => { const w = S.wk, d = wkDays(w.w); return marks.map((v, i) => (d[i] >= w.pz ? "pz" : v)); };
   const wkCirclesPz = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   const wkLinePz = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : s === "pz" ? PZ_IC : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   function wkPauseSheet() {
     const w = S.wk, tk = todayKey(), x = w.it.find((y) => !wkItem(y).done) || w.it[0], s = wkItem(x), sun = tk === dkey(addDays(fromKey(w.w), 6));
-    const body = `<div class="wk-res"><div class="wk-badge soft pzb">${PZ_IC}</div><h4>${sun ? "Пауза на сегодня" : "Пауза до воскресенья"}</h4><p>Пропуски в эти дни не испортят задание. Записывать еду можно как обычно.</p></div>
+    const body = `<div class="wk-res"><div class="wk-badge soft pzb">${PZ_IC}</div><h4>Пауза до конца недели</h4><p>Пропуски до конца недели не испортят задание. Записывать еду можно как обычно.</p></div>
       <div class="wk-week pzw c-${WK[x.m].c}"><h6><b>Выполнено ${s.g} из ${x.n} ${wkOf(x.n)}</b><span>Эта неделя</span></h6>${wkCirclesPz(wkDays(w.w).map((k, i) => (k >= tk ? "pz" : s.marks[i])))}</div>
       <div class="pz-note">В понедельник будет новое задание.<br>Вернуться можно в любой момент.</div>`;
     setSheet("Пауза", wkNb(body), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pz-no">Отмена</button><button class="btn" id="pz-yes">На паузу</button></div>`, () => wkSheet());
@@ -8771,7 +8776,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { freeze: () => freezePastNorms(), greet: () => nrGreet(nomiReview()), ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
-  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); } };
+  window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); }, pz: () => wkPz(), sum: () => wkSum(true), pair: () => weekPair() };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);
   window.__porsiya.planSlip = () => planSlip(); window.__porsiya.checkStage = () => checkStage(); window.__porsiya.weekPair = () => weekPair(); window.__porsiya.pinfo = () => planInfo(); window.__porsiya.planCheck = () => planCheck();
