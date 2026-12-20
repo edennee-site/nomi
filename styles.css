@@ -3277,3 +3277,18 @@ button.nv-btn:active { transform: scale(.94); }
 /* Вес: график использует те же поля слева и справа, что текст слайда. */
 .wr-redesign .wr-v-weight .wr-vis { right:var(--side);top:calc(29% - clamp(8px,1.8cqh,18px)); }
 .wr-redesign .wr-v-weight .wr-vis .wr-wch { display:block;width:100%;max-width:none;height:auto; }
+
+/* В нижних рядах подписи переносятся внутри своей колонки, не касаясь разделителя. */
+.wr-redesign .wr-frame { --wr-divider-inset:clamp(10px,calc(4.1 * var(--wr-stat)),19px); }
+.wr-redesign .wr-st,.wr-redesign .wr-rleg { padding-top:calc(var(--u)*4.9); }
+.wr-redesign .wr-st > div,.wr-redesign .wr-st:has(> div:nth-child(3):last-child) > div,
+.wr-redesign .wr-rleg > div { padding-inline:var(--wr-divider-inset); }
+.wr-redesign .wr-st > div:first-child,.wr-redesign .wr-st:has(> div:nth-child(3):last-child) > div:first-child,
+.wr-redesign .wr-rleg > div:first-child { padding-inline-start:0; }
+.wr-redesign .wr-st > div:last-child,.wr-redesign .wr-st:has(> div:nth-child(3):last-child) > div:last-child,
+.wr-redesign .wr-rleg > div:last-child { padding-inline-end:0; }
+.wr-redesign .wr-st span,.wr-redesign .wr-rleg span,.wr-redesign .wr-rleg em {
+  white-space:normal;overflow-wrap:break-word;text-wrap:balance;
+}
+.wr-redesign .wr-v-share .wc-grid > div:nth-child(odd) { padding-inline-end:var(--wr-divider-inset); }
+.wr-redesign .wr-v-share .wc-grid > div:nth-child(even) { padding-inline-start:var(--wr-divider-inset); }
