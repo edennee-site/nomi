@@ -1557,7 +1557,7 @@ const H = {
       return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
     }
     if (req.method !== "POST") return new Response("Nomi", url.pathname === "/"
-      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2", "X-Nomi-Report-Banners": "new-year-1" } }
+      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2", "X-Nomi-Report-Banners": "new-year-2" } }
       : { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
