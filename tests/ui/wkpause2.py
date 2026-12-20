@@ -46,5 +46,28 @@ async def m():
     ck(not (w["lv"].get("kcal") or {}).get("f"),f"2: невыполненное без неудачи {w['lv']}")
     ck(w["st"]==st0 and not w.get("res"),"2: серия та же, итогов нет")
     pr=await pg.evaluate("__porsiya.wk.pair()"); ck(pr["wkp"]["t"]==[],f"2: бот в итогах прошлой недели без задания {pr['wkp']['t']}")
+    # 3. было дополнительное, основное «развыполнилось» (удалил еду), пауза; потом основное снова выполнено
+    pg,errs=await setup(b); E+=errs
+    await pg.evaluate(SETIT,[{"m":"log","n":2}])
+    await pg.evaluate("(()=>{const W=__porsiya.wk.S().wk; W.pz=null; W.bx={m:'kcal',n:2,from:W.w,nt:1}; W.it[0].n=6})()"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(300)
+    await pg.click("#wk-open") if await pg.query_selector("#wk-open") else await pg.click("#t-wk .card"); await pg.wait_for_timeout(500)
+    ck(await pg.query_selector("#wk-pz") is not None,"3: можно поставить на паузу, когда основное не выполнено")
+    await pg.click("#wk-pz"); await pg.wait_for_timeout(500); await pg.click("#pz-yes"); await pg.wait_for_timeout(700)
+    ck(await pg.evaluate("__porsiya.wk.pz()"),"3: пауза включена")
+    ck("Дополнительное" not in N(await pg.inner_text("#t-wk")),"3: на паузе дополнительного не видно")
+    await pg.evaluate("(()=>{__porsiya.wk.S().wk.it[0].n=2})()"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(300)
+    ck(not await pg.evaluate("__porsiya.wk.pz()"),"3: основное снова выполнено, паузы нет")
+    await pg.evaluate("window.__off+=5*864e5"); await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(400)
+    w=await pg.evaluate("JSON.parse(JSON.stringify(__porsiya.wk.S().wk))"); last=w["h"][-1]
+    ck(last.get("ok") and not last.get("pz"),f"3: неделя засчитана {last.get('ok')} {last.get('pz')}")
+    # 4. пауза, неделя закончилась, понедельник ещё до пересчёта: бот не пишет про задание
+    pg,errs=await setup(b); E+=errs
+    await pg.evaluate(SETIT,[{"m":"log","n":6}])
+    sm=await pg.evaluate("__porsiya.wk.sum()"); ck(sm and sm.get("it")==[],"4: сводка без задания на паузе")
+    await pg.evaluate("window.__off+=5*864e5")
+    pr=await pg.evaluate("__porsiya.wk.pair()"); ck(pr["wkp"]["t"]==[],f"4: в понедельник до пересчёта прошлая неделя без задания {pr['wkp']['t']}")
+    await pg.evaluate("__porsiya.wk.render()"); await pg.wait_for_timeout(400)
+    pr=await pg.evaluate("__porsiya.wk.pair()"); ck(pr["wkp"]["t"]==[],"4: и после пересчёта тоже")
+    await pg.wait_for_timeout(3000); ck(not await pg.evaluate("document.querySelector('#sheet.open')"),"4: окно итогов за паузу не всплыло")
     print("ERRS",E[:3]); print("ISSUES", ISSUES or "none")
 asyncio.run(m())
