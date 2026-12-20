@@ -2917,7 +2917,7 @@ button.nv-btn:active { transform: scale(.94); }
 }
 .diary-find-launch svg { width: 19px; height: 19px; }
 .diary-find { padding-top: 2px; }
-.diary-find .search { border: 1px solid var(--hair); box-shadow: none; }
+.diary-find .search { border: 0; box-shadow: none; } /* 2.1.677: без обводки */
 .diary-find .search input { min-width: 0; }
 .diary-find .search input::-webkit-search-cancel-button { display: none; }
 .diary-find-status { font-size: 13px; color: var(--g60); margin: 16px 3px 8px; }
