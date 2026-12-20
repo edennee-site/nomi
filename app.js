@@ -3293,7 +3293,7 @@
   function wkPauseSheet() {
     const w = S.wk, tk = todayKey(), x = w.it.find((y) => !wkItem(y).done) || w.it[0], s = wkItem(x), sun = tk === dkey(addDays(fromKey(w.w), 6));
     const body = `<div class="wk-res"><div class="wk-badge soft pzb">${PZ_IC}</div><h4>${sun ? "Пауза на сегодня" : "Пауза до воскресенья"}</h4><p>Пропуски в эти дни не испортят задание. Записывать еду можно как обычно.</p></div>
-      <div class="wk-week c-${WK[x.m].c}"><h6><span>Эта неделя</span><b>Выполнено ${s.g} из ${x.n} ${wkOf(x.n)}</b></h6>${wkCirclesPz(wkDays(w.w).map((k, i) => (k >= tk ? "pz" : s.marks[i])))}</div>
+      <div class="wk-week pzw c-${WK[x.m].c}"><h6><span>Эта неделя</span><b>Выполнено ${s.g} из ${x.n} ${wkOf(x.n)}</b></h6>${wkCirclesPz(wkDays(w.w).map((k, i) => (k >= tk ? "pz" : s.marks[i])))}</div>
       <div class="pz-note">В понедельник будет новое задание.<br>Вернуться можно в любой момент.</div>`;
     setSheet("Пауза", wkNb(body), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pz-no">Отмена</button><button class="btn" id="pz-yes">На паузу</button></div>`, () => wkSheet());
     $("#pz-no").onclick = () => wkSheet();
@@ -3429,7 +3429,7 @@
     const blocks = only ? block(only, false) : wkBxOn() ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>');
     // 2.1.669: пауза — тихая строка в самом низу, пока задание не выполнено
     const canPz = !wkPz() && !wkBxOn() && w.it.some((x) => !wkItem(x).done);
-    const pzRow = canPz ? `<div class="wk-rows pz-rows"><div class="wk-r pz-row" id="wk-pz" role="button"><span class="wk-ri">${PZ_IC}</span><div class="wk-rt"><b>Нужна передышка?</b><span>Задание можно поставить на паузу</span></div>${icon("right")}</div></div>` : ""; // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
+    const pzRow = canPz ? `<div class="wk-rows pz-rows"><div class="wk-r pz-row" id="wk-pz" role="button"><span class="wk-ri">${PZ_IC}</span><div class="wk-rt"><b>Нужна передышка?</b><span>Поставить задание на паузу</span></div>${icon("right")}</div></div>` : ""; // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
     openSheet("Задание недели", wkNb(blocks + pzRow), `<button class="btn" id="wk-ok">Понятно</button>`);
     nmSayInit();
