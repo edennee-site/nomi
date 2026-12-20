@@ -7784,6 +7784,102 @@
     }
     return entries;
   }
+  // 2.1.675 (владелец): «Поделиться неделей» — итоги прошлой календарной недели (пн–вс), картинку можно отправить тренеру или в сторис
+  function weekShareData() {
+    const mon = addDays(monday(new Date()), -7), days = Array.from({ length: 7 }, (_, i) => dkey(addDays(mon, i)));
+    const ws = weekSum(mon, 7); if (!ws.days) return null;
+    const S0 = { k: 0, p: 0, f: 0, c: 0 }, N0 = { k: 0, p: 0, f: 0, c: 0 };
+    days.filter(isLogged).forEach((k) => { const t = totals(k), n = normFor(k); S0.k += t.k; S0.p += t.p; S0.f += t.f; S0.c += t.c; N0.k += dayNorm(k); N0.p += n.p; N0.f += n.f; N0.c += n.c; });
+    const av = (o) => ({ k: r0(o.k / ws.days), p: r0(o.p / ws.days), f: r0(o.f / ws.days), c: r0(o.c / ws.days) });
+    // вес: последнее взвешивание недели минус последнее до неё (или первое в неделе); без взвешиваний в неделе строки нет
+    const inW = Object.keys(S.weights).filter((k) => dateKeyOK(k) && k >= days[0] && k <= days[6]).sort();
+    let dw = null;
+    if (inW.length) { const end = +S.weights[inW[inW.length - 1]], b0 = weightAt(dkey(addDays(mon, -1))), st = b0 != null ? +b0 : inW.length > 1 ? +S.weights[inW[0]] : null; if (st != null && isFinite(st) && isFinite(end)) dw = r1(end - st); }
+    return { mon, sun: addDays(mon, 6), a: av(S0), n: av(N0), days: ws.days, inN: ws.inNorm, dw };
+  }
+  function weekRange(a, b) {
+    const L = I18N.LANG, d1 = a.getDate(), d2 = b.getDate(), m1 = a.getMonth(), m2 = b.getMonth();
+    const EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const KK = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"];
+    const UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+    if (L === "en") return m1 === m2 ? `${EN[m1]} ${d1}–${d2}` : `${EN[m1]} ${d1} – ${EN[m2]} ${d2}`;
+    if (L === "kk") return m1 === m2 ? `${d1}–${d2} ${KK[m1]}` : `${d1} ${KK[m1]} – ${d2} ${KK[m2]}`;
+    if (L === "uz") return m1 === m2 ? `${d1}–${d2}-${UZ[m1]}` : `${d1}-${UZ[m1]} – ${d2}-${UZ[m2]}`;
+    return m1 === m2 ? `${d1}–${d2} ${MONG[m1]}` : `${d1} ${MONG[m1]} – ${d2} ${MONG[m2]}`;
+  }
+  function weekShareRows(d) {
+    const g = tr("г");
+    return {
+      avg: [["Калории", fmt(d.a.k), "/ " + fmt(d.n.k)], ["Белки", fmt(d.a.p), `/ ${fmt(d.n.p)} ${g}`], ["Жиры", fmt(d.a.f), `/ ${fmt(d.n.f)} ${g}`], ["Углеводы", fmt(d.a.c), `/ ${fmt(d.n.c)} ${g}`]],
+      wk: [["Записи", tr(`${d.days} из 7 ${plural(7, "дня", "дней", "дней")}`), ""]].concat(d.dw != null ? [["Вес", (d.dw > 0 ? "+" : d.dw < 0 ? "−" : "") + dec(Math.abs(d.dw)) + " " + tr("кг"), ""]] : []),
+    };
+  }
+  function weekShareSheet() {
+    const d = weekShareData();
+    if (!d) { toast("За прошлую неделю записей нет"); return; }
+    const R = weekShareRows(d), row = ([l, v, m]) => `<div class="ws-rw"><span>${tr(l)}</span><u></u><b>${v}${m ? ` <small>${m}</small>` : ""}</b></div>`;
+    const body = `<div class="ws-card"><img class="ws-art l" src="wkshare.png?v=1" alt=""><img class="ws-art d" src="wkshare-d.png?v=1" alt="">
+      <div class="ws-lg"><img src="logo.png" alt="">Nomi Fit</div><h3 class="ws-h">${tr("Итоги недели")}</h3><div class="ws-dt" data-notr>${weekRange(d.mon, d.sun)}</div>
+      <div class="ws-lb"><span>${tr("В среднем за день")}</span><span>${tr("факт / норма")}</span></div>${R.avg.map(row).join("")}
+      <div class="ws-lb"><span>${tr("За неделю")}</span></div>${R.wk.map(row).join("")}
+      <div class="ws-sep"></div><div class="ws-tot"><span>${tr("Дней в норме")}</span><span>${tr(`${d.inN} из 7`)}</span></div>
+      <div class="ws-ft">@nomifit_bot ${tr("в Telegram")}</div></div>
+      <p class="ws-note">${tr("Картинку можно отправить тренеру или в сторис")}</p>`;
+    openSheet("Прошлая неделя", body, `<button class="btn" id="ws-go">${icon("share")}<span>Поделиться</span></button>`);
+    $("#ws-go").onclick = () => shareWeek(d);
+    stAdd("v_wshare");
+  }
+  async function drawWeekCard(d) {
+    try { await Promise.all([document.fonts.load('400 40px "Inter"'), document.fonts.load('500 40px "Inter"'), document.fonts.load('600 60px "Inter"')]); } catch (e) {}
+    const img = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    const [logo, art] = await Promise.all([img("logo.png"), img("wkshare.png?v=1")]);
+    const W = 1080, H = 1920, K = 2.6, CX = 72, CW = W - CX * 2, P = 22 * K, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+    const F = (w, s) => `${w} ${s * K}px Inter, system-ui, sans-serif`;
+    const R = weekShareRows(d), rows = R.avg.length + R.wk.length;
+    const CH = K * (284 + rows * 33); // отступы и строки как в окне: шапка 108, две подписи 72, итог 78, низ 26
+    const CY = Math.round((H - CH) / 2);
+    x.fillStyle = "#F2F2F5"; x.fillRect(0, 0, W, H);
+    x.save(); x.beginPath(); x.roundRect ? x.roundRect(CX, CY, CW, CH, 28 * K) : x.rect(CX, CY, CW, CH); x.fillStyle = "#fff"; x.fill(); x.clip();
+    if (art) { const aw = 170 * K, ah = aw * art.height / art.width; x.drawImage(art, CX + CW - aw + 22 * K, CY - 8 * K, aw, ah); }
+    x.restore();
+    const L = CX + P, Rr = CX + CW - P; let y = CY + 22 * K;
+    const t = (s, X, Y, f, col, al = "left") => { x.font = f; x.fillStyle = col; x.textAlign = al; x.fillText(s, X, Y); };
+    if (logo) { x.save(); x.beginPath(); x.roundRect ? x.roundRect(L, y, 24 * K, 24 * K, 7 * K) : x.rect(L, y, 24 * K, 24 * K); x.clip(); x.drawImage(logo, L, y, 24 * K, 24 * K); x.restore(); }
+    t("Nomi Fit", L + 32 * K, y + 17 * K, F(500, 14), "#111");
+    y += 24 * K + 18 * K + 22 * K; t(tr("Итоги недели"), L, y, F(600, 22), "#111");
+    y += 22 * K; t(weekRange(d.mon, d.sun), L, y, F(400, 13.5), "#8A8A90");
+    const lbl = (a, b) => { y += 30 * K; t(a, L, y, F(400, 12), "#8A8A90"); if (b) t(b, Rr, y, F(400, 12), "#8A8A90", "right"); y += 6 * K; };
+    const row = ([l, v, m]) => {
+      y += 27 * K; t(tr(l), L, y, F(400, 14.5), "#111");
+      x.font = F(400, 12); const mw = m ? x.measureText(" " + m).width : 0; if (m) t(" " + m, Rr, y, F(400, 12), "#8A8A90", "right");
+      x.font = F(500, 14.5); const vw = x.measureText(v).width; t(v, Rr - mw, y, F(500, 14.5), "#111", "right");
+      x.font = F(400, 14.5); const lw = x.measureText(tr(l)).width; const a0 = L + lw + 8 * K, a1 = Rr - mw - vw - 8 * K;
+      x.fillStyle = "#D7D7DC"; for (let px = a0; px < a1; px += 4 * K) { x.beginPath(); x.arc(px, y - 4 * K, 0.75 * K, 0, 6.2832); x.fill(); }
+      y += 6 * K;
+    };
+    lbl(tr("В среднем за день"), tr("факт / норма")); R.avg.forEach(row);
+    lbl(tr("За неделю")); R.wk.forEach(row);
+    y += 18 * K; x.strokeStyle = "#D7D7DC"; x.lineWidth = 1.5 * K; x.setLineDash([4 * K, 3 * K]); x.beginPath(); x.moveTo(L, y); x.lineTo(Rr, y); x.stroke(); x.setLineDash([]);
+    y += 30 * K; t(tr("Дней в норме"), L, y, F(600, 16), "#111"); t(tr(`${d.inN} из 7`), Rr, y, F(600, 16), "#111", "right");
+    y += 30 * K; t("@nomifit_bot " + tr("в Telegram"), L, y, F(400, 11.5), "#ACACB2");
+    return c;
+  }
+  async function shareWeek(d) {
+    const b = $("#ws-go"); if (!b || b.disabled) return; b.disabled = true; const lbl = b.innerHTML; b.textContent = tr("Готовлю картинку…"); haptic("light");
+    try {
+      const c = await drawWeekCard(d), dataUrl = c.toDataURL("image/jpeg", 0.9);
+      const blob = await (await fetch(dataUrl)).blob(), file = new File([blob], `nomi-week-${dkey(d.mon)}.jpg`, { type: "image/jpeg" });
+      const story = inTg && API && tg.initData && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast("7.8");
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+      else if (story) {
+        const r = await fetch(API.replace(/\/$/, "") + "/story", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ img: dataUrl.split(",")[1] }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.url) throw new Error("story upload " + r.status);
+        tg.shareToStory(j.url, { text: tr("Моя неделя в Nomi Fit") + " @nomifit_bot" });
+      } else { const a = document.createElement("a"); a.href = dataUrl; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast("Картинка сохранена"); }
+      stAdd("wshare");
+    } catch (e) { if (!(e && e.name === "AbortError")) { toast("Не получилось поделиться. Попробуй ещё раз"); reportErr(e, "week share"); } }
+    if (b.isConnected) { b.disabled = false; b.innerHTML = lbl; }
+  }
   function diaryFindSheet(state = { query:"", limit:DIARY_FIND_PAGE, scroll:0 }, fromEntry = false) {
     const W = diaryFindWords(), entries = diaryFindIndex();
     const body = `<div class="diary-find" data-notr>
@@ -7832,7 +7928,7 @@
   let hist = { range: "week", sel: null };
   function renderHistory() {
     const s = $("#s-history");
-    s.innerHTML = `<div class="top"><div><h1>История</h1><div class="date">Статистика и вес</div></div><button type="button" class="diary-find-launch" id="diary-find-open" data-notr aria-label="${esc(diaryFindWords().title)}">${icon("search")}</button></div>
+    s.innerHTML = `<div class="top"><div><h1>История</h1><div class="date">Статистика и вес</div></div><div class="hist-acts"><button type="button" class="diary-find-launch" id="ws-open" aria-label="Поделиться неделей">${icon("share")}</button><button type="button" class="diary-find-launch" id="diary-find-open" data-notr aria-label="${esc(diaryFindWords().title)}">${icon("search")}</button></div></div>
       <div style="margin-top:24px">${segHTML("range", [["week", "7 дней"], ["month", "30 дней"]], hist.range)}</div>
       <div class="gap"></div>
       <div class="card" id="h-card"></div>
@@ -7842,6 +7938,7 @@
       <div class="section-h"><h2>По дням</h2></div>
       <div id="h-days"></div>`;
     $("#diary-find-open").onclick = () => diaryFindSheet();
+    $("#ws-open").onclick = () => weekShareSheet();
     bindSeg(s, "range", (v) => { hist.range = v; hist.sel = null; drawHist(true); });
     drawHist(); requestAnimationFrame(drawWeight);
   }
@@ -8776,6 +8873,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { freeze: () => freezePastNorms(), greet: () => nrGreet(nomiReview()), ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
+  window.__porsiya.ws = { data: () => weekShareData(), open: () => weekShareSheet(), draw: (d) => drawWeekCard(d || weekShareData()), range: (a, b) => weekRange(a, b) };
   window.__porsiya.wk = { nf: (k) => normFor(k), sync: () => wkSync(), state: () => S.wk, pass: (m, k) => wkPass(m, k), render: () => { window.__porsiya.toToday(); lastVals.clear(); show("today", { force: true }); }, sheet: () => wkSheet(), result: () => wkResult(), S: () => S, sugarK, mapItems, addEntries, bxNote: () => { const w = S.wk; if (w && w.bx) w.bx.nt = 0; wkBxNote(); }, pz: () => wkPz(), sum: () => wkSum(true), pair: () => weekPair() };
   window.__porsiya.auto = { run: () => autoAdjust(), state: () => (S.plan ? sustainedState(S.plan, planInfo()) : null), ask: () => (S.plan && S.plan.ask ? S.plan.ask.k : null), resolve: (y) => { if (S.plan && S.plan.ask) resolveAsk(S.plan, S.plan.ask.k, y); }, note: () => { const e = document.getElementById("plan-note"); return e ? e.querySelector("p").textContent : null; }, dismiss: () => { const e = document.getElementById("plan-note"); if (e) e.remove(); }, floor: () => calorieFloor(S.profile) };
   window.__porsiya.dayIndex = dayIndex; window.__porsiya.planKgWeek = (pl) => planKgWeek(pl);

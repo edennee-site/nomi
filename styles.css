@@ -3015,3 +3015,27 @@ button.nv-btn:active { transform: scale(.94); }
 #t-wk.wk-out > .card { opacity: 0; transform: scale(.98); }
 #t-wk.wk-in > .card { opacity: 0; transform: translateY(6px); transition: none; }
 #t-wk.wk-in.wk-on > .card { opacity: 1; transform: none; transition: opacity .32s ease .06s, transform .38s cubic-bezier(.2,.8,.2,1) .06s; }
+
+/* 2.1.675: поделиться неделей */
+.hist-acts { display: flex; gap: 8px; align-self: center; }
+.ws-card { position: relative; overflow: hidden; background: var(--card); border-radius: 28px; padding: 22px 22px 20px; font-feature-settings: "tnum"; }
+.ws-art { position: absolute; top: -8px; right: -22px; width: 170px; pointer-events: none; }
+.ws-art.d { display: none; }
+:root[data-theme="dark"] .ws-art.l { display: none; }
+:root[data-theme="dark"] .ws-art.d { display: block; }
+.ws-lg { position: relative; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.ws-lg img { width: 24px; height: 24px; border-radius: 7px; }
+.ws-h { position: relative; font-size: 22px; font-weight: 600; letter-spacing: -.02em; margin: 18px 0 2px; }
+.ws-dt { position: relative; font-size: 13.5px; color: var(--g60); }
+.ws-lb { display: flex; justify-content: space-between; font-size: 12px; color: var(--g60); margin: 18px 0 10px; }
+.ws-lb + .ws-rw { margin-top: 0; }
+.ws-rw { display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; margin-top: 13px; }
+.ws-rw u { flex: 1; border-bottom: 1.5px dotted var(--g20); transform: translateY(-4px); min-width: 10px; }
+.ws-rw b { font-weight: 500; white-space: nowrap; }
+.ws-rw b small { color: var(--g60); font-weight: 400; font-size: 12px; }
+.ws-sep { border-top: 1.5px dashed var(--g20); margin: 18px 0 14px; }
+.ws-tot { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 600; }
+.ws-ft { font-size: 11.5px; color: var(--g40); margin-top: 16px; }
+.ws-note { text-align: center; font-size: 13px; color: var(--g60); margin: 16px 0 4px; }
+#ws-go { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#ws-go svg { width: 20px; height: 20px; }
