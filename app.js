@@ -5507,30 +5507,57 @@
     const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
     const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d, src); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
     stageClose = close;
-    let downT = 0, hold = null, sx = 0, sy = 0;
-    const stage = $(".wr-stage", el);
-    stage.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; downT = Date.now(); sx = e.clientX; sy = e.clientY; hold = setTimeout(pause, 220); });
-    // 2.1.321 (владелец): смахивание вниз как в Instagram: экран едет за пальцем и уменьшается, фон темнеет; отпустил ниже порога, улетает вниз
-    let drg = false, lastY = 0, lastT = 0, vy = 0;
-    const frame = $(".wr-frame", el); // шкалы, крестик и экраны едут вместе (2.1.322)
+    let pointer = null, axis = "", downT = 0, hold = null, sx = 0, sy = 0, lastY = 0, lastT = 0, vy = 0;
+    const stage = $(".wr-stage", el), frame = $(".wr-frame", el);
+    const finish = () => { clearTimeout(hold); pointer = null; axis = ""; lastT = 0; };
+    const capture = (e) => { try { stage.setPointerCapture(e.pointerId); } catch (_) {} };
+    const turn = (dir) => {
+      const n = i + dir;
+      if (n < 0 || n >= N) resume(); else go(n);
+    };
+    stage.addEventListener("pointerdown", (e) => {
+      if (pointer != null || stageClose !== close || e.button !== 0 || e.target.closest("button")) return;
+      pointer = e.pointerId; axis = ""; sx = e.clientX; sy = e.clientY; downT = Date.now(); lastT = 0; vy = 0;
+      hold = setTimeout(pause, 220);
+    });
     const drgSet = (dy, anim) => { const p = Math.min(Math.max(dy, 0) / innerHeight, 1); frame.style.transition = anim ? "transform .3s cubic-bezier(.22,1,.36,1), border-radius .3s, opacity .3s" : "none"; frame.style.transform = dy > 0 ? `translateY(${dy}px) scale(${1 - p * 0.25})` : ""; frame.style.borderRadius = dy > 0 ? "24px" : "";  el.style.transition = anim ? "background-color .3s" : "none"; el.style.backgroundColor = dy > 0 ? `rgba(14,14,20,${1 - p * 1.6})` : ""; };
     stage.addEventListener("pointermove", (e) => {
-      if (!downT) return; const dy = e.clientY - sy, dx = e.clientX - sx;
-      if (!drg) { if (dy > 10 && dy > Math.abs(dx) * 1.2) { drg = true; clearTimeout(hold); pause(); try { stage.setPointerCapture(e.pointerId); } catch (er) {} } else return; }
-      const t = performance.now(); if (lastT) vy = (e.clientY - lastY) / Math.max(t - lastT, 1); lastY = e.clientY; lastT = t; drgSet(dy, false);
+      if (e.pointerId !== pointer) return;
+      const dy = e.clientY - sy, dx = e.clientX - sx, ax = Math.abs(dx), ay = Math.abs(dy);
+      if (!axis && Math.max(ax, ay) > 12) {
+        clearTimeout(hold);
+        if (ax > ay * 1.2) { axis = "x"; capture(e); }
+        else if (dy > ax * 1.2) { axis = "down"; pause(); capture(e); }
+        else if (-dy > ax * 1.2) axis = "up";
+      }
+      if (axis !== "down") return;
+      const t = performance.now();
+      if (lastT) vy = (e.clientY - lastY) / Math.max(t - lastT, 1);
+      lastY = e.clientY; lastT = t; drgSet(dy, false);
     });
     stage.addEventListener("pointerup", (e) => {
-      if (drg) { drg = false; downT = 0; const dy = e.clientY - sy; lastT = 0;
+      if (e.pointerId !== pointer) return;
+      const mode = axis, dy = e.clientY - sy, dx = e.clientX - sx, ax = Math.abs(dx), ay = Math.abs(dy);
+      const long = Date.now() - downT > 220;
+      finish();
+      if (mode === "down") {
         if (dy > 110 || (vy > 0.6 && dy > 40)) { frame.style.transition = "transform .34s cubic-bezier(.4,0,1,1), opacity .3s"; frame.style.transform = `translateY(${innerHeight * 0.75}px) scale(.68)`; frame.style.opacity = "0"; el.style.transition = "background-color .32s"; el.style.backgroundColor = "rgba(14,14,20,0)"; setTimeout(close, 260); }
         else { drgSet(0, true); resume(); }
-        return; }
-      if (!downT || e.target.closest("button")) return; clearTimeout(hold); const long = Date.now() - downT > 220; downT = 0;
-      if (e.clientY - sy > 90 && Math.abs(e.clientX - sx) < 80) { close(); return; }
-      if (long) { resume(); return; }
-      const bounds = stage.getBoundingClientRect();
-      if (e.clientX - bounds.left < bounds.width * 0.3) go(i - 1); else go(i + 1);
+        return;
+      }
+      const bounds = stage.getBoundingClientRect(), minSwipe = Math.min(62, Math.max(36, bounds.width * .12));
+      if ((!mode || mode === "x") && ax >= minSwipe && ax > ay * 1.2) { turn(dx < 0 ? 1 : -1); return; }
+      if (!mode && dy > 90 && dy > ax * 1.2) { close(); return; }
+      if (mode || long || Math.max(ax, ay) > 12 || e.target.closest("button")) { resume(); return; }
+      const at = (sx - bounds.left) / bounds.width;
+      if (at < .32) turn(-1); else if (at > .68) turn(1); else resume();
     });
-    stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; if (drg) { drg = false; drgSet(0, true); } resume(); });
+    const cancel = (e) => {
+      if (e.pointerId !== pointer) return;
+      const wasDown = axis === "down"; finish(); if (wasDown) drgSet(0, true); resume();
+    };
+    stage.addEventListener("pointercancel", cancel);
+    stage.addEventListener("lostpointercapture", (e) => { if (e.target === stage) cancel(e); });
     $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
     $("#wr-share", el).onclick = () => shareWrap(d, true);
     fit(); updateBack(); raf2(() => { if (stageClose !== close) return; el.classList.add("on"); go(0); });

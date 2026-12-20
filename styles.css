@@ -3273,3 +3273,7 @@ button.nv-btn:active { transform: scale(.94); }
 }
 
 .wr-redesign .wr-v-character .wr-head > .wr-type { max-width:96%; }
+
+/* Вес: график использует те же поля слева и справа, что текст слайда. */
+.wr-redesign .wr-v-weight .wr-vis { right:var(--side);top:calc(29% - clamp(8px,1.8cqh,18px)); }
+.wr-redesign .wr-v-weight .wr-vis .wr-wch { display:block;width:100%;max-width:none;height:auto; }
