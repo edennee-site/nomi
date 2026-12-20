@@ -44,7 +44,7 @@
 Не торопись за едой	Don’t rush your meals	Тамақтанғанда асықпаңыз	Ovqatlanayotganda shoshmang
 Сытость приходит не сразу	Fullness takes a little time	Тоқтық бірден келмейді	To‘qlik darhol kelmaydi
 Уже {n} дней с записями	{n} days of logging already	Жазбалармен {n} күн өтті	Yozuvlar bilan {n} kun o‘tdi
-Это большой путь, так держать.	That’s a long way, keep it up.	Бұл үлкен жол, осылай жалғастырыңыз.	Bu katta yo‘l, shunday davom eting.
+Это большой путь, так держать.	That’s a long way, keep it up.	Үлкен жол, осылай жалғастырыңыз.	Bu katta yo‘l, shunday davom eting.
 {n} неделя подряд без пропусков	{n} week in a row with no gaps	Қатарынан {n} апта үзіліссіз	Ketma-ket {n} hafta uzilishsiz
 {n} недели подряд без пропусков	{n} weeks in a row with no gaps	Қатарынан {n} апта үзіліссіз	Ketma-ket {n} hafta uzilishsiz
 {n} недель подряд без пропусков	{n} weeks in a row with no gaps	Қатарынан {n} апта үзіліссіз	Ketma-ket {n} hafta uzilishsiz
@@ -113,3 +113,5 @@
 На прошлой неделе калории в норме {n} из {n} дней, а на позапрошлой только {n} из {n}.	Last week calories were within the norm on {n} of {n} days, compared with only {n} of {n} the week before.	Өткен аптада калория {n} / {n} күн нормада болды, ал оның алдындағы аптада тек {n} / {n}.	O‘tgan haftada kaloriya {n} / {n} kun me’yorda bo‘ldi, undan oldingi haftada esa atigi {n} / {n}.
 На прошлой неделе калории в норме {n} из {n} дней, а на позапрошлой ни одного дня.	Last week calories were within the norm on {n} of {n} days, and not a single day the week before.	Өткен аптада калория {n} / {n} күн нормада болды, ал оның алдындағы аптада бірде-бір күн болмады.	O‘tgan haftada kaloriya {n} / {n} kun me’yorda bo‘ldi, undan oldingi haftada esa birorta kun ham bo‘lmadi.
 Дней в норме: было {n}, стало {n}.	Days within the norm: {n} before, {n} now.	Нормадағы күндер: бұрын {n}, қазір {n}.	Me’yordagi kunlar: avval {n}, endi {n}.
+Переборов: было {n}, стало {n}.	Days over the norm: {n} before, {n} now.	Асқан күндер: бұрын {n}, қазір {n}.	Ortiqcha kunlar: avval {n}, endi {n}.
+Дневник уже вошёл в привычку.	The diary is already a habit.	Күнделік әдетке айналды.	Kundalik odatga aylandi.

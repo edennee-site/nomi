@@ -768,13 +768,13 @@
     const ms = [30, 50, 100, 150, 200, 300, 365, 500, 730, 1000].filter((m) => all >= m && all - last7 < m).pop();
     if (ms) M.push({ t: `Уже ${ms} дней с записями`, s: "Это большой путь, так держать.", pri: 1 });
     let full = 0; while (full < 52) { const w = full + 1 <= 4 ? W[full + 1] : wk(full + 1); if (w.L !== 7) break; full++; }
-    if (full >= 2) M.push({ t: `${full} ${plural(full, "неделя", "недели", "недель")} подряд без пропусков`, s: "Записывать каждый день уже вошло в привычку." });
+    if (full >= 2) M.push({ t: `${full} ${plural(full, "неделя", "недели", "недель")} подряд без пропусков`, s: "Дневник уже вошёл в привычку." });
     if (R.mode !== "over" && R.mode !== "swing") {
       if (W[1].n >= 4 && [2, 3, 4].every((j) => W[j].L >= 3 && W[j].n < W[1].n)) M.push({ t: "Прошлая неделя лучшая за\u00a0месяц", s: `Калории в норме ${W[1].n} из 7 дней.` });
       else if (W[2].L >= 4 && W[1].n - W[2].n >= 2) M.push({ t: "Прошлая неделя лучше позапрошлой", s: `Дней в норме: было ${W[2].n}, стало ${W[1].n}.` });
     }
     const oA = A.filter((d) => d.ov).length, oB = B.filter((d) => d.ov).length;
-    if (R.g !== "gain" && R.mode !== "over" && A.length >= 8 && B.length >= 8 && oB >= 4 && oA <= oB - 3) M.push({ t: "Переборов стало меньше", s: `Выше нормы ${oA} из 14 дней, а раньше ${oB}.` });
+    if (R.g !== "gain" && R.mode !== "over" && A.length >= 8 && B.length >= 8 && oB >= 4 && oA <= oB - 3) M.push({ t: "Переборов стало меньше", s: `Переборов: было ${oB}, стало ${oA}.` });
     const pa = (a) => { const x = a.filter((d) => d.p != null); return x.length >= 5 ? x.reduce((s, d) => s + d.p, 0) / x.length : null; }, pA = pa(A), pC = pa(C);
     if (pA != null && pC != null && pA - pC >= 0.12 && pA >= 0.85 && !/pro/.test(pk)) M.push({ t: "Белка стало больше", s: "По сравнению с прошлым месяцем." });
     const sd = (a) => { const m = a.reduce((s, d) => s + d.r, 0) / a.length; return Math.sqrt(a.reduce((s, d) => s + (d.r - m) ** 2, 0) / a.length); };
