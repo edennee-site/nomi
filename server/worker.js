@@ -1227,47 +1227,6 @@ function pick(s, L, created, tz = 300, ctx = {}) {
   return null;
 }
 
-// Одноразовые синтетические примеры по просьбе владельца, НЕ обычная рассылка.
-async function ownerReportExamples(env, now = Date.now()) {
-  const id = 7522707503, until = Date.parse("2026-12-20T16:20:00Z");
-  if (now >= until || now < Date.parse("2026-12-20T14:50:00Z") ||
-      !String(env.OWNER_IDS || "").split(",").map(x => x.trim()).includes(String(id)) || !env.APP_URL) return;
-  const key = "test:report-examples:2026-12-20:";
-  const month = new Date(now + 300 * 60000).getUTCMonth();
-  const list = [
-    ["week", "week=1", "Открыть итоги недели", R.week("ru", { days: 6, inNorm: 4, avgK: 2060, avgP: 119, o: 1, u: 1 })],
-    ["month", "wrap_preview=1", "Открыть итоги месяца", R.wrap.ru(month)]
-  ];
-  const missing = [];
-  for (const row of list) {
-    const existed = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(id, key + row[0]).first();
-    if (!existed) missing.push(row);
-  }
-  if (!missing.length) return;
-  const app = new URL(env.APP_URL);
-  const live = new URL("index.html", app);
-  live.searchParams.set("report_check", String(now));
-  const page = await fetch(live.toString(), { headers: { "Cache-Control": "no-cache" } });
-  if (!page.ok || !(Number((await page.text()).match(/NOMI_V = (\d+)/)?.[1]) >= 806)) return;
-  for (const [kind, query, label, message] of missing) {
-    // Reservation is atomic; an uncertain Telegram call is not repeated.
-    const claim = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO NOTHING RETURNING n").bind(id, key + kind).first();
-    if (!claim) continue;
-    const dest = new URL(app); const [param, value] = query.split("=");
-    dest.searchParams.set(param, value);
-    const reply_markup = { inline_keyboard: [[{ text: label, web_app: { url: dest.toString() } }]] };
-    const text = "Тестовый пример для А\n\n" + message;
-    const photo = new URL("banner-" + kind + ".jpg?v=1", app).toString();
-    let status = -1;
-    try {
-      let r = await tg(env, "sendPhoto", { chat_id: id, photo, caption: text, reply_markup });
-      if (r.status === 400) r = await tg(env, "sendMessage", { chat_id: id, text, reply_markup });
-      const res = await r.json();
-      status = r.ok && res.ok && Number.isInteger(res.result?.message_id) ? res.result.message_id + 2 : -r.status;
-    } catch (_) {}
-    await env.DB.prepare("UPDATE usage SET n = ? WHERE uid = ? AND day = ?").bind(status, id, key + kind).run();
-  }
-}
 
 // Баннеры с русским текстом. Новый год определяется местной датой отправки, без привязки к году.
 function reportBanner(kind, lang, L) {
@@ -1576,7 +1535,6 @@ const H = {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(remind(env).catch((e) => logErr(env, String(e && e.message || e), "cron")));
-    ctx.waitUntil(ownerReportExamples(env).catch((e) => logErr(env, String(e && e.message || e), "owner report example")));
   },
 };
 export { pick as _pick }; // для тестов напоминаний

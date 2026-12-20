@@ -18,7 +18,7 @@ const I = [];
 await up(7); const a = sent.filter((m) => m.chat_id === 7);
 if (a.length !== 10) I.push("админу сообщений " + a.length);
 if (!a.some((m) => /7 дней из 7/.test(m.text))) I.push("нет текста письма");
-if (prompts.filter((p) => p.includes("first weekly note")).length !== 3) I.push("первых писем не 3");
+if (prompts.filter((p) => p.includes("No reliable comparison")).length !== 3) I.push("первых писем не 3");
 if (prompts.filter((p) => p.includes("Compared with last week") || p.includes("Last week looked the same")).length !== 6) I.push("сравнения с прошлой неделей не 6");
 if (!prompts.some((p) => p.includes("Last week's note was"))) I.push("прошлое письмо не передаётся");
 if (!prompts.some((p) => p.includes("passed 30 days"))) I.push("нет повода «серия 30»");

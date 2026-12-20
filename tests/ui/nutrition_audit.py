@@ -44,8 +44,8 @@ with sync_playwright() as pw:
       a.toToday();a.show('today',{force:true});document.querySelector('#c-c').click();
     }""")
     expect=E("(()=>{const a=__porsiya;const ds=['2026-12-14','2026-12-15','2026-12-18']; return ds.map(k=>a.S().days[k][0].c)})()")
-    wk=E("document.querySelector('#mw').parentElement.querySelector('.c-head .muted').textContent")
-    check("weekly carb goals include own training- and rest-day goals","3 из 3" in wk and expect[0]>expect[1],(wk,expect))
+    # 2.1.662: строка «в норме N из M» над графиком убрана владельцем; проверяем сами нормы дней
+    check("weekly carb goals include own training- and rest-day goals",expect[0]>expect[1],expect)
     E("""() => {const a=__porsiya;a.closeSheet();a.show('history',{force:true}); document.querySelector('#h-days [data-k="2026-12-14"]').click();document.querySelector('#c-p').click()}""")
     perkg=page.locator("#sh-body .stats3 .num").nth(1).text_content()
     want=E("(__porsiya.S().days['2026-12-14'][0].p/70).toFixed(1)").replace(".",",")
