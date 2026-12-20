@@ -6807,7 +6807,7 @@
       if (!sheetOpen) { add = newAdd("photo"); openSheet("Фото еды", "", "", { onClose: closeAddWindow }); }
       anReq++; // новое фото: ответ по прежнему фото, если он ещё идёт, уже не показываем
       add.draftId = null; add.restored = false; add.draftGoBack = null;
-      add.photo = full; add.thumb = thumb; add.items = []; add.done = false; add.hint = ""; add.tab = "photo"; renderAdd(wasOpen ? 1 : 0);
+      add.photoFallback = false; add.photo = full; add.thumb = thumb; add.items = []; add.done = false; add.hint = ""; add.tab = "photo"; renderAdd(wasOpen ? 1 : 0);
     } catch (e) { if (stillHere()) toast("Не удалось открыть фото"); }
   }
   $("#f-cam").addEventListener("change", (e) => { onFile(e.target.files[0]); e.target.value = ""; });
@@ -6831,10 +6831,24 @@
     });
   }
   let anReq = 0;
+  function photoToTextFoot() {
+    sheetFoot(`<button class="btn" id="photo-to-text">${icon("sparkles")}Описать словами</button>`);
+    $("#photo-to-text").onclick = () => {
+      if (!sheetOpen || add.tab !== "photo" || add.label) return;
+      const txt = $("#p-hint").value;
+      anReq++;
+      closeGuard(false);
+      haptic("light");
+      // Сохраняем дату и приём пищи. Переход не вызывает распознавание.
+      add = { ...newAdd("text"), day: add.day, meal: add.meal, txt };
+      renderAdd(1);
+    };
+  }
   async function analyze() {
     if (!canRecognize()) return noService();
     const my = ++anReq, pv = $("#pv");
     add.draftId = null;
+    add.photoFallback = false;
     const alive = () => my === anReq && sheetOpen && add.tab === "photo" && !!$("#p-res"); // окно могли закрыть, пока шло распознавание
     if (document.activeElement) document.activeElement.blur();
     pv.classList.add("scanning"); haptic("light");
@@ -6849,6 +6863,7 @@
       const items = await recognize(add.photo, add.hint, add.label);
       if (!alive()) return;
       if (add.label) { labelDone(items); return; }
+      add.photoFallback = !items.length;
       add.items = items; add.done = true; add.cleared = false; closeGuard(true); add.lastHint = add.hint; haptic(items.length ? "ok" : "err");
       if (items.length) addDraftSave(add, true);
       renderPhoto();
@@ -6860,12 +6875,14 @@
       add.fails++;
       const free = !(PREM && PREM.premium);
       const day = err.day && free, dayPlus = day && premUse() && PREM && PREM.ready && !PREM.premium; // 2.1.445: квота на сегодня кончилась: без «Ещё раз», честно до какого времени
-      const msg = day ? dayMsg() : err.busy ? (free ? "Бесплатное распознавание пока перегружено. Попробуй позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
+      const alternate = !add.label;
+      add.photoFallback = alternate;
+      const msg = day ? dayMsg() : err.busy && alternate ? "Можно описать блюдо словами. Если ты уже ввёл описание, оно сохранится." : err.busy ? (free ? "Бесплатное распознавание пока перегружено. Попробуй позже или введи блюдо вручную." : "Распознавание сейчас не ответило. Попробуй ещё раз через минуту или введи блюдо вручную.") : (err.message || String(err));
       const offer = !day && err.busy && free && add.fails >= 2 && premUse() && PREM && !premOut();
-      $("#p-res").innerHTML = day ? dayCard(dayPlus) : `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem ? "Лимит исчерпан" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день,<br>без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
+      $("#p-res").innerHTML = day ? dayCard(dayPlus) : `<div class="alert"><span class="ins-ic t-pro">${icon("info")}</span><div><b>${err.prem || (alternate && err.photoLimit) ? "Лимит исчерпан" : err.busy && alternate ? "Не получилось распознать фото" : "Не получилось распознать"}</b>${esc(msg)}<div class="btn-row al">${err.prem ? `<button class="btn sm" id="er-p">Подробнее</button>` : alternate && err.photoLimit ? "" : `<button class="btn sm" id="er-r">Ещё раз</button>`}<button class="btn sm ghost" id="er-s">Ввести вручную</button></div></div></div>${offer ? `<button class="plan-note" id="er-plus"><span class="pn-ic nlw">${NL}</span><span class="pn-t"><b>Nomi Plus</b><span>До ${PREM.max || 50} фото в день,<br>без очереди</span></span><span class="pn-a">Получить Plus</span></button>` : ""}`;
       if ($("#er-plus")) $("#er-plus").onclick = () => premiumSheet();
       if ($("#er-r")) $("#er-r").onclick = analyze; if ($("#er-p")) $("#er-p").onclick = () => premiumSheet(); $("#er-s").onclick = () => { add.tab = "manual"; add.photo = null; renderAdd(1); };
-      sheetFoot("");
+      if (alternate) photoToTextFoot(); else sheetFoot("");
     } finally { setTimeout(stopFoodWave, 1200); clearInterval(pt); if (my === anReq && pv) pv.classList.remove("scanning"); }
   }
   const PROMPT = (hint) => `Ты нутрициолог. На фото еда. Определи каждое отдельное блюдо или продукт, оцени вес порции в граммах по размеру тарелки и приборов, затем калорийность и БЖУ именно этой порции. Учитывай типичное количество масла при домашней готовке (особенно для узбекской и восточной кухни). Названия пиши по-русски, коротко, как в меню. Для каждого укажи категорию из списка: ${CATS.join(", ")}. Если на фото нет еды, верни пустой список.${hint ? "\nОписание от пользователя, оно важнее того, что видно на фото: " + hint : ""}`;
@@ -6897,7 +6914,7 @@
     j = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 429 && API && j.error === "free_limit") { if (PREM) PREM.left = 0, premRefresh(); const e = new Error(`Бесплатно доступно ${j.limit || 5} фото в день, завтра лимит обновится. С Nomi Plus можно до ${(PREM && PREM.max) || 50} фото в день.`); e.prem = 1; throw e; }
-      if (r.status === 429) { if (API && j.error === "daily_limit") throw new Error("Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную."); throw busyErr(API && j.day); }
+      if (r.status === 429) { if (API && j.error === "daily_limit") { const e = new Error("Лимит фото на сегодня исчерпан. Завтра он обновится, а сейчас можно добавить блюдо вручную."); e.photoLimit = 1; throw e; } throw busyErr(API && j.day); }
       if (API && r.status === 401) throw new Error(inTg && tg.initData ? "Не удалось подтвердить вход через Telegram. Закрой Nomi и открой снова из чата с ботом." : "Распознавание фото работает в Telegram. Открой Nomi через бота @nomifit_bot.");
       throw busyErr();
     }
@@ -7079,6 +7096,7 @@
   function renderFoot() {
     const tx = add.tab === "text", run = tx ? analyzeText : analyze;
     const restoredPhoto = !tx && add.restored && !add.photo;
+    if (!tx && add.photoFallback) { photoToTextFoot(); return; }
     const changed = tx ? add.txt.trim() && add.txt.trim() !== add.lastTxt.trim() : !restoredPhoto && (add.hint || "").trim() && add.hint.trim() !== (add.lastHint || "").trim();
     const sum = add.items.reduce((a, x) => a + x.k, 0);
     if (restoredPhoto && !add.items.length) { sheetFoot(""); return; }
@@ -7088,6 +7106,7 @@
     $("#r-add").onclick = commitPhoto; if ($("#p-re")) $("#p-re").onclick = () => { if (add.recT) { stAdd("rec_re"); add.recT = 0; } run(); };
   }
   function addBlank() {
+    add.photoFallback = false;
     haptic("light");
     const i = add.items.length;
     add.items.push({ n: "", g: 100, k: 0, p: 0, f: 0, c: 0, per: { k: 0, p: 0, f: 0, c: 0 } });
@@ -7125,7 +7144,14 @@
       box.innerHTML = add.restored && add.tab === "photo" && !add.photo
         ? `<p class="note" data-notr>${addDraftWords().empty}</p><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`
         : add.tab === "text" && !add.cleared ? `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>Не нашёл еды в описании</b>Напиши, что и сколько было, например: плов 300 г, чай с сахаром.<div class="btn-row al"><button class="btn sm ghost" id="r-more">${icon("plus")}Добавить вручную</button></div></div></div>` : `<div class="alert"><span class="ins-ic t-n">${icon("info")}</span><div><b>${add.cleared ? "Список пуст" : "Еды на фото не видно"}</b>${add.cleared ? (add.tab === "text" ? "Добавь блюдо вручную или посчитай описание ещё раз." : "Добавь блюдо вручную или распознай фото ещё раз.") : "Опиши блюдо в поле выше и распознай снова или сними ближе при хорошем свете."}</div></div><button class="res-addi" id="r-more">${icon("plus")}Добавить блюдо вручную</button>`;
-      $("#r-more").onclick = addBlank; if (add.cleared) addDraftSave(add); renderFoot(); return;
+      $("#r-more").onclick = addBlank;
+      if (add.tab === "photo" && add.photoFallback && !add.cleared) {
+        const manual = $("#r-more");
+        manual.insertAdjacentHTML("beforebegin", `<button class="res-addi" id="p-re">${icon("refresh")}Распознать ещё раз</button>`);
+        $("#p-re").onclick = analyze;
+      }
+      if (add.cleared) addDraftSave(add);
+      renderFoot(); return;
     }
     box.innerHTML = `<div class="subh">${add.tab === "text" ? "Посчитано" : "Распознано"}</div>` + add.items.map((x, i) => `<div class="res-item" style="animation-delay:${i * 0.06}s">
         <div class="res-top"><textarea rows="1" data-name="${i}" aria-label="Название" enterkeyhint="done" readonly>${esc(x.n)}</textarea><button class="food-macro-pen" type="button" data-edit="${i}" aria-label="${foodFixText().edit}" aria-expanded="false">${icon("edit")}</button><button class="del" data-del="${i}" aria-label="Убрать">${icon("x")}</button></div>
