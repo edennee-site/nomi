@@ -1269,6 +1269,14 @@ async function ownerReportExamples(env, now = Date.now()) {
   }
 }
 
+// Баннеры с русским текстом. Новый год определяется местной датой отправки, без привязки к году.
+function reportBanner(kind, lang, L) {
+  if (lang !== "ru" || (kind !== "week" && kind !== "wrap")) return null;
+  if (kind === "wrap") return L.day.slice(5) === "01-01" ? "banner-month-new-year.jpg?v=1" : "banner-month.jpg?v=1";
+  const firstJanuaryMonday = L.dow === 1 && L.day.slice(5, 7) === "01" && Number(L.day.slice(8)) <= 7;
+  return firstJanuaryMonday ? "banner-week-new-year.jpg?v=1" : "banner-week.jpg?v=1";
+}
+
 // Рассылка напоминаний. Бесплатный Cloudflare даёт за один запуск не больше 50 внешних запросов, 50 запросов к базе и ~10 мс процессора.
 // Поэтому cron идёт каждые 2 минуты, и каждый запуск проверяет только свою долю людей: uid % 30 = номер запуска в часе.
 // Каждый человек проверяется ровно раз в час UTC, без лишних записей в базу (пишем только тем, кому отправили).
@@ -1303,7 +1311,8 @@ async function remind(env) {
     if (sentN >= cap) { over++; continue; }
     sentN++;
     // итоги недели и месяца на русском приходят с баннером владельца (banner-week.jpg / banner-month.jpg в корне сайта); если фото не ушло, обычным текстом
-    const ban = l === "ru" && (s._kind === "week" || s._kind === "wrap") ? env.APP_URL.split("?")[0].replace(/\/?$/, "/") + (s._kind === "week" ? "banner-week.jpg?v=1" : "banner-month.jpg?v=1") : null;
+    const banner = reportBanner(s._kind, l, L);
+    const ban = banner ? env.APP_URL.split("?")[0].replace(/\/?$/, "/") + banner : null;
     let res = ban ? await tg(env, "sendPhoto", { chat_id: r.uid, photo: ban, caption: text, reply_markup: btn }).catch(() => ({ status: 0 })) : null;
     if (!res || res.status === 400) res = await tg(env, "sendMessage", { chat_id: r.uid, text, reply_markup: btn }).catch(() => ({ status: 0 }));
     if (res.status === 403) { writes.push(env.DB.prepare("UPDATE users SET muted = 2 WHERE uid = ?").bind(r.uid)); continue; } // бот заблокирован (2 = заблокировал, 1 = выключил сам)
@@ -1548,7 +1557,7 @@ const H = {
       return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
     }
     if (req.method !== "POST") return new Response("Nomi", url.pathname === "/"
-      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2" } }
+      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2", "X-Nomi-Report-Banners": "new-year-1" } }
       : { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
