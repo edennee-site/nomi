@@ -4256,7 +4256,10 @@
   function bulkMoveSheet() {
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const tk = todayKey(), n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
-    const valid = to => to !== snap.day && foodDayOK(to);
+    const valid = to => foodDayOK(to);
+    let targetMeal = "";
+    const mealTargets = new Map(dayEntries(snap.day).filter(e=>ids.has(e.id)).map(e=>[e.id,e.meal]));
+    const changesMeal = v => !!v && [...mealTargets.values()].some(m=>m !== v);
     const mealLabel = tr("Приём пищи");
     const mealChip = v => `${v ? icon(meal(v).i) : ""}<b>${esc(v ? tr(meal(v).n) : w.mealKeep)}</b>${icon("down", "mc-ch")}`;
     const info = `<p class="pe-move-intro bulk-meal-intro" data-notr>${esc(bulkSelected(n, true))}</p>
@@ -4264,14 +4267,17 @@
         <button type="button" class="mchip" id="bulk-meal" data-v="" aria-label="${esc(mealLabel + ": " + w.mealKeep)}" aria-expanded="false">${mealChip("")}</button></div>`;
     const footer = `<button type="button" class="btn" data-notr id="pe-move-go" disabled>${esc(w.move)}</button>`;
     const commit = to => {
-      const button = $("#pe-move-go"); if (!button || button.disabled || !valid(to)) return;
+      const button = $("#pe-move-go"); if (!button || button.disabled || to === snap.day || !valid(to)) return;
       if (!bulkStill(snap) || dayEntries(to).some(e=>ids.has(e.id))) { bulkChanged(); return; }
       button.disabled = true;
-      const source = dayEntries(snap.day), moved = source.filter(e=>ids.has(e.id)).map(e=>({...e,t:entryTimeAt(e.t,to)}));
+      const source = dayEntries(snap.day), picked = source.filter(e=>ids.has(e.id));
+      const pick = targetMeal;
+      const before = new Map(picked.map(e=>[e.id,{t:e.t,meal:e.meal}]));
+      const moved = picked.map(e=>({...e, t:entryTimeAt(e.t,to), ...(pick ? {meal:pick} : {})}));
+      const movedState = moved.map(e=>({id:e.id, t:e.t, meal:e.meal, changedMeal:!!pick && before.get(e.id).meal !== e.meal}));
       const left = source.filter(e=>!ids.has(e.id));
       if (left.length) S.days[snap.day] = left; else delete S.days[snap.day];
       (S.days[to] ||= []).push(...moved);
-      const before = new Map(source.filter(e=>ids.has(e.id)).map(e=>[e.id,e.t]));
       save(); closeSheet(); bulkClear(); selectDay(to); haptic("ok");
       const anchor = moved[0]?.id;
       requestAnimationFrame(() => {
@@ -4284,25 +4290,40 @@
       toast(n === 1 && I18N.LANG === "ru" ? "Запись перенесена" : w.moved, () => {
         if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
         const now = new Map(dayEntries(to).map(e=>[e.id,e]));
-        // Не возвращаем чужую правку или уже перенесённую запись после синхронизации.
-        if (!moved.every(e=>now.get(e.id)?.t === e.t && findEntry(e.id)?.k === to)) return;
+        // Не перезаписываем более поздний перенос или изменение приёма пищи.
+        if (!movedState.every(e=>now.get(e.id)?.t === e.t && findEntry(e.id)?.k === to &&
+          (!e.changedMeal || now.get(e.id).meal === e.meal))) return;
         const kept = dayEntries(to).filter(e=>!ids.has(e.id));
         if (kept.length) S.days[to] = kept; else delete S.days[to];
-        (S.days[snap.day] ||= []).push(...moved.map(e=>({...now.get(e.id),t:before.get(e.id)})));
+        (S.days[snap.day] ||= []).push(...movedState.map(e=>{
+          const original = before.get(e.id);
+          return {...now.get(e.id), t:original.t, ...(e.changedMeal ? {meal:original.meal} : {})};
+        }));
         save(); selectDay(snap.day); refreshAll();
       }, null, w.undo);
     };
-    const destination = (b,k) => { b.disabled = !valid(k); b.textContent = b.disabled ? w.move : w.go(tr(entryDateLabel(k,tk))); };
-    let targetMeal = "";
-    const mealTargets = new Map(dayEntries(snap.day).filter(e=>ids.has(e.id)).map(e=>[e.id,e.meal]));
-    const changesMeal = v => v && [...mealTargets.values()].some(m=>m !== v);
+    const yesterday = dkey(addDays(fromKey(tk), -1));
+    const destination = (button,k) => {
+      const newDay = !!k && k !== snap.day && valid(k);
+      button.disabled = !newDay && !changesMeal(targetMeal);
+      if (!newDay) {
+        button.textContent = targetMeal ? (button.disabled ? w.mealSame : w.mealMove) : w.move;
+        return;
+      }
+      const date = tr(entryDateLabel(k,tk));
+      if (!targetMeal) button.textContent = w.go(date);
+      else if (I18N.LANG === "ru") {
+        const when = k === tk ? "сегодня" : k === yesterday ? "вчера" : date;
+        const where = {breakfast:"на завтрак", lunch:"в обед", dinner:"на ужин", snack:"на перекус"}[targetMeal];
+        button.textContent = w.go(when) + (where ? " " + where : " · " + tr(meal(targetMeal).n));
+      } else button.textContent = w.go(date) + " · " + tr(meal(targetMeal).n);
+    };
     const setMeal = v => {
       targetMeal = v;
       const chip = $("#bulk-meal");
       chip.dataset.v = v; chip.innerHTML = mealChip(v);
       chip.setAttribute("aria-label", mealLabel + ": " + (v ? tr(meal(v).n) : w.mealKeep));
     };
-    const chooseDate = (b,k) => { if (targetMeal) setMeal(""); destination(b,k); };
     const commitMeal = (button) => {
       const to = targetMeal;
       if (!changesMeal(to) || button.disabled) return;
@@ -4321,19 +4342,16 @@
         save(); refreshAll();
       }, null, w.undo);
     };
-    entryDateCalendar({from:snap.day, info, footer, valid, destination:chooseDate,
-      move:k=>targetMeal ? commitMeal($("#pe-move-go")) : commit(k), title:w.moveTitle, back:null, fromDiary:true,
-      ready:({button,clearDate,currentDate})=>{
+    entryDateCalendar({from:snap.day, info, footer, valid, destination,
+      move:k=>k && k !== snap.day ? commit(k) : commitMeal($("#pe-move-go")), title:w.moveTitle, back:null, fromDiary:true,
+      ready:({button,currentDate})=>{
         const chip = $("#bulk-meal");
         chip.onclick = ev => {
           ev.stopPropagation(); haptic("light");
           if (menuOpen?.anchor === chip) { menuOpen.close(); return; }
           mealMenu(chip, targetMeal, v=>{
             setMeal(v);
-            if (!v) return destination(button, currentDate());
-            clearDate();
-            button.disabled = !changesMeal(v);
-            button.textContent = button.disabled ? w.mealSame : w.mealMove;
+            destination(button, currentDate());
           }, {none:w.mealKeep});
         };
       }});
@@ -4703,10 +4721,7 @@
       destination(button, target); haptic("sel");
     };
     button.onclick = () => move(target);
-    if (ready) ready({button,currentDate:()=>target,clearDate:()=>{
-      target = "";
-      $$(".cd.sel",grid).forEach(el=>{ el.classList.remove("sel"); el.setAttribute("aria-pressed","false"); });
-    }});
+    if (ready) ready({button,currentDate:()=>target});
   }
   const PE_ADD_DAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16m-3 3v6m-3-3h6"/><path d="M20 10V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
   function copyEntryToday(id, e, byQ, draft, returnTo = null) {

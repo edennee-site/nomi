@@ -112,7 +112,7 @@ def test(b,lang,width):
     expect(p.locator("#sh-title")).to_have_text(CAL_LABELS[lang][0])
     expect(p.locator("#pe-move-month")).to_have_text(CAL_LABELS[lang][2])
     assert p.locator(DATE).is_enabled()
-    assert p.locator('[data-date="'+TODAY+'"]').is_disabled()
+    assert p.locator('[data-date="'+TODAY+'"]').is_enabled()
     assert p.locator('[data-date="2026-12-17"]').is_disabled()
     p.locator("#pe-move-prev").tap()
     assert p.locator('[data-date="2026-11-02"]').is_disabled()
@@ -157,7 +157,7 @@ def test(b,lang,width):
     row("soup").press("Shift+Space")
     p.locator("#diary-pick-move").tap()
     expect(p.locator('[data-date="'+TODAY+'"]')).to_be_enabled()
-    expect(p.locator(DATE)).to_be_disabled()
+    expect(p.locator(DATE)).to_be_enabled()
     p.locator('[data-date="'+TODAY+'"]').tap()
     p.locator("#pe-move-go").tap()
     assert "soup" in [e["id"] for e in state()["days"][TODAY]]
