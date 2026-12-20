@@ -65,6 +65,7 @@
     return true; // 2.1.367: для всех (решение владельца 05.12)
   }
   const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
+  let toastEnd = 0; // 2.1.678: когда плашка сверху начнёт уходить (для радости Nomi после еды)
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
   const NM_PULL = { t: 0.5, b: -0.18 }; // 2.1.438: когда тянут, глаза довольной дугой
   const NM_GRR = { t: 0.22, b: 0.28 }; // 2.1.368: «зажмурился» от частых тапов
@@ -513,11 +514,13 @@
     });
     if (m.winter) nmWinterFrame(m, dt);
   }
+  // 2.1.678: плашка сверху закрывает Nomi; радость после еды начинается, когда плашка уже уходит (чуть раньше её ухода)
+  function nmToastFree(now) { const t = document.getElementById("toast"); return !t || !t.classList.contains("show") || now >= toastEnd - 200; }
   function nmTick(now) {
     NM.list = NM.list.filter((m) => m.el.isConnected);
     if (!NM.list.length || document.hidden) { NM.run = false; return; }
     const dt = Math.min(0.05, (now - NM.last) / 1000); NM.last = now;
-    if (NM.fed && !sheetOpen) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
+    if (NM.fed && !sheetOpen && nmToastFree(now)) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
     if (!NM.hold) NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} }); // 2.1.646: пока смахивают запись, Nomi не рисуем, весь кадр отдаём жесту
     requestAnimationFrame(nmTick);
   }
@@ -2079,7 +2082,8 @@
     const two = String(text).includes("\n"); t.classList.toggle("two", two); // 2.1.434: две строки (подсказка про камеру), остальные плашки как раньше
     t.innerHTML = `<span class="tic ${ic ? "tic-" + ic : ""}">${ic ? icon(ic) : CHK}</span><span class="tx">${two ? String(text).split("\n").map((l, i) => `<span class="${i ? "t2" : "t1"}">${esc(l)}</span>`).join("") : esc(text)}</span>${undo ? `<button id="t-undo">${esc(label || "Отменить")}</button>` : ""}`;
     t.classList.add("show"); clearTimeout(toastT);
-    toastT = setTimeout(() => t.classList.remove("show"), undo || two ? 4500 : 2300);
+    const toastMs = undo || two ? 4500 : 2300; toastEnd = performance.now() + toastMs;
+    toastT = setTimeout(() => t.classList.remove("show"), toastMs);
     if (undo) { let used = false; $("#t-undo").onclick = () => { if (used) return; used = true; undo(); t.classList.remove("show"); haptic("light"); }; } // повторное нажатие не возвращает запись второй раз
   }
 
@@ -8870,7 +8874,7 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
   if (voiceSupported() && hasVoicePlus()) prepareVoice().catch(() => {});
   init();
   if (dsc === "wrap") setTimeout(() => openWrap(lastWrap()), 900);
-  window.__porsiya = { S: () => S, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
+  window.__porsiya = { S: () => S, nmFed: () => { NM.fed = true; }, monLogged: (o) => monLogged(o), wrapData: (y, m) => wrapData(y, m), tipFor: (k) => { selDay = k; const nm = normFor(k), d = document.createElement("div"); d.innerHTML = insightHTML(totals(k), Object.assign({}, nm, { k: dayNorm(k) }), k === todayKey()); selDay = todayKey(); const tip = d.querySelector(".tip"); return { title: tip ? tip.querySelector("b").textContent : "", text: tip ? tip.querySelector("p").textContent : "" }; }, h17: () => h17(), rh: () => remindHour(), suggestMeal: (...a) => suggestMeal(...a), sugCands: (...a) => sugCands(...a).map((x) => ({ n: x.n, own: x.own, k: x.k, p: x.p, f: x.f, c: x.c, g: x.g, ct: catOf(x.n, x.cat) })), fx: { bumpStreak: () => bumpStreak(), celebrate: (a) => celebrate(a), toast: (...a) => toast(...a), achList: () => achList(), checkAch: () => checkAch() }, simTip: (obj) => { S = migrate(obj); selDay = todayKey(); const nm = normFor(selDay), t = totals(selDay), kN = dayNorm(selDay), d = document.createElement("div"); d.innerHTML = insightHTML(t, Object.assign({}, nm, { k: kN }), true); const tip = d.querySelector(".tip");
       return { nm, t, kN, wb: weekBalance(selDay), goal: S.profile.goal, title: tip ? tip.querySelector("b").textContent : null, text: tip ? tip.querySelector("p").textContent : null, shown: tip ? [...tip.querySelectorAll(".sug-r")].map((r) => r.textContent) : [], meal: lastMeal, rows: lastSug.map((x) => ({ n: x.n, g: x.g, k: x.k, own: x.own, P: x.P, F: x.F, C: x.C })), mealy: MEALY }; }, junkFood, goodFood, sugList: () => SUG.map((n) => { const f = sugFood(n) || { n }; return { n, k: f.k, p: f.p, f: f.f, c: f.c, g: f.g, junk: !!(f.k && junkFood(n, [], f)), good: !!(f.k && goodFood(n, [], f)) }; }), sugTry: (k, p, f, c) => suggestBase(k, p, f, c), coachList, openGoal, startOnboarding, comboSheet, bcScan, bcRow, bcLookup, openWrap, lastWrap, wrapData, drawWrapCard, get state() { return S; }, save, svPull, svMerge, svFp, get sm() { return SM; }, confirmReset, editEntry, nameSheet, show, weightSheet, openAdd, calcNorm, planInfo, achList, streakInfo, gameStats, adaptInfo, plateauInfo, weightTrend, remindHour, coachList, coachPick, coachPop, breakInfo, refreshAll, dayNorm, planCheck, closeSheet, toToday: () => { selDay = todayKey(); weekAnchor = null; } };
   window.__porsiya.nomi = { freeze: () => freezePastNorms(), greet: () => nrGreet(nomiReview()), ltFacts: () => ltFacts(), goal: () => nrGoal(), pinfo: () => planInfo(), swap: (x) => { PREM = Object.assign({}, PREM || {}, { swap: x }); }, review: () => nomiReview(), sim: (obj) => { S = migrate(obj); return nomiReview(); }, sheet: () => nomiSheet(), on: () => nmOn(), mac: (k) => macroNomi(k), macKey: (k) => macroCoach(k, todayKey()).key };
   window.__porsiya.ws = { data: () => weekShareData(), open: () => weekShareSheet(), draw: (d) => drawWeekCard(d || weekShareData()), range: (a, b) => weekRange(a, b) };
