@@ -1269,6 +1269,55 @@ async function ownerReportExamples(env, now = Date.now()) {
   }
 }
 
+// Временная одноразовая доставка двух согласованных постов только в А.
+async function ownerFourReportPosts(req, env, now = Date.now()) {
+  const id = 7522707503, key = "test:report-posts:2026-12-20-comparison:";
+  const until = Date.parse("2026-12-20T17:40:00Z");
+  const deny = () => new Response("Not found", {status: 404, headers: {"Cache-Control": "no-store"}});
+  if (now >= until || !["GET", "POST"].includes(req.method) ||
+      !String(env.OWNER_IDS || "").split(",").map(x => x.trim()).includes(String(id)) || !env.APP_URL) return deny();
+  const proof = req.headers.get("X-Nomi-Delivery-Proof") || "";
+  if (!/^[a-f0-9]{48}$/.test(proof)) return deny();
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(proof)));
+  const hash = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  const expected = "8f9c0524e3941e6eca2ee99c08f7a8701c7b76bffc49884a8cd229cc20b6ba65";
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i++) mismatch |= hash.charCodeAt(i) ^ expected.charCodeAt(i);
+  if (mismatch) return deny();
+  const app = new URL(env.APP_URL);
+  const report = new URL(app); report.searchParams.set("wrap", "1");
+  const weekText = R.week("ru", {days: 6, inNorm: 4, avgK: 2060, avgP: 119, o: 1, u: 1});
+  const weekButton = openBtn(env, T.open.ru);
+  const monthButton = {inline_keyboard: [[{text: T.wrapOpen.ru, web_app: {url: report.toString()}}]]};
+  const list = [
+    ["week", "banner-week.jpg?v=1", weekText, weekButton],
+    ["month", "banner-month.jpg?v=1", R.wrap.ru(10), monthButton],
+    ["weekNewYear", "banner-week-new-year.jpg?v=1", weekText, weekButton],
+    ["monthNewYear", "banner-month-new-year.jpg?v=1", R.wrap.ru(11), monthButton]
+  ];
+  if (req.method === "POST") {
+    for (const [kind, image, caption, reply_markup] of list) {
+      // Резервируем каждый пост атомарно. При неизвестном исходе не отправляем второй раз.
+      const reserved = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO NOTHING RETURNING n").bind(id, key + kind).first();
+      if (!reserved) continue;
+      let status = -1;
+      try {
+        const r = await tg(env, "sendPhoto", {chat_id: id, photo: new URL(image, app).toString(), caption, reply_markup});
+        const body = await r.json();
+        if (r.ok && body.ok && Number.isInteger(body.result?.message_id)) status = 2;
+        else if (r.status >= 400 && r.status < 500) status = -2;
+      } catch (_) {}
+      await env.DB.prepare("UPDATE usage SET n = ? WHERE uid = ? AND day = ?").bind(status, id, key + kind).run();
+    }
+  }
+  const receipts = {};
+  for (const [kind] of list) {
+    const r = await env.DB.prepare("SELECT n FROM usage WHERE uid = ? AND day = ?").bind(id, key + kind).first();
+    receipts[kind] = r?.n === 2 ? "accepted" : r?.n === -2 ? "rejected" : r ? "unconfirmed" : "pending";
+  }
+  return new Response(JSON.stringify(receipts), {headers: {"Content-Type": "application/json", "Cache-Control": "no-store"}});
+}
+
 // Баннеры с русским текстом. Новый год определяется местной датой отправки, без привязки к году.
 function reportBanner(kind, lang, L) {
   if (lang !== "ru" || (kind !== "week" && kind !== "wrap")) return null;
@@ -1465,6 +1514,7 @@ const handle = (req, env, ctx) => H.fetch(req, env, ctx);
 const H = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === "/owner-report-comparison-2026") return ownerFourReportPosts(req, env);
     if (req.method === "OPTIONS") {
       const headers = cors(env);
       if (url.pathname === "/voice/transcribe") {
