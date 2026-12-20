@@ -2913,7 +2913,7 @@ button.nv-btn:active { transform: scale(.94); }
 /* Поиск только по записям дневника; та же форма, что в других окнах Номи. */
 .diary-find-launch {
   width: 42px; height: 42px; display: grid; place-items: center; flex: none; align-self: center;
-  border-radius: 50%; border: 1px solid var(--hair); background: var(--card); color: var(--ink);
+  border-radius: 50%; border: 0; background: var(--card); color: var(--ink); /* 2.1.676: без обводки */
 }
 .diary-find-launch svg { width: 19px; height: 19px; }
 .diary-find { padding-top: 2px; }
