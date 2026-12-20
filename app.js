@@ -9120,6 +9120,16 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
       try { fzUsed = S.onboarded ? gameInit() : 0; if (!S.onboarded) startOnboarding(); else { show("today"); coachLater(2400); } }
       catch (e) { reportErr(e, "boot"); try { show("today"); } catch (e2) {} }
       if (fzUsed) setTimeout(() => toast(`Заморозка сохранила серию`, null, "snow"), 1400);
+      // Итоги недели: сперва история, затем та же карточка, что открывается из истории.
+      if (!DEMO && S.onboarded && (/[?&]week=1(?:&|$)/.test(location.search) || START === "week")) {
+        show("history");
+        setTimeout(() => { if (!sheetOpen) weekShareSheet(); }, 850);
+      }
+      // Демо-итоги текущего месяца доступны только аккаунту владельца.
+      if (S.onboarded && wrapAccountA() && /[?&]wrap_preview=1(?:&|$)/.test(location.search)) setTimeout(() => {
+        const w = wrapPreviewData();
+        if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями");
+      }, 1000);
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
