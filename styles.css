@@ -3041,8 +3041,8 @@ button.nv-btn:active { transform: scale(.94); }
 #ws-go { display: flex; align-items: center; justify-content: center; gap: 8px; }
 #ws-go svg { width: 20px; height: 20px; }
 
-/* «Итоги месяца» по Figma 725×1568. Фон занимает весь мобильный экран, рисунки и шрифт не растягиваются. */
-.wr-redesign .wr-frame { width:100%;height:100%;max-width:480px;max-height:1038px;margin:auto;container-type:size;--u:min(1cqw,.46237245cqh);--side:7.2%; }
+/* «Итоги месяца» по Figma 725×1568. Привязки по высоте сохраняют композицию на узких экранах. */
+.wr-redesign .wr-frame { width:min(100%,46.237245vh,480px);height:min(100vh,216.275862vw,1038px);width:min(100%,46.237245dvh,480px);height:min(100dvh,216.275862vw,1038px);margin:auto;container-type:size;--u:1cqw;--side:7.2%; }
 .wr-redesign .wr-s { background-size:100% 100%; background-repeat:no-repeat; overflow:hidden; }
 .wr-redesign .wr-s.on { animation:none; transition:opacity .34s var(--wr-ease); }
 .wr-redesign .wr-v-cover { background-color:#6253dd; background-image:url("assets/monthly-wrap/bg-1.webp?v=1"); }
@@ -3062,7 +3062,7 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-redesign .wr-top { position:absolute;top:max(4.18%,calc(var(--tg-top) + 18px));left:var(--side);right:12%;padding:0;font-size:clamp(11px,calc(var(--u) * 3.5),16px);font-weight:500;gap:8px;opacity:.95; }
 .wr-redesign .wr-pat { position:absolute;z-index:0;inset:0;width:100%;height:100%;pointer-events:none;opacity:.88; }
 .wr-redesign .wr-art { position:absolute;z-index:1;pointer-events:none; transform:none; --x:0px; --y:0px; --scale:1; --delay:0ms; }
-.wr-redesign .wr-art img { display:block;width:100%;height:100%;transform-origin:0 0;object-fit:contain;object-position:left top; }
+.wr-redesign .wr-art img { display:block;width:100%;height:100%;transform-origin:0 0;object-fit:fill; }
 .wr-redesign .wr-art-left { --x:-42px; }
 .wr-redesign .wr-art-right { --x:42px; }
 .wr-redesign .wr-art-center { --y:15px;--scale:.963; }
@@ -3089,11 +3089,11 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-redesign .wr-st b,.wr-redesign .wr-rleg b { font-size:calc(var(--u)*4.7);font-weight:500;line-height:1.25; }
 .wr-redesign .wr-st span,.wr-redesign .wr-rleg span,.wr-redesign .wr-rleg em { font-size:calc(var(--u)*3.25);line-height:1.28;color:rgba(255,255,255,.82);opacity:1; }
 .wr-redesign .wr-story-mascot { display:block;position:absolute;z-index:3;pointer-events:none; }
-.wr-redesign .wr-m-cover { left:7.25%;top:49.15%;width:calc(var(--u)*19.6);aspect-ratio:1; border-radius:50%;overflow:hidden;background:rgba(225,215,255,.20); }
+.wr-redesign .wr-m-cover { left:7.25%;top:49.15%;width:19.6%;aspect-ratio:1; border-radius:50%;overflow:hidden;background:rgba(225,215,255,.20); }
 .wr-redesign .wr-m-cover.nmi .nm-sq { inset:7%; }
 .wr-redesign .wr-m-cover .nm-sq svg { transform-origin:50% 72%; }
 .wr-redesign .wr-m-rhythm { display:inline-block;position:relative; width:calc(var(--u)*12);height:calc(var(--u)*12);flex:none;margin-left:calc(var(--u)*1);opacity:1; }
-.wr-redesign .wr-m-calories { left:66.3%;top:62.2%;width:calc(var(--u)*40);aspect-ratio:1; }
+.wr-redesign .wr-m-calories { left:66.3%;top:62.2%;width:40%;aspect-ratio:1; }
 .wr-redesign .wr-m-calories.nmi .nm-sq svg {transform:rotate(18.8deg);}
 .wr-redesign .wr-m-share { right:7.5%;bottom:6%;width:12.2%;aspect-ratio:1; }
 .wr-redesign .wr-s.in .wr-m-cover { animation:wr-art-slide .82s var(--wr-ease) .15s both;--x:-18px; }
@@ -3105,7 +3105,7 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-redesign .wr-cover em { opacity:.55; }
 .wr-redesign .wr-v-cover .wr-st { position:absolute;bottom:0;left:0;right:0; }
 .wr-redesign .wr-v-diary .wr-vis { top:21.6%; }
-.wr-redesign .wr-heat { width:min(100%,calc(var(--u)*85.6));max-width:none;margin-inline:auto;gap:calc(var(--u)*1.55);grid-template-columns:repeat(7,minmax(0,1fr)); }
+.wr-redesign .wr-heat { width:100%;max-width:none;gap:calc(var(--u)*1.55);grid-template-columns:repeat(7,minmax(0,1fr)); }
 .wr-redesign .wr-heat em { font-size:calc(var(--u)*2.8);margin:0 0 calc(var(--u)*.7);opacity:.9; }
 .wr-redesign .wr-heat i { border-radius:calc(var(--u)*2.3);aspect-ratio:1; }
 .wr-redesign .wr-heat i span { font-size:calc(var(--u)*2.7);font-weight:500; }
@@ -3169,3 +3169,27 @@ button.nv-btn:active { transform: scale(.94); }
  .wr-redesign .wr-s,.wr-redesign .wr-art,.wr-redesign .wr-story-mascot {animation:none !important;transition:none !important;}
  .wr-redesign .wr-s.in .wr-art,.wr-redesign .wr-s.in .wr-story-mascot {transform:none;animation:none !important;}
 }
+
+/* Раскладка внутри .wr-frame остаётся 725×1568; за её границами продолжается только фон. */
+.wr-redesign::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  --wr-rim:max(0px,calc((100vw - min(100vw,46.237245vh,480px))/2 + 1px));
+  --wr-rim:max(0px,calc((100vw - min(100vw,46.237245dvh,480px))/2 + 1px));
+  background:var(--wr-edge,#121217) center / 100% 100% no-repeat;
+  border:solid transparent;border-width:0 var(--wr-rim);
+  border-image-source:var(--wr-edge,none);border-image-slice:0 1;border-image-repeat:stretch;
+  transition:opacity .22s var(--wr-ease);
+}
+.wr-redesign:has(.wr-v-cover.on) { --wr-edge:url("assets/monthly-wrap/bg-1.webp?v=1"); }
+.wr-redesign:has(.wr-v-diary.on) { --wr-edge:url("assets/monthly-wrap/bg-2.webp?v=1"); }
+.wr-redesign:has(.wr-v-dish.on) { --wr-edge:url("assets/monthly-wrap/bg-3.webp?v=1"); }
+.wr-redesign:has(.wr-v-macros.on) { --wr-edge:url("assets/monthly-wrap/bg-4.webp?v=1"); }
+.wr-redesign:has(.wr-v-rhythm.on) { --wr-edge:url("assets/monthly-wrap/bg-5.webp?v=1"); }
+.wr-redesign:has(.wr-v-weight.on) { --wr-edge:url("assets/monthly-wrap/bg-6.webp?v=1"); }
+.wr-redesign:has(.wr-v-calories.on) { --wr-edge:url("assets/monthly-wrap/bg-7.webp?v=1"); }
+.wr-redesign:has(.wr-v-character.on.wt-pro) { --wr-edge:url("assets/monthly-wrap/bg-8.webp?v=1"); }
+.wr-redesign:has(.wr-v-character.on.wt-cal) { --wr-edge:linear-gradient(160deg,#4636C4,#7C6EEA 50%,#CBCAFB); }
+.wr-redesign:has(.wr-v-character.on.wt-carb) { --wr-edge:linear-gradient(160deg,#2F8A52,#4FAE6C 50%,#B9D766); }
+.wr-redesign:has(.wr-v-character.on.wt-fat) { --wr-edge:linear-gradient(160deg,#3A5ED6,#6E95EF 50%,#BBD0FB); }
+.wr-redesign:has(.wr-frame[style*="translateY"])::before { opacity:0; }
+@media (prefers-reduced-motion:reduce) { .wr-redesign::before { transition:none; } }
