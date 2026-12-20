@@ -5072,13 +5072,6 @@
     }, 700);
   }
   // ---------- итоги месяца: сторис как Spotify Wrapped ----------
-  const wrapAccountA = () => !DEMO && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
-  function wrapPreviewData() {
-    if (!wrapAccountA()) return null;
-    const now = new Date(), end = todayKey();
-    const d = wrapData(now.getFullYear(), now.getMonth(), end) || lastWrap();
-    return d ? Object.assign(d, { preview: true, partial: d.key === wrapKey(now.getFullYear(), now.getMonth()) }) : null;
-  }
   const wrapOn = () => true; // итоги месяца для всех (нужно хотя бы 3 дня с записями за месяц, см. wrapData)
   const wrapKey = (y, m) => `${y}-${pad(m + 1)}`;
   function wrapData(y, m, beforeDay) {
@@ -5537,7 +5530,6 @@
 
 
   function openWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
-    if (!wrapAccountA() && !(DEMO && dsc === "wrap")) return openLegacyWrap(d, src);
     if (!d?.preview) stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
@@ -8655,7 +8647,7 @@
     const trainTxt = t.n ? (t.days && t.days.length ? t.days.map((i) => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]).join(", ") : `${t.n} × ${t.min} мин`) : "Нет";
     const allDays = Object.keys(S.days).filter((k) => S.days[k].length);
     const nEntries = allDays.reduce((a, k) => a + recCount(S.days[k]), 0);
-    const sti = streakInfo(), streak = sti.n, pw = wrapAccountA() ? wrapPreviewData() : wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
+    const sti = streakInfo(), streak = sti.n, pw = wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
       <div class="card p-card">
@@ -9245,11 +9237,6 @@ const willMove = () => !!MOVE.to && !DEMO && inTg && !!tg.initData && location.h
         show("history");
         setTimeout(() => { if (!sheetOpen) weekShareSheet(); }, 850);
       }
-      // Демо-итоги текущего месяца доступны только аккаунту владельца.
-      if (S.onboarded && wrapAccountA() && /[?&]wrap_preview=1(?:&|$)/.test(location.search)) setTimeout(() => {
-        const w = wrapPreviewData();
-        if (w) openWrap(w); else toast("Для итогов нужно хотя бы 3 дня с записями");
-      }, 1000);
       // ссылка из сообщения бота 1-го числа («Открыть итоги»): ?wrap=1 или startapp=wrap
       // ссылка из сообщения бота «Пора взвеситься» («Записать вес»): ?weigh=1 или startapp=weigh, сразу окно веса
       if (!DEMO && S.onboarded && (/[?&]weigh=1/.test(location.search) || START === "weigh")) setTimeout(() => { if (!sheetOpen) weightSheet(); }, 900);
