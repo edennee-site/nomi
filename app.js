@@ -252,7 +252,10 @@
   }
   function wrapCoverWink(now, start) {
     // Раз на обычном слайде, повтор только если задержаться на обложке.
-    const f = wrapWinkPhase(now,start), release = WR_WINK_CLOSE + WR_WINK_HOLD;
+    return nmWinkWeight(wrapWinkPhase(now,start));
+  }
+  function nmWinkWeight(f) {
+    const release = WR_WINK_CLOSE + WR_WINK_HOLD;
     if (reduced || f < 0) return 0;
     if (f < WR_WINK_CLOSE) return nmReturnEase(f / WR_WINK_CLOSE);
     if (f < release) return 1;
@@ -269,11 +272,21 @@
     return "M"+p.slice(0,2).join(" ")+"C"+p.slice(2).join(" ")+"Z";
   }
   function wrapCoverGesture(now,start) {
-    const f=wrapWinkPhase(now,start);
+    return nmWinkTilt(wrapWinkPhase(now,start));
+  }
+  function nmWinkTilt(f) {
     if (reduced || f<=-115 || f>=665) return null;
     const lean=nmReturnEase((f+115)/280)*(1-nmReturnEase((f-240)/425));
     // Только наклон вокруг опоры: без подъёма, смещения или растягивания.
     return 4.6*lean;
+  }
+  // Та же дуга закрытого века, но привязана к открытому глазу живого Номи.
+  function nmWinkLocalPath(w,cx,cy,rx,ht,hb) {
+    const p=WR_LID_OPEN.map((x,i)=>{
+      const v=nmLerp(x,WR_LID_SHUT[i],w);
+      return (i%2 ? cy + (v-46.35)*(v<46.35 ? ht : hb)/15.65 : cx + (v-65.175)*rx/11.775).toFixed(2);
+    });
+    return "M"+p.slice(0,2).join(" ")+"C"+p.slice(2).join(" ")+"Z";
   }
   function wrapNomiEyes(m, now) {
     const face = m.wrapFace, cover = !!m.wrapGestureSvg;
@@ -335,6 +348,8 @@
     if (LAB) m.gr = el.querySelector("#nmb" + u);
     m.wrapFace = WR_FACE[el.dataset.wrapMood] || null;
     m.wrapEntered = now;
+    m.winkPreview = (el.id === "t-ava" || el.id === "nr-m") && !DEMO && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
+    if (m.winkPreview) m.winkSvg = el.querySelector(".nm-sq svg");
     if (m.wrapFace && el.classList.contains("wr-m-cover")) m.wrapGestureSvg = el.querySelector(".nm-sq svg");
     if (m.wrapFace) {
       m.nextEmo = Infinity;
@@ -489,12 +504,27 @@
       tg = { L: NM_PULL, R: NM_PULL, s: 1.04, lx: lx * 0.5, ly: ly * 0.5 }; m.act = null; } // 2.1.438: тянут — довольные глаза дугой «︵ ︵» (прищур владельцу не нравился)
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
     else if (m.annoy) m.annoy = 0;
+    else if (m.winkPreview && m.act === "wink") {
+      if (mood !== "neutral" || blend || now - m.actT >= 780) m.act = null;
+    }
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
     if(missing && !m.press && !m.drag) {
       tg={lx:-4.0+(4.3*lift)-1.2*quiet,ly:4.0-2.9*lift+1.1*quiet,s:1};
       tg.L={t:.96,b:1.07}; tg.R={t:.93,b:1.09};
     }
+    if (m.winkPreview && m.winkDemoDue && now >= m.winkDemoDue) {
+      if (reduced || now > m.winkDemoDue+1800 || mood !== "neutral" || blend) m.winkDemoDue=0;
+      else if (!m.act && !m.press && !m.drag && !m.annoy) { m.winkDemoDue=0; nmPlay(m,"wink"); }
+    }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
+    const livePhase = m.winkPreview && m.act === "wink" && mood === "neutral" && !blend && !m.press && !m.drag && !m.annoy ? now - m.actT - 115 : Infinity;
+    const liveWink = nmWinkWeight(livePhase), liveTilt = nmWinkTilt(livePhase);
+    if (liveTilt || m.winkTilting) {
+      m.winkTilting = !!liveTilt;
+      m.winkSvg.style.rotate = liveTilt ? liveTilt.toFixed(2)+"deg" : "";
+      m.winkSvg.style.transformOrigin = liveTilt ? "50% 72%" : "";
+    }
+
     // глаза на пружинах: чуть проскакивают и мягко встают, поэтому эмоции не «плоские»
     const K = m.act || m.drag || m.press ? 240 : 140, Dm = m.act || m.drag || m.press ? 17 : 15;
     const spr = (o, k, T) => { if (!dt) { o[k] = T; return; } const vk = "v" + k; o[vk] = (o[vk] || 0) + ((T - o[k]) * K - (o[vk] || 0) * Dm) * dt; o[k] += o[vk] * dt; };
@@ -567,7 +597,8 @@
         const svg=m.sq.querySelector("svg");
         nmReturnTear(m, now, elapsed, driftX, driftY);
       } else if(i && m.tearStack) m.tearStack.setAttribute("opacity",0);
-      const regularEye=nmEye(cx, cy, rx * near, ht, hb);
+      if (!i && liveWink) { ht*=1-.15*liveWink; hb*=1-.15*liveWink; }
+      const regularEye=i && liveWink ? nmWinkLocalPath(liveWink,cx,cy,rx*near,ht,hb) : nmEye(cx, cy, rx * near, ht, hb);
       const shape=blend ? NM_RETURN_EYES[i] : null;
 
       const d=blend<=0?regularEye:(() => {
@@ -580,7 +611,7 @@
         });
         return "M"+points.map(v=>v.map(n=>n.toFixed(2)).join(",")).join("L")+"Z";
       })(); g.querySelector(".nm-ey").setAttribute("d", d); g.querySelector("clipPath path").setAttribute("d", d);
-      const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); const ho = Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)); hl.setAttribute("opacity", ho.toFixed(2));
+      const hl = g.querySelector(".nm-hl"); hl.setAttribute("cx", (cx - rx * 0.32).toFixed(2)); hl.setAttribute("cy", (cy - ht * 0.45).toFixed(2)); const ho = Math.max(0, Math.min(1, (ht + hb) / ry - 0.5)) * (i && liveWink ? 1-nmReturnEase(liveWink/.75) : 1); hl.setAttribute("opacity", ho.toFixed(2));
       if(blend>0) {
         const [x,y,rxh,ryh]=shape.hair;
         hl.setAttribute("r",nmLerp(3.3,(rxh+ryh)/2,blend).toFixed(3));
@@ -1073,6 +1104,7 @@
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
+    if (m.winkPreview && !reduced) m.winkDemoDue = performance.now()+2300; // А: показать один раз после приветствия
     if (nrLab()) { ltBind(); ltLoad(); apReveal(); }
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
