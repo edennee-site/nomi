@@ -292,16 +292,35 @@ async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
 // и не больше FB_PHOTO фото / FB_TEXT описаний в день на одного человека (07.12, решение владельца: бюджет $1 в день, достаётся понемногу всем)
 let fbReady = false;
 const fbKey = (kind, day) => `fb${kind}:${day}`;
+// 20.12 (решение владельца): новичкам больше места, давним бесплатным понемногу меньше, но не ноль.
+// Первые 7 дней: 4 фото / 5 описаний; 7–30 дней как раньше 2 / 3; дольше 30 дней 1 / 2.
+// Последние FB_NEW_RESERVE мест общего потолка (по умолчанию 20%) только для новичков: давние не съедают всё к обеду.
+async function fbTier(env, uid) {
+  if (uid == null) return "mid";
+  try {
+    const u = await env.DB.prepare("SELECT created FROM users WHERE uid = ?").bind(uid).first();
+    if (!u) return "mid"; // нет в базе (редко): как раньше
+    if (!u.created) return "old"; // без даты прихода = из самых первых пользователей
+    const d = (Date.now() - u.created) / 864e5;
+    return d < 7 ? "new" : d < 30 ? "mid" : "old";
+  } catch (e) { return "mid"; }
+}
+function fbCapOf(env, kind, tier) {
+  if (kind === "t") return tier === "new" ? +(env.FB_TEXT_NEW || 5) : tier === "old" ? +(env.FB_TEXT_OLD || 2) : +(env.FB_TEXT || 3);
+  return tier === "new" ? +(env.FB_PHOTO_NEW || 4) : tier === "old" ? +(env.FB_PHOTO_OLD || 1) : +(env.FB_PHOTO || 2);
+}
 async function fallbackSlot(env, day, uid, kind) {
   try {
     if (!fbReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS fallback (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)").run(); fbReady = true; }
-    const cap = kind === "t" ? +(env.FB_TEXT || 3) : +(env.FB_PHOTO || 2);
+    const tier = await fbTier(env, uid), cap = fbCapOf(env, kind, tier);
+    const total = +(env.FALLBACK_DAILY || 300), reserve = Math.round(total * (env.FB_NEW_RESERVE != null ? +env.FB_NEW_RESERVE : 0.2));
+    const top = tier === "new" ? total : total - reserve;
     if (uid != null) {
       const u = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (?, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(uid, fbKey(kind, day)).first();
       if (!u || u.n > cap) { await env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(uid, fbKey(kind, day)).run(); return false; }
     }
     const row = await env.DB.prepare("INSERT INTO fallback (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1 RETURNING n").bind(day).first();
-    if (row && row.n <= +(env.FALLBACK_DAILY || 300)) return true;
+    if (row && row.n <= top) return true;
     await env.DB.prepare("UPDATE fallback SET n = n - 1 WHERE day = ?").bind(day).run();
     if (uid != null) await env.DB.prepare("UPDATE usage SET n = n - 1 WHERE uid = ? AND day = ? AND n > 0").bind(uid, fbKey(kind, day)).run();
   } catch (e) { console.log("fallback slot", String(e).slice(0, 120)); }
