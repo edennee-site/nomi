@@ -348,8 +348,8 @@
     if (LAB) m.gr = el.querySelector("#nmb" + u);
     m.wrapFace = WR_FACE[el.dataset.wrapMood] || null;
     m.wrapEntered = now;
-    m.winkPreview = (el.id === "t-ava" || el.id === "nr-m") && !DEMO && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
-    if (m.winkPreview) m.winkSvg = el.querySelector(".nm-sq svg");
+    m.curveWink = el.id === "t-ava" || el.id === "nr-m";
+    if (m.curveWink) m.winkSvg = el.querySelector(".nm-sq svg");
     if (m.wrapFace && el.classList.contains("wr-m-cover")) m.wrapGestureSvg = el.querySelector(".nm-sq svg");
     if (m.wrapFace) {
       m.nextEmo = Infinity;
@@ -504,7 +504,7 @@
       tg = { L: NM_PULL, R: NM_PULL, s: 1.04, lx: lx * 0.5, ly: ly * 0.5 }; m.act = null; } // 2.1.438: тянут — довольные глаза дугой «︵ ︵» (прищур владельцу не нравился)
     else if (m.annoy && now < m.annoy) { tg = { L: NM_GRR, R: NM_GRR, s: 0.98 }; m.act = null; } // много тапов подряд: зажмурился и ждёт
     else if (m.annoy) m.annoy = 0;
-    else if (m.winkPreview && m.act === "wink") {
+    else if (m.curveWink && m.act === "wink") {
       if (mood !== "neutral" || blend || now - m.actT >= 780) m.act = null;
     }
     else if (m.act) { let t = now - m.actT, done = true; for (const [d, v] of NM_EMO[m.act]) { if (t < d) { tg = v; done = false; break; } t -= d; } if (done) m.act = null; }
@@ -512,12 +512,8 @@
       tg={lx:-4.0+(4.3*lift)-1.2*quiet,ly:4.0-2.9*lift+1.1*quiet,s:1};
       tg.L={t:.96,b:1.07}; tg.R={t:.93,b:1.09};
     }
-    if (m.winkPreview && m.winkDemoDue && now >= m.winkDemoDue) {
-      if (reduced || now > m.winkDemoDue+1800 || mood !== "neutral" || blend) m.winkDemoDue=0;
-      else if (!m.act && !m.press && !m.drag && !m.annoy) { m.winkDemoDue=0; nmPlay(m,"wink"); }
-    }
     if (!reduced && !m.act && !m.drag && mood === "neutral" && now > m.nextEmo) { nmPlay(m, nmPick(m)); m.nextEmo = now + 5500 + Math.random() * 5000; }
-    const livePhase = m.winkPreview && m.act === "wink" && mood === "neutral" && !blend && !m.press && !m.drag && !m.annoy ? now - m.actT - 115 : Infinity;
+    const livePhase = m.curveWink && m.act === "wink" && mood === "neutral" && !blend && !m.press && !m.drag && !m.annoy ? now - m.actT - 115 : Infinity;
     const liveWink = nmWinkWeight(livePhase), liveTilt = nmWinkTilt(livePhase);
     if (liveTilt || m.winkTilting) {
       m.winkTilting = !!liveTilt;
@@ -1104,7 +1100,6 @@
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
     openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
-    if (m.winkPreview && !reduced) m.winkDemoDue = performance.now()+2300; // А: показать один раз после приветствия
     if (nrLab()) { ltBind(); ltLoad(); apReveal(); }
     setTimeout(() => {
       if (reduced || !sheetOpen || $("#nr-m") !== el) return;
