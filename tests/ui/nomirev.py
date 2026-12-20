@@ -84,7 +84,7 @@ with sync_playwright() as p:
                 if pk == "pro" and "Белок в норме" in chips: bad("белок и проблема, и успех")
                 if pk in ("fat", "rfat") and "Жиры в норме" in chips: bad("жиры и проблема, и успех")
                 if pk in ("pro", "rpro") and "Белок в норме" in chips: bad("белок и проблема, и успех (недавние)")
-                if R.get("prob") and ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Очень хорошие две недели"): bad("отличные, но есть проблема")
+                if R.get("prob") and ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Сильные две недели", "Ты просто молодец", "Так держать!", "Лучше и не придумаешь", "Ты отлично справляешься"): bad("отличные, но есть проблема")
                 # 2.1.418: совет не уводит калории не туда
                 at = (R.get("act") or {}).get("t", "")
                 if R["mode"] == "under" and any(w in at for w in ("менее жирн", "снизить", "Держись ближе")): bad("недобор, а совет урезать: " + at)
@@ -113,22 +113,22 @@ with sync_playwright() as p:
                     for a, c in re.findall(r"(\d+) из (\d+) дней", t):
                         if int(a) > int(c): bad(f"{a} из {c}")
                 # ожидаемое по типу (только на чистых типах, без шума)
-                exp = {"over": lambda: ht in ("Калории часто выше нормы",) or pk in ("we", "din"),
+                exp = {"over": lambda: ht in ("Калории часто выше нормы", "Калорий часто выходит больше нормы", "Многовато калорий") or pk in ("we", "din"),
                        "weekend": lambda: pk == "we" or goal == "gain",
                        "dinner": lambda: pk == "din" or goal == "gain" or ht == "Калории часто выше нормы",
                        "lowpro": lambda: pk == "pro",
                        "fatty": lambda: pk in ("fat", "pro"),
-                       "swing": lambda: ht in ("Калории сильно скачут", "Калории часто выше нормы") or R["mode"] == "under",
+                       "swing": lambda: ht in ("Калории сильно скачут", "То густо, то пусто", "Дни очень разные", "Калории часто выше нормы", "Калорий часто выходит больше нормы", "Многовато калорий") or R["mode"] == "under",
                        "rare": lambda: pk == "rare" or R.get("empty") or R["logged"] >= 7,
                        "partial": lambda: pk in ("part", "rare") or R.get("empty") or (R["logged"] - R["F"]) < 0.4 * R["logged"],
                        "newbie": lambda: R.get("empty"),
                        "new5": lambda: pk != "rare" and "из 14" not in str(R),  # 2.1.461: новичок 5 дней без «3 из 14»
                        "recentfat": lambda: pk == "rfat",
                        "recentover": lambda: pk == "rkcal" or goal == "gain",
-                       "ideal": lambda: ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Очень хорошие две недели", "Ты на верном пути", "Хороший результат", "Всё идёт в нужную сторону") and not pk,
-                       "under": lambda: ht.startswith(("Калорий не хватает", "Калорий часто намного", "Калорий часто меньше"))}
+                       "ideal": lambda: ht in ("Отличные две недели", "Две недели как по нотам", "Очень ровные две недели", "Сильные две недели", "Ты просто молодец", "Так держать!", "Лучше и не придумаешь", "Ты отлично справляешься", "Ты на верном пути", "Хороший результат", "Ты хорошо держишься", "Неплохо получается", "Ещё немного, и будет идеально") and not pk,
+                       "under": lambda: R["mode"] == "under"}
                 if arch in exp and not exp[arch](): bad("не узнан тип")
-                if arch == "under" and goal == "lose" and not ht.startswith("Калорий часто намного"): bad("недоедание на похудении")
+                if arch == "under" and goal == "lose" and ht not in ("Калорий часто намного меньше нормы", "Ты ешь слишком мало", "Калорий заметно меньше нормы"): bad("недоедание на похудении")
                 if mayo and goal in ("keep", "lose", "man") and not R.get("swap"): bad("нет замены майонеза")
                 k = (arch, ht, pk, (R.get("act") or {}).get("t", "")); stat[k] = stat.get(k, 0) + 1
     # переводы: окно на en/kk/uz без русских остатков
