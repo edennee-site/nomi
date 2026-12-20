@@ -240,6 +240,77 @@
     const tf=clamp(-h.tv*.0005,-.026,.026);
     nmWinterPaint(h,snap(h.tilt),snap(h.pom),Math.abs(tf)<.0002?0:tf);
   }
+  // Фиксированные выражения для слайдов: векторные контуры глаз с макета, тело и моргание штатного Номи.
+  const WR_FACE = {"wink":[["M34.41,30.71L36.35,30.71L38.81,31.37L41.65,33.10L43.53,35.02L45.08,37.41L45.99,39.53L46.64,41.65L47.15,45.10L47.02,48.67L46.51,51.59L45.86,53.58L44.18,56.76L43.27,57.95L40.75,60.27L38.81,61.33L35.96,62.00L33.63,61.86L31.30,61.07L29.36,59.88L27.87,58.48L25.93,55.83L24.64,53.05L23.86,50.13L23.60,48.01L23.60,44.56L23.86,42.58L24.64,39.66L26.06,36.61L27.49,34.62L29.36,32.83L31.56,31.51L34.41,30.71Z",46.35,[31.48,39.02,3.21]],["M68.44,38.67L73.23,38.80L74.00,39.20L74.59,40.06L74.46,41.38L73.49,42.24L69.34,42.11L65.85,42.78L62.87,44.23L61.00,45.89L64.43,45.43L66.63,45.43L69.47,45.82L72.06,46.62L74.00,47.55L75.88,48.94L76.14,50.27L75.56,51.26L74.65,51.66L73.74,51.52L71.29,50.07L67.02,49.01L63.91,49.01L61.58,49.40L58.86,50.20L56.66,51.26L55.37,51.13L54.66,50.40L54.53,48.94L55.31,47.35L57.12,44.83L58.99,42.91L61.45,41.05L63.78,39.86L66.76,38.93L68.44,38.67Z",45.45,null]],"smile":[["M34.28,30.66L37.00,30.79L38.81,31.32L40.62,32.25L43.40,34.84L44.95,37.10L46.51,41.09L47.15,45.21L46.89,49.34L46.64,50.13L46.05,50.73L45.41,51.00L44.50,50.86L40.36,48.87L36.74,47.94L34.02,47.94L31.95,48.34L25.48,51.00L24.57,50.73L23.99,50.00L23.60,48.01L23.60,44.42L24.25,40.83L25.41,37.77L27.49,34.58L29.36,32.78L31.56,31.45L34.28,30.66Z",41.31,[31.47,38.99,3.2]],["M64.43,30.66L66.11,30.66L67.92,31.05L70.38,32.25L73.03,34.58L75.10,37.77L76.27,40.96L76.91,44.55L76.91,48.40L76.27,50.40L75.68,50.86L74.39,50.86L70.51,49.00L66.37,47.94L63.91,47.94L61.32,48.47L55.37,51.00L54.33,50.73L53.88,50.13L53.36,47.74L53.36,44.95L54.01,40.96L55.43,37.37L56.99,34.98L59.38,32.65L61.71,31.32L64.43,30.66Z",41.32,[61.29,38.99,3.21]]],"wow":[["M22.22,30.71L24.16,30.84L26.10,31.37L29.07,33.23L30.94,35.15L31.97,36.74L33.53,40.19L34.43,45.10L34.43,47.48L34.04,50.53L33.27,53.18L31.85,56.23L30.81,57.69L28.42,60.01L26.10,61.33L24.16,61.86L21.19,61.86L18.99,61.20L16.92,60.01L14.66,57.82L13.11,55.57L12.08,53.31L11.17,50.13L10.91,48.14L10.91,44.56L11.30,42.05L12.33,38.73L13.76,36.08L15.63,33.76L18.08,31.90L20.02,31.11L22.22,30.71Z",46.35,[18.83,39.03,3.22]],["M51.29,30.71L53.62,30.98L55.56,31.64L58.14,33.36L59.50,34.76L60.53,36.21L61.95,39.00L62.73,41.38L63.24,44.30L63.24,48.28L62.86,50.80L61.95,53.71L60.53,56.50L59.24,58.22L57.11,60.14L55.81,60.94L52.97,61.86L50.13,61.86L48.19,61.33L45.61,59.88L43.60,57.95L42.05,55.70L40.76,52.78L40.12,50.40L39.73,47.22L39.86,44.03L40.37,41.12L41.15,38.86L42.96,35.55L44.96,33.36L46.77,32.04L48.84,31.11L51.29,30.71Z",46.35,[47.7,39.03,3.22]]]};
+  const WR_WINK = {"shine":[61.28,39.02,3.21],"center":46.35};
+  const WR_WINK_AT=1120, WR_WINK_REPEAT=6900, WR_WINK_CLOSE=140, WR_WINK_HOLD=185, WR_WINK_OPEN=245;
+  function wrapWinkPhase(now,start) {
+    const t = now - start - WR_WINK_AT;
+    if(t < 0) return t;
+    const f = t % WR_WINK_REPEAT;
+    return f > WR_WINK_REPEAT - 400 ? f - WR_WINK_REPEAT : f;
+  }
+  function wrapCoverWink(now, start) {
+    // Раз на обычном слайде, повтор только если задержаться на обложке.
+    const f = wrapWinkPhase(now,start), release = WR_WINK_CLOSE + WR_WINK_HOLD;
+    if (reduced || f < 0) return 0;
+    if (f < WR_WINK_CLOSE) return nmReturnEase(f / WR_WINK_CLOSE);
+    if (f < release) return 1;
+    if (f < release + WR_WINK_OPEN) return 1 - nmReturnEase((f - release) / WR_WINK_OPEN);
+    return 0;
+  }
+  // Обе дуги века соединены в одну гладкую форму, без изломов и второго штриха.
+  const WR_LID_OPEN = [53.4,46.35, 53.4,37.7,58.7,30.7,65.18,30.7, 71.65,30.7,76.95,37.7,76.95,46.35,
+    76.95,55,71.65,62,65.18,62, 58.7,62,53.4,55,53.4,46.35];
+  const WR_LID_SHUT = [54.9,49.0, 55.0,47.15,60.3,42.8,65.05,42.8, 69.8,42.8,75.4,46.45,75.5,48.55,
+    75.63,51.65,69.72,46.55,65.17,46.55, 60.42,46.55,54.76,52.05,54.9,49.0];
+  function wrapWinkEye(w) {
+    const p=WR_LID_OPEN.map((x,i)=>nmLerp(x,WR_LID_SHUT[i],w).toFixed(2));
+    return "M"+p.slice(0,2).join(" ")+"C"+p.slice(2).join(" ")+"Z";
+  }
+  function wrapCoverGesture(now,start) {
+    const f=wrapWinkPhase(now,start);
+    if (reduced || f<=-115 || f>=665) return null;
+    const lean=nmReturnEase((f+115)/280)*(1-nmReturnEase((f-240)/425));
+    // Только наклон вокруг опоры: без подъёма, смещения или растягивания.
+    return 4.6*lean;
+  }
+  function wrapNomiEyes(m, now) {
+    const face = m.wrapFace, cover = !!m.wrapGestureSvg;
+    const wink = cover ? wrapCoverWink(now,m.wrapEntered) : 0;
+    const k = cover ? wrapCoverGesture(now,m.wrapEntered) : null;
+    const dx = .14*m.lx, dy = .14*m.ly;
+    if (cover && (k || m.wrapMoving)) {
+      m.wrapMoving = !!k;
+      m.wrapGestureSvg.style.transform = k ? `rotate(${k.toFixed(2)}deg)` : "";
+    }
+    m.eyes.forEach((g, i) => {
+      const [d, y, shine] = face[i];
+      const transient = cover && i === 1;
+      const shape = g.querySelector(".nm-ey"), clip = g.querySelector("clipPath path");
+      const h = g.querySelector(".nm-hl");
+      if (transient) {
+        if (g.wrapWink !== wink) {
+          g.wrapWink = wink;
+          const p = wrapWinkEye(wink);
+          shape.setAttribute("d",p);clip.setAttribute("d",p);
+          h.setAttribute("opacity",(1-nmReturnEase(wink/.75)).toFixed(2));
+        }
+      }
+      if (!g.wrapReady) {
+        if (!transient) { shape.setAttribute("d",d);clip.setAttribute("d",d); }
+        const ref = transient ? WR_WINK.shine : shine, h2 = g.querySelector(".nm-hl2");
+        if (ref) { h.setAttribute("cx",ref[0]);h.setAttribute("cy",ref[1]);h.setAttribute("r",ref[2]);h.setAttribute("opacity","1"); }
+        else h.setAttribute("opacity","0");
+        if (m.el.classList.contains("wr-m-rhythm")) shape.setAttribute("fill","#1c152f");
+        if (h2) h2.setAttribute("opacity","0");
+        g.wrapReady = true;
+      }
+      const cy = transient ? WR_WINK.center : y;
+      const sy = 1 - (shine || transient ? .90 : .28) * m.blink * (transient ? 1-wink : 1) - (cover && i === 0 ? .15*wink : 0);
+      g.setAttribute("transform", `translate(${dx.toFixed(2)} ${(dy+cy*(1-sy)).toFixed(2)}) scale(1 ${sy.toFixed(3)})`);
+    });
+  }
   function nmMake(el, size) {
     if (!el) return null;
     const u = ++NM.uid, LAB = window.NOMI_LAB !== false, V3 = nm3d(); // 2.1.381 «живее», с 2.1.384 у всех; V3 — проба объёма 2.1.393
@@ -262,6 +333,15 @@
       B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [],
       lab: LAB, gr: null, br: Math.random(), bper: 3.8, bb: 0, lean: 0, vlean: 0, sx: 0, sy2: 0, stx: 0, sty: 0, nextSac: now + 700, bdur: 220 };
     if (LAB) m.gr = el.querySelector("#nmb" + u);
+    m.wrapFace = WR_FACE[el.dataset.wrapMood] || null;
+    m.wrapEntered = now;
+    if (m.wrapFace && el.classList.contains("wr-m-cover")) m.wrapGestureSvg = el.querySelector(".nm-sq svg");
+    if (m.wrapFace) {
+      m.nextEmo = Infinity;
+      if (m.gr && el.dataset.wrapMood === "smile") {
+        ["#ffffff", "#f6fefd", "#deeff3", "#c2cceb"].forEach((color, i) => m.gr.children[i].setAttribute("stop-color", color));
+      }
+    }
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
     if (el.id==="t-ava" || el.id==="nr-m") { m.winterUid=u; nmWinterRefresh(); }
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
@@ -387,7 +467,7 @@
   function nmFrame(m, now, dt) {
         const hero = m.el.id === "nr-m", host = hero || m.el.id === "t-ava";
     const missing = host && nmReturnActive(now);
-    const mood = missing ? "return" : nmMood(), base = missing ? NM_RETURN_BASE : NM_BASE[mood]; let tg = {};
+    const mood = missing ? "return" : m.wrapFace ? "neutral" : nmMood(), base = missing ? NM_RETURN_BASE : NM_BASE[mood]; let tg = {};
     const ease = nmReturnEase;
     if (missing && m.returnAt == null) { m.returnAt = now; m.returnEnd = null; }
     if (!missing && m.returnAt != null && m.returnEnd == null) m.returnEnd = now;
@@ -463,7 +543,10 @@
       m.P = (m.P || 0) + (((m.press ? 1 : 0) - (m.P || 0)) * (m.press ? 18 : 9)) * dt; // нажатие: тело чуть сжимается под пальцем
       m.sq.style.transform = `scale(${(1 - m.P * 0.04).toFixed(3)})` + (len > 0.3 ? ` translate(${(m.D.x * 0.36).toFixed(1)}px,${(m.D.y * 0.36).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + st).toFixed(3)},${(1 / (1 + st)).toFixed(3)}) rotate(${(-ang).toFixed(1)}deg) ` : " ") + `translateY(${m.B.U.toFixed(2)}%) rotate(${(m.B.A + peekTilt).toFixed(2)}deg) scale(${m.B.X.toFixed(3)},${m.B.Y.toFixed(3)})` +
         (m.lab ? ` translate(${(m.lean * 0.16).toFixed(2)}%,${(m.blink * 0.9 - m.bb * 0.7).toFixed(2)}%) rotate(${(m.lean * 0.28).toFixed(2)}deg) scale(${(1 + m.bb * 0.007 + m.blink * 0.006).toFixed(4)},${(1 + m.bb * 0.016 - m.blink * 0.014).toFixed(4)})` : "");
-      if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag && mood !== "sleepy") m.blinkT = now; // спящий не моргает
+      if (m.blinkT < 0 && now > m.nextBlink && !m.act && !m.drag && mood !== "sleepy") {
+        const phase = m.wrapFace && m.el.classList.contains("wr-m-cover") ? wrapWinkPhase(now,m.wrapEntered) : Infinity;
+        if (phase < -400 || phase >= WR_WINK_CLOSE+WR_WINK_HOLD+WR_WINK_OPEN+150) m.blinkT = now;
+      } // на обложке обычное моргание не перебивает подмигивание
       if (m.blinkT >= 0) { const p = (now - m.blinkT) / (mood === "sleepy" ? 700 : m.lab ? m.bdur : 220);
         m.blink = p < 0.4 ? Math.sin((p / 0.4) * Math.PI / 2) : p < 1 ? Math.cos(((p - 0.4) / 0.6) * Math.PI / 2) : 0;
         if (p >= 1) { m.blinkT = -1; m.blink = 0; m.bdur = 160 + Math.random() * 170; if (!m.dbl && Math.random() < 0.22) { m.dbl = true; m.nextBlink = now + 120; } else { m.dbl = false; m.nextBlink = now + 2800 + Math.random() * 3200; } } }
@@ -475,6 +558,7 @@
     const zzOn = mood === "sleepy" && !m.act && !(m.dz > now) && !reduced;
     if (zzOn !== m.zzOn) { m.zzOn = zzOn; m.el.classList.toggle("zz", zzOn); const zs = m.el.querySelector(".nm-zs"); // «z» гаснут плавно: анимация идёт ещё секунду, пока слой растворяется
       if (zs) { clearTimeout(m.zsT); if (zzOn) zs.classList.add("on"); else m.zsT = setTimeout(() => zs.classList.remove("on"), 1000); } }
+    if (m.wrapFace) { wrapNomiEyes(m, now); return; }
     const o = 1 - m.blink * 0.92, f = Math.min(1, Math.abs(m.lx) / 22), rx = 12.2 * m.s * (1 - 0.2 * f), ry = 16 * m.s, gap = 15 * m.s * m.g * (1 - 0.18 * f);
     m.eyes.forEach((g, i) => {
       const cx = 50 + (i ? gap : -gap) + m.lx + (m.lab ? m.sx : 0), cy = 47 + m.ly + (m.lab ? m.sy2 : 0), near = (i ? 1 : -1) * Math.sign(m.lx) > 0 ? 1 - 0.08 * f : 1 + 0.04 * f, e = m.e[i];
@@ -4988,11 +5072,19 @@
     }, 700);
   }
   // ---------- итоги месяца: сторис как Spotify Wrapped ----------
+  const wrapAccountA = () => !DEMO && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
+  function wrapPreviewData() {
+    if (!wrapAccountA()) return null;
+    const now = new Date(), end = todayKey();
+    const d = wrapData(now.getFullYear(), now.getMonth(), end) || lastWrap();
+    return d ? Object.assign(d, { preview: true, partial: d.key === wrapKey(now.getFullYear(), now.getMonth()) }) : null;
+  }
   const wrapOn = () => true; // итоги месяца для всех (нужно хотя бы 3 дня с записями за месяц, см. wrapData)
   const wrapKey = (y, m) => `${y}-${pad(m + 1)}`;
-  function wrapData(y, m) {
+  function wrapData(y, m, beforeDay) {
     const dim = new Date(y, m + 1, 0).getDate(), keys = [];
     for (let i = 1; i <= dim; i++) keys.push(dkey(new Date(y, m, i)));
+    if (beforeDay) while (keys.length && keys.at(-1) >= beforeDay) keys.pop();
     const logged = keys.filter(isLogged); if (logged.length < 3) return null;
     const firstEver = Object.keys(S.days).filter(isLogged).sort()[0] || keys[0];
     const base = keys.filter((k) => k >= firstEver).length;
@@ -5005,7 +5097,7 @@
       const wk = (n) => nameKey(n) || String(n || "").trim(); /* 2.1.563: названия только из эмодзи тоже считаются блюдом, иначе итоги падали */ const seen = new Set(); arr.forEach((e) => { const id = wk(e.n); if (!id || seen.has(id)) return; seen.add(id); const x = (dish[id] = dish[id] || { n: String(e.n || "").trim(), c: 0, k: 0, L: [] }); x.c++; }); arr.forEach((e) => { const x = dish[wk(e.n)]; if (x) { x.k += e.k; x.L.push(e); } }); // как в «Главных источниках»: порядок слов, регистр, отварная/варёная не важны
     });
     const top = Object.values(dish).sort((a, b) => b.c - a.c || b.k - a.k).slice(0, 5).map((x) => ({ n: nameOf(x.L) || x.n, c: x.c, k: x.k })); // показываем название, которое записывали чаще
-    const ws = weightDates().filter(k => k >= keys[0] && k <= keys[dim - 1]).map(k => [k, S.weights[k]]);
+    const ws = weightDates().filter(k => k >= keys[0] && k <= keys.at(-1)).map(k => [k, S.weights[k]]);
     const before = weightAt(dkey(new Date(y, m, 0)));
     const wPts = (before != null && ws.length ? [[dkey(new Date(y, m, 0)), before]] : []).concat(ws);
     const w = wPts.length >= 2 ? { from: wPts[0][1], to: wPts[wPts.length - 1][1], pts: wPts.map((x) => x[1]) } : null;
@@ -5057,7 +5149,23 @@
   const hm = (m) => `${Math.floor(m / 60)}:${pad(m % 60)}`;
   const perDayN = (d) => (d.entries / d.n).toFixed(1).replace(".", ",");
   const gx = (m, f) => (S.profile.sex === "f" ? f : m); // род глагола по полу из профиля
-  function wrapSlides(d) {
+  // Иллюстрации: координаты исходного фрейма Figma 725×1568. Двигается только внешний слой.
+  const WR_ART = {
+    cover: [["trophy",90,78,950,950,"right"]],
+    diary: [["calendar",367,863.6,359,386.8,"right"]],
+    dish: [["beam",-165.5,784.5,1067,783.5,"beam"],["cloche",770.9,355.5,792.8,792.8,"center",[-.9995,-.031,-.031,.9995]]],
+    macros: [["protein-left",-306.4,382,726.3,726.3,"left",[-.3533,.9355,.9355,.3533]],["protein-right",344,580,583,583,"right"],["spark-gold",985.9,457.6,461,461,"right",[-.977,.211,-.211,-.977]]],
+    rhythm: [["clock",404,569.4,723.8,723.8,"right",[.9376,.3476,-.3476,.9376]]],
+    weight: [["scale",237,701,735,735,"right"]],
+    calories: [["spark-lilac",-262,526.6,461,461,"left",[.977,.211,.211,-.977]]],
+    character: [["medal",78,530.2,570,570.5,"center"]],
+  };
+  function wrapArt(slide) {
+    return (WR_ART[slide] || []).map(([asset,x,y,w,h,m,mat],i) =>
+      `<div class="wr-art wr-art-${m}" aria-hidden="true" style="left:${x/7.25}%;top:${y/15.68}%;width:${w/7.25}%;height:${h/15.68}%;--delay:${i*85}ms"><img alt="" decoding="async" data-wrap-src="assets/monthly-wrap/${asset}.webp?v=1" style="${mat ? "transform:matrix("+mat.join(",")+",0,0)" : ""}"></div>`).join("");
+  }
+  const wrapMascot = (k, cl = "") => `<span class="wr-story-mascot ${cl}" data-wrap-mood="${k}" aria-hidden="true"></span>`;
+  function wrapLegacySlides(d) {
     const mn = MONN[d.m], my = `${cap(mn)} ${d.y}`, pm = d.m ? [d.y, d.m - 1] : [d.y - 1, 11], prev = wrapData(pm[0], pm[1]);
     const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
     const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
@@ -5132,11 +5240,10 @@
     const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
     const S8 = `<div class="wr-s g6 wt-${d.type[3]}"><div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой характер месяца</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
       <div class="wr-body"><div class="wr-why">${why.slice(0, 3).map(([v, l], i) => `<div style="--d:${(0.45 + i * 0.1).toFixed(2)}s"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div></div></div>`;
-    const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
+    const S9 = `<div class="wr-s g7"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapLegacyCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
     return [S1, S2, S3, S4, S5, S6, S7, S8, S9].filter(Boolean);
   }
-  const mn0 = (d) => MONN[d.m];
-  function wrapCardHTML(d) {
+  function wrapLegacyCardHTML(d) {
     const dw = d.w ? r1(d.w.to - d.w.from) : null;
     return `<div class="wr-card wt-${d.type[3]} wa"><canvas class="wc-pat"></canvas><div class="wc-top"><span><img src="logo.png" alt="">Nomi Fit</span><span>${cap(MONN[d.m])} ${d.y}</span></div>
       <b class="wc-type">${d.type[1]}</b>
@@ -5146,32 +5253,14 @@
       <div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div><span class="wc-bot">@nomifit_bot</span></div>`;
   }
   // фон итогов: поле точек, по которому идёт мягкая волна (точки — мотив приложения)
-  function dotField(c, W, H, T, fx, fy, lim, sp = 20, q = null) {
-    const cx = fx * W, cy = fy * H; c.clearRect(0, 0, W, H); c.fillStyle = "#fff";
-    for (let y = sp / 2; y < lim; y += sp) for (let x = sp / 2; x < W; x += sp) {
-      const w = 0.5 + 0.5 * Math.sin(T * 1.5 - Math.hypot(x - cx, y - cy) * 0.045), f = 1 - y / lim, a = (0.12 + 0.4 * w) * f * f;
-      if (q && x > q[0] && x < q[2] && y > q[1] && y < q[3]) continue; if (a < 0.012) continue; c.globalAlpha = a; c.beginPath(); c.arc(x, y, 0.9 + 1.5 * w, 0, 6.2832); c.fill();
-    }
-    c.globalAlpha = 1;
-  }
-  // 2.1.333 (владелец): плашку убираем, пока открыты итоги (её не видно под ними), подсказку показываем сразу при закрытии
-  function wrapSeenNow(d) {
-    if (DEMO || !d) return;
-    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
-    try { renderWrapBanner(); } catch (e) {}
-  }
-  function wrapDone(d, src) {
-    if (DEMO || !d || src !== "ban" || S.settings.wrapHint || new Date().getDate() > 7) return;
-    S.settings.wrapHint = 1; save(); toast("Итоги можно снова открыть в Профиле");
-  }
-  function openWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
+  function openLegacyWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
     stAdd("v_wrap");
     if (!d || stageBusy) return; stageBusy = true; haptic("medium");
     // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
     if (d.nick) d.type = d.nick;
     setTimeout(() => wrapSeenNow(d), 450); // итоги уже на экране и закрывают главную
     if (!DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
-    const slides = wrapSlides(d), N = slides.length, DUR = 6500;
+    const slides = wrapLegacySlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap";
     el.innerHTML = `<div class="wr-frame"><div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div></div>`;
     document.body.appendChild(el);
@@ -5224,11 +5313,10 @@
     });
     stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; if (drg) { drg = false; drgSet(0, true); } resume(); });
     $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
-    $("#wr-share", el).onclick = () => shareWrap(d);
+    $("#wr-share", el).onclick = () => shareWrap(d, false);
     fit(); updateBack(); raf2(() => { if (stageClose !== close) return; el.classList.add("on"); go(0); praf = requestAnimationFrame(pdraw); });
   }
-  // картинка для сторис 1080×1920 в том же стиле, что последний экран
-  async function drawWrapCard(d) {
+  async function drawLegacyWrapCard(d) {
     try { await Promise.all([document.fonts.load('400 120px "Inter"'), document.fonts.load('500 40px "Inter"')]); } catch (e) {}
     const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
     const TC = { cal: ["#4636C4", "#7C6EEA", "#CBCAFB"], pro: ["#D9405F", "#F07C7A", "#FDBE86"], carb: ["#2F8A52", "#4FAE6C", "#B9D766"], fat: ["#3A5ED6", "#6E95EF", "#BBD0FB"] }[d.type[3]] || ["#4636C4", "#7C6EEA", "#CBCAFB"];
@@ -5258,10 +5346,241 @@
     txt("@nomifit_bot", P, H - 110, F(500, 38), 0.75); txt(tr("Трекер КБЖУ"), W - P, H - 110, F(400, 34), 0.75, "right");
     return c;
   }
-  async function shareWrap(d) {
+
+  function wrapSlides(d) {
+    const mn = MONN[d.m], my = `${cap(mn)} ${d.y}`, pm = d.m ? [d.y, d.m - 1] : [d.y - 1, 11], prev = d.partial ? null : wrapData(pm[0], pm[1]);
+    const top = (l) => `<div class="wr-top wa"><span>${l}</span><span>${my}</span></div>`;
+    const stats = (arr) => `<div class="wr-st wa">${arr.filter(Boolean).map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div>`;
+    const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
+    const vs = (cur, was, unit = "") => { if (was == null) return ""; const df = r0(cur - was); return df > 0 ? `На ${days(df)} больше, чем в прошлом месяце` : df < 0 ? `На ${days(-df)} меньше, чем в прошлом месяце` : "Столько же, сколько в прошлом месяце"; };
+    const name = "Твои итоги месяца";
+    // 1. обложка
+    const S1 = `<div class="wr-s g1 wr-v-cover">${wrapArt("cover")}${wrapMascot("wink","wr-m-cover")}<div class="wr-in"><div class="wr-top wa"><span>Nomi Fit</span><span>${d.preview ? "Предпросмотр" : "Итоги месяца"}</span></div><div class="wr-body"><p class="wr-sub wa" style="margin:0 0 10px">${name}</p><div class="wr-cover wa">${cap(mn)}<em class="num">${d.y}</em></div>
+      ${stats([[d.n, plural(d.n, "день", "дня", "дней") + " в дневнике"], [fmt(d.entries), plural(d.entries, "блюдо", "блюда", "блюд") + " записано"], [fmt(d.photos), "по фото"]])}</div></div></div>`;
+    // 2. дневник: календарь, где яркость клетки = насколько полно записан день
+    const wdOff = (new Date(d.y, d.m, 1).getDay() + 6) % 7;
+    const heat = `<div class="wr-heat wa">${["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => `<em>${x}</em>`).join("")}${"<i class='e'></i>".repeat(wdOff)}${d.daily.map((x, i) => { const v = x ? clamp(x.k / (x.nk || 1), 0.25, 1) : 0; return `<i class="${x ? "on" : ""}" style="--a:${v.toFixed(2)};--d:${(i * 0.02).toFixed(2)}s"><span>${i + 1}</span></i>`; }).join("")}</div>`;
+    const miss = d.base - d.n;
+    const S2 = `<div class="wr-s g2 wr-v-diary">${wrapArt("diary")}<div class="wr-in">${top("Дневник")}<div class="wr-vis">${heat}</div><div class="wr-body"><div class="wr-num wa"><b class="num" data-cu="${d.n}">0</b><span class="num">из ${d.base}</span></div>
+      <p class="wr-t wa">${miss === 0 ? `Ты ${gx("записывал", "записывала")} еду каждый день. Ни одного пропуска!` : `дней ты ${gx("записывал", "записывала")} еду. ${miss <= 3 ? "Пропущено всего" : "Пропущено"} ${days(miss)}.`}</p>${prev ? `<p class="wr-note wa">${vs(d.n, prev.n)}</p>` : ""}
+</div></div></div>`;
+    // 3. ритм дня (2.1.317, владелец: круг был непонятный): столбики по часам суток, чем выше, тем чаще в этот час записана еда
+    const hmax = Math.max(1, ...d.hours), peak = d.hours.indexOf(Math.max(...d.hours));
+    const hours = `<div class="wr-hours wa"><p class="cap">В какие часы ты ешь</p><div class="hb">${d.hours.map((v, h) => `<i style="--h:${((v / hmax) * 100).toFixed(0)}%;--o:${v ? (0.4 + 0.6 * (v / hmax)).toFixed(2) : 0.18};--d:${(h * 0.025).toFixed(3)}s"></i>`).join("")}</div><div class="ax"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>`;
+    const S3 = `<div class="wr-s g8 wr-v-rhythm">${wrapArt("rhythm")}<div class="wr-in">${top("Ритм дня")}<div class="wr-vis">${hours}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dec(r1(d.meals))}</b>${wrapMascot("smile","wr-m-rhythm")}</div>
+      <p class="wr-t wa">${r1(d.meals) % 1 ? "приёма пищи в день." : r1(d.meals) === 1 ? "приём пищи в день." : r1(d.meals) < 5 ? "приёма пищи в день." : "приёмов пищи в день."}</p>
+      ${stats([d.bf != null ? [hm(d.bf), "завтрак в среднем"] : null, d.lu != null ? [hm(d.lu), "обед в среднем"] : null, d.dn != null ? [hm(d.dn), "ужин в среднем"] : null])}
+</div></div></div>`;
+    // 4. блюдо месяца с рейтингом
+    const t0 = d.top[0], tmax = t0?.c || 1, avgP = (x) => r0(x.k / x.c);
+    const S4 = !t0 ? "" : `<div class="wr-s g3 wr-v-dish">${wrapArt("dish")}<div class="wr-in">${top("Блюдо месяца")}<div class="wr-head"><div class="wr-dish wa${t0.n.length > 26 ? " long" : ""}">${esc(t0.n)}</div>
+      <p class="wr-t wa">Было в меню ${t0.c} ${plural(t0.c, "день", "дня", "дней")} из ${d.base}. Твоё главное блюдо месяца.</p>
+</div>
+      ${d.top.length ? `<div class="wr-body"><div class="wr-top5">${d.top.slice(0, 3).map((x, i) => `<div style="--d:${(0.45 + i * 0.08).toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(x.n)}<small>в среднем ${fmt(avgP(x))} ккал за день</small></b><em class="num">${days(x.c)}</em><s style="--w:${((x.c / tmax) * 100).toFixed(0)}%"></s></div>`).join("")}</div></div>` : ""}</div></div>`;
+    // 5. БЖУ против нормы
+    const nm = d.nmAvg, breasts = Math.round(d.tot.p / 46);
+    const ring = (r, v, op, dl) => { const C = 2 * Math.PI * r, f = clamp(v, 0, 1.5); return `<circle r="${r}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="16"/><circle class="rg" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${(C * f).toFixed(1)} ${(C * 2).toFixed(1)}" style="--c:${(C * f).toFixed(1)};--d:${dl}s"/>`; };
+    const mv = { p: d.tot.p / d.n, f: d.tot.f / d.n, c: d.tot.c / d.n };
+    const rings = `<div class="wr-rings"><svg class="wa" viewBox="-110 -110 220 220">${ring(94, mv.p / nm.p, 1, 0.3)}${ring(72, mv.f / nm.f, 0.75, 0.45)}${ring(50, mv.c / nm.c, 0.5, 0.6)}</svg>
+      </div>`;
+    const rleg = `<div class="wr-rleg wa">${[["p", "Белки", 1], ["f", "Жиры", 0.75], ["c", "Углеводы", 0.5]].map(([k, l, o]) => `<div style="--o:${o}"><span>${l}</span><b class="num">${r0(mv[k])} г</b><em>${r0((mv[k] / (nm[k] || 1)) * 100)}% нормы</em></div>`).join("")}</div>`;
+    const S5 = `<div class="wr-s g9 wr-v-macros">${wrapArt("macros")}<div class="wr-in">${top("БЖУ")}<div class="wr-vis">${rings}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dec(r1(d.tot.p / 1000))}</b><span>кг белка</span></div>
+      <p class="wr-t wa">съедено за месяц. Это как ${breasts} ${plural(breasts, "куриная грудка", "куриные грудки", "куриных грудок")}.</p>${rleg}</div></div></div>`;
+    // 6. вес
+    let S6 = "";
+    if (d.w) {
+      const dw = r1(d.w.to - d.w.from), pts = d.w.pts, mn0 = Math.min(...pts), mx0 = Math.max(...pts), rg = mx0 - mn0 || 1;
+      const flat = mx0 === mn0; // 2.1.329: вес не менялся — линия посередине и одна подпись
+      const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 300, flat ? 90 : 150 - ((v - mn0) / rg) * 120]);
+      const path = "M" + xy.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+      // 2.1.563: цель, поставленная после этого месяца, в его итогах не упоминается; «достигнута» только по весу на конец месяца
+      const mEnd = dkey(new Date(d.y, d.m + 1, 0)), wpl = S.plan && !manualOn() && S.plan.startDate <= mEnd ? S.plan : null;
+      const pi = wpl ? { reached: wpl.type === "lose" ? d.w.to <= wpl.target : d.w.to >= wpl.target } : null, left = pi ? r1(Math.abs(wpl.target - d.w.to)) : null;
+      const area = path + ` L300 160 L0 160 Z`;
+      const chart = `<svg class="wr-wch wa" viewBox="-6 -24 312 200"><defs><linearGradient id="wrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        ${flat ? `<text x="0" y="72">${dec(mx0)} кг</text>` : `<line x1="0" y1="30" x2="300" y2="30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 5"/>
+        <text x="0" y="22">${dec(mx0)} кг</text><text x="0" y="172">${dec(mn0)} кг</text>`}
+        <path class="ar" d="${area}" fill="url(#wrg)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 7 : 3.5}" fill="#fff" style="--d:${(0.4 + (i / xy.length) * 1.4).toFixed(2)}s"/>`).join("")}</svg>`;
+      const verb = dw > 0 ? gx("Ты набрал", "Ты набрала") : gx("Ты сбросил", "Ты сбросила");
+      S6 = `<div class="wr-s g4 wr-v-weight">${wrapArt("weight")}<div class="wr-in">${top("Вес")}<div class="wr-vis">${chart}</div><div class="wr-body"><div class="wr-num wa"><b class="num">${dw > 0 ? "+" : dw < 0 ? "−" : ""}${dec(Math.abs(dw))}</b><span>кг</span></div>
+        <p class="wr-t wa">${dw === 0 ? "Вес за месяц не изменился." : `${verb} ${dec(Math.abs(dw))} кг за месяц.`}${pi && !pi.reached ? ` До цели ${dec(S.plan.target)} кг осталось ${dec(left)} кг.` : pi && pi.reached ? " Цель достигнута!" : ""}</p>
+        </div></div></div>`;
+    }
+    // 7. норма: столбик на каждый день и линия нормы
+    const ks = d.daily.filter(Boolean), under = ks.filter((x) => x.k < x.nk * 0.9).length, over = ks.filter((x) => x.k > x.nk * 1.1).length;
+    // спидометр: зелёная зона нормы 90–110%, стрелка на среднем дне
+    const G0 = 0.6, G1 = 1.4, ga = (v) => Math.PI + ((clamp(v, G0, G1) - G0) / (G1 - G0)) * Math.PI, gp = (v, r) => [Math.cos(ga(v)) * r, Math.sin(ga(v)) * r];
+    const garc = (v0, v1, r) => { const [x0, y0] = gp(v0, r), [x1, y1] = gp(v1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    const needle = ((clamp(d.pct, G0, G1) - G0) / (G1 - G0)) * 180 - 90;
+    const dbars = `<svg class="wr-gauge wa" viewBox="-152 -166 304 210"><path d="${garc(G0, G1, 104)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="20" stroke-linecap="round"/><path class="gz" pathLength="1" d="${garc(0.9, 1.1, 104)}" fill="none" stroke="#fff" stroke-width="20"/>
+      <text x="-104" y="38" text-anchor="middle">мало</text><text x="0" y="-142" text-anchor="middle">норма</text><text x="104" y="38" text-anchor="middle">много</text>
+      <g class="gn" style="--r:${needle.toFixed(1)}deg"><path d="M-4 0 L0 -96 L4 0 Z" fill="#fff"/></g><circle r="9" fill="#fff"/></svg>`;
+    const pctT = Math.abs(d.pct - 1) <= 0.05 ? "почти ровно по норме" : d.pct > 1 ? `на ${r0((d.pct - 1) * 100)}% больше нормы` : `на ${r0((1 - d.pct) * 100)}% меньше нормы`;
+    const we = d.weDiff == null ? "" : Math.abs(d.weDiff) < 3 ? "В выходные и будни ты ешь одинаково." : d.weDiff > 0 ? `В выходные ты ешь на ${d.weDiff}% больше, чем в будни.` : `В выходные ты ешь на ${-d.weDiff}% меньше, чем в будни.`;
+    const S7 = `<div class="wr-s g5 wr-v-calories">${wrapArt("calories")}${wrapMascot("wow","wr-m-calories")}<div class="wr-in">${top("Калории")}<div class="wr-vis"><div class="wr-gw">${dbars}</div></div><div class="wr-body"><div class="wr-num sm wa${d.avgK >= 9999.5 ? " xs" : ""}"><b class="num">${fmt(r0(d.avgK))}</b><span>ккал</span></div>
+      <p class="wr-t wa">Столько ты ${gx("съедал", "съедала")} в среднем за день. Это ${r0(d.pct * 100)}% твоей нормы${Math.abs(d.pct - 1) <= 0.05 ? ", почти идеально" : ""}.</p></div></div></div>`;
+    const why = [[r0(d.pro * 100) + "%", "белка от нормы в среднем"], [`${d.n} из ${d.base}`, "дней с записями"], [days(d.inNorm), "калории точно в норме"]].concat(d.w ? [[(d.w.to - d.w.from > 0 ? "+" : d.w.to - d.w.from < 0 ? "−" : "") + dec(Math.abs(r1(d.w.to - d.w.from))) + " кг", "вес за месяц"]] : []);
+    const S8 = `<div class="wr-s g6 wr-v-character wt-${d.type[3]}">${wrapArt("character")}<div class="wr-in">${top("Главное")}<div class="wr-head"><span class="wr-sub wa" style="margin:0 0 12px">Твой характер месяца</span><div class="wr-type wa">${d.type[1]}</div><p class="wr-p wa">${d.type[2]}</p></div>
+      <div class="wr-body"><div class="wr-why">${why.slice(0, 3).map(([v, l], i) => `<div style="--d:${(0.45 + i * 0.1).toFixed(2)}s"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div></div></div>`;
+    const S9 = `<div class="wr-s g7 wr-v-share"><div class="wr-in">${top("Поделиться")}<div class="wr-body c">${wrapCardHTML(d)}<div class="wr-acts wa"><button class="btn white" id="wr-share">Поделиться</button><button class="lnk" id="wr-close2">Закрыть</button></div></div></div></div>`;
+    return [S1, S2, S4, S5, S3, S6, S7, S8, S9].filter(Boolean);
+  }
+  const mn0 = (d) => MONN[d.m];
+  function wrapCardHTML(d) {
+    const dw = d.w ? r1(d.w.to - d.w.from) : null;
+    return `<div class="wr-card wt-${d.type[3]} wa"><canvas class="wc-pat"></canvas><div class="wc-top"><span><img src="logo.png" alt="">Nomi Fit</span><span>${cap(MONN[d.m])} ${d.y}</span></div>
+      <b class="wc-type">${d.type[1]}</b>
+      <div class="wc-dots">${d.daily.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</div>
+      <div class="wc-grid"><div><b class="num">${d.n}</b><span>${plural(d.n, "день", "дня", "дней")} в дневнике</span></div><div><b class="num">${d.best}</b><span>${plural(d.best, "день", "дня", "дней")} подряд без пропусков</span></div>
+      <div><b class="num">${r0(d.pct * 100)}%</b><span>нормы калорий в среднем</span></div><div><b class="num">${dw != null ? (dw > 0 ? "+" : dw < 0 ? "−" : "") + dec(Math.abs(dw)) + " кг" : fmt(d.entries)}</b><span>${dw != null ? "вес за месяц" : plural(d.entries, "блюдо", "блюда", "блюд") + " записано"}</span></div></div>
+      ${d.top[0] ? `<div class="wc-dish"><span>Блюдо месяца</span><b>${esc(d.top[0].n)}</b></div>` : ""}<span class="wc-bot">@nomifit_bot</span>${wrapMascot("wink","wr-m-share")}</div>`;
+  }
+  // фон итогов: поле точек, по которому идёт мягкая волна (точки — мотив приложения)
+  function dotField(c, W, H, T, fx, fy, lim, sp = 20, q = null) {
+    const cx = fx * W, cy = fy * H; c.clearRect(0, 0, W, H); c.fillStyle = "#fff";
+    for (let y = sp / 2; y < lim; y += sp) for (let x = sp / 2; x < W; x += sp) {
+      const w = 0.5 + 0.5 * Math.sin(T * 1.5 - Math.hypot(x - cx, y - cy) * 0.045), f = 1 - y / lim, a = (0.12 + 0.4 * w) * f * f;
+      if (q && x > q[0] && x < q[2] && y > q[1] && y < q[3]) continue; if (a < 0.012) continue; c.globalAlpha = a; c.beginPath(); c.arc(x, y, 0.9 + 1.5 * w, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  // 2.1.333 (владелец): плашку убираем, пока открыты итоги (её не видно под ними), подсказку показываем сразу при закрытии
+  function wrapSeenNow(d) {
+    if (DEMO || !d) return;
+    if (!S.settings.wrapSeen || S.settings.wrapSeen < d.key) { S.settings.wrapSeen = d.key; save(); }
+    try { renderWrapBanner(); } catch (e) {}
+  }
+  function wrapDone(d, src) {
+    if (DEMO || !d || src !== "ban" || S.settings.wrapHint || new Date().getDate() > 7) return;
+    S.settings.wrapHint = 1; save(); toast("Итоги можно снова открыть в Профиле");
+  }
+  function openWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
+    if (!wrapAccountA() && !(DEMO && dsc === "wrap")) return openLegacyWrap(d, src);
+    if (!d?.preview) stAdd("v_wrap");
+    if (!d || stageBusy) return; stageBusy = true; haptic("medium");
+    // 2.1.317 (владелец): после просмотра плашка «Итоги … готовы» висит ещё час (можно открыть снова), потом уходит; смахнуть можно сразу
+    if (d.nick) d.type = d.nick;
+    if (!d.preview) setTimeout(() => wrapSeenNow(d), 450); // итоги уже на экране и закрывают главную
+    if (!d.preview && !DEMO && (!S.settings.wrapViewed || S.settings.wrapViewed.k !== d.key)) { S.settings.wrapViewed = { k: d.key, t: Date.now() }; save(); }
+    const slides = wrapSlides(d), N = slides.length, DUR = 6500;
+    const el = document.createElement("div"); el.className = "wrap wr-redesign";
+    el.innerHTML = `<div class="wr-frame"><div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div></div>`;
+    document.body.appendChild(el);
+    const ss = $$(".wr-s", el), bars = $$(".wr-bars-top i", el);
+    const pat = document.createElement("canvas"), dpr = Math.min(2, window.devicePixelRatio || 1); pat.className = "wr-pat";
+    const FOC = [[0.85, 0.08], [0.12, 0.12], [0.9, 0.22], [0.5, 0.02], [0.15, 0.06], [0.82, 0.16], [0.3, 0.1], [0.7, 0.05], [0.5, 0.04]];
+    let praf = 0, PW = 0, PH = 0;
+    const psize = () => { const r = $(".wr-frame", el).getBoundingClientRect(); PW = r.width; PH = r.height; pat.width = PW * dpr; pat.height = PH * dpr; };
+    const pdraw = () => {
+      const c = pat.getContext("2d"), f = FOC[Math.max(0, i) % FOC.length];
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dotField(c, PW, PH, 2.2, f[0], f[1], PH * (ss[i]?.classList.contains("wr-v-cover") ? .64 : .44), Math.max(14, PW / 19));
+    };
+    const fit = () => ss.forEach((sl) => { const inn = $(".wr-in", sl); sl.classList.remove("t1", "t2", "t3"); for (const c of ["t1", "t2", "t3"]) { if (inn.scrollHeight <= inn.clientHeight + 1) break; sl.classList.add(c); } });
+    const onRs = () => { psize(); fit(); if (i >= 0) pdraw(); };
+    psize(); window.addEventListener("resize", onRs);
+    const wc = $(".wc-pat", el); if (wc) { const r = wc.getBoundingClientRect(), w = r.width || 270, h = 150; wc.width = w * dpr; wc.height = h * dpr; const c = wc.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); dotField(c, w, h, 2.2, 0.9, 0.05, h, 14); }
+    let i = -1, timer = null, t0 = 0, left = DUR, paused = false;
+    const loadArt = (s) => { if (s) $$("[data-wrap-src]:not([src])", s).forEach((img) => { img.src = img.dataset.wrapSrc; }); };
+    const fx = (s) => {
+      const hosts = $$(".wr-story-mascot", s);
+      NM.list = NM.list.filter((m) => !el.contains(m.el) || hosts.includes(m.el));
+      for (const host of hosts) {
+        const current = NM.list.find((x) => x.el === host);
+        if (current) current.wrapEntered = performance.now();
+        else nmMake(host, host.getBoundingClientRect().width || 44);
+      }
+    };
+    loadArt(ss[0]); loadArt(ss[1]);
+    const run = () => { clearTimeout(timer); if (i >= N - 1) return; t0 = Date.now(); timer = setTimeout(() => go(i + 1), left); };
+    const go = (n) => {
+      if (n < 0) n = 0; if (n >= N) return; i = n; left = DUR; haptic("sel");
+      ss.forEach((s, j) => { s.classList.toggle("on", j === i); s.classList.toggle("past", j < i); }); el.classList.toggle("last", i === N - 1);
+      bars.forEach((b, j) => { b.className = j < i ? "done" : ""; });
+      const b = bars[i]; void b.offsetWidth; b.className = i === N - 1 ? "done" : "run"; b.style.setProperty("--dur", DUR + "ms");
+      const s = ss[i]; s.classList.remove("in"); void s.offsetWidth; s.classList.add("in"); if (i < N - 1) { s.insertBefore(pat, s.firstChild); pdraw(); } else pat.remove();
+      loadArt(s); loadArt(ss[i + 1]); fx(s);
+      $$("[data-cu]", s).forEach((x) => countUp(x, +x.dataset.cu, { from: 0, dur: 1100, force: true }));
+      el.classList.toggle("paused", false); paused = false; run();
+    };
+    const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
+    const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
+    const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d, src); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
+    stageClose = close;
+    let downT = 0, hold = null, sx = 0, sy = 0;
+    const stage = $(".wr-stage", el);
+    stage.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; downT = Date.now(); sx = e.clientX; sy = e.clientY; hold = setTimeout(pause, 220); });
+    // 2.1.321 (владелец): смахивание вниз как в Instagram: экран едет за пальцем и уменьшается, фон темнеет; отпустил ниже порога, улетает вниз
+    let drg = false, lastY = 0, lastT = 0, vy = 0;
+    const frame = $(".wr-frame", el); // шкалы, крестик и экраны едут вместе (2.1.322)
+    const drgSet = (dy, anim) => { const p = Math.min(Math.max(dy, 0) / innerHeight, 1); frame.style.transition = anim ? "transform .3s cubic-bezier(.22,1,.36,1), border-radius .3s, opacity .3s" : "none"; frame.style.transform = dy > 0 ? `translateY(${dy}px) scale(${1 - p * 0.25})` : ""; frame.style.borderRadius = dy > 0 ? "24px" : "";  el.style.transition = anim ? "background-color .3s" : "none"; el.style.backgroundColor = dy > 0 ? `rgba(14,14,20,${1 - p * 1.6})` : ""; };
+    stage.addEventListener("pointermove", (e) => {
+      if (!downT) return; const dy = e.clientY - sy, dx = e.clientX - sx;
+      if (!drg) { if (dy > 10 && dy > Math.abs(dx) * 1.2) { drg = true; clearTimeout(hold); pause(); try { stage.setPointerCapture(e.pointerId); } catch (er) {} } else return; }
+      const t = performance.now(); if (lastT) vy = (e.clientY - lastY) / Math.max(t - lastT, 1); lastY = e.clientY; lastT = t; drgSet(dy, false);
+    });
+    stage.addEventListener("pointerup", (e) => {
+      if (drg) { drg = false; downT = 0; const dy = e.clientY - sy; lastT = 0;
+        if (dy > 110 || (vy > 0.6 && dy > 40)) { frame.style.transition = "transform .34s cubic-bezier(.4,0,1,1), opacity .3s"; frame.style.transform = `translateY(${innerHeight * 0.75}px) scale(.68)`; frame.style.opacity = "0"; el.style.transition = "background-color .32s"; el.style.backgroundColor = "rgba(14,14,20,0)"; setTimeout(close, 260); }
+        else { drgSet(0, true); resume(); }
+        return; }
+      if (!downT || e.target.closest("button")) return; clearTimeout(hold); const long = Date.now() - downT > 220; downT = 0;
+      if (e.clientY - sy > 90 && Math.abs(e.clientX - sx) < 80) { close(); return; }
+      if (long) { resume(); return; }
+      const bounds = stage.getBoundingClientRect();
+      if (e.clientX - bounds.left < bounds.width * 0.3) go(i - 1); else go(i + 1);
+    });
+    stage.addEventListener("pointercancel", () => { clearTimeout(hold); downT = 0; if (drg) { drg = false; drgSet(0, true); } resume(); });
+    $(".wr-x", el).onclick = close; $("#wr-close2", el).onclick = close;
+    $("#wr-share", el).onclick = () => shareWrap(d, true);
+    fit(); updateBack(); raf2(() => { if (stageClose !== close) return; el.classList.add("on"); go(0); });
+  }
+  // картинка для сторис 1080×1920 в том же стиле, что последний экран
+  async function drawWrapCard(d) {
+    try { await Promise.all([document.fonts.load('400 38px "Inter"'), document.fonts.load('500 28px "Inter"')]); } catch (e) {}
+    const img = (src) => new Promise((resolve) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = src; });
+    const host = document.createElement("span"); host.className = "wr-story-mascot"; host.dataset.wrapMood = "wink";
+    const mascot = nmMake(host, 44);
+    NM.list = NM.list.filter((m) => m !== mascot);
+    const svg = host.querySelector("svg"); svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const [logo, nomi] = await Promise.all([img("logo.png"), img("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.outerHTML))]);
+    const W=1080,H=1920,c=document.createElement("canvas"); c.width=W;c.height=H;
+    const x=c.getContext("2d"), k=2.8, cw=318,ch=425,p=20,right=cw-p;
+    x.fillStyle="#121217";x.fillRect(0,0,W,H);x.translate((W-cw*k)/2,(H-ch*k)/2);x.scale(k,k);
+    const tc=({cal:["#4636C4","#7C6EEA","#CBCAFB"],pro:["#D9405F","#F07C7A","#FDBE86"],carb:["#2F8A52","#4FAE6C","#B9D766"],fat:["#3A5ED6","#6E95EF","#BBD0FB"]})[d.type[3]] || ["#D9405F","#F07C7A","#FDBE86"];
+    const g=x.createLinearGradient(0,0,cw*.52,ch);tc.forEach((v,i)=>g.addColorStop(i/2,v));
+    x.save();x.beginPath();x.roundRect ? x.roundRect(0,0,cw,ch,26) : x.rect(0,0,cw,ch);x.clip();x.fillStyle=g;x.fillRect(0,0,cw,ch);
+    const dc=document.createElement("canvas");dc.width=318;dc.height=150;dotField(dc.getContext("2d"),318,150,2.2,.9,.05,150,14);x.drawImage(dc,0,0);
+    const font=(size,weight=400)=>`${weight} ${size}px Inter, system-ui, sans-serif`;
+    const txt=(t,u,v,sz,weight=400,col="#fff",al="left")=>{x.font=font(sz,weight);x.fillStyle=col;x.textAlign=al;x.fillText(t,u,v);};
+    const dim="rgba(255,255,255,.78)", line=(a,b,u,v)=>{x.strokeStyle="rgba(255,255,255,.24)";x.lineWidth=.7;x.beginPath();x.moveTo(a,b);x.lineTo(u,v);x.stroke();};
+    const fit=(s,sz,w,min=12)=>{x.font=font(sz);while(sz>min&&x.measureText(s).width>w)x.font=font(--sz);return sz;};
+    const trim=(s,sz,w)=>{x.font=font(sz);if(x.measureText(s).width<=w)return s;const a=Array.from(s);while(a.length&&x.measureText(a.join("")+"…").width>w)a.pop();return a.join("").trim()+"…";};
+    if(logo){x.save();x.beginPath();x.roundRect ? x.roundRect(p,20,22,22,7) : x.rect(p,20,22,22);x.clip();x.drawImage(logo,p,20,22,22);x.restore();}
+    txt(d.preview ? "Nomi Fit · Предпросмотр" : "Nomi Fit",50,36,12,500);txt(tr(`${cap(MONN[d.m])} ${d.y}`),right,36,12,400,dim,"right");
+    const title=tr(d.type[1]);const words=title.split(" ");let lines=[title], ts=fit(title,32,cw-2*p,24);
+    if(x.measureText(title).width>cw-2*p&&words.length>1){let cut=1;while(cut<words.length-1&&x.measureText(words.slice(0,cut+1).join(" ")).width<cw-2*p)cut++;lines=[words.slice(0,cut).join(" "),words.slice(cut).join(" ")];ts=Math.min(...lines.map(t=>fit(t,29,cw-2*p,16)));}
+    lines.forEach((t,i)=>txt(trim(t,ts,cw-2*p),p,136-(lines.length-1-i)*31,ts));
+    const step=(cw-2*p-4)/Math.max(1,d.daily.length-1);d.daily.forEach((v,i)=>{x.fillStyle=v?"#fff":"rgba(255,255,255,.33)";x.beginPath();x.arc(p+2+i*step,162,2.35,0,Math.PI*2);x.fill();});
+    const dw = d.w ? r1(d.w.to-d.w.from) : null;
+    const cells=[[String(d.n),tr(plural(d.n,"день","дня","дней")+" в дневнике")],[String(d.best),tr(plural(d.best,"день","дня","дней")+" подряд без пропусков")],[r0(d.pct*100)+"%",tr("нормы калорий в среднем")],[dw==null?fmt(d.entries):(dw>0?"+":dw<0?"−":"")+dec(Math.abs(dw))+" "+tr("кг"),dw==null?tr(plural(d.entries,"блюдо","блюда","блюд")+" записано"):tr("вес за месяц")]];
+    const cw2=(cw-2*p)/2;
+    [180,254,328].forEach(y=>line(p,y,right,y));line(p+cw2,180,p+cw2,328);
+    cells.forEach(([v,l],i)=>{
+      const u=p+(i%2?(cw2+15):0),y=180+Math.floor(i/2)*74;
+      txt(v,u,y+29,24,500);
+      let parts=[""];x.font=font(12);
+      for(const word of l.split(" ")){const a=parts.at(-1),b=a?a+" "+word:word;if(a&&x.measureText(b).width>cw2-16)parts.push(word);else parts[parts.length-1]=b;}
+      parts.slice(0,2).forEach((part,j)=>txt(trim(part,12,cw2-16),u,y+47+j*14,12,400,dim));
+    });
+    if(d.top[0]){txt(tr("Блюдо месяца"),p,350,12,400,dim);txt(trim(d.top[0].n,16,cw-2*p-54),p,373,16,500);}
+    if(nomi)x.drawImage(nomi,right-42,355,42,42);txt("@nomifit_bot",p,402,12,400,dim);x.restore();
+    return c;
+  }
+  async function shareWrap(d, redesign) {
     const b = $("#wr-share"); if (!b || b.disabled) return; b.disabled = true; const lbl = b.innerHTML; b.textContent = "Готовлю картинку…"; haptic("light");
     try {
-      const c = await drawWrapCard(d), dataUrl = c.toDataURL("image/jpeg", 0.88);
+      const c = await (redesign ? drawWrapCard(d) : drawLegacyWrapCard(d)), dataUrl = c.toDataURL("image/jpeg", 0.88);
       const story = inTg && API && tg.initData && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast("7.8");
       if (story) {
         const r = await fetch(API.replace(/\/$/, "") + "/story", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ img: dataUrl.split(",")[1] }) });
@@ -8216,7 +8535,7 @@
     const trainTxt = t.n ? (t.days && t.days.length ? t.days.map((i) => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]).join(", ") : `${t.n} × ${t.min} мин`) : "Нет";
     const allDays = Object.keys(S.days).filter((k) => S.days[k].length);
     const nEntries = allDays.reduce((a, k) => a + recCount(S.days[k]), 0);
-    const sti = streakInfo(), streak = sti.n, pw = wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
+    const sti = streakInfo(), streak = sti.n, pw = wrapAccountA() ? wrapPreviewData() : wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
       <div class="card p-card">
@@ -8245,7 +8564,7 @@
       </div>
       ${premUse() ? `<div id="pr-prem-box">${prBoxHTML()}</div>` : ""}
       <div class="ptitle">Цель</div>
-      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("trophy")}</span><span class="pl"><b>Итоги прошлого месяца</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
+      <div class="list" style="margin-bottom:8px"><button class="prow" id="pr-plan"><span class="pi">${icon("flag")}</span><span class="pl"><b>Цель по весу</b><span>${planRowTxt()}</span></span><span class="pv">${icon("right")}</span></button>${pw ? `<button class="prow" id="pr-wrap"><span class="pi">${icon("trophy")}</span><span class="pl"><b>${pw.preview ? "Итоги месяца · предпросмотр" : "Итоги прошлого месяца"}</b><span>${cap(MONN[pw.m])} ${pw.y}</span></span><span class="pv">${icon("right")}</span></button>` : ""}</div>
       ${segHTML("goal", [["gain", "Набор массы"], ["lose", "Похудение"], ["keep", "Поддержание"]], p.goal)}
       <p class="seg-note" id="pr-gnote"${p.manual.on ? "" : " hidden"}>При ручной норме не используется. Чтобы выбрать режим, выключи «Задать вручную».</p>
       <div class="ptitle">Параметры</div>
@@ -8317,7 +8636,7 @@
       $("#mg-no").onclick = closeSheet;
       $("#mg-yes").onclick = () => { p.manual.on = false; save(); haptic("sel"); lastVals.clear(); refreshAll(); renderProfile(); setTimeout(() => openGoal(renderProfile), 60); };
     };
-    if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(lastWrap());
+    if ($("#pr-wrap")) $("#pr-wrap").onclick = () => openWrap(pw);
     $("#d-redo").onclick = () => { // сначала спрашиваем: анкета пересчитает норму с нуля
       openSheet("Пройти анкету заново?", `<div class="alert"><span class="ins-ic t-pro">${icon("refresh")}</span><div><b>Норма будет рассчитана заново</b>${p.manual.on ? "Ручная норма выключится, её цифры сохранятся. " : ""}Записи еды и история веса останутся. Цель по весу сохранится, если не менять режим.</div></div>`, `<div class="btn-row" style="margin:0"><button class="btn ghost" id="rd-no">Отмена</button><button class="btn" id="rd-yes">Начать</button></div>`);
       $("#rd-no").onclick = closeSheet;
