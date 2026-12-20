@@ -5846,7 +5846,9 @@
     const rest = Math.max(0, nm[k] - t[k]);
     // 7 дней
     const end = fromKey(selDay), days = Array.from({ length: 7 }, (_, i) => { const d = addDays(end, i - 6), kk = dkey(d); return { d, kk, v: totals(kk)[k], n: normFor(kk)[k], has: isLogged(kk), missing: k === "p" ? unknownMacroKcal(dayEntries(kk)) : 0 }; });
-    const logged = days.filter((x) => x.has);
+    // 20.12 (владелец): незаконченный сегодняшний день не тянет среднее вниз. На графике сегодня есть, а среднее по закрытым дням; если закрытых ещё нет (новичок), считаем как раньше
+    const logged0 = days.filter((x) => x.has), done = logged0.filter((x) => x.kk !== todayKey());
+    const logged = done.length ? done : logged0;
     const averaged = logged.filter((x) => !x.missing);
     const avg = (prop) => averaged.length ? r0(averaged.reduce((a, x) => a + x[prop], 0) / averaged.length) : 0;
     const partial = k === "p" && unknownMacroKcal(list) > 0;
