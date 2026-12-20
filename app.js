@@ -897,7 +897,7 @@
   const ltWeek = () => { const d = new Date(); return dkey(addDays(d, -((d.getDay() + 6) % 7))); };
   function ltCached() { try { const c = JSON.parse(localStorage.getItem(LT_KEY) || "null"), u = meUid(); return c && c.wk === ltWeek() && c.v === 6 && (!u || String(c.u) === String(u)) ? c : null; } catch (e) { return null; } }
   function ltFacts() {
-    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, best: "", hard: "", top: "" };
+    const now = new Date(), f = { name: S.profile.name || "", sex: S.profile.sex === "f" ? "f" : "m", goal: manualOn() ? "man" : (S.profile.goal || "keep"), logged: 0, inNorm: 0, over: 0, under: 0, proDays: 0, proBelow: 0, best: "", hard: "", top: "" };
     let best = null, hard = null; const names = [];
     const mon = addDays(now, -((now.getDay() + 6) % 7)); // 19.12 (владелец): письмо про прошлую неделю целиком, пн–вс
     // 2.1.649 (владелец: «серия уже 25» устаревает за день): серия на конец прошлой недели (streak) и на её начало (s0), только для повода «прошёл 30 дней подряд»
@@ -909,7 +909,8 @@
       const kc = L.reduce((a, e) => a + (+e.k || 0), 0), nk = dayNorm(k); if (!reviewDay(L, kc, nk)) continue;
       const r = kc / nk, dv = Math.abs(r - 1);
       if (dv <= 0.1) f.inNorm++; else if (r > 1.1) f.over++; else f.under++;
-      const p = L.reduce((a, e) => a + (+e.p || 0), 0); if (p >= normFor(k).p * 0.9) f.proDays++;
+      const p = L.reduce((a, e) => a + (+e.p || 0), 0), ps = proteinStatus(L, p, normFor(k).p * 0.9);
+      if (ps === "ready") f.proDays++; else if (ps === "below" && !unknownMacroKcal(L)) f.proBelow++;
       if (!best || dv < best.dv) best = { dv, d }; if (dv > 0.15 && (!hard || dv > hard.dv)) hard = { dv, d };
     }
     f.days = Math.max(0, Math.round((Date.parse(dkey(addDays(mon, -1))) - Date.parse(diaryFrom())) / 864e5) + 1); // дней с Nomi на конец прошлой недели: для поводов «месяц вместе»

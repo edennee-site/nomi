@@ -969,9 +969,13 @@ function letterFocus(f) {
   if (f.over >= 3 && g !== "gain") return "stay a little closer to the daily calorie norm, without cutting meals";
   if (f.under >= 3) return g === "lose" ? "do not cut too hard: eating close to the norm works better than eating too little" : "add a small extra snack on lighter days to reach the norm";
   if (f.over >= 3) return "stay a little closer to the daily calorie norm";
-  if (f.proDays < 4) return "add something with protein to every meal";
+  if (f.proDays < 4 && f.proDays + (f.proBelow || 0) >= 4) return "add something with protein to every meal";
+  if (f.proDays < 4 && f.proDays + (f.proBelow || 0) < f.logged) return "no new advice: acknowledge their logging or calorie data without judging their protein intake";
   return "no new advice: the week went well, just keep the same rhythm";
 }
+// Сравниваем белок, только когда обе недели проверены одинаково и без пробелов среди дней разбора.
+const letterProComplete = (f) => !!f && Number.isInteger(f.proBelow) && f.proDays + f.proBelow > 0 && f.proDays + f.proBelow === f.inNorm + f.over + f.under;
+const letterProCompare = (f, pf) => letterProComplete(f) && letterProComplete(pf) && f.proDays + f.proBelow === pf.proDays + pf.proBelow;
 // 19.12 (владелец: «чтобы не было одинаковых писем с разными цифрами»): у каждого письма свой угол.
 // Сервер помнит цифры прошлой недели (pf), прошлую похвалу (pa) и прошлый совет (pfo): сравнение с прошлой неделей, новая похвала, повод.
 const LT_ANGLES = {
@@ -981,7 +985,7 @@ const LT_ANGLES = {
 const LT_ANGLE_TXT = { logged: "how regularly they logged food this week", inNorm: "the days their calories were within the norm", protein: "the days they got enough protein", effort: "that they kept the diary going even in a harder week" };
 function letterAngle(f, pf, last) {
   // сначала то, что стало лучше, чем неделю назад; иначе по кругу, не то, что хвалили в прошлый раз
-  const ok = Object.keys(LT_ANGLES).filter((k) => LT_ANGLES[k](f)), better = pf ? ok.filter((k) => (k === "logged" && f.logged > pf.logged) || (k === "inNorm" && f.inNorm > pf.inNorm) || (k === "protein" && f.proDays > pf.proDays)) : [];
+  const ok = Object.keys(LT_ANGLES).filter((k) => LT_ANGLES[k](f)), better = pf ? ok.filter((k) => (k === "logged" && f.logged > pf.logged) || (k === "inNorm" && f.inNorm > pf.inNorm) || (k === "protein" && letterProCompare(f, pf) && f.proDays > pf.proDays)) : [];
   return better.find((k) => k !== last) || ok.find((k) => k !== last && k !== "effort") || ok.find((k) => k !== last) || "effort";
 }
 function letterMilestone(f) {
@@ -995,15 +999,15 @@ function letterMilestone(f) {
   return "";
 }
 function letterDiff(f, pf) {
-  if (!pf) return "This is their first weekly note: say nothing about last week.";
+  if (!pf) return "No reliable comparison with the immediately preceding week is available. Summarize only the finished week above; do not compare with another week or say this is their first note.";
   const ch = []; const add = (k, label) => { const d = (f[k] || 0) - (pf[k] || 0); if (d) ch.push(`${label}: ${pf[k] || 0} → ${f[k] || 0} (${d > 0 ? "+" : ""}${d})`); };
-  add("logged", "days logged"); add("inNorm", "days in norm"); add("over", "days above norm"); add("under", "days below norm"); add("proDays", "days with enough protein");
-  return ch.length ? `Compared with last week: ${ch.join("; ")}. You may mention one clear change (fewer days above norm is good, fewer days in norm is a reason for gentle support).` : "Last week looked the same: you may say they kept the same steady level.";
+  add("logged", "days logged"); add("inNorm", "days in norm"); add("over", "days above norm"); add("under", "days below norm"); if (letterProCompare(f, pf)) add("proDays", "days with enough protein");
+  return ch.length ? `Compared with last week: ${ch.join("; ")}. You may mention one clear change (fewer days above norm is good, fewer days in norm is a reason for gentle support).` : "The comparable numbers listed above did not change. You may mention a steady rhythm without implying anything about unmeasured nutrition.";
 }
 const LETTER_PROMPT = (f, lang, focus, prev, o = {}) => `You are Nomi, a small friendly mascot of a calorie tracker. Write a short, warm weekly note to the user in ${LETTER_LANG[lang] || LETTER_LANG.ru}.
 Facts about their last full week (use ONLY these, never invent numbers or details):
-${JSON.stringify({ name: f.name, sex: f.sex, goal: f.goal, logged: f.logged, inNorm: f.inNorm, over: f.over, under: f.under, proDays: f.proDays })}
-Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, proDays = days protein was at least 90% of the norm.
+${JSON.stringify({ name: f.name, sex: f.sex, goal: f.goal, logged: f.logged, inNorm: f.inNorm, over: f.over, under: f.under, proDays: f.proDays || undefined })}
+Fields: name (may be empty), sex (m/f, use correct grammatical gender in Russian), goal (lose/gain/keep/man=manual norm), logged = days with food logged out of 7, inNorm = days with calories within ±10% of the norm, over/under = days clearly above/below the norm, proDays, when shown, counts only confirmed days with at least 90% of the protein norm. Do not treat other days or omitted figures as a protein shortfall. Only mention a shortfall if the allowed advice below is about protein; only compare protein when a protein change is explicitly listed.
 The note is read during the whole next week, so talk ONLY about that finished week (past tense). Never mention a current streak, "today", "now" or totals that keep growing.
 ${letterDiff(f, o.pf)}
 ${o.ms ? `Occasion worth celebrating first: ${o.ms}.` : `What to praise this week: ${LT_ANGLE_TXT[o.angle] || LT_ANGLE_TXT.effort}.`}
@@ -1016,8 +1020,7 @@ Style, strictly:
 - Never: diets, starving, skipping meals, pills, doctors, shame, "срыв", promises about weight.
 Good examples in Russian (do not copy):
 "Эдем, на прошлой неделе ты записал еду все 7 дней, ни одного пропуска. Это настоящая привычка. Продолжай в том же духе!"
-"Эдем, в норме было 5 дней, а неделей раньше 3. Видно, что получается всё лучше."
-"Эдем, ты не бросил дневник даже в непростую неделю, и это главное. Попробуй держаться чуть ближе к норме калорий."${prev ? `
+${o.pf ? '"Эдем, в норме было 5 дней, а неделей раньше 3. Видно, что получается всё лучше."\n' : ""}"Эдем, ты не бросил дневник даже в непростую неделю, и это главное. Попробуй держаться чуть ближе к норме калорий."${prev ? `
 Last week's note was: "${prev}". This note must feel clearly different: another opening, another thing to praise, other words.` : ""}
 Return JSON {"text": "..."}.`;
 const LETTER_V = 6; // 19.12 v6: только закрытая неделя, без текущей серии // 18.12 v3: короче и проще, без блюд и «красивостей» // 18.12: новый стиль письма (без дней недели, темы по неделям); старые письма этой недели пишутся заново
@@ -1026,8 +1029,10 @@ async function letterTable(env) { if (letterReady) return; await env.DB.prepare(
 const letterOn = (env, uid) => { const l = String(env.LETTER_IDS || "*").split(",").map((x) => x.trim()); return l.includes("*") || l.includes(String(uid)); };
 function letterFacts(b) {
   const f = b && typeof b === "object" ? b : {}, n = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0))), str = (v, m) => String(v || "").replace(/[<>{}\n\r]/g, " ").trim().slice(0, m);
+  const logged = n(f.logged, 7), inNorm = n(f.inNorm, 7), over = n(f.over, 7), under = n(f.under, 7), assessed = Math.min(logged, inNorm + over + under);
+  const proDays = n(f.proDays, assessed), proBelow = Number.isInteger(f.proBelow) ? n(f.proBelow, assessed - proDays) : undefined;
   return { name: str(f.name, 30), sex: f.sex === "f" ? "f" : "m", goal: ["lose", "gain", "keep", "man"].includes(f.goal) ? f.goal : "keep",
-    logged: n(f.logged, 7), inNorm: n(f.inNorm, 7), over: n(f.over, 7), under: n(f.under, 7), streak: n(f.streak, 3650), s0: f.s0 == null ? undefined : n(f.s0, 3650), proDays: n(f.proDays, 7), days: n(f.days, 36500),
+    logged, inNorm, over, under, streak: n(f.streak, 3650), s0: f.s0 == null ? undefined : n(f.s0, 3650), proDays, proBelow, days: n(f.days, 36500),
   }; // дни недели и блюда не передаём: письмо без привязки к конкретному дню и без «банан стал твоим спутником»
 }
 function letterCheck(x, f, pf) {
@@ -1037,8 +1042,8 @@ function letterCheck(x, f, pf) {
   if (/таблет|добавк|диет|голод|врач|лекарств|срыв|pill|supplement|diet|doctor|starv|fasting|\*|#|https?:/i.test(t)) return null;
   if (/понедельн|вторник|сред[ауые](?![а-яё])|четверг|пятниц|суббот|воскресен|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|выходн|дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жұма|сенбі|жексенбі|dushanba|seshanba|chorshanba|payshanba|juma|shanba|yakshanba/i.test(t)) return null; // без дней недели
   const pick = (o) => o ? [o.logged, o.inNorm, o.over, o.under, o.proDays] : []; // 2.1.649: серия и «дней с Nomi» в тексте только как круглый повод (30, 100)
-  const nums = new Set(pick(f).concat(pick(pf)).filter((v) => typeof v === "number").map(String).concat(["2", "3", "7", "1", "30", "100"]));
-  if (pf) for (const k of ["logged", "inNorm", "over", "under", "proDays"]) { const d = Math.abs((f[k] || 0) - (pf[k] || 0)); if (d) nums.add(String(d)); } // «на 2 дня больше» // «2 недели», «7 дней», «1 день» допустимы
+  const nums = new Set(pick(f).concat(pf && !letterProCompare(f, pf) ? pick(pf).slice(0, 4) : pick(pf)).filter((v) => typeof v === "number").map(String).concat(["2", "3", "7", "1", "30", "100"]));
+  if (pf) for (const k of ["logged", "inNorm", "over", "under", ...(letterProCompare(f, pf) ? ["proDays"] : [])]) { const d = Math.abs((f[k] || 0) - (pf[k] || 0)); if (d) nums.add(String(d)); } // «на 2 дня больше» // «2 недели», «7 дней», «1 день» допустимы
   for (const m of t.match(/\d+/g) || []) if (!nums.has(m)) return null; // числа только из фактов
   return t;
 }
@@ -1064,8 +1069,13 @@ async function letter(req, env, user) {
   const cap = await env.DB.prepare("INSERT INTO usage (uid, day, n) VALUES (0, ?, 1) ON CONFLICT(uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind("fblt:" + day).first().catch(() => null);
   if (!cap || cap.n > +(env.LETTER_DAILY || 400)) return json(env, { none: 1, wk, why: "cap" });
   // прошлая неделя: текст, цифры, что хвалили, какой совет (для сравнения и чтобы письма не повторялись)
-  const newWeek = row && row.wk !== wk;
-  const hist = old && newWeek && old.text ? { prev: String(old.text).slice(0, 300), pf: old.f || null, pa: old.a || "", pfo: old.fo || "" } : { prev: (old && old.prev) || "", pf: (old && old.pf) || null, pa: (old && old.pa) || "", pfo: (old && old.pfo) || "" };
+  const t = Date.parse(wk + "T00:00:00Z"), pt = t - 7 * 864e5;
+  const pw = Number.isFinite(pt) ? new Date(pt).toISOString().slice(0, 10) : "";
+  const hist = old && pw && row.wk === pw && old.text
+    ? { pw, prev: String(old.text).slice(0, 300), pf: old.f || null, pa: old.a || "", pfo: old.fo || "" }
+    : old && pw && row.wk === wk && old.pw === pw
+      ? { pw, prev: old.prev || "", pf: old.pf || null, pa: old.pa || "", pfo: old.pfo || "" }
+      : {};
   await env.DB.prepare("INSERT INTO letters (uid, wk, data, at) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET wk = excluded.wk, data = excluded.data, at = excluded.at").bind(user.id, wk, JSON.stringify({ v: LETTER_V, ...hist }), Date.now()).run();
   const lang = LANGS.includes(b.lang) ? b.lang : "ru";
   const r = await letterWrite(env, f, lang, hist);
@@ -1096,7 +1106,7 @@ async function letterTest(env, id) {
   const out = await Promise.all(LT_STORIES.map(async ([who, weeks]) => {
     const h = { prev: "", pf: null, pa: "", pfo: "" }, res = [];
     for (let i = 0; i < weeks.length; i++) {
-      const f = weeks[i], r = await letterWrite(env, f, "ru", h);
+      const raw = weeks[i], f = letterFacts({ ...raw, proBelow: Math.max(0, raw.inNorm + raw.over + raw.under - raw.proDays) }), r = await letterWrite(env, f, "ru", h);
       res.push(`${who} · неделя ${i + 1}\n(записи ${f.logged}/7, в норме ${f.inNorm}, выше ${f.over}, ниже ${f.under}, белок ${f.proDays} дн., серия ${f.streak})\n\n${r.text || "— " + r.why}`);
       if (r.text) Object.assign(h, { prev: r.text, pf: f, pa: r.a, pfo: r.fo });
     }
