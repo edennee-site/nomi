@@ -2916,6 +2916,7 @@ button.nv-btn:active { transform: scale(.94); }
   border-radius: 50%; border: 0; background: var(--card); color: var(--ink); /* 2.1.676: без обводки */
 }
 .diary-find-launch svg { width: 19px; height: 19px; }
+#cal-today[hidden] { display: none; }
 .diary-find { padding-top: 2px; }
 .diary-find .search { border: 0; box-shadow: none; } /* 2.1.677: без обводки */
 .diary-find .search input { min-width: 0; }

@@ -1053,7 +1053,7 @@
   function ltHTML(t) {
     if (!t) return "";
     return `<section class="card nr-lt" aria-label="Письмо от Nomi"><div class="nr-lt-h"><div><div class="card-t">Письмо от Nomi</div><div class="card-s">Итоги прошлой недели</div></div><div class="nr-lt-m"></div></div>
-      <div class="nr-lt-b"><p>${esc(t)}</p><div class="nr-lt-sig">С заботой, Nomi</div></div><button class="nr-lt-more" type="button">Читать полностью${icon("down")}</button></section>`;
+      <div class="nr-lt-b"><p>${esc(t)}</p><div class="nr-lt-sig">С заботой, твой Номи</div></div><button class="nr-lt-more" type="button">Читать полностью${icon("down")}</button></section>`;
   }
   function apReveal() {
     const el = document.querySelector(".nr-ap.pre"); if (!el) return;
@@ -8611,12 +8611,20 @@
     const s = $("#s-calendar");
     if (!calMonth) { const d = fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); }
     if (!calSel) calSel = selDay;
-    s.innerHTML = `<div class="top"><div><h1>Календарь</h1><div class="date">Общая картина по дням</div></div></div>
+    s.innerHTML = `<div class="top"><div><h1>Календарь</h1><div class="date">Общая картина по дням</div></div><button type="button" class="diary-find-launch" id="cal-today" aria-label="${esc(tr("Сегодня"))}" hidden>${icon("calok")}</button></div>
       <div class="gap" style="height:24px"></div>
       <div class="card" id="cal-card"></div>
       <div class="msum" id="cal-sum"></div>
       <div class="gap"></div>
       <div id="cal-day"></div>`;
+    $("#cal-today").onclick = (e) => {
+      calSel = todayKey();
+      const d = fromKey(calSel);
+      calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+      haptic("sel");
+      drawCal(0);
+      if (!e.detail) $(".cd.sel", $("#cal-grid"))?.focus({ preventScroll: true });
+    };
     drawCal(0);
   }
   function drawCal(dir) {
@@ -8654,6 +8662,8 @@
     drawCalDay();
   }
   function drawCalDay() {
+    const tk = todayKey(), today = fromKey(tk);
+    $("#cal-today").hidden = calSel === tk && calMonth.getFullYear() === today.getFullYear() && calMonth.getMonth() === today.getMonth();
     const box = $("#cal-day");
     if (!calSel) { box.innerHTML = ""; return; }
     const k = calSel, t = totals(k), dn = dayNorm(k), n = dayEntries(k).length, d = fromKey(k);
