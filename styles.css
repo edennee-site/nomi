@@ -3260,3 +3260,16 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-redesign .wr-v-share .wc-grid > div { min-height:calc(21.2 * var(--u));padding-block:calc(3.1 * var(--u)); }
 .wr-redesign .wr-v-share .wc-grid span { margin-top:calc(1.05 * var(--u)); }
 @container (max-height: 620px) { .wr-redesign .wr-v-share .wr-body.c { top:16%; } }
+
+/* «Твой характер месяца» отделён от имени; на низком экране уступает место иллюстрация. */
+.wr-redesign .wr-v-character .wr-head > .wr-sub {
+  display:block;
+  margin:0 0 clamp(11px,calc(3.7 * var(--u)),18px)!important;
+}
+@container (max-height: 620px) {
+  .wr-redesign .wr-v-character .wr-art:has(> img[data-wrap-src*="/medal.webp"]) {
+    --art:min(1cqw,.423cqh);
+  }
+}
+
+.wr-redesign .wr-v-character .wr-head > .wr-type { max-width:96%; }
