@@ -1307,7 +1307,8 @@ async function remind(env) {
     if (s._kind !== "week" && nToday >= 2) continue;
     const l = LANGS.includes(s.lang) ? s.lang : "ru";
     const aq = (q) => env.APP_URL + (String(env.APP_URL).includes("?") ? "&" : "?") + q;
-    const btn = s._kind === "wrap" ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: aq("wrap=1") } }]] } : s._kind === "weigh" ? { inline_keyboard: [[{ text: T.weighOpen[l], web_app: { url: aq("weigh=1") } }]] } : openBtn(env, T.open[l]);
+    const recapQuery = s._kind === "wrap" ? "wrap=1" : s._kind === "week" ? "week=1" : null;
+    const btn = recapQuery ? { inline_keyboard: [[{ text: T.wrapOpen[l], web_app: { url: aq(recapQuery) } }]] } : s._kind === "weigh" ? { inline_keyboard: [[{ text: T.weighOpen[l], web_app: { url: aq("weigh=1") } }]] } : openBtn(env, T.open[l]);
     if (sentN >= cap) { over++; continue; }
     sentN++;
     // итоги недели и месяца на русском приходят с баннером владельца (banner-week.jpg / banner-month.jpg в корне сайта); если фото не ушло, обычным текстом
@@ -1557,7 +1558,7 @@ const H = {
       return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
     }
     if (req.method !== "POST") return new Response("Nomi", url.pathname === "/"
-      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2", "X-Nomi-Report-Banners": "new-year-2" } }
+      ? { status: 200, headers: { "X-Nomi-Text-Protocol": "2", "X-Nomi-Report-Banners": "week-link-1" } }
       : { status: 200 });
     const user = await verify(req.headers.get("X-Init-Data"), env.BOT_TOKEN);
     if (!user) return json(env, { error: "unauthorized" }, 401);
