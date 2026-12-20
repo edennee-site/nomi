@@ -5454,6 +5454,88 @@
     if (DEMO || !d || src !== "ban" || S.settings.wrapHint || new Date().getDate() > 7) return;
     S.settings.wrapHint = 1; save(); toast("Итоги можно снова открыть в Профиле");
   }
+  function wrapDecemberSnow() {
+    const can=document.createElement("canvas"), g=can.getContext("2d");
+    if(!g) return {show(){},pause(){},resize(){},dispose(){}};
+    can.className="wr-snow";can.setAttribute("aria-hidden","true");
+    const range=(a,b)=>a+(b-a)*Math.random();
+    const N=64, sprites=[];
+    for(let k=0;k<4;k++){
+      const s=document.createElement("canvas");s.width=s.height=40;
+      const c=s.getContext("2d");
+      if(k===3){
+        c.translate(20,20);c.lineCap="round";c.lineJoin="round";
+        c.beginPath();
+        for(let i=0;i<6;i++){
+          c.moveTo(0,0);c.lineTo(0,-16);c.moveTo(-4,-12);c.lineTo(0,-8);c.lineTo(4,-12);c.rotate(Math.PI/3);
+        }
+        c.strokeStyle="#f5f9ff38";c.lineWidth=5.6;c.stroke();
+        c.strokeStyle="#f8fbffe0";c.lineWidth=3.2;c.stroke();
+      }else if(k===2){
+        const b=c.createRadialGradient(20,20,0,20,20,20);
+        [[0,"#fff"],[.24,"#ffffffd9"],[.55,"#ffffff64"],[1,"#ffffff00"]].forEach(([t,col])=>b.addColorStop(t,col));
+        c.fillStyle=b;c.fillRect(0,0,40,40);
+      }else{
+        c.fillStyle=k===0?"#f1f8ff":"#fff";c.beginPath();
+        c.ellipse(20,20,18,k===0?16:15,-.3,0,Math.PI*2);c.fill();
+      }
+      sprites.push(s);
+    }
+    let W=0,H=0,dpr=1,scale=1,flakes=[],raf=0,last=0,t=0,paused=false,dead=false;
+    const spawn=(i,seed)=>{
+      const k=i<35?0:i<52?1:i<59?2:3;
+      return {k,x:range(-20,W+18),y:seed?range(-8,H+9):range(-42,-9),
+        r:k===0?range(.64,1.34):k===1?range(1.25,2.48):k===2?range(3.65,6.8):range(3.45,4.45),
+        fall:k===0?range(30,51):k===1?range(49,85):k===2?range(77,108):range(37,61),
+        wind:k===0?range(5,12):k===1?range(7,19):k===2?range(14,27):range(10,19),
+        sway:range(5,17),pace:range(.65,1.55),phase:range(0,Math.PI*2),
+        alpha:k===0?range(.33,.68):k===1?range(.48,.88):k===2?range(.32,.61):range(.52,.76)};
+    };
+    const draw=(dt)=>{
+      g.clearRect(0,0,W,H);t+=dt;
+      const gust=1+.27*Math.sin(t*.75)+.15*Math.sin(t*1.32);
+      for(let j=0;j<flakes.length;j++){
+        let p=flakes[j];p.y+=p.fall*scale*dt;p.x+=(p.wind*gust+p.sway*Math.sin(t*p.pace+p.phase))*scale*dt;
+        if(p.y>H+18) p=flakes[j]=spawn(j,false);
+        if(p.x>W+18)p.x=-18;
+        else if(p.x< -20)p.x=W+17;
+        const s=p.r*scale,nearText=can.parentElement?.classList.contains("wr-v-share");
+        g.globalAlpha=p.alpha*(nearText ? .76 : 1);
+        g.drawImage(sprites[p.k],p.x-s,p.y-s,s*2,s*2);
+      }
+      g.globalAlpha=1;
+    };
+    const frame=(now)=>{
+      raf=0;
+      if(dead||paused||reduced||document.hidden||!can.isConnected){last=0;return;}
+      if(!last)last=now;
+      const elapsed=now-last;
+      if(elapsed>=30){last=now;draw(Math.min(.06,elapsed/1000));}
+      raf=requestAnimationFrame(frame);
+    };
+    const wake=()=>{if(!raf&&!dead&&!paused&&!reduced&&!document.hidden&&can.isConnected){last=0;raf=requestAnimationFrame(frame);}};
+    const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;last=0;};
+    const resize=()=>{
+      const box=can.getBoundingClientRect(), w=box.width,h=box.height;
+      if(w<=0||h<=0||(Math.abs(w-W)<.5&&Math.abs(h-H)<.5))return;
+      const ow=W,oh=H;W=w;H=h;scale=Math.max(.78,Math.min(1.2,W/390));dpr=Math.min(1.6,window.devicePixelRatio||1,720/W,1500/H);
+      can.width=Math.round(W*dpr);can.height=Math.round(H*dpr);
+      g.setTransform(can.width/W,0,0,can.height/H,0,0);
+      if(!flakes.length)flakes=Array.from({length:N},(_,i)=>spawn(i,true));
+      else for(const p of flakes){p.x*=W/ow;p.y*=H/oh;}
+      draw(0);
+    };
+    const vis=()=>{if(document.hidden)stop();else wake();};
+    document.addEventListener("visibilitychange",vis);
+    return {
+      show(slide){if(can.parentElement!==slide)slide.prepend(can);resize();draw(0);paused=false;wake();},
+      pause(value){paused=value;if(value)stop();else wake();},
+      resize,
+      dispose(){dead=true;stop();can.remove();document.removeEventListener("visibilitychange",vis);}
+    };
+  }
+
+
   function openWrap(d, src) { // src = "ban": открыто с плашки на главной (подсказка про Профиль только тогда)
     if (!wrapAccountA() && !(DEMO && dsc === "wrap")) return openLegacyWrap(d, src);
     if (!d?.preview) stAdd("v_wrap");
@@ -5465,6 +5547,9 @@
     const slides = wrapSlides(d), N = slides.length, DUR = 6500;
     const el = document.createElement("div"); el.className = "wrap wr-redesign";
     el.innerHTML = `<div class="wr-frame"><div class="wr-bars-top">${slides.map(() => "<i><s></s></i>").join("")}</div><button class="wr-x" aria-label="Закрыть">${icon("x")}</button><div class="wr-stage">${slides.join("")}</div></div>`;
+    const winter = d.m === 11; // месяц отчёта, а не месяц открытия
+    const snow = winter ? wrapDecemberSnow() : null;
+    if (winter) el.classList.add("wr-december");
     document.body.appendChild(el);
     const ss = $$(".wr-s", el), bars = $$(".wr-bars-top i", el);
     const pat = document.createElement("canvas"), dpr = Math.min(2, window.devicePixelRatio || 1); pat.className = "wr-pat";
@@ -5477,7 +5562,7 @@
       dotField(c, PW, PH, 2.2, f[0], f[1], PH * (ss[i]?.classList.contains("wr-v-cover") ? .64 : .44), Math.max(14, PW / 19));
     };
     const fit = () => ss.forEach((sl) => { const inn = $(".wr-in", sl); sl.classList.remove("t1", "t2", "t3"); for (const c of ["t1", "t2", "t3"]) { if (inn.scrollHeight <= inn.clientHeight + 1) break; sl.classList.add(c); } });
-    const onRs = () => { psize(); fit(); if (i >= 0) pdraw(); };
+    const onRs = () => { psize(); fit(); if (i >= 0) pdraw(); snow?.resize(); };
     psize(); window.addEventListener("resize", onRs);
     const wc = $(".wc-pat", el); if (wc) { const r = wc.getBoundingClientRect(), w = r.width || 270, h = 150; wc.width = w * dpr; wc.height = h * dpr; const c = wc.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); dotField(c, w, h, 2.2, 0.9, 0.05, h, 14); }
     let i = -1, timer = null, t0 = 0, left = DUR, paused = false;
@@ -5488,7 +5573,14 @@
       for (const host of hosts) {
         const current = NM.list.find((x) => x.el === host);
         if (current) current.wrapEntered = performance.now();
-        else nmMake(host, host.getBoundingClientRect().width || 44);
+        else {
+          const m = nmMake(host, host.getBoundingClientRect().width || 44);
+          if (winter && m) {
+            nmWinterMount(m, NM.uid);
+            m.winter.el.ownerSVGElement.style.removeProperty("transform");
+            host.classList.add("wr-hat");
+          }
+        }
       }
     };
     loadArt(ss[0]); loadArt(ss[1]);
@@ -5499,13 +5591,13 @@
       bars.forEach((b, j) => { b.className = j < i ? "done" : ""; });
       const b = bars[i]; void b.offsetWidth; b.className = i === N - 1 ? "done" : "run"; b.style.setProperty("--dur", DUR + "ms");
       const s = ss[i]; s.classList.remove("in"); void s.offsetWidth; s.classList.add("in"); if (i < N - 1) { s.insertBefore(pat, s.firstChild); pdraw(); } else pat.remove();
-      loadArt(s); loadArt(ss[i + 1]); fx(s);
+      loadArt(s); loadArt(ss[i + 1]); fx(s); snow?.show(s);
       $$("[data-cu]", s).forEach((x) => countUp(x, +x.dataset.cu, { from: 0, dur: 1100, force: true }));
       el.classList.toggle("paused", false); paused = false; run();
     };
-    const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); };
-    const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); run(); };
-    const close = () => { if (!stageClose) return; stageClose = null; wrapDone(d, src); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
+    const pause = () => { if (paused || i >= N - 1) return; paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - t0)); el.classList.add("paused"); snow?.pause(true); };
+    const resume = () => { if (!paused) return; paused = false; el.classList.remove("paused"); snow?.pause(false); run(); };
+    const close = () => { if (!stageClose) return; stageClose = null; snow?.dispose(); wrapDone(d, src); clearTimeout(timer); cancelAnimationFrame(praf); window.removeEventListener("resize", onRs); el.classList.remove("on"); setTimeout(() => el.remove(), 450); updateBack(); setTimeout(() => { stageBusy = false; afterStage.splice(0).forEach((f) => f()); }, 500); };
     stageClose = close;
     let pointer = null, axis = "", downT = 0, hold = null, sx = 0, sy = 0, lastY = 0, lastT = 0, vy = 0;
     const stage = $(".wr-stage", el), frame = $(".wr-frame", el);
