@@ -3191,6 +3191,18 @@
   }
   const wkCircles = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
   const wkLine = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
+  // 2.1.673: плавная смена карточки задания (снятие паузы): карточка гаснет, высота плавно меняется, новая проявляется
+  function wkSmooth(box, fn) {
+    if (reduced || !box.firstElementChild) { fn(); return; }
+    const h0 = box.offsetHeight; box.style.height = h0 + "px"; box.style.overflow = "hidden"; box.classList.add("wk-out");
+    setTimeout(() => {
+      fn(); box.classList.remove("wk-out"); box.style.height = "auto"; const h1 = box.offsetHeight; box.style.height = h0 + "px";
+      box.classList.add("wk-in"); void box.offsetHeight;
+      box.style.transition = "height .34s cubic-bezier(.4,0,.2,1)"; box.style.height = h1 + "px";
+      requestAnimationFrame(() => box.classList.add("wk-on"));
+      setTimeout(() => { box.style.transition = ""; box.style.height = ""; box.style.overflow = ""; box.classList.remove("wk-in", "wk-on"); }, 460);
+    }, 200);
+  }
   function renderWeekTask() {
     const box = $("#t-wk"); if (!box) return;
     const show = wkSync() && dkey(monday(fromKey(selDay))) === S.wk.w;
@@ -3204,7 +3216,7 @@
     if (wkPz()) { // 2.1.669: задание на паузе до воскресенья
       const x = S.wk.it.find((y) => !wkItem(y).done) || S.wk.it[0], sx = wkItem(x), d = wkDays(S.wk.w);
       const hp = wkNb(`<div class="gap"></div><div class="card tip wkc wk-pzc c-${WK[x.m].c}"><div class="tip-h wk-h"><span class="tip-ic wk-ic pz">${PZ_IC}</span><span class="wk-lb">Задание недели</span></div><div class="wk-tt">Задание на паузе</div>${wkLinePz(sx.marks.map((v, i) => (d[i] >= S.wk.pz ? "pz" : v)))}<div class="wk-f"><div>Новое задание будет в понедельник.</div></div><button class="wk-pzgo" id="wk-pzgo">Продолжить задание</button></div>`);
-      if (box._h !== hp) { box._h = hp; box.innerHTML = hp; const g = $("#wk-pzgo", box); if (g) g.onclick = () => { haptic("light"); S.wk.pz = null; S.wk.pzAt = Date.now(); save(); renderWeekTask(); }; }
+      if (box._h !== hp) { box._h = hp; box.innerHTML = hp; const g = $("#wk-pzgo", box); if (g) g.onclick = () => { haptic("light"); g.disabled = true; wkSmooth(box, () => { S.wk.pz = null; S.wk.pzAt = Date.now(); save(); renderWeekTask(); }); }; }
       return;
     }
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);

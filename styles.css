@@ -3009,3 +3009,9 @@ button.nv-btn:active { transform: scale(.94); }
 .wk-pzc { cursor: default; }
 .wk-pzgo { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; margin-top: 14px; border: 0; border-radius: 17px; font: inherit; font-size: 14px; font-weight: 500; background: var(--card-2); color: var(--ink); cursor: pointer; } /* 2.1.671: маленькая серая таблетка (владелец) */
 .wk-week.pzw h6 b { font-weight: 500; color: var(--g60); } /* 2.1.670: счёт в окне паузы тихий, как «Эта неделя» */
+
+/* 2.1.673: плавное снятие паузы задания недели */
+#t-wk > .card { transition: opacity .2s ease, transform .2s ease; }
+#t-wk.wk-out > .card { opacity: 0; transform: scale(.98); }
+#t-wk.wk-in > .card { opacity: 0; transform: translateY(6px); transition: none; }
+#t-wk.wk-in.wk-on > .card { opacity: 1; transform: none; transition: opacity .32s ease .06s, transform .38s cubic-bezier(.2,.8,.2,1) .06s; }
