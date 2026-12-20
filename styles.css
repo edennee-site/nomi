@@ -2916,7 +2916,16 @@ button.nv-btn:active { transform: scale(.94); }
   border-radius: 50%; border: 0; background: var(--card); color: var(--ink); /* 2.1.676: без обводки */
 }
 .diary-find-launch svg { width: 19px; height: 19px; }
-#cal-today[hidden] { display: none; }
+#cal-today {
+  opacity: 1; visibility: visible;
+  transition: opacity 180ms ease, visibility 0ms;
+}
+#cal-today:disabled {
+  opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0ms, 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  #cal-today, #cal-today:disabled { transition: none; }
+}
 .diary-find { padding-top: 2px; }
 .diary-find .search { border: 0; box-shadow: none; } /* 2.1.677: без обводки */
 .diary-find .search input { min-width: 0; }

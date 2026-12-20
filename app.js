@@ -8297,11 +8297,30 @@
       wk: [["Записи", tr(`${d.days} из 7 ${plural(7, "дня", "дней", "дней")}`), ""]].concat(d.dw != null ? [["Вес", (d.dw > 0 ? "+" : d.dw < 0 ? "−" : "") + dec(Math.abs(d.dw)) + " " + tr("кг"), ""]] : []),
     };
   }
+  const WS_ART = "wkshare.png?v=1", WS_ART_DARK = "wkshare-d.png?v=1";
+  const wsImages = new Map();
+  function weekShareImage(src) {
+    if (!wsImages.has(src)) {
+      wsImages.set(src, new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => { if (im.decode) im.decode().catch(() => {}).then(() => resolve(im)); else resolve(im); };
+        im.onerror = () => { wsImages.delete(src); resolve(null); };
+        im.src = src;
+      }));
+    }
+    return wsImages.get(src);
+  }
+  function warmWeekShare() {
+    const lastMonday = addDays(monday(new Date()), -7);
+    if (!Array.from({ length: 7 }, (_, i) => dkey(addDays(lastMonday, i))).some(isLogged)) return;
+    weekShareImage(document.documentElement.dataset.theme === "dark" ? WS_ART_DARK : WS_ART);
+    weekShareImage("logo.png");
+  }
   function weekShareSheet() {
     const d = weekShareData();
     if (!d) { toast("За прошлую неделю записей нет"); return; }
     const R = weekShareRows(d), row = ([l, v, m]) => `<div class="ws-rw" data-notr><span>${tr(l)}</span><u></u><b>${v}${m ? ` <small>${m}</small>` : ""}</b></div>`;
-    const body = `<div class="ws-card"><img class="ws-art l" src="wkshare.png?v=1" alt=""><img class="ws-art d" src="wkshare-d.png?v=1" alt="">
+    const body = `<div class="ws-card"><img class="ws-art l" src="${WS_ART}" alt=""><img class="ws-art d" src="${WS_ART_DARK}" alt="">
       <div class="ws-lg"><img src="logo.png" alt="">Nomi Fit</div><h3 class="ws-h">${tr("Итоги недели")}</h3><div class="ws-dt" data-notr>${weekRange(d.mon, d.sun)}</div>
       <div class="ws-lb"><span>${tr("В среднем за день")}</span><span>${tr("факт / норма")}</span></div>${R.avg.map(row).join("")}${R.macNote ? `<p class="ws-mn" data-notr>${esc(R.macNote)}</p>` : ""}
       <div class="ws-lb"><span>${tr("За неделю")}</span></div>${R.wk.map(row).join("")}
@@ -8313,9 +8332,9 @@
     stAdd("v_wshare");
   }
   async function drawWeekCard(d) {
+    const images = Promise.all([weekShareImage("logo.png"), weekShareImage(WS_ART)]);
     try { await Promise.all([document.fonts.load('400 40px "Inter"'), document.fonts.load('500 40px "Inter"'), document.fonts.load('600 60px "Inter"')]); } catch (e) {}
-    const img = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-    const [logo, art] = await Promise.all([img("logo.png"), img("wkshare.png?v=1")]);
+    const [logo, art] = await images;
     const W = 1080, H = 1920, K = 2.6, CX = 72, CW = W - CX * 2, P = 22 * K, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
     const F = (w, s) => `${w} ${s * K}px Inter, system-ui, sans-serif`;
     const R = weekShareRows(d), rows = R.avg.length + R.wk.length;
@@ -8425,6 +8444,7 @@
     $("#ws-open").onclick = () => weekShareSheet();
     bindSeg(s, "range", (v) => { hist.range = v; hist.sel = null; drawHist(true); });
     drawHist(); requestAnimationFrame(drawWeight);
+    warmWeekShare();
   }
   const histDays = () => { const n = hist.range === "week" ? 7 : 30, end = new Date(); return Array.from({ length: n }, (_, i) => dkey(addDays(end, i - n + 1))); };
   function drawHist(swap) {
@@ -8611,7 +8631,7 @@
     const s = $("#s-calendar");
     if (!calMonth) { const d = fromKey(selDay); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); }
     if (!calSel) calSel = selDay;
-    s.innerHTML = `<div class="top"><div><h1>Календарь</h1><div class="date">Общая картина по дням</div></div><button type="button" class="diary-find-launch" id="cal-today" aria-label="${esc(tr("Сегодня"))}" hidden>${icon("calok")}</button></div>
+    s.innerHTML = `<div class="top"><div><h1>Календарь</h1><div class="date">Общая картина по дням</div></div><button type="button" class="diary-find-launch" id="cal-today" aria-label="${esc(tr("Сегодня"))}" aria-hidden="true" disabled>${icon("calok")}</button></div>
       <div class="gap" style="height:24px"></div>
       <div class="card" id="cal-card"></div>
       <div class="msum" id="cal-sum"></div>
@@ -8663,7 +8683,9 @@
   }
   function drawCalDay() {
     const tk = todayKey(), today = fromKey(tk);
-    $("#cal-today").hidden = calSel === tk && calMonth.getFullYear() === today.getFullYear() && calMonth.getMonth() === today.getMonth();
+    const jump = $("#cal-today"), hideJump = calSel === tk && calMonth.getFullYear() === today.getFullYear() && calMonth.getMonth() === today.getMonth();
+    jump.disabled = hideJump;
+    jump.setAttribute("aria-hidden", String(hideJump));
     const box = $("#cal-day");
     if (!calSel) { box.innerHTML = ""; return; }
     const k = calSel, t = totals(k), dn = dayNorm(k), n = dayEntries(k).length, d = fromKey(k);
