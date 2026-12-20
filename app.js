@@ -1389,7 +1389,7 @@
     if (wl || ws) {
       const pick = !wl ? ws : !ws ? wl : String(wl.w || "") > String(ws.w || "") ? wl : ws;
       const o = JSON.parse(JSON.stringify(pick)), z = pick === ws ? wl : ws;
-      if (z && z.w === o.w) { if (z.res && z.rs === o.res) o.rs = z.rs; if (z.bx && o.bx && z.bx.m === o.bx.m && z.bx.nt === 1) o.bx.nt = 1; }
+      if (z && z.w === o.w) { if ((+z.pzAt || 0) > (+o.pzAt || 0)) { o.pz = z.pz || null; o.pzAt = z.pzAt; } if (z.res && z.rs === o.res) o.rs = z.rs; if (z.bx && o.bx && z.bx.m === o.bx.m && z.bx.nt === 1) o.bx.nt = 1; }
       if (z) o.best = Math.max(+o.best || 0, +z.best || 0); // лучшая серия недель не теряется ни на одном телефоне
       out.wk = o;
     }
@@ -1948,7 +1948,7 @@
   // 2.1.281: лучшая серия недель подряд с выполненным заданием недели (недели без задания серию не рвут и не продлевают: их нет в истории)
   function wkSerBest() {
     try { const w = S.wk; if (!w || !wkOn()) return 0; let b = Math.max(0, +w.best || 0, +w.st || 0), c = 0;
-      (Array.isArray(w.h) ? w.h : []).filter((x) => x && typeof x === "object").sort((a, b2) => (String(a.w) < String(b2.w) ? -1 : 1)).forEach((x, i, a) => { const gap = i && dkey(addDays(fromKey(String(a[i - 1].w)), 7)) !== x.w; c = x.ok ? (gap ? 1 : c + 1) : 0; if (c > b) b = c; }); // по истории считаем строго подряд, дальше серию ведёт w.st
+      (Array.isArray(w.h) ? w.h : []).filter((x) => x && typeof x === "object").sort((a, b2) => (String(a.w) < String(b2.w) ? -1 : 1)).forEach((x, i, a) => { if (x.pz) return; /* 2.1.669: пауза серию не рвёт и не продлевает */ const gap = i && dkey(addDays(fromKey(String(a[i - 1].w)), 7)) !== x.w; c = x.ok ? (gap ? 1 : c + 1) : 0; if (c > b) b = c; }); // по истории считаем строго подряд, дальше серию ведёт w.st
       return Math.min(b, 520); } catch (e) { return 0; }
   }
   function tierAt(base, i) { if (i < base.length) return base[i]; let v = base[base.length - 1]; for (let j = base.length; j <= i; j++) v = Math.round((v * 1.5) / (v >= 10 ? 5 : 0.5)) * (v >= 10 ? 5 : 0.5); return v; }
@@ -3006,10 +3006,13 @@
     if (!weeks.length) return null;
     // 2.1.431: темы, кроме «Записи», считаем только по полным дням (2+ приёма пищи) и пересчитываем на неделю.
     // Раньше пропущенный или недописанный день считался «не хватило калорий / белка», и человеку с перебором выдавалось «Добирай норму калорий».
-    const days = []; weeks.forEach((w) => wkDays(w).forEach((k) => { if (k >= first) days.push(k); }));
+    // 2.1.669: дни на паузе (болел, уехал) не считаются ни пропуском, ни слабым местом
+    const pzOf = {}; (S.wk && Array.isArray(S.wk.h) ? S.wk.h : []).forEach((h) => { if (h && h.pz) pzOf[h.w] = h.pz; });
+    const days = []; let pzN = 0; weeks.forEach((w) => wkDays(w).forEach((k) => { if (k < first) return; if (pzOf[w] && k >= pzOf[w]) { pzN++; return; } days.push(k); }));
+    const wEff = weeks.length - pzN / 7; if (wEff < 3 / 7) return null;
     const full = days.filter((k) => wkPass("log", k)), avg = {};
     Object.keys(WK).forEach((m) => {
-      if (m === "log") { avg[m] = full.length / weeks.length; return; }
+      if (m === "log") { avg[m] = full.length / wEff; return; }
       // Дни с недобором и без превышения не доказывают, что жиров или сладкого слишком много.
       // Тему по жирам по-прежнему выбираем по переборам, а не по недобору.
       // Поэтому для истории выбора используем верхний лимит, а не новый диапазон зачёта.
@@ -3043,7 +3046,7 @@
     return Math.max(1, Math.min(n, left));
   }
   function wkAssign(mon, from, except) {
-    const st = wkStats(mon), left = wkDays(mon).filter((k) => k >= from).length, last = S.wk.h[S.wk.h.length - 1];
+    const hist = S.wk.h.filter((x) => !x.pz), st = wkStats(mon), left = wkDays(mon).filter((k) => k >= from).length, last = hist[hist.length - 1]; // 2.1.669: недели на паузе не в счёт
     let m, it;
     if (!st || st.avg.log < 4) { m = "log"; it = [{ m, n: st ? wkLevel("log", st, left) : Math.max(1, Math.min(3, left)) }]; }
     else {
@@ -3056,14 +3059,14 @@
         && (prevM !== "fat" || normFor(todayKey()).f > 0) && st.avg[prevM] != null && st.avg[prevM] <= 4.5;
       m = stay ? prevM : pool.find((x) => !lastMs.includes(x)) || pool[0] || null;
       // 2.1.269 (владелец): слабых мест нет — неделя без задания, на карточке похвала (раньше выдавалось запасное задание на калории)
-      if (!m) { S.wk.w = mon; S.wk.from = from; S.wk.it = []; S.wk.bx = null; return; }
+      if (!m) { S.wk.w = mon; S.wk.from = from; S.wk.it = []; S.wk.bx = null; S.wk.pz = null; return; }
       if (except && m === except) m = Object.keys(WK_W[wkGoal()]).find((x) => x !== except);
       it = [{ m, n: wkLevel(m, st, left) }];
       // второй пункт (редко, 2.1.254): записывает 5+ дней, две прошлые недели выполнены, прошлая была с одним заданием
-      const m2 = pool.find((x) => x !== m), prev2 = S.wk.h[S.wk.h.length - 2];
+      const m2 = pool.find((x) => x !== m), prev2 = hist[hist.length - 2];
       if (!except && st.avg.log >= 5 && last && last.ok && last.it.length === 1 && prev2 && prev2.ok && m2) it.push({ m: m2, n: Math.max(1, Math.min(4, left, Math.max(2, Math.floor(st.avg[m2])))) });
     }
-    S.wk.w = mon; S.wk.from = from; S.wk.it = it.map(wkNewItem); S.wk.bx = null;
+    S.wk.w = mon; S.wk.from = from; S.wk.it = it.map(wkNewItem); S.wk.bx = null; S.wk.pz = null;
   }
   // Итоги фиксируются при закрытии недели: поздние правки дневника не меняют уже выданный итог.
   function wkSavedItem(w, x) {
@@ -3073,6 +3076,11 @@
   }
   function wkFinish() {
     const w = S.wk; if (!w.w || !w.it || !w.it.length) return;
+    if (wkPz()) { // 2.1.669: неделя на паузе — без итогов, лесенка и серия не меняются
+      const it = w.it.map((x) => { const r = wkSavedItem(w, x); r.marks = r.marks.map((v, i) => (wkDays(w.w)[i] >= w.pz ? "pz" : v)); r.g = r.marks.filter((v) => v === "ok").length; return r; });
+      w.h.push({ w: w.w, from: w.from || w.w, it, ok: false, bx: null, pz: w.pz }); if (w.h.length > 26) w.h.splice(0, w.h.length - 26);
+      w.res = null; w.pz = null; return;
+    }
     const it = w.it.map((x) => wkSavedItem(w, x)), ok = it.every((x) => x.g >= x.n);
     it.forEach((x) => {
       // короткая неделя (задание урезано оставшимися днями) лесенку не опускает: при удаче уровень не ниже прежнего, при неудаче −1 от выданного
@@ -3109,6 +3117,7 @@
     if (w.from != null && !day(w.from)) w.from = w.w;
     if (w.bx != null && (!okM(w.bx) || !day(w.bx.from))) w.bx = null;
     if (w.res != null && !day(w.res)) w.res = null;
+    if (w.pz != null && (!day(w.pz) || !day(w.w) || w.pz < w.w || w.pz > dkey(addDays(fromKey(w.w), 6)))) w.pz = null;
     w.st = Math.max(0, Math.round(+w.st || 0)); w.best = Math.max(w.st, Math.min(520, Math.round(+w.best || 0) || 0));
   }
   // раз в неделю: подвести итог прошлой и выдать новое; вызывать можно сколько угодно раз
@@ -3119,7 +3128,7 @@
     if (WK_FORCE && S.wk.fx !== WK_FORCE && (WK[WK_FORCE] || WK_FORCE === "two")) { S.wk.w = mon; S.wk.from = mon; S.wk.it = (WK_FORCE === "two" ? ["kcal", "fat"] : [WK_FORCE]).map((m) => wkNewItem({ m, n: Math.min(6, wkGot(mon, mon, m, true, m === "fat") + 2) })); S.wk.bx = null; S.wk.res = null; S.wk.fx = WK_FORCE; save(); return true; }
     // 2.1.305 (владелец: новая анкета, а задание сразу «неделя не задалась»): в самую первую неделю (истории ещё нет) задание,
     // которое уже не выполнить, выдаётся заново с сегодняшнего дня на оставшиеся дни, без «не задалась»
-    if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
+    if (S.wk.w === mon && Array.isArray(S.wk.it) && S.wk.it.length && !(S.wk.h || []).length && !S.wk.bx && !S.wk.pz && (S.wk.from || mon) < tk && S.wk.it.some((x) => wkItem(x).lost)) { wkAssign(mon, tk); save(); return true; }
     // 2.1.431, разово на неделю 07.12: задание, выданное в эту ночь по старому подсчёту (пропущенный день = недобор), выдаём заново, если по нему ещё ничего не засчитано
     if (S.wk.w === mon && mon === "2026-12-07" && !S.wk.r432 && Array.isArray(S.wk.it) && S.wk.it.length && !S.wk.bx && S.wk.it.every((x) => !wkGot(mon, x.from || S.wk.from || mon, x.m, true))) { wkAssign(mon, S.wk.from || mon); S.wk.r432 = 1; save(); return true; }
     if (S.wk.w === mon && Array.isArray(S.wk.it)) return true;
@@ -3190,6 +3199,12 @@
       const h0 = wkNb(`<div class="gap"></div><div class="card tip wkc c-carb"><div class="tip-h wk-h"><span class="tip-ic wk-ic">${icon("wk")}</span><span class="wk-lb">Задание недели</span></div><div class="wk-tt">На этой неделе без задания</div><div class="wk-f"><div>Слабых мест нет: всё в норме почти каждый день.</div><div class="wk-f2">Так держать! В понедельник проверим снова.</div></div></div>`);
       if (box._h !== h0) { box._h = h0; box.innerHTML = h0; }
       if (S.wk.res && S.wk.rs !== S.wk.res) wkResLater();
+      return;
+    }
+    if (wkPz()) { // 2.1.669: задание на паузе до воскресенья
+      const x = S.wk.it.find((y) => !wkItem(y).done) || S.wk.it[0], sx = wkItem(x), d = wkDays(S.wk.w);
+      const hp = wkNb(`<div class="gap"></div><div class="card tip wkc wk-pzc c-${WK[x.m].c}"><div class="tip-h wk-h"><span class="tip-ic wk-ic pz">${PZ_IC}</span><span class="wk-lb">Задание недели</span></div><div class="wk-tt">Задание на паузе</div>${wkLinePz(sx.marks.map((v, i) => (d[i] >= S.wk.pz ? "pz" : v)))}<div class="wk-f"><div>Новое задание будет в понедельник.</div></div><button class="wk-pzgo" id="wk-pzgo">Продолжить задание</button></div>`);
+      if (box._h !== hp) { box._h = hp; box.innerHTML = hp; const g = $("#wk-pzgo", box); if (g) g.onclick = () => { haptic("light"); S.wk.pz = null; S.wk.pzAt = Date.now(); save(); renderWeekTask(); }; }
       return;
     }
     const w = S.wk, its = w.it.map((x) => Object.assign({ x }, wkItem(x))), all = its.every((s) => s.done);
@@ -3268,7 +3283,22 @@
     return "Выполнишь раньше воскресенья, и откроется дополнительное задание";
   }
   // 2.1.436: дополнительное задание действует, только пока основное выполнено (запись задним числом могла «отменить» выполненный день основного)
-  function wkBxOn() { const w = S.wk; try { return !!(w && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
+  function wkBxOn() { const w = S.wk; try { return !!(w && !wkPz() && w.bx && Array.isArray(w.it) && w.it.length && w.it.every((x) => wkItem(x).done)); } catch (e) { return false; } }
+  // 2.1.669 (владелец, вариант p1–p3): пауза задания до воскресенья. w.pz — день, с которого пауза, w.pzAt — когда нажали (для двух телефонов)
+  function wkPz() { const w = S.wk; return !!(w && w.pz && w.w && Array.isArray(w.it) && w.it.length && w.pz >= w.w && w.pz <= dkey(addDays(fromKey(w.w), 6))); }
+  const PZ_IC = '<svg class="pzi" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1.7" fill="currentColor"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1.7" fill="currentColor"/></svg>';
+  const wkPzMarks = (marks) => { const w = S.wk, d = wkDays(w.w); return marks.map((v, i) => (d[i] >= w.pz ? "pz" : v)); };
+  const wkCirclesPz = (marks, cls = "") => `<div class="wk-cd ${cls}">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
+  const wkLinePz = (marks) => `<div class="wk-tl">${marks.map((s, i) => `<div class="${s}"><i>${s === "ok" ? icon("check") : s === "pz" ? PZ_IC : ""}</i><em>${WD[(i + 1) % 7]}</em></div>`).join("")}</div>`;
+  function wkPauseSheet() {
+    const w = S.wk, tk = todayKey(), x = w.it.find((y) => !wkItem(y).done) || w.it[0], s = wkItem(x), sun = tk === dkey(addDays(fromKey(w.w), 6));
+    const body = `<div class="wk-res"><div class="wk-badge soft pzb">${PZ_IC}</div><h4>${sun ? "Пауза на сегодня" : "Пауза до воскресенья"}</h4><p>Пропуски в эти дни не испортят задание. Записывать еду можно как обычно.</p></div>
+      <div class="wk-week c-${WK[x.m].c}"><h6><span>Эта неделя</span><b>Выполнено ${s.g} из ${x.n} ${wkOf(x.n)}</b></h6>${wkCirclesPz(wkDays(w.w).map((k, i) => (k >= tk ? "pz" : s.marks[i])))}</div>
+      <div class="pz-note">В понедельник будет новое задание.<br>Вернуться можно в любой момент.</div>`;
+    setSheet("Пауза", wkNb(body), `<div class="btn-row" style="margin:0"><button class="btn ghost" id="pz-no">Отмена</button><button class="btn" id="pz-yes">На паузу</button></div>`, () => wkSheet());
+    $("#pz-no").onclick = () => wkSheet();
+    $("#pz-yes").onclick = () => { const W = S.wk; W.pz = todayKey(); W.pzAt = Date.now(); save(); haptic("medium"); closeSheet(); renderWeekTask(); };
+  }
   const WK_MISS = {
     ru: {
       title: "Вчерашний день не засчитан", empty: "Вчера в дневнике не было записей о еде.",
@@ -3396,11 +3426,15 @@
       return `<div class="wk-hero c-${T.c}"><div class="wk-tp"><span class="ti">${icon(T.ic)}</span>${nm.charAt(0).toUpperCase() + nm.slice(1)}</div><h4 class="wk-h4">${T.t(x.n)}</h4>${wkCircles(s.marks, "on-grad")}<div class="wk-hs">${s.done ? "Выполнено" : `${bonus ? "Дополнительное" : "До воскресенья"} · выполнено ${s.g} из ${x.n} ${wkOf(x.n)}`}</div></div>
         <div class="wk-rows">${(() => { const why = bonus ? `Основное задание уже выполнено, а это следующее слабое место. ${wkWhy(x.m)}` : wkWhy(x.m); return nmOn() ? `<div class="wk-r">${nmSay(why)}</div>` : row("info", x.m === "log" ? "Почему именно записи" : `Почему именно ${nm}`, why); })()}${row("target", "Цель на день", g[0], g[1])}${missRow}${row("bulb", "Совет", WK_TIP[x.m])}${row("up-trend", "Что дальше", wkNext(x, bonus))}</div>`;
     };
-    const blocks = only ? block(only, false) : wkBxOn() ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>'); // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
+    const blocks = only ? block(only, false) : wkBxOn() ? block(w.bx, true) : w.it.map((x) => block(x, false)).join('<div class="gap"></div>');
+    // 2.1.669: пауза — тихая строка в самом низу, пока задание не выполнено
+    const canPz = !wkPz() && !wkBxOn() && w.it.some((x) => !wkItem(x).done);
+    const pzRow = canPz ? `<div class="wk-rows pz-rows"><div class="wk-r pz-row" id="wk-pz" role="button"><span class="wk-ri">${PZ_IC}</span><div class="wk-rt"><b>Нужна передышка?</b><span>Задание можно поставить на паузу</span></div>${icon("right")}</div></div>` : ""; // 2.1.352: основное уже выполнено, в окне только дополнительное, как на карточке
     // 2.1.252: «Поменять задание» убрано (владелец: менять будут все, задание теряет смысл)
-    openSheet("Задание недели", wkNb(blocks), `<button class="btn" id="wk-ok">Понятно</button>`);
+    openSheet("Задание недели", wkNb(blocks + pzRow), `<button class="btn" id="wk-ok">Понятно</button>`);
     nmSayInit();
     $("#wk-ok").onclick = () => closeSheet();
+    const pzb = $("#wk-pz"); if (pzb) pzb.onclick = () => { haptic("light"); wkPauseSheet(); };
   }
   // итоги прошлой недели: появляются сами, когда нет другого окна (этап цели, достижение, совет, приглашение)
   let wkResT = 0, wkResN = 0;
@@ -3408,7 +3442,7 @@
   let wkBxT = 0, wkBxN = 0;
   function wkBxLater() { if (wkBxT) return; wkBxT = setTimeout(wkBxNote, 1200); }
   function wkBxNote() {
-    wkBxT = 0; const w = S.wk; if (!w || !w.bx || w.bx.nt !== 0 || !wkBxOn()) return;
+    wkBxT = 0; const w = S.wk; if (!w || !w.bx || w.bx.nt !== 0 || !wkBxOn() || wkPz()) return;
     if (sheetOpen || stageBusy || coachClose || wkResT || (w.res && w.rs !== w.res) || document.querySelector(".celeb.on, .cb-wrap") || cur !== "today") { if (++wkBxN < 60) wkBxT = setTimeout(wkBxNote, 1500); return; }
     w.bx.nt = 1; save();
     const p = w.it[0], T = WK[p.m], s = wkItem(p), B = WK[w.bx.m];
@@ -3761,7 +3795,7 @@
     const list = dayEntries(selDay), sweetK = sugarK(list);
     const SWEETY = ["Финики", "Курага", "Изюм", "Виноград", "Хурма", "Чернослив", "Инжир", "Манго", "Банан"];
     const mlK = {}; dayEntries(tk).forEach((e) => { mlK[e.meal] = (mlK[e.meal] || 0) + (+e.k || 0); }); const mlT = new Set(Object.keys(mlK).filter((m) => mlK[m] >= Math.max(150, nm.k * 0.1))), noBf = isToday && !mlT.has("breakfast") && h < 12, noLunch = isToday && !mlT.has("lunch") && h < 16, noDin = isToday && !mlT.has("dinner") && h < 21; // 2.1.294: какие приёмы пищи ещё впереди; 2.1.301: приём пищи засчитан, только если в нём от 150 ккал и 10% нормы (банан в 11:21 считался обедом)
-    const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w)) return null; const it = (S.wk.it || []).concat(wkBxOn() ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
+    const wkKf = () => !goal || goal === "gain" ? null : (() => { try { if (!wkOn() || !S.wk || S.wk.w !== dkey(monday(new Date())) || tk < (S.wk.from || S.wk.w) || wkPz()) return null; const it = (S.wk.it || []).concat(wkBxOn() ? [S.wk.bx] : []).find((x) => x && x.m === "kcal" && (!x.from || tk >= x.from)); return it && !wkPass("kcal", tk) ? Math.max(0, Math.round((dayNorm(tk) * 0.9 - t.k) / 10) * 10) : null; } catch (e) { return null; } })();
     let swTip = false, meal = false; // набор на весь остаток (только набор массы): продукты складываются, внизу «Вместе около N ккал»
     const sg = (k, p, f, c, late, snack, ex, minK, mp) => {
       meal = false; if (!(isToday && h >= 18 && k >= 150)) return (sug = []).length;
@@ -6217,7 +6251,7 @@
     let pt = [];
     try {
       if (S.wk && S.wk.w === pw) pt = (wkSum(true) || {}).it || [];
-      else { const h = S.wk && Array.isArray(S.wk.h) ? S.wk.h.find((x) => x && x.w === pw) : null; if (h) pt = (h.it || []).map((x) => ({ m: x.m, n: x.n, g: Math.min(x.g, 7), ok: x.g >= x.n ? 1 : 0, bx: 0 })).concat(h.ok && h.bx ? [{ m: h.bx.m, n: h.bx.n, g: Math.min(h.bx.g, 7), ok: h.bx.g >= h.bx.n ? 1 : 0, bx: 1 }] : []); }
+      else { const h = S.wk && Array.isArray(S.wk.h) ? S.wk.h.find((x) => x && x.w === pw) : null; if (h && !h.pz) pt = (h.it || []).map((x) => ({ m: x.m, n: x.n, g: Math.min(x.g, 7), ok: x.g >= x.n ? 1 : 0, bx: 0 })).concat(h.ok && h.bx ? [{ m: h.bx.m, n: h.bx.n, g: Math.min(h.bx.g, 7), ok: h.bx.g >= h.bx.n ? 1 : 0, bx: 1 }] : []); }
     } catch (e) { pt = []; }
     const wkp = Object.assign(weekSum(prev, 7), { t: wkOn() ? pt : [] });
     return { wkp, wkc };
@@ -6226,6 +6260,7 @@
   function wkSum(final = false) {
     try {
       const w = S.wk; if (!wkOn() || !w || !w.w || !Array.isArray(w.it)) return null;
+      if (wkPz()) return { w: w.w, it: [], pz: 1 }; // 2.1.669: на паузе бот не пишет про задание
       // В /sync отправляем и живой прогресс, и снимок для понедельника. В снимке
       // считаем воскресенье по последним данным, даже если приложение открывали до полуночи.
       const one = (x, bx) => { const g = Math.min(final ? wkGot(w.w, x.from || w.from || w.w, x.m, true, wkFatRule(x)) : wkItem(x).g, 7); return { m: x.m, n: x.n, g, ok: g >= x.n ? 1 : 0, bx }; };

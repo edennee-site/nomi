@@ -2992,3 +2992,19 @@ button.nv-btn:active { transform: scale(.94); }
 /* 2.1.648: запись дневника всегда на своём слое, чтобы при смахивании iPhone не перерисовывал её заново в каждом кадре */
 .item-wrap { isolation: isolate; }
 .item-wrap > .item { will-change: transform; }
+/* 2.1.669: пауза задания недели */
+.pzi { width: 16px; height: 16px; }
+.wk-cd .pz i { background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent); }
+.wk-cd .pz em, .wk-tl .pz em { color: var(--g40, #aaa); }
+.wk-tl .pz i::before { display: none; }
+.wk-tl .pz i { background: var(--card); box-shadow: 0 0 0 3px var(--card); color: var(--g40, #b0b0b6); }
+.wk-tl .pz i .pzi { width: 12px; height: 12px; }
+.pz-rows { margin-top: 12px; }
+.pz-row { cursor: pointer; align-items: center; }
+.pz-row > svg:last-child { width: 16px; height: 16px; flex: none; color: var(--g40, #b5b5bb); }
+.wk-badge.pzb .pzi { width: 34px; height: 34px; }
+.pz-note { text-align: center; font-size: 13px; color: var(--g60); margin: 16px 12px 0; line-height: 1.45; }
+.wkc .wk-ic.pz { background: var(--card-2); color: var(--g60); }
+.wkc .wk-ic.pz .pzi { width: 14px; height: 14px; }
+.wk-pzc { cursor: default; }
+.wk-pzgo { display: block; margin-top: 14px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: var(--cal-t); cursor: pointer; }
