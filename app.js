@@ -888,9 +888,9 @@
   const NR_GREET_SO = ["Давай посмотрим вместе, что можно улучшить.", "Свежий разбор готов, давай посмотрим.", "Давай посмотрим, как у тебя дела.", "Разберёмся вместе, что можно подправить.", "Каждый день можно начать с чистого листа.", "Без спешки, шаг за шагом всё получится.", "Немного подправим, и всё получится."];
   // 2.1.650: смена формулировки «спокойных» мест (заголовок, совет на неделю): заголовок раз в 3 дня, совет раз в неделю (с понедельника)
   const nrPer3 = () => Math.floor(fromKey(todayKey()) / 864e5 / 3);
-  // 2.1.708: заголовок разбора меняется каждый день, два дня подряд не повторяется
+  // 2.1.708–2.1.709: заголовок разбора меняется раз в 3 дня (решение владельца), соседние периоды не совпадают
   const nrDayN = () => Math.floor(fromKey(todayKey()) / 864e5);
-  const nrHd = (a) => nrRot(a, nrDayN());
+  const nrHd = (a) => nrRot(a, nrPer3());
   const nrWeekN = () => Math.floor(monday(fromKey(todayKey())) / 864e5 / 7);
   const nrRot = (a, n) => a[((n % a.length) + a.length) % a.length];
   // 2.1.650 (владелец: «Nomi помнит историю»): одно наблюдение из истории записей (закрытые недели, месяц назад), меняется раз в 3 дня
@@ -1109,7 +1109,7 @@
     const gl = R.goal;
     const welcome = nmReturnActive(performance.now(), true) ? (NM_RETURN_HEAD[I18N.LANG] || NM_RETURN_HEAD.ru) : null;
     const NM_RET2 = { ru: "Рад снова тебя видеть", en: "Good to see you again", uz: "Seni yana ko‘rganimdan xursandman", kk: "Сені қайта көргеніме қуаныштымын" };
-    const headText = (i, fallback) => welcome ? `<span data-notr>${i === 0 && nrDayN() % 2 ? (NM_RET2[I18N.LANG] || NM_RET2.ru) : welcome[i]}</span>` : fallback;
+    const headText = (i, fallback) => welcome ? `<span data-notr>${i === 0 && nrPer3() % 2 ? (NM_RET2[I18N.LANG] || NM_RET2.ru) : welcome[i]}</span>` : fallback;
     let festive=nrFestiveCopy();
     const greeting = () => festive ? nrFestiveHTML(festive[0]) : nrGreet(R);
     const heading = () => festive ? nrFestiveHTML(festive[1].replace("{year}", nrFestiveYear())) : headText(0, R.head.t);
