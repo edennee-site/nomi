@@ -3321,7 +3321,7 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
 
 /* Записи веса в Истории. */
-.wh-launch{margin-top:16px;margin-bottom:-1px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
+.wh-launch{margin-top:16px;margin-bottom:-2px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
 .wh-launch svg{width:17px;height:17px;opacity:.65}
 .wh-launch > span, .wh-launch > svg { position:relative; top:1px; }
 .wh-list{padding:0}
