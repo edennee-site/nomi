@@ -381,6 +381,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .sheet.open { transform: none; visibility: visible; transition: transform .55s cubic-bezier(.32,.72,0,1), visibility 0s; }
 .sheet.prep-a { transform: translate3d(0, 104%, 0); }
 .sheet.prep-a.open { transform: translate3d(0, 0, 0); }
+.sheet.open.frame-enter { transform: translate3d(0, var(--sheet-frame-y, 104%), 0); transition: none; }
 .sheet.preopen { visibility: visible; transition: none; pointer-events: none; }
 .sheet.now, .scrim.now { transition: none !important; } /* «Сохранить» в окне с полями: закрывается сразу */
 .sheet.pulling, .scrim.pulling { transition: none; }

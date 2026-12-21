@@ -2269,15 +2269,41 @@
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0, clearSheetTouch = () => {};
   let sheetEnterRaf = 0, sheetClosedAt = -Infinity;
+  const sheetProbeOwner = () => inTg && !!tg.initData && meUid() === "7522707503";
   const sheetProbeRows = [];
+  let sheetFrameMode = false, sheetFrameRaf = 0;
+  const sheetTrialTitle = title => ["Белки", "Жиры", "Углеводы", "Разбор от Nomi"].includes(title);
+  function sheetFrameClear(sh) {
+    if (sheetFrameRaf) cancelAnimationFrame(sheetFrameRaf);
+    sheetFrameRaf = 0; sh.classList.remove("frame-enter"); sh.style.removeProperty("--sheet-frame-y");
+  }
+  function sheetFrameStart(sh, probe) {
+    sh.classList.add("frame-enter");
+    const at = performance.now();
+    if (probe) probe.begin();
+    const cubic = (t, p, q) => 3 * t * (1-t) * ((1-t)*p + t*q) + t*t*t;
+    const frame = now => {
+      const x = Math.max(0, (now - at) / 550);
+      if (!sheetOpen || x >= 1 || document.hidden) {
+        sheetFrameClear(sh); if (probe) probe.end(); return;
+      }
+      // Та же кривая .32,.72,0,1; двигаем готовый слой по сигналам браузера.
+      let l = 0, r = 1;
+      for (let i = 0; i < 14; i++) { const t = (l+r)/2; if (cubic(t,.32,0) < x) l = t; else r = t; }
+      const y = 104 * (1 - cubic((l+r)/2,.72,1));
+      sh.style.setProperty("--sheet-frame-y", y.toFixed(3) + "%");
+      sheetFrameRaf = requestAnimationFrame(frame);
+    };
+    sheetFrameRaf = requestAnimationFrame(frame);
+  }
   let sheetProbeStop = null;
-  function sheetProbeStart(sh, title) {
+  function sheetProbeStart(sh, title, direct) {
     if (sheetProbeStop) sheetProbeStop();
     const requested = performance.now();
     let start = 0, end = 0, prev = 0, raf = 0, timer = 0, motion = [], rest = [];
     const own = e => e.target === sh && e.propertyName === "transform";
-    const begin = e => { if (own(e)) start = performance.now(); };
-    const finish = e => { if (own(e) && start) end = performance.now(); };
+    const begin = e => { if (!direct && own(e)) start = performance.now(); };
+    const finish = e => { if (!direct && own(e) && start) end = performance.now(); };
     const fmt = a => {
       if (!a.length) return "нет замера";
       const fps = Math.round(1000 * a.length / a.reduce((sum, x) => sum + x, 0));
@@ -2288,7 +2314,7 @@
       sh.removeEventListener("transitionstart", begin); sh.removeEventListener("transitionend", finish);
       sheetProbeStop = null;
       if (start && end && !document.hidden) {
-        sheetProbeRows.unshift({ title, lag: Math.round(start - requested), duration: Math.round(end - start), motion: fmt(motion), rest: fmt(rest) });
+        sheetProbeRows.unshift({ title, mode: direct ? "по кадрам" : "обычный", lag: Math.round(start - requested), duration: Math.round(end - start), motion: fmt(motion), rest: fmt(rest) });
         sheetProbeRows.length = Math.min(sheetProbeRows.length, 4);
       }
     };
@@ -2303,6 +2329,7 @@
       prev = now; raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame); timer = setTimeout(stop, 1800);
+    return { begin: () => { start = performance.now(); }, end: () => { end = performance.now(); } };
   }
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
@@ -2364,11 +2391,14 @@
       const show = () => {
         sheetEnterRaf = 0;
         if (!sheetOpen) return;
-        if (prepTrial && !reduced && ["Белки", "Жиры", "Углеводы", "Разбор от Nomi"].includes(title)) sheetProbeStart(shEl, title);
+        const trial = prepTrial && !reduced && sheetTrialTitle(title);
+        const direct = trial && sheetFrameMode && shEl.classList.contains("preopen");
+        const probe = trial ? sheetProbeStart(shEl, title, direct) : null;
+        if (direct) sheetFrameStart(shEl, probe);
         NM.sheetEnterUntil = performance.now() + 580; // .sheet.open: .55с и время до первого кадра
         scEl.classList.add("open"); shEl.classList.add("open"); shEl.classList.remove("preopen");
       };
-      const prepTrial = inTg && !!tg.initData && meUid() === "7522707503"; // только аккаунт А
+      const prepTrial = sheetProbeOwner();
       shEl.classList.toggle("prep-a", prepTrial);
       // Подготавливаем слой и прокрутку за кадр до выезда. Формы и быстрый повтор не задерживаем.
       if (prepTrial && !reduced && matchMedia("(pointer: coarse)").matches &&
@@ -2470,6 +2500,7 @@
       const now = shEl.classList.contains("pin") && !shEl.style.transform && (performance.now() - footTapAt < 1000 || performance.now() - xKbAt < 1000);
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       clearSheetTouch();
+      if (shEl.classList.contains("frame-enter")) sheetFrameClear(shEl);
       scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling", "preopen");
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
@@ -2500,7 +2531,7 @@
     };
     sh.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) { restore(); return; }
-      if (y0 != null || !sheetOpen) return;
+      if (y0 != null || !sheetOpen || sh.classList.contains("frame-enter")) return;
       if (e.target.closest("input,textarea,.stepper,.chips.scroll,input[type=range],.week,.nr-m,.pe-move-calendar,.food-macro-fields.is-edit")) return;
       const t = e.changedTouches[0]; if (!t) return;
       tid = t.identifier; x0 = t.clientX; y0 = lastY = t.clientY; lastT = performance.now(); dy = vel = 0;
@@ -8826,7 +8857,7 @@
     const sti = streakInfo(), streak = sti.n, pw = wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
-      ${sheetProbeRows.length ? `<div class="card" data-notr><div class="card-t">Проверка выезда</div>${sheetProbeRows.map(r => `<div class="card-s">${esc(r.title)}: ${r.motion} во время выезда; после: ${r.rest}. Старт: +${r.lag} мс, выезд: ${r.duration} мс.</div>`).join("")}</div><div class="gap"></div>` : ""}
+      ${sheetProbeOwner() ? `<div class="card" data-notr><div class="card-t">Проверка выезда</div><button type="button" class="btn ghost" id="pr-sheet-frame">${sheetFrameMode ? "Сейчас по кадрам. Включить обычный" : "Сейчас обычный. Включить по кадрам"}</button>${sheetProbeRows.map(r => `<div class="card-s">${esc(r.title)} (${r.mode}): ${r.motion} во время выезда; после: ${r.rest}. Старт: +${r.lag} мс, выезд: ${r.duration} мс.</div>`).join("")}</div><div class="gap"></div>` : ""}
       <div class="card p-card">
         <div class="p-row">
           <button class="p-ava" id="pr-ava" aria-label="Сменить фото">${avatarInner()}<span class="p-ava-edit">${icon("cam")}</span></button>
@@ -8905,6 +8936,11 @@
     $$(".prow[data-ed]", s).forEach((b) => (b.onclick = () => editParam(b.dataset.ed)));
     $("#pr-ava").onclick = () => $("#f-ava").click();
     $("#pr-name").onclick = nameSheet;
+    const probeMode = $("#pr-sheet-frame", s);
+    if (probeMode) probeMode.onclick = () => {
+      sheetFrameMode = !sheetFrameMode;
+      probeMode.textContent = sheetFrameMode ? "Сейчас по кадрам. Включить обычный" : "Сейчас обычный. Включить по кадрам";
+    };
     $("#pr-lang").onclick = langSheet;
     bindAi("pr");
     if (premUse() && (!PREM || Date.now() - premT > 60000)) loadMe(); // данные о подписке освежаем при каждом заходе в профиль
