@@ -3330,3 +3330,7 @@ button.nv-btn:active { transform: scale(.94); }
 html[data-sheet-probe] #tabbar.hide, html[data-sheet-probe] #scrim.open { transition: none; }
 html[data-sheet-probe="alone"] #app, html[data-sheet-probe="alone"] .bfade,
 html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }
+
+/* 2.1.729: только выезд на А. Закрытие, жесты и окна с клавиатурой остаются прежними. */
+.sheet.open:not(.pulling):not(.now)[data-sheet-curve="quick"] { transition: transform .46s cubic-bezier(.35,.9,.18,1), visibility 0s; }
+.sheet.open:not(.pulling):not(.now)[data-sheet-curve="even"] { transition: transform .5s cubic-bezier(.33,.85,.26,1), visibility 0s; }

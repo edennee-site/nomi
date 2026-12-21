@@ -32,11 +32,14 @@
   const sheetProbeUntil = Date.UTC(2026, 11, 23, 6);
   const sheetProbeOwner = Date.now() < sheetProbeUntil && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
   const sheetProbeDemo = Date.now() < sheetProbeUntil && !inTg && sheetProbeParams.get("demo") === "1";
-  const sheetProbeOptions = [["normal","Обычно"],["still","Фон стоит"],["alone","Только окно"]];
+  const sheetCurveOptions = [["current", "Как сейчас"], ["quick", "Быстрый"], ["even", "Ровнее"]];
+  let sheetCurveMode = "current";
   let sheetProbeMode = "normal";
   try {
-    const v = sheetProbeOwner ? sessionStorage.getItem("nomi-sheet-probe") : sheetProbeDemo ? sheetProbeParams.get("sheet") : null;
-    if (sheetProbeOptions.some(([k]) => k === v)) sheetProbeMode = v;
+    const v = sheetProbeDemo ? sheetProbeParams.get("sheet") : null;
+    if (v === "still" || v === "alone") sheetProbeMode = v;
+    const c = sheetProbeOwner ? sessionStorage.getItem("nomi-sheet-curve") : null;
+    if (sheetCurveOptions.some(([k]) => k === c)) sheetCurveMode = c;
   } catch (e) {}
   const oldSheetEntry = sheetProbeDemo && sheetProbeParams.get("sheet") === "before";
   if (oldSheetEntry) document.documentElement.classList.add("sheet-old-entry");
@@ -2340,6 +2343,8 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
+      if (sheetProbeOwner && sheetCurveMode !== "current" && Date.now() < sheetProbeUntil && !shEl.classList.contains("pin"))
+        shEl.dataset.sheetCurve = sheetCurveMode;
       NM.sheetEnterUntil = oldSheetEntry ? 0 : performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
@@ -2435,6 +2440,7 @@
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       clearSheetTouch();
       scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
+      if (shEl.hasAttribute("data-sheet-curve")) shEl.removeAttribute("data-sheet-curve");
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
     if (cur !== "onboard") tabWhenSettled();
@@ -8848,12 +8854,13 @@
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
       ${sheetProbeOwner ? `<div data-notr><div class="ptitle">Проверка выезда</div>
-        ${segHTML("sheet-probe", sheetProbeOptions, sheetProbeMode)}
-        <p class="seg-note">Выбери режим и открой «Белки» или «?» на главной. Скорость окна одинаковая.</p></div>` : ""}
+        ${segHTML("sheet-curve", sheetCurveOptions, sheetCurveMode)}
+        <p class="seg-note">Выбери выезд и открой «Белки» или «?» на главной.</p></div>` : ""}
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
-    if (sheetProbeOwner) bindSeg(s, "sheet-probe", (v) => {
-      sheetProbeMode = v;
-      try { sessionStorage.setItem("nomi-sheet-probe", v); } catch (e) {}
+    if (sheetProbeOwner) bindSeg(s, "sheet-curve", (v) => {
+      if (!sheetCurveOptions.some(([k]) => k === v)) return;
+      sheetCurveMode = v;
+      try { sessionStorage.setItem("nomi-sheet-curve", v); } catch (e) {}
     });
     updNormCard();
     // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
