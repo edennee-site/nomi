@@ -3319,3 +3319,9 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
+/* 2.1.721 ПРОБА только у аккаунта «А»: с 2.1.698 (20.12) у закрытого окна прокрутка внутри выключена, и в первом кадре выезда
+   iPhone заново создаёт слой прокрутки. Здесь до выезда прокрутка как раньше; при смахивании вниз защита 2.1.698 остаётся.
+   Откат: удалить этот блок и строку shx2 в начале app.js. */
+@media (pointer: coarse) {
+  html.shx2 .sheet:not(.open):not(.swipe-away) .sh-body { overflow-y: auto; overscroll-behavior-y: contain; }
+}
