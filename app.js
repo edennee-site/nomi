@@ -2268,6 +2268,7 @@
 
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0, clearSheetTouch = () => {};
+  let sheetEnterRaf = 0, sheetClosedAt = -Infinity;
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
   const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
@@ -2325,8 +2326,21 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
-      NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      scEl.classList.add("open"); shEl.classList.add("open");
+      const show = () => {
+        sheetEnterRaf = 0;
+        if (!sheetOpen) return;
+        NM.sheetEnterUntil = performance.now() + 580; // .sheet.open: .55с и время до первого кадра
+        scEl.classList.add("open"); shEl.classList.add("open"); shEl.classList.remove("preopen");
+      };
+      const prepTrial = inTg && !!tg.initData && meUid() === "7522707503"; // только аккаунт А
+      shEl.classList.toggle("prep-a", prepTrial);
+      // Подготавливаем слой и прокрутку за кадр до выезда. Формы и быстрый повтор не задерживаем.
+      if (prepTrial && !reduced && matchMedia("(pointer: coarse)").matches &&
+          !shEl.classList.contains("pin") && performance.now() - sheetClosedAt > 510) {
+        NM.sheetEnterUntil = Infinity;
+        shEl.classList.add("preopen");
+        sheetEnterRaf = requestAnimationFrame(() => { sheetEnterRaf = requestAnimationFrame(show); });
+      } else show();
       $("#tabbar").classList.add("hide");
       lockPage();
       haptic("light");
@@ -2412,13 +2426,14 @@
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
-    sheetOpen = false; setBack(null);
+    sheetOpen = false; sheetClosedAt = performance.now(); setBack(null);
+    if (sheetEnterRaf) { cancelAnimationFrame(sheetEnterRaf); sheetEnterRaf = 0; }
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
       const now = shEl.classList.contains("pin") && !shEl.style.transform && (performance.now() - footTapAt < 1000 || performance.now() - xKbAt < 1000);
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       clearSheetTouch();
-      scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
+      scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling", "preopen");
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
     if (cur !== "onboard") tabWhenSettled();

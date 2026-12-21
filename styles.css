@@ -379,6 +379,9 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
   transform: translateY(104%); visibility: hidden; transition: transform .42s cubic-bezier(.32,.72,0,1), visibility 0s .42s; will-change: transform;
 }
 .sheet.open { transform: none; visibility: visible; transition: transform .55s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.sheet.prep-a { transform: translate3d(0, 104%, 0); }
+.sheet.prep-a.open { transform: translate3d(0, 0, 0); }
+.sheet.preopen { visibility: visible; transition: none; pointer-events: none; }
 .sheet.now, .scrim.now { transition: none !important; } /* «Сохранить» в окне с полями: закрывается сразу */
 .sheet.pulling, .scrim.pulling { transition: none; }
 .sheet.swipe-away:not(.open) { transition: transform .5s cubic-bezier(.32,.72,0,1), visibility 0s .5s; }
@@ -386,7 +389,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .sheet .grab, .sheet .sh-head { touch-action: none; }
 @media (pointer: coarse) {
   /* iOS: не даём внутренней прокрутке тянуть содержимое отдельно от рамки при закрытии. */
-  .sheet.pulling .sh-body, .sheet:not(.open) .sh-body { overflow-y: hidden; overscroll-behavior-y: none; }
+  .sheet.pulling .sh-body, .sheet:not(.open):not(.preopen) .sh-body { overflow-y: hidden; overscroll-behavior-y: none; }
 }
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--g40); opacity: .5; margin: 10px auto 2px; flex: none; }
 .sheet .sh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px 12px; flex: none; }
