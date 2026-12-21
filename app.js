@@ -8,7 +8,7 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   // 2.1.330: новый вид итогов месяца для всех (класс wr2 на html, стили итогов и плашки под ним)
   document.documentElement.classList.add("wr2");
-    // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
+  // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
   const tr = (x) => I18N.t(x);
   // ошибки на устройстве пользователя: снимаем заставку, чтобы не было белого экрана, и отправляем отчёт на сервер (видно в логах)
