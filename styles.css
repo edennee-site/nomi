@@ -3325,3 +3325,8 @@ button.nv-btn:active { transform: scale(.94); }
 @media (pointer: coarse) {
   html.sheet-old-entry .sheet:not(.open):not(.pulling):not(.swipe-away) .sh-body { overflow-y: auto; overscroll-behavior-y: contain; }
 }
+
+/* 2.1.728: меняем только то, что за окном; его transform и длительность не трогаем. */
+html[data-sheet-probe] #tabbar.hide, html[data-sheet-probe] #scrim.open { transition: none; }
+html[data-sheet-probe="alone"] #app, html[data-sheet-probe="alone"] .bfade,
+html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }

@@ -27,12 +27,18 @@
   try { history.scrollRestoration = "manual"; } catch (e) {}
   window.scrollTo(0, 0);
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
-  // 2.1.727: сравнение выезда с 2.1.697 только у владельца; вне Telegram — только в демо.
-  const oldSheetParams = new URLSearchParams(location.search);
-  const oldSheetEntry = Date.now() < Date.UTC(2026, 11, 23, 6) && (
-    (inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503") ||
-    (!inTg && oldSheetParams.get("demo") === "1" && oldSheetParams.get("sheet") === "before")
-  );
+  // 2.1.728: временное сравнение нагрузки за выезжающим окном, только в А и браузерном демо.
+  const sheetProbeParams = new URLSearchParams(location.search);
+  const sheetProbeUntil = Date.UTC(2026, 11, 23, 6);
+  const sheetProbeOwner = Date.now() < sheetProbeUntil && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
+  const sheetProbeDemo = Date.now() < sheetProbeUntil && !inTg && sheetProbeParams.get("demo") === "1";
+  const sheetProbeOptions = [["normal","Обычно"],["still","Фон стоит"],["alone","Только окно"]];
+  let sheetProbeMode = "normal";
+  try {
+    const v = sheetProbeOwner ? sessionStorage.getItem("nomi-sheet-probe") : sheetProbeDemo ? sheetProbeParams.get("sheet") : null;
+    if (sheetProbeOptions.some(([k]) => k === v)) sheetProbeMode = v;
+  } catch (e) {}
+  const oldSheetEntry = sheetProbeDemo && sheetProbeParams.get("sheet") === "before";
   if (oldSheetEntry) document.documentElement.classList.add("sheet-old-entry");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
@@ -1139,7 +1145,7 @@
       ${nrLab() ? ltHTML(ltText()) : ""}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
-    openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
+    openSheet("Разбор от Nomi", body, "", { motionProbe: true, onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
     if (nrLab()) { ltBind(); ltLoad(); apReveal(); }
     setTimeout(() => {
@@ -2317,7 +2323,7 @@
       title = "Запас недели";
       body = P(gx("Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывал еду.", "Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывала еду.")) + P("Таких дней пока нет. Каждый понедельник отсчёт начинается заново.");
     }
-    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
+    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`, { motionProbe: true });
     $("#qa-ok").onclick = closeSheet;
   }
   function openSheet(title, body, foot = "", opts = {}) {
@@ -2329,6 +2335,8 @@
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
     if (!sheetOpen) {
+      if (opts.motionProbe && sheetProbeMode !== "normal" && Date.now() < sheetProbeUntil)
+        document.documentElement.dataset.sheetProbe = sheetProbeMode;
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
@@ -2419,6 +2427,7 @@
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
+    if (document.documentElement.hasAttribute("data-sheet-probe")) document.documentElement.removeAttribute("data-sheet-probe");
     sheetOpen = false; setBack(null);
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
@@ -6469,7 +6478,7 @@
         ${top.map((x) => `<div class="src"><span class="st">${esc(x.n)}<em>${x.times} ${plural(x.times, "раз", "раза", "раз")}</em></span><span class="sv">${fmt(x.v)} г<span>${Math.round((x.v / tot30) * 100)}%</span></span></div>`).join("")}
       </div>` : ""}
       ${nmOn() ? `<div class="nm-tip">${nmSay(macroNomi(k))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${I18N.LANG === "ru" ? `<span data-notr>${esc(macroQuietRu(k, nm))}</span>` : M.tip(nm)}</span></div>`}`;
-    openSheet(M.n, body); nmSayInit();
+    openSheet(M.n, body, "", { motionProbe: true }); nmSayInit();
     setDots($(".d-hero .drow"), t[k], nm[k]);
     raf2(() => { const w = $("#mw"); if (w) w.classList.add("go"); });
   }
@@ -8838,7 +8847,14 @@
         <button class="prow" id="pr-priv"><span class="pi">${icon("shield")}</span><span class="pl"><b>Конфиденциальность</b><span>Обработка и хранение данных</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
+      ${sheetProbeOwner ? `<div data-notr><div class="ptitle">Проверка выезда</div>
+        ${segHTML("sheet-probe", sheetProbeOptions, sheetProbeMode)}
+        <p class="seg-note">Выбери режим и открой «Белки» или «?» на главной. Скорость окна одинаковая.</p></div>` : ""}
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
+    if (sheetProbeOwner) bindSeg(s, "sheet-probe", (v) => {
+      sheetProbeMode = v;
+      try { sessionStorage.setItem("nomi-sheet-probe", v); } catch (e) {}
+    });
     updNormCard();
     // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
     const goalOff = () => { const g = $('[data-seg="goal"]', s); if (g) g.classList.toggle("off", !!p.manual.on); $("#pr-gnote").hidden = !p.manual.on; const ps = $("#pr-plan .pl span"); if (ps) ps.textContent = planRowTxt(); };
