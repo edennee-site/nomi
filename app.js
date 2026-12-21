@@ -8,6 +8,8 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   // 2.1.330: новый вид итогов месяца для всех (класс wr2 на html, стили итогов и плашки под ним)
   document.documentElement.classList.add("wr2");
+  // 2.1.719 ПРОБА только у аккаунта «А» (в тестах window.NOMI_SHX): окна выезжают по мягкой кривой, первые кадры почти без движения
+  try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id); if (window.NOMI_SHX != null ? !!window.NOMI_SHX : u === "7522707503") document.documentElement.classList.add("shx"); } catch (e) {}
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
   const tr = (x) => I18N.t(x);

@@ -3319,3 +3319,8 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
+
+/* 2.1.719 ПРОБА только у аккаунта «А»: прежняя кривая выезда давала 45–80 px за кадр уже в первых кадрах, ровно когда телефон собирает окно.
+   Новая начинает мягко (2–10 px за кадр) и разгоняется позже. Откат: удалить этот блок и строку shx в начале app.js. */
+html.shx .sheet.open:not(.pulling) { transition: transform .5s cubic-bezier(.35,.15,.15,1), visibility 0s; }
+html.shx .scrim.open:not(.pulling) { transition: opacity .5s cubic-bezier(.35,.15,.15,1); }
