@@ -3338,9 +3338,9 @@ html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }
 @keyframes sheetFrameReference { to { transform: translateX(188px); } }
 
 /* Временный макет записей веса для владельца. */
-.wh-launch{margin-top:16px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
+.wh-launch{margin-top:14px;margin-bottom:-4px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:11px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
 .wh-launch svg{width:17px;height:17px;opacity:.65}
-.wh-list{padding:8px 0 0}
+.wh-list{padding:0}
 .wh-row{padding:14px 14px;display:flex;width:100%;align-items:center;gap:11px;background:none;color:inherit;text-align:left}
 .wh-row+.wh-row{border-top:1px solid var(--g20)}
 .wh-name{display:flex;flex-direction:column;gap:4px;flex:1}
@@ -3352,4 +3352,4 @@ html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }
 .wh-explain{max-width:230px;margin:18px auto 8px;text-align:center;line-height:1.45}
 .wh-edit{display:grid;justify-items:center;padding:6px 0 16px}
 .wh-note { padding: 0 9px 10px; }
-.wh-preview { padding-top: 8px; }
+.wh-ico svg { width: 16px; height: 16px; }
