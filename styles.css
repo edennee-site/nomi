@@ -3337,8 +3337,3 @@ button.nv-btn:active { transform: scale(.94); }
 .wh-edit{display:grid;justify-items:center;padding:6px 0 16px}
 .wh-note { padding: 0 9px 10px; }
 .wh-ico svg { width: 16px; height: 16px; }
-
-/* 2.1.741 ПРОБА только у аккаунта «А» (класс shx5): окно без полей ввода всплывает на 72px и проявляется, а не едет через весь экран.
-   На 60 кадрах шаги движения 1–3px вместо 40–80px. Смахивание пальцем, окна с полями (.pin) и «Сохранить» как раньше. Откат: удалить блок и строку shx5 в app.js. */
-html.shx5 .sheet:not(.pin):not(.swipe-away):not(.open) { transform: translateY(72px); opacity: 0; transition: transform .26s cubic-bezier(.4,0,1,1), opacity .22s ease-in, visibility 0s .26s; }
-html.shx5 .sheet.open:not(.pin):not(.pulling):not(.now) { opacity: 1; transition: transform .42s cubic-bezier(.2,.8,.2,1), opacity .24s ease-out, visibility 0s; }

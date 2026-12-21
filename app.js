@@ -8,9 +8,6 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   // 2.1.330: новый вид итогов месяца для всех (класс wr2 на html, стили итогов и плашки под ним)
   document.documentElement.classList.add("wr2");
-  // 2.1.741 ПРОБА только у аккаунта «А» (в тестах window.NOMI_SHX5): окна без полей ввода не выезжают через весь экран, а всплывают на 72px и проявляются. См. блок «2.1.741» в конце styles.css
-  const SHX5 = (() => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id); return window.NOMI_SHX5 != null ? !!window.NOMI_SHX5 : u === "7522707503"; } catch (e) { return false; } })();
-  if (SHX5) document.documentElement.classList.add("shx5");
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
   const tr = (x) => I18N.t(x);
@@ -2330,9 +2327,8 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
-      if (SHX5) { shEl.classList.add("now"); void shEl.offsetHeight; shEl.classList.remove("now"); } // 2.1.741: старт всплытия из своего начального положения, а не с края экрана
       NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      if (opts.prepareMotion && !SHX5 && qaPrepTrial()) {
+      if (opts.prepareMotion && qaPrepTrial()) {
         // Пока Safari размещает окно и фон, держим окно вне экрана.
         shEl.style.transform = "translateY(104%)";
         shEl.classList.add("open");
