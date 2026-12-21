@@ -3319,7 +3319,3 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
-/* 2.1.725 ПРОБА только у аккаунта «А» (класс shx3): выезд без резкого рывка в начале. Замер с iPhone: кадры ровные (60), но окно
-   проезжало до 80px за кадр, на 60 Гц это видно как рывки. Тут шаг до ~52px, старт сразу, половина пути к тому же кадру. Откат: удалить блок и строку shx3 в app.js. */
-html.shx3 .sheet.open:not(.pulling) { transition: transform .5s cubic-bezier(.25,.4,.25,1), visibility 0s; }
-html.shx3 .scrim.open:not(.pulling) { transition: opacity .5s cubic-bezier(.25,.4,.25,1); }
