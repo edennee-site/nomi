@@ -270,6 +270,8 @@ svg.i { width: 20px; height: 20px; flex: none; }
   border: 1px solid var(--hair);
   border-color: color-mix(in srgb, var(--hair) 75%, transparent);
 }
+/* The navigation is already fading out. Do not sample the moving backdrop underneath it. */
+.tabbar.hide .navp { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .navp .nk {
   position: absolute; left: 6px; top: 50%; margin-top: -23px; height: 46px; width: var(--aw); border-radius: 99px; background: var(--ink);
   transform: translateX(calc(var(--tw) * var(--i, 0))); transition: transform .55s cubic-bezier(.32,.72,0,1);

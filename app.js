@@ -64,7 +64,7 @@
     if (window.NOMI_MASCOT != null) return !!window.NOMI_MASCOT;
     return true; // 2.1.367: для всех (решение владельца 05.12)
   }
-  const NM = { list: [], run: false, last: 0, fed: false, uid: 0 };
+  const NM = { list: [], run: false, last: 0, fed: false, uid: 0, sheetEnterUntil: 0 };
   let toastEnd = 0; // 2.1.678: когда плашка сверху начнёт уходить (для радости Nomi после еды)
   const NM_H = { t: 1, b: 0.08 }, NM_C = { t: 0.12, b: 0.12 }, NM_SL = { t: 0.3, b: -0.05 }, NM_SQ = { t: 0.45, b: 0.5 };
   const NM_PULL = { t: 0.5, b: -0.18 }; // 2.1.438: когда тянут, глаза довольной дугой
@@ -341,7 +341,7 @@
       ${[0, 1].map((i) => `<g class="nm-eg"><clipPath id="nmc${u}_${i}"><path/></clipPath><path class="nm-ey" fill="${LAB ? `url(#nme${u})` : "#15131f"}"/><circle class="nm-hl" r="3.3" fill="#fff" clip-path="url(#nmc${u}_${i})"/>${LAB ? `<circle class="nm-hl2" r="1.5" fill="#fff" clip-path="url(#nmc${u}_${i})"/>` : ""}</g>`).join("")}</svg></div>
       <div class="nm-gl"></div><span class="nm-zs"><span class="nm-z">z</span><span class="nm-z">z</span><span class="nm-z">z</span></span>`;
     const now = performance.now();
-    const m = { el, sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
+    const m = { el, inSheet: !!el.closest("#sheet"), sq: el.querySelector(".nm-sq"), eyes: [...el.querySelectorAll(".nm-eg")], bd: [...el.querySelectorAll(".nm-bd")], ph: Math.random() * 9,
       e: [{ t: 1, b: 1 }, { t: 1, b: 1 }], s: 1, g: 1, lx: 0, ly: 0, vx: 0, vy: 0, tlx: 0, tly: 0, nextLook: now + 2500,
       B: { X: 1, Y: 1, A: 0, U: 0 }, V: { X: 0, Y: 0, A: 0, U: 0 }, D: { x: 0, y: 0 }, VD: { x: 0, y: 0 }, drag: null, size, blink: 0, blinkT: -1, nextBlink: now + 1800, dbl: false, act: null, actT: 0, nextEmo: now + 6000 + Math.random() * 4000, last: [],
       lab: LAB, gr: null, br: Math.random(), bper: 3.8, bb: 0, lean: 0, vlean: 0, sx: 0, sy2: 0, stx: 0, sty: 0, nextSac: now + 700, bdur: 220 };
@@ -632,7 +632,12 @@
     if (!NM.list.length || document.hidden) { NM.run = false; return; }
     const dt = Math.min(0.05, (now - NM.last) / 1000); NM.last = now;
     if (NM.fed && !sheetOpen && nmToastFree(now)) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
-    if (!NM.hold) NM.list.forEach((m) => { try { nmFrame(m, now, dt); } catch (e) {} }); // 2.1.646: пока смахивают запись, Nomi не рисуем, весь кадр отдаём жесту
+    // Готовый кадр уже отрисован в nmMake. Пока окно выезжает, не перерисовываем SVG
+    // поверх перехода. После закрытия его содержимое остаётся в DOM, но больше не анимируется.
+    if (!NM.hold && !(sheetOpen && now < NM.sheetEnterUntil)) NM.list.forEach((m) => {
+      if (m.inSheet && !sheetOpen) return;
+      try { nmFrame(m, now, dt); } catch (e) {}
+    });
     requestAnimationFrame(nmTick);
   }
   // 2.1.382 проба: касание экрана, и Nomi коротко смотрит в ту сторону
@@ -2320,6 +2325,7 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
+      NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       lockPage();
