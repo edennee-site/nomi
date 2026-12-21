@@ -3331,6 +3331,8 @@ html[data-sheet-probe] #tabbar.hide, html[data-sheet-probe] #scrim.open { transi
 html[data-sheet-probe="alone"] #app, html[data-sheet-probe="alone"] .bfade,
 html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }
 
-/* 2.1.729: только выезд на А. Закрытие, жесты и окна с клавиатурой остаются прежними. */
-.sheet.open:not(.pulling):not(.now)[data-sheet-curve="quick"] { transition: transform .46s cubic-bezier(.35,.9,.18,1), visibility 0s; }
-.sheet.open:not(.pulling):not(.now)[data-sheet-curve="even"] { transition: transform .5s cubic-bezier(.33,.85,.26,1), visibility 0s; }
+
+/* Временный оптический эталон для записи окна на второй телефон. */
+.sheet-frame-reference { position: fixed; z-index: 120; top: max(104px, calc(env(safe-area-inset-top) + 62px)); left: 50%; margin-left: -102px; width: 204px; height: 16px; background: #201934; border-radius: 8px; pointer-events: none; contain: paint; }
+.sheet-frame-reference i { display: block; width: 12px; height: 12px; margin: 2px; border-radius: 4px; background: #f9f6ff; will-change: transform; animation: sheetFrameReference .55s linear both; }
+@keyframes sheetFrameReference { to { transform: translateX(188px); } }

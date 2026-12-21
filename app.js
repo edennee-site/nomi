@@ -32,14 +32,13 @@
   const sheetProbeUntil = Date.UTC(2026, 11, 23, 6);
   const sheetProbeOwner = Date.now() < sheetProbeUntil && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
   const sheetProbeDemo = Date.now() < sheetProbeUntil && !inTg && sheetProbeParams.get("demo") === "1";
-  const sheetCurveOptions = [["current", "Как сейчас"], ["quick", "Быстрый"], ["even", "Ровнее"]];
-  let sheetCurveMode = "current";
+  const sheetMarkerOptions = [["on", "С меткой"], ["off", "Без метки"]];
+  let sheetMarkerMode = "on";
   let sheetProbeMode = "normal";
   try {
     const v = sheetProbeDemo ? sheetProbeParams.get("sheet") : null;
     if (v === "still" || v === "alone") sheetProbeMode = v;
-    const c = sheetProbeOwner ? sessionStorage.getItem("nomi-sheet-curve") : null;
-    if (sheetCurveOptions.some(([k]) => k === c)) sheetCurveMode = c;
+    if (sheetProbeOwner && sessionStorage.getItem("nomi-sheet-marker") === "off") sheetMarkerMode = "off";
   } catch (e) {}
   const oldSheetEntry = sheetProbeDemo && sheetProbeParams.get("sheet") === "before";
   if (oldSheetEntry) document.documentElement.classList.add("sheet-old-entry");
@@ -2329,6 +2328,19 @@
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`, { motionProbe: true });
     $("#qa-ok").onclick = closeSheet;
   }
+  // Контрольная метка вне слоя окна: один transform, без кадровых JS-таймеров.
+  let sheetMarker = null;
+  function clearSheetMarker() {
+    sheetMarker?.remove(); sheetMarker = null;
+  }
+  function runSheetMarker() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    clearSheetMarker();
+    const track = document.createElement("div"), marker = document.createElement("i");
+    track.className = "sheet-frame-reference"; track.setAttribute("aria-hidden", "true");
+    track.append(marker); document.body.append(track); sheetMarker = track;
+    setTimeout(() => { if (sheetMarker === track) clearSheetMarker(); }, 820);
+  }
   function openSheet(title, body, foot = "", opts = {}) {
     if (!opts.keepDiaryPick && bulkActive()) bulkClear();
     if (coachClose) coachClose();
@@ -2343,10 +2355,9 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
-      if (sheetProbeOwner && sheetCurveMode !== "current" && Date.now() < sheetProbeUntil && !shEl.classList.contains("pin"))
-        shEl.dataset.sheetCurve = sheetCurveMode;
       NM.sheetEnterUntil = oldSheetEntry ? 0 : performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
       scEl.classList.add("open"); shEl.classList.add("open");
+      if (opts.motionProbe && sheetProbeOwner && sheetMarkerMode === "on" && Date.now() < sheetProbeUntil) runSheetMarker();
       $("#tabbar").classList.add("hide");
       lockPage();
       haptic("light");
@@ -2440,7 +2451,7 @@
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       clearSheetTouch();
       scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
-      if (shEl.hasAttribute("data-sheet-curve")) shEl.removeAttribute("data-sheet-curve");
+      if (sheetMarker) clearSheetMarker();
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
     if (cur !== "onboard") tabWhenSettled();
@@ -8854,13 +8865,13 @@
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
       ${sheetProbeOwner ? `<div data-notr><div class="ptitle">Проверка выезда</div>
-        ${segHTML("sheet-curve", sheetCurveOptions, sheetCurveMode)}
-        <p class="seg-note">Выбери выезд и открой «Белки» или «?» на главной.</p></div>` : ""}
+        ${segHTML("sheet-marker", sheetMarkerOptions, sheetMarkerMode)}
+        <p class="seg-note">Открой «Белки» или «?» на главной и сними окно вместе с меткой.</p></div>` : ""}
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
-    if (sheetProbeOwner) bindSeg(s, "sheet-curve", (v) => {
-      if (!sheetCurveOptions.some(([k]) => k === v)) return;
-      sheetCurveMode = v;
-      try { sessionStorage.setItem("nomi-sheet-curve", v); } catch (e) {}
+    if (sheetProbeOwner) bindSeg(s, "sheet-marker", (v) => {
+      if (!sheetMarkerOptions.some(([k]) => k === v)) return;
+      sheetMarkerMode = v;
+      try { sessionStorage.setItem("nomi-sheet-marker", v); } catch (e) {}
     });
     updNormCard();
     // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
