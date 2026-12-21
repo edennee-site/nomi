@@ -8,6 +8,9 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   // 2.1.330: новый вид итогов месяца для всех (класс wr2 на html, стили итогов и плашки под ним)
   document.documentElement.classList.add("wr2");
+  // 2.1.739 ПРОБА только у аккаунта «А» (в тестах window.NOMI_SHX4): окна без полей ввода не прибивают страницу и не прячут меню, Nomi стоит и при закрытии. См. shx4 в openSheet/closeSheet и конец styles.css
+  const SHX4 = (() => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id); return window.NOMI_SHX4 != null ? !!window.NOMI_SHX4 : u === "7522707503"; } catch (e) { return false; } })();
+  if (SHX4) document.documentElement.classList.add("shx4");
   // язык: интерфейс пишется по-русски, i18n.js переводит то, что появляется на экране
   const I18N = window.NOMI_I18N || { LANG: "ru", pref: "auto", t: (x) => x, start() {}, setLang() {}, relang() {}, auto: () => "ru" };
   const tr = (x) => I18N.t(x);
@@ -634,7 +637,7 @@
     if (NM.fed && !sheetOpen && nmToastFree(now)) { NM.fed = false; const h = NM.list.find((m) => m.el.id === "t-ava"); if (h) nmPlay(h, "puff"); }
     // Готовый кадр уже отрисован в nmMake. Пока окно выезжает, не перерисовываем SVG
     // поверх перехода. После закрытия его содержимое остаётся в DOM, но больше не анимируется.
-    if (!NM.hold && !(sheetOpen && now < NM.sheetEnterUntil)) NM.list.forEach((m) => {
+    if (!NM.hold && !(sheetOpen && now < NM.sheetEnterUntil) && !(now < (NM.closeUntil || 0))) NM.list.forEach((m) => {
       if (m.inSheet && !sheetOpen) return;
       try { nmFrame(m, now, dt); } catch (e) {}
     });
@@ -2270,7 +2273,7 @@
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0, clearSheetTouch = () => {};
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
-  const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
+  const fixKb = () => { if (!sheetOpen || !pageLocked) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
   document.addEventListener("focusout", () => setTimeout(fixKb, 60));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(fixKb, 60));
   function measureHead() { const h = $("#sheet .sh-head"); if (h) $("#sheet").style.setProperty("--hh", h.offsetHeight + "px"); }
@@ -2328,7 +2331,12 @@
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
       NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      if (opts.prepareMotion && qaPrepTrial()) {
+      if (SHX4 && !$("#sheet").classList.contains("pin")) {
+        // 2.1.739 проба: окно без полей ввода. Страница под ним не прибивается (её не надо собирать заново),
+        // меню не прячется (оно под затемнением и окном), всё работает только на перемещении окна.
+        pageLocked = false;
+        scEl.classList.add("open"); shEl.classList.add("open");
+      } else if (opts.prepareMotion && qaPrepTrial()) {
         // Пока Safari размещает окно и фон, держим окно вне экрана.
         shEl.style.transform = "translateY(104%)";
         shEl.classList.add("open");
@@ -2367,7 +2375,7 @@
   const TXT_IN = "input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio]), textarea";
   function pinSheet(force) {
     const sh = $("#sheet"), b = $("#sh-body"); if (!sh || !b) return;
-    if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; }
+    if (force || b.querySelector(TXT_IN)) { sh.classList.add("pin"); sh.style.top = Math.round(innerHeight * 0.08) + "px"; if (SHX4 && sheetOpen && !pageLocked) { $("#tabbar").classList.add("hide"); lockPage(); } }
     else { sh.classList.remove("pin"); sh.style.top = ""; }
   }
   // Кнопка внизу закреплённого окна: когда клавиатура выехала или убралась, Telegram меняет высоту экрана рывком,
@@ -2392,12 +2400,16 @@
   });
   // Пока открыто окно, страница под ним «прибита» (body position: fixed). Тогда iPhone не может прокрутить её,
   // когда выезжает клавиатура: раньше вся страница вместе с окном на мгновение уезжала вверх и возвращалась.
+  let pageLocked = false;
   function lockPage() {
+    pageLocked = true;
     sheetY = window.scrollY;
     const b = document.body.style;
     b.overflow = "hidden"; b.position = "fixed"; b.top = -sheetY + "px"; b.left = "0"; b.right = "0"; b.height = "auto";
   }
   function unlockPage() {
+    if (!pageLocked) return;
+    pageLocked = false;
     const b = document.body.style;
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
@@ -2432,6 +2444,7 @@
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; setBack(null);
+    if (SHX4) NM.closeUntil = performance.now() + 520; // 2.1.739 проба: Nomi в шапке не рисуется, пока окно уезжает
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
       const now = shEl.classList.contains("pin") && !shEl.style.transform && (performance.now() - footTapAt < 1000 || performance.now() - xKbAt < 1000);
@@ -2501,6 +2514,17 @@
     });
     sh.addEventListener("touchcancel", (e) => { if (y0 != null && !myTouch(e)) restore(); });
   })();
+
+  // 2.1.739 проба: страница под окном без полей ввода не прибита, поэтому жест по короткому окну не должен
+  // прокручивать страницу за ним. Прокрутку внутри окна не трогаем: если тело окна прокручивается, решает оно само.
+  if (SHX4) $("#sheet").addEventListener("touchmove", (e) => {
+    if (!sheetOpen || pageLocked || !e.cancelable || e.touches.length !== 1) return;
+    const t = e.target;
+    if (t.closest && t.closest("input,textarea,select,.stepper,.chips.scroll,.week,.nr-m,.pe-move-calendar,.food-macro-fields.is-edit")) return;
+    const b = $("#sh-body");
+    if (b.contains(t) && b.scrollHeight > b.clientHeight + 1) return;
+    e.preventDefault();
+  }, { passive: false });
 
   // segmented control
   const segHTML = (name, items, val, cls = "") => `<div class="seg ${cls}" data-seg="${name}"><span class="knob"></span>${items.map(([v, l]) => `<button data-v="${v}" class="${v === val ? "on" : ""}">${l}</button>`).join("")}</div>`;
