@@ -2,3 +2,12 @@
 Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывал еду.	See how many calories you have in reserve or how many you ate over your target. We only count earlier days this week when you logged food.	Мұнда қанша ккал қорда қалғаны немесе нормадан қанша ккал артық болғаны көрсетіледі. Осы аптада тамақ жазылған өткен күндер ғана есептеледі.	Bu yerda zaxirada qancha kkal qolgani yoki me’yordan qancha kkal oshgani ko‘rinadi. Faqat shu haftada ovqat qayd etilgan o‘tgan kunlar hisobga olinadi.
 Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывала еду.	See how many calories you have in reserve or how many you ate over your target. We only count earlier days this week when you logged food.	Мұнда қанша ккал қорда қалғаны немесе нормадан қанша ккал артық болғаны көрсетіледі. Осы аптада тамақ жазылған өткен күндер ғана есептеледі.	Bu yerda zaxirada qancha kkal qolgani yoki me’yordan qancha kkal oshgani ko‘rinadi. Faqat shu haftada ovqat qayd etilgan o‘tgan kunlar hisobga olinadi.
 Таких дней пока нет. Каждый понедельник отсчёт начинается заново.	No such days yet. The count resets each Monday.	Әзірге ондай күндер жоқ. Әр дүйсенбіде есеп қайта басталады.	Hozircha bunday kunlar yo‘q. Hisob har dushanba yangidan boshlanadi.
+
+# Записи веса в Истории
+Записи веса	Weight entries	Салмақ жазбалары	Vazn qaydlari
+Первая запись	First entry	Алғашқы жазба	Birinchi qayd
+Изменить вес	Edit weight	Салмақты өзгерту	Vaznni o‘zgartirish
+Вес исправлен	Weight updated	Салмақ түзетілді	Vazn tuzatildi
+Открой записи веса ещё раз	Open your weight entries again	Салмақ жазбаларын қайта аш	Vazn qaydlarini qayta och
+Вес за сегодня и норма калорий останутся прежними.	Today's weight and calorie target won't change.	Бүгінгі салмақ пен калория нормасы өзгермейді.	Bugungi vazn va kaloriya me’yori o‘zgarmaydi.
+Здесь появятся записи, когда ты добавишь вес.	Your entries will appear here once you log your weight.	Салмағыңды жазғаннан кейін жазбалар осында көрінеді.	Vazningni qayd etganingdan keyin yozuvlar shu yerda chiqadi.

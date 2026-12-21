@@ -271,7 +271,7 @@ svg.i { width: 20px; height: 20px; flex: none; }
   border-color: color-mix(in srgb, var(--hair) 75%, transparent);
 }
 /* The navigation is already fading out. Do not sample the moving backdrop underneath it. */
-:where(html:not(.sheet-old-entry)) .tabbar.hide .navp { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:where(html) .tabbar.hide .navp { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .navp .nk {
   position: absolute; left: 6px; top: 50%; margin-top: -23px; height: 46px; width: var(--aw); border-radius: 99px; background: var(--ink);
   transform: translateX(calc(var(--tw) * var(--i, 0))); transition: transform .55s cubic-bezier(.32,.72,0,1);
@@ -3320,25 +3320,8 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
 
-/* 2.1.727: при открытии для сравнения слой прокрутки ведёт себя как в 2.1.697.
-   Блокировка во время перетаскивания остаётся действующей. */
-@media (pointer: coarse) {
-  html.sheet-old-entry .sheet:not(.open):not(.pulling):not(.swipe-away) .sh-body { overflow-y: auto; overscroll-behavior-y: contain; }
-}
-
-/* 2.1.728: меняем только то, что за окном; его transform и длительность не трогаем. */
-html[data-sheet-probe] #tabbar.hide, html[data-sheet-probe] #scrim.open { transition: none; }
-html[data-sheet-probe="alone"] #app, html[data-sheet-probe="alone"] .bfade,
-html[data-sheet-probe="alone"] #tabbar.hide { visibility: hidden; }
-
-
-/* Временный оптический эталон для записи окна на второй телефон. */
-.sheet-frame-reference { position: fixed; z-index: 120; top: max(104px, calc(env(safe-area-inset-top) + 62px)); left: 50%; margin-left: -102px; width: 204px; height: 16px; background: #201934; border-radius: 8px; pointer-events: none; contain: paint; }
-.sheet-frame-reference i { display: block; width: 12px; height: 12px; margin: 2px; border-radius: 4px; background: #f9f6ff; will-change: transform; animation: sheetFrameReference .55s linear both; }
-@keyframes sheetFrameReference { to { transform: translateX(188px); } }
-
-/* Временный макет записей веса для владельца. */
-.wh-launch{margin-top:16px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
+/* Записи веса в Истории. */
+.wh-launch{margin-top:16px;margin-bottom:-1px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
 .wh-launch svg{width:17px;height:17px;opacity:.65}
 .wh-launch > span, .wh-launch > svg { position:relative; top:1px; }
 .wh-list{padding:0}

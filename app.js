@@ -27,21 +27,6 @@
   try { history.scrollRestoration = "manual"; } catch (e) {}
   window.scrollTo(0, 0);
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
-  // 2.1.728: временное сравнение нагрузки за выезжающим окном, только в А и браузерном демо.
-  const sheetProbeParams = new URLSearchParams(location.search);
-  const sheetProbeUntil = Date.UTC(2026, 11, 23, 6);
-  const sheetProbeOwner = Date.now() < sheetProbeUntil && inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503";
-  const sheetProbeDemo = Date.now() < sheetProbeUntil && !inTg && sheetProbeParams.get("demo") === "1";
-  const sheetMarkerOptions = [["on", "С меткой"], ["off", "Без метки"]];
-  let sheetMarkerMode = "on";
-  let sheetProbeMode = "normal";
-  try {
-    const v = sheetProbeDemo ? sheetProbeParams.get("sheet") : null;
-    if (v === "still" || v === "alone") sheetProbeMode = v;
-    if (sheetProbeOwner && sessionStorage.getItem("nomi-sheet-marker") === "off") sheetMarkerMode = "off";
-  } catch (e) {}
-  const oldSheetEntry = sheetProbeDemo && sheetProbeParams.get("sheet") === "before";
-  if (oldSheetEntry) document.documentElement.classList.add("sheet-old-entry");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
   const r1 = (n) => Math.round((n || 0) * 10) / 10;
@@ -1147,7 +1132,7 @@
       ${nrLab() ? ltHTML(ltText()) : ""}
       <div class="nr-end">Разбор от Nomi AI</div>`;
     const hd = $("#t-ava"); if (hd) hd.classList.add("nm-away");
-    openSheet("Разбор от Nomi", body, "", { motionProbe: true, onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
+    openSheet("Разбор от Nomi", body, "", { onClose: () => { nrFestiveSync=null; const h = $("#t-ava"); if (h) h.classList.remove("nm-away"); } });
     const el = $("#nr-m"), m = nmMake(el, 96);
     if (nrLab()) { ltBind(); ltLoad(); apReveal(); }
     setTimeout(() => {
@@ -2325,21 +2310,8 @@
       title = "Запас недели";
       body = P(gx("Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывал еду.", "Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывала еду.")) + P("Таких дней пока нет. Каждый понедельник отсчёт начинается заново.");
     }
-    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`, { motionProbe: true });
+    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
-  }
-  // Контрольная метка вне слоя окна: один transform, без кадровых JS-таймеров.
-  let sheetMarker = null;
-  function clearSheetMarker() {
-    sheetMarker?.remove(); sheetMarker = null;
-  }
-  function runSheetMarker() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    clearSheetMarker();
-    const track = document.createElement("div"), marker = document.createElement("i");
-    track.className = "sheet-frame-reference"; track.setAttribute("aria-hidden", "true");
-    track.append(marker); document.body.append(track); sheetMarker = track;
-    setTimeout(() => { if (sheetMarker === track) clearSheetMarker(); }, 820);
   }
   function openSheet(title, body, foot = "", opts = {}) {
     if (!opts.keepDiaryPick && bulkActive()) bulkClear();
@@ -2350,14 +2322,11 @@
     onSheetClose = opts.onClose || null;
     measureHead(); freshSheet();
     if (!sheetOpen) {
-      if (opts.motionProbe && sheetProbeMode !== "normal" && Date.now() < sheetProbeUntil)
-        document.documentElement.dataset.sheetProbe = sheetProbeMode;
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
-      NM.sheetEnterUntil = oldSheetEntry ? 0 : performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
+      NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
       scEl.classList.add("open"); shEl.classList.add("open");
-      if (opts.motionProbe && sheetProbeOwner && sheetMarkerMode === "on" && Date.now() < sheetProbeUntil) runSheetMarker();
       $("#tabbar").classList.add("hide");
       lockPage();
       haptic("light");
@@ -2443,7 +2412,6 @@
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
-    if (document.documentElement.hasAttribute("data-sheet-probe")) document.documentElement.removeAttribute("data-sheet-probe");
     sheetOpen = false; setBack(null);
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
@@ -2451,7 +2419,6 @@
       shEl.classList.toggle("now", now); scEl.classList.toggle("now", now);
       clearSheetTouch();
       scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
-      if (sheetMarker) clearSheetMarker();
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
     if (cur !== "onboard") tabWhenSettled();
@@ -6495,7 +6462,7 @@
         ${top.map((x) => `<div class="src"><span class="st">${esc(x.n)}<em>${x.times} ${plural(x.times, "раз", "раза", "раз")}</em></span><span class="sv">${fmt(x.v)} г<span>${Math.round((x.v / tot30) * 100)}%</span></span></div>`).join("")}
       </div>` : ""}
       ${nmOn() ? `<div class="nm-tip">${nmSay(macroNomi(k))}</div>` : `<div class="tip-line">${icon("bulb")}<span>${I18N.LANG === "ru" ? `<span data-notr>${esc(macroQuietRu(k, nm))}</span>` : M.tip(nm)}</span></div>`}`;
-    openSheet(M.n, body, "", { motionProbe: true }); nmSayInit();
+    openSheet(M.n, body, ""); nmSayInit();
     setDots($(".d-hero .drow"), t[k], nm[k]);
     raf2(() => { const w = $("#mw"); if (w) w.classList.add("go"); });
   }
@@ -8589,21 +8556,19 @@
     }).join("")}</div>` : `<div class="card"><div class="empty"><div class="em">${icon("chart")}</div><b>Здесь появится статистика</b><p>Добавляй еду каждый день, и тут будет видно, сколько ты ешь в среднем.</p></div></div>`;
     $$("#h-days [data-k]").forEach((b) => (b.onclick = () => { selDay = b.dataset.k; weekAnchor = fromKey(selDay); show("today"); }));
   }
-  const weightHistoryTest = () => sheetProbeOwner && Date.now() < sheetProbeUntil;
-  const weightHistoryLabel = (k) => new Intl.DateTimeFormat("ru", {
+  const weightHistoryLabel = (k) => new Intl.DateTimeFormat(({ru:"ru-RU", en:"en-GB", kk:"kk-KZ", uz:"uz-UZ"})[I18N.LANG] || "ru-RU", {
     day: "numeric", month: "long", ...(k.slice(0, 4) === todayKey().slice(0, 4) ? {} : { year: "numeric" })
   }).format(fromKey(k));
   const weightHistoryCanEdit = (k, dates) => dates.includes(k) && (k === todayKey() || (k < todayKey() && k !== dates.at(-1)));
   let weightHistoryScroll = 0;
   function weightHistorySheet(back = false) {
-    if (!weightHistoryTest()) return;
     if (!back) weightHistoryScroll = 0;
     const dates = weightDates().filter(k => readWeight(S.weights[k]).why == null);
-    const body = `<div data-notr class="wh-test">
+    const body = `<div class="wh-test">
       ${dates.length ? `<div class="list wh-list">${dates.slice().reverse().map(k => {
         const edit = weightHistoryCanEdit(k, dates);
-        const label = [k === todayKey() ? "Сегодня" : "", k === dates[0] ? "Первая запись" : ""].filter(Boolean).join(" · ");
-        const row = `<span class="wh-name"><b>${weightHistoryLabel(k)}</b>${label ? `<span>${label}</span>` : ""}</span><span class="wh-val">${dec(S.weights[k])} кг</span>`;
+        const label = [k === todayKey() ? tr("Сегодня") : "", k === dates[0] ? tr("Первая запись") : ""].filter(Boolean).join(" · ");
+        const row = `<span class="wh-name"><b data-notr>${weightHistoryLabel(k)}</b>${label ? `<span>${label}</span>` : ""}</span><span class="wh-val">${dec(S.weights[k])} ${weightWords().kg}</span>`;
         return edit ? `<button class="wh-row" data-wh-date="${k}">${row}<span class="wh-ico" aria-hidden="true">${icon("edit")}</span></button>` : `<div class="wh-row">${row}<span class="wh-ico" aria-hidden="true"></span></div>`;
       }).join("")}</div>` : '<p class="note wh-note">Здесь появятся записи, когда ты добавишь вес.</p>'}</div>`;
     if (back) setSheet("Записи веса", body, "", null, -1); else openSheet("Записи веса", body);
@@ -8612,12 +8577,12 @@
   }
   function weightHistoryEdit(k) {
     const dates = weightDates(), original = S.weights[k];
-    if (!weightHistoryTest() || !weightHistoryCanEdit(k, dates)) return;
+    if (!weightHistoryCanEdit(k, dates)) return;
     if (k === todayKey()) { weightSheet(undefined, k); return; }
     const st = { w: original };
-    setSheet("Изменить вес", `<div class="wh-edit" data-notr>
-      <p class="note wh-date">${weightHistoryLabel(k)}${k === dates[0] ? " · Первая запись" : ""}</p>
-      ${weightInputHTML(st.w)}${weightErrorHTML}
+    setSheet("Изменить вес", `<div class="wh-edit">
+      <p class="note wh-date" data-notr>${weightHistoryLabel(k)}${k === dates[0] ? " · " + tr("Первая запись") : ""}</p>
+      ${weightInputHTML(st.w, weightWords().kg)}${weightErrorHTML}
       <p class="note wh-explain">Вес за сегодня и норма калорий останутся прежними.</p></div>`,
       '<button class="btn" id="wh-save">Сохранить</button>', () => weightHistorySheet(true));
     const root = $("#sh-body"), btn = $("#wh-save"), err = $("#wg-error");
@@ -8629,14 +8594,13 @@
     btn.onclick = () => {
       $(".val-in", root)?.blur();
       const {n, why} = readWeight(st.w); if (invalid || why) return;
-      if (!weightHistoryTest() || S.weights[k] !== original || !weightHistoryCanEdit(k, weightDates())) { weightHistorySheet(true); return; }
+      if (S.weights[k] !== original || !weightHistoryCanEdit(k, weightDates())) { weightHistorySheet(true); return; }
       if (r1(n) !== original) { freezePastNorms(); S.weights[k] = r1(n); save(); haptic("ok"); toast("Вес исправлен"); }
       drawWeight(); weightHistorySheet(true);
     };
   }
   function drawWeight() {
     const box = $("#w-card");
-    const preview = weightHistoryTest();
     const ent = weightDates().map(k => [k, S.weights[k]]);
     const last = ent.length ? ent[ent.length - 1][1] : S.profile.weight;
     const m30 = ent.filter(([k]) => fromKey(k) >= addDays(new Date(), -30));
@@ -8666,10 +8630,10 @@
     } else chart = `<p class="card-s" style="margin-top:16px">Отмечай вес раз в несколько дней утром натощак, и здесь появится график. Смотри на тренд, а не на отдельные дни.</p>`;
     box.innerHTML = `<div class="c-head"><span class="c-title"><span class="ins-ic t-fat sm">${icon("scale")}</span>Вес</span><button class="btn sm ghost" id="w-add">${icon("plus")}Записать</button></div>
       <div class="mid" style="margin-top:14px"><span class="num">${dec(last)}</span><span class="u muted">кг</span></div>
-      <div class="w-meta">${wT ? `<div><em>Тренд за неделю</em><b class="${Math.abs(wT.perWeek) < 0.05 || S.profile.goal === "keep" ? "" : (wT.perWeek > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${Math.abs(wT.perWeek) < 0.05 ? "0 кг" : (wT.perWeek > 0 ? "+" : "−") + dec(Math.abs(r1(wT.perWeek))) + " кг"}</b></div>` : delta ? `<div><em>За 30 дней</em><b class="${(delta > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${delta > 0 ? "+" : "−"}${dec(Math.abs(delta))} кг</b></div>` : ""}${S.plan ? `<div><em>Цель</em><b>${dec(S.plan.target)} кг</b></div><div><em>Пройдено</em><b>${Math.round(planInfo().done * 100)}%</b></div>` : ""}</div>${chart}${preview ? `<button class="wh-launch" id="wh-start" data-notr><span>Записи веса</span> ${icon("right")}</button>` : ""}`;
+      <div class="w-meta">${wT ? `<div><em>Тренд за неделю</em><b class="${Math.abs(wT.perWeek) < 0.05 || S.profile.goal === "keep" ? "" : (wT.perWeek > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${Math.abs(wT.perWeek) < 0.05 ? "0 кг" : (wT.perWeek > 0 ? "+" : "−") + dec(Math.abs(r1(wT.perWeek))) + " кг"}</b></div>` : delta ? `<div><em>За 30 дней</em><b class="${(delta > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${delta > 0 ? "+" : "−"}${dec(Math.abs(delta))} кг</b></div>` : ""}${S.plan ? `<div><em>Цель</em><b>${dec(S.plan.target)} кг</b></div><div><em>Пройдено</em><b>${Math.round(planInfo().done * 100)}%</b></div>` : ""}</div>${chart}<button class="wh-launch" id="wh-start"><span>Записи веса</span> ${icon("right")}</button>`;
     if ($("#wch")) raf2(() => { $("#wch").classList.add("go"); $("#wch .wline").style.strokeDashoffset = 0; });
     $("#w-add").onclick = weightSheet;
-    if (preview) $("#wh-start").onclick = () => weightHistorySheet();
+    $("#wh-start").onclick = () => weightHistorySheet();
   }
   // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
   function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }
@@ -8761,7 +8725,7 @@
     const listBack = entryDay ? () => weightHistorySheet(true) : null;
     if ((entryDay || back) && sheetOpen) setSheet("Вес сегодня", body, foot, listBack, back ? -1 : 1); else openSheet("Вес сегодня", body, foot);
     bindWeightGuard(st, "w", "#ws-save", () => { const b = $("#ws-bmi"); if (b) b.textContent = bmiTxt(st.w); }, v => weightSheet(v, entryDay), (w, day) => {
-      if (entryDay && (day !== entryDay || !weightHistoryTest())) { closeSheet(); toast("Открой записи веса ещё раз"); return; }
+      if (entryDay && day !== entryDay) { closeSheet(); toast("Открой записи веса ещё раз"); return; }
       recordWeight(w, day); save(); haptic("ok");
       if (cur === "history") drawWeight(); if (cur === "today") updateToday();
       const a = checkAch();
@@ -8914,15 +8878,7 @@
         <button class="prow" id="pr-priv"><span class="pi">${icon("shield")}</span><span class="pl"><b>Конфиденциальность</b><span>Обработка и хранение данных</span></span><span class="pv">${icon("right")}</span></button>
         <button class="prow danger" id="d-reset"><span class="pi t-pro">${icon("trash")}</span><span class="pl"><b>Удалить все данные</b><span>Записи еды, вес и настройки</span></span></button>
       </div>
-      ${sheetProbeOwner ? `<div data-notr><div class="ptitle">Проверка выезда</div>
-        ${segHTML("sheet-marker", sheetMarkerOptions, sheetMarkerMode)}
-        <p class="seg-note">Открой «Белки» или «?» на главной и сними окно вместе с меткой.</p></div>` : ""}
       <p class="note" style="text-align:center;margin-top:20px">Nomi Fit · версия ${APP_VER}</p>`;
-    if (sheetProbeOwner) bindSeg(s, "sheet-marker", (v) => {
-      if (!sheetMarkerOptions.some(([k]) => k === v)) return;
-      sheetMarkerMode = v;
-      try { sessionStorage.setItem("nomi-sheet-marker", v); } catch (e) {}
-    });
     updNormCard();
     // при ручной норме переключатель режима бледный и не нажимается (решение владельца 26.11)
     const goalOff = () => { const g = $('[data-seg="goal"]', s); if (g) g.classList.toggle("off", !!p.manual.on); $("#pr-gnote").hidden = !p.manual.on; const ps = $("#pr-plan .pl span"); if (ps) ps.textContent = planRowTxt(); };
