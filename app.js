@@ -2313,7 +2313,24 @@
     openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
     $("#qa-ok").onclick = closeSheet;
   }
+  // ВРЕМЕННО 2.1.724 SHDIAG: замер кадров при выезде окна, только аккаунт «А», до 12 замеров за запуск. Удалить после выяснения (поиск SHDIAG).
+  const SHD = (() => { try { return window.NOMI_SHD != null ? !!window.NOMI_SHD : String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; } })();
+  let shdN = 0;
+  function shdStart(title, t0) {
+    if (!SHD || shdN >= 12) return; shdN++;
+    const sh = $("#sheet"), H = sh.getBoundingClientRect().height || 1, tOpen = performance.now(), f = [], y = [];
+    const step = (ts) => {
+      f.push(ts); y.push(Math.round((sh.getBoundingClientRect().top - (innerHeight - H)) / H * 100));
+      if (ts - tOpen < 750) return requestAnimationFrame(step);
+      const g = f.slice(1).map((t, i) => t - f[i]), av = g.length ? g.reduce((s, x) => s + x, 0) / g.length : 0;
+      const gs = g.map((x) => (x <= 20 ? "." : "(" + Math.round(x) + ")")).join(""), ys = y.filter((_, i) => i % 3 === 0).join(",");
+      const m = `SHDIAG ${String(title).slice(0, 14)} b${(tOpen - t0).toFixed(0)} f1 ${(f[0] - tOpen).toFixed(0)} n${f.length} avg${av.toFixed(1)} max${g.length ? Math.max(...g).toFixed(0) : 0} | ${gs} | y ${ys} | h${innerHeight} nm${NM.list.length}`;
+      try { fetch(window.NOMI_API.replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Init-Data": (tg && tg.initData) || "" }, body: JSON.stringify({ w: "sheet", m: m.slice(0, 300), v: window.NOMI_V, l: I18N.LANG, p: (tg && tg.platform) || "", ua: navigator.userAgent.slice(0, 160) }) }).catch(() => {}); } catch (x) {}
+    };
+    requestAnimationFrame(step);
+  }
   function openSheet(title, body, foot = "", opts = {}) {
+    const shdT0 = performance.now();
     if (!opts.keepDiaryPick && bulkActive()) bulkClear();
     if (coachClose) coachClose();
     $("#sh-title").textContent = title;
@@ -2330,6 +2347,7 @@
       $("#tabbar").classList.add("hide");
       lockPage();
       haptic("light");
+      shdStart(title, shdT0);
     }
     updateBack();
   }
