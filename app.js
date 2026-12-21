@@ -4269,6 +4269,38 @@
   function bulkChanged() {
     closeSheet(); bulkClear(); refreshAll(); toast(bulkWords().changed);
   }
+  // В одной плашке можно отменить несколько удалений подряд. Переносы и другие действия не входят в эту отмену.
+  let foodDeleteUndo = null, foodDeleteTimer = 0;
+  function offerFoodDeleteUndo(day, entries, bulk = false) {
+    const ep = +S.ep || 0, button = $("#t-undo");
+    const group = foodDeleteUndo && foodDeleteUndo.ep === ep &&
+      performance.now() < toastEnd && button?.dataset.foodDelete === "1"
+      ? foodDeleteUndo : { ep, records: new Map() };
+    foodDeleteUndo = group;
+    for (const entry of entries) group.records.set(entry.id, { day, entry, animate: !bulk });
+    const w = bulkWords(), n = group.records.size;
+    const label = n === 1 && !bulk ? tr("Запись удалена") :
+      (bulkRuSingular(n) ? "Удалена" : w.deleted) + " " + w.entry(n);
+    clearTimeout(foodDeleteTimer);
+    toast(label, () => {
+      if (foodDeleteUndo !== group || performance.now() >= toastEnd) return;
+      foodDeleteUndo = null; clearTimeout(foodDeleteTimer);
+      if ((+S.ep || 0) !== group.ep || acctBad) return;
+      const restored = new Set();
+      for (const { day, entry, animate } of group.records.values()) {
+        if (!foodDayOK(day) || findEntry(entry.id)) continue;
+        (S.days[day] ||= []).push(entry); restored.add(day);
+        if (animate) fresh.add(entry.id);
+      }
+      if (!restored.size) return;
+      for (const k of restored) S.days[k].sort((a, b) => (a.t || 0) - (b.t || 0));
+      save(); refreshAll();
+    }, null, w.undo);
+    const undo = $("#t-undo"); if (undo) undo.dataset.foodDelete = "1";
+    foodDeleteTimer = setTimeout(() => {
+      if (foodDeleteUndo === group) foodDeleteUndo = null;
+    }, Math.max(0, toastEnd - performance.now()));
+  }
   function bulkDeleteSheet() {
     const snap = bulkSnapshot(), w = bulkWords(); if (!snap) return;
     const n = snap.records.length, ids = new Set(snap.records.map(r=>r.id));
@@ -4280,13 +4312,7 @@
       const left = dayEntries(snap.day).filter(e=>!ids.has(e.id));
       if (left.length) S.days[snap.day] = left; else delete S.days[snap.day];
       save(); closeSheet(); bulkClear(); refreshAll(); haptic("ok");
-      toast((bulkRuSingular(n) ? "Удалена" : w.deleted) + " " + w.entry(n), () => {
-        if (!canMoveEntryDate() || (+S.ep || 0) !== snap.ep || !foodDayOK(snap.day)) return;
-        const missing = snap.records.filter(r=>!findEntry(r.id));
-        if (!missing.length) return;
-        (S.days[snap.day] ||= []).push(...missing.map(r=>JSON.parse(r.data)));
-        save(); refreshAll();
-      }, null, w.undo);
+      offerFoodDeleteUndo(snap.day, snap.records.map(r => JSON.parse(r.data)), true);
     };
   }
   function bulkMoveSheet() {
@@ -4540,7 +4566,7 @@
     const copy = JSON.parse(JSON.stringify(f.e));
     S.days[f.k].splice(f.i, 1); if (!S.days[f.k].length) delete S.days[f.k];
     save(); haptic("medium"); refreshAll();
-    toast("Запись удалена", () => { (S.days[f.k] = S.days[f.k] || []).push(copy); fresh.add(copy.id); save(); refreshAll(); });
+    offerFoodDeleteUndo(f.k, [copy]);
   }
   function refreshAll() { if (cur === "today") { renderWeek(); updateToday(); } else if (cur === "history") renderHistory(); else if (cur === "calendar") renderCalendar(); }
   const foodNumber = (value) => {
@@ -8559,44 +8585,63 @@
   const weightHistoryLabel = (k) => new Intl.DateTimeFormat(({ru:"ru-RU", en:"en-GB", kk:"kk-KZ", uz:"uz-UZ"})[I18N.LANG] || "ru-RU", {
     day: "numeric", month: "long", ...(k.slice(0, 4) === todayKey().slice(0, 4) ? {} : { year: "numeric" })
   }).format(fromKey(k));
-  const weightHistoryCanEdit = (k, dates) => dates.includes(k) && (k === todayKey() || (k < todayKey() && k !== dates.at(-1)));
+  const weightHistoryDates = () => weightDates().filter(k => readWeight(S.weights[k]).why == null);
   let weightHistoryScroll = 0;
   function weightHistorySheet(back = false) {
     if (!back) weightHistoryScroll = 0;
-    const dates = weightDates().filter(k => readWeight(S.weights[k]).why == null);
+    const dates = weightHistoryDates();
     const body = `<div class="wh-test">
       ${dates.length ? `<div class="list wh-list">${dates.slice().reverse().map(k => {
-        const edit = weightHistoryCanEdit(k, dates);
         const label = [k === todayKey() ? tr("Сегодня") : "", k === dates[0] ? tr("Первая запись") : ""].filter(Boolean).join(" · ");
         const row = `<span class="wh-name"><b data-notr>${weightHistoryLabel(k)}</b>${label ? `<span>${label}</span>` : ""}</span><span class="wh-val">${dec(S.weights[k])} ${weightWords().kg}</span>`;
-        return edit ? `<button class="wh-row" data-wh-date="${k}">${row}<span class="wh-ico" aria-hidden="true">${icon("edit")}</span></button>` : `<div class="wh-row">${row}<span class="wh-ico" aria-hidden="true"></span></div>`;
+        return `<button class="wh-row" data-wh-date="${k}">${row}<span class="wh-ico" aria-hidden="true">${icon("edit")}</span></button>`;
       }).join("")}</div>` : '<p class="note wh-note">Здесь появятся записи, когда ты добавишь вес.</p>'}</div>`;
     if (back) setSheet("Записи веса", body, "", null, -1); else openSheet("Записи веса", body);
     const root = $("#sh-body"); root.scrollTop = weightHistoryScroll;
     $$("[data-wh-date]", root).forEach(b => { b.onclick = () => { weightHistoryScroll = root.scrollTop; weightHistoryEdit(b.dataset.whDate); }; });
   }
-  function weightHistoryEdit(k) {
-    const dates = weightDates(), original = S.weights[k];
-    if (!weightHistoryCanEdit(k, dates)) return;
-    if (k === todayKey()) { weightSheet(undefined, k); return; }
-    const st = { w: original };
+  function weightHistoryEdit(k, resume) {
+    const dates = weightHistoryDates(), original = S.weights[k];
+    if (!dates.includes(k)) return;
+    if (k === todayKey() && resume === undefined) { weightSheet(undefined, k); return; }
+    const latest = k === dates.at(-1), st = { w: typeof resume === "number" ? resume : original };
+    const note = latest ? (manualOn() ? "Это твой последний вес. Ручная норма не изменится."
+      : "Это твой последний вес. Если его исправить, норма калорий может измениться.")
+      : "Вес за сегодня и норма калорий останутся прежними.";
     setSheet("Изменить вес", `<div class="wh-edit">
       <p class="note wh-date" data-notr>${weightHistoryLabel(k)}${k === dates[0] ? " · " + tr("Первая запись") : ""}</p>
       ${weightInputHTML(st.w, weightWords().kg)}${weightErrorHTML}
-      <p class="note wh-explain">Вес за сегодня и норма калорий останутся прежними.</p></div>`,
-      '<button class="btn" id="wh-save">Сохранить</button>', () => weightHistorySheet(true));
+      <p class="note wh-explain">${esc(tr(note))}</p></div>`,
+      '<button class="btn" id="wh-save">Сохранить</button>', () => weightHistorySheet(true), resume === undefined ? 1 : -1);
     const root = $("#sh-body"), btn = $("#wh-save"), err = $("#wg-error");
     let invalid = false;
     const feedback = why => { invalid = !!why; err.hidden = !why; err.textContent = why ? weightWords()[why] : ""; btn.disabled = invalid; };
     bindSteppers(root, st, { w: WEIGHT_LIMITS }, () => feedback(""), { typed: { w: raw => {
       const {n, why} = readWeight(raw); feedback(why); return why ? null : r1(n);
     } } });
+    const stillSame = () => {
+      const keys = weightHistoryDates();
+      return keys.includes(k) && S.weights[k] === original && (k === keys.at(-1)) === latest;
+    };
+    const conflict = () => { weightHistorySheet(true); toast("Открой записи веса ещё раз"); };
+    const commit = w => {
+      if (!stillSame()) { conflict(); return; }
+      if (r1(w) !== original) {
+        freezePastNorms();
+        S.weights[k] = r1(w);
+        if (latest) S.profile.weight = r1(w);
+        save(); haptic("ok"); toast("Вес исправлен");
+      }
+      if (cur === "history") drawWeight();
+      weightHistorySheet(true);
+    };
     btn.onclick = () => {
       $(".val-in", root)?.blur();
       const {n, why} = readWeight(st.w); if (invalid || why) return;
-      if (S.weights[k] !== original || !weightHistoryCanEdit(k, weightDates())) { weightHistorySheet(true); return; }
-      if (r1(n) !== original) { freezePastNorms(); S.weights[k] = r1(n); save(); haptic("ok"); toast("Вес исправлен"); }
-      drawWeight(); weightHistorySheet(true);
+      if (!stillSame()) { conflict(); return; }
+      const w = r1(n);
+      if (latest) reviewWeight(w, v => weightHistoryEdit(k, v ?? w), commit, { date: k, prev: original });
+      else commit(w);
     };
   }
   function drawWeight() {
@@ -8679,18 +8724,20 @@
       reviewWeight(st[key], () => back(st[key]), done);
     };
   }
-  function reviewWeight(w, back, done) {
-    const today = todayKey(), review = weightGuardFor(w, today);
-    if (!review) { done(w, today); return; }
+  function reviewWeight(w, back, done, historical) {
+    const today = todayKey(), date = historical?.date || today;
+    const change = historical ? Math.abs(w - historical.prev) / historical.prev + 1e-10 : 0;
+    const review = historical ? (change < 0.05 ? null : { mode: change >= 0.20 ? "repeat" : "check", prev: historical.prev }) : weightGuardFor(w, today);
+    if (!review) { done(w, date); return; }
     const tx = weightWords(), kg = v => `${dec(v)} ${tx.kg}`, next = kg(w), prev = kg(review.prev), repeated = review.mode === "repeat";
-    const context = (review.mode === "first" ? tx.seed : tx.previous)(prev);
+    const context = (historical ? weightHistoryLabel(date) + " · " : "") + (review.mode === "first" ? tx.seed : tx.previous)(prev);
     const entered = (tx.enteredF && S.profile.sex === "f" ? tx.enteredF : tx.entered)(next);
     const reentry = { w: review.prev };
     setSheet(tx[review.mode], `<div class="portion weight-review${repeated ? " weight-review-repeat" : ""}" data-notr>
       ${repeated ? "" : `<span class="ins-ic t-fat">${icon("scale")}</span>`}
       <h4>${repeated ? tx.again : tx.question(next)}</h4><p>${context}${repeated ? ` ${entered} ${tx.clarify}` : ""}</p>
       ${repeated ? weightInputHTML(reentry.w, tx.kg) : ""}
-    </div>`, `<button class="btn" id="wg-save" data-notr ${repeated ? "disabled" : ""}>${repeated ? tx.save : tx.confirm}</button>`, back, 1);
+    </div>`, `<button class="btn" id="wg-save" data-notr ${repeated ? "disabled" : ""}>${repeated ? tx.save : tx.confirm}</button>`, () => back(w), 1);
     measureHead();
     const btn = $("#wg-save"), stepper = repeated ? $(".weight-review-repeat [data-step=w]") : null;
     if (stepper) {
@@ -8704,9 +8751,9 @@
     btn.onclick = () => {
       if (stepper) $(".val-in", stepper)?.blur();
       if (btn.disabled) return;
-      if (stepper && reentry.w !== w) { reviewWeight(reentry.w, back, done); return; } // ввели другое число: проверяем его как новый вес
-      if (today !== todayKey()) { reviewWeight(w, back, done); return; }
-      done(w, today);
+      if (stepper && reentry.w !== w) { reviewWeight(reentry.w, back, done, historical); return; } // ввели другое число: проверяем его как новый вес
+      if (!historical && today !== todayKey()) { reviewWeight(w, back, done); return; }
+      done(w, date);
     };
   }
   function recordWeight(w, day) {
