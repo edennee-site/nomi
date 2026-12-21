@@ -372,13 +372,13 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 
 /* ---------- Sheet ---------- */
 .scrim { position: fixed; inset: 0; background: transparent; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s var(--ease), background-color 0s .4s, visibility 0s .4s; z-index: 40; }
-.scrim.open { background: var(--overlay); opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .4s var(--ease); }
+.scrim.open { background: var(--overlay); opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .5s cubic-bezier(.35,.15,.15,1); } /* 2.1.720: мягкий старт, как у выезда окна */
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; z-index: 41;
   background: var(--bg); border-radius: 30px 30px 0 0; max-height: 92vh; display: flex; flex-direction: column;
   transform: translateY(104%); visibility: hidden; transition: transform .42s cubic-bezier(.32,.72,0,1), visibility 0s .42s; will-change: transform;
 }
-.sheet.open { transform: none; visibility: visible; transition: transform .55s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.sheet.open { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.35,.15,.15,1), visibility 0s; } /* 2.1.720: первые кадры почти без движения (на iPhone мини-приложения рисуются в 60 кадров) */
 .sheet.now, .scrim.now { transition: none !important; } /* «Сохранить» в окне с полями: закрывается сразу */
 .sheet.pulling, .scrim.pulling { transition: none; }
 .sheet.swipe-away:not(.open) { transition: transform .5s cubic-bezier(.32,.72,0,1), visibility 0s .5s; }
@@ -3319,8 +3319,3 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
-
-/* 2.1.719 ПРОБА только у аккаунта «А»: прежняя кривая выезда давала 45–80 px за кадр уже в первых кадрах, ровно когда телефон собирает окно.
-   Новая начинает мягко (2–10 px за кадр) и разгоняется позже. Откат: удалить этот блок и строку shx в начале app.js. */
-html.shx .sheet.open:not(.pulling) { transition: transform .5s cubic-bezier(.35,.15,.15,1), visibility 0s; }
-html.shx .scrim.open:not(.pulling) { transition: opacity .5s cubic-bezier(.35,.15,.15,1); }
