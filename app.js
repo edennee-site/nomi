@@ -2315,9 +2315,6 @@
   }
   let qaPrepFrame = 0;
   const qaPrepTrial = () => inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503" && Date.now() < Date.UTC(2026, 11, 23, 6);
-  // Сравнение для А по двум ссылкам. Без параметра открытие работает как обычно.
-  const sheetMotionPreview = (START === "sheet_original" || START === "sheet_soft") && qaPrepTrial() ? START : "";
-  if (sheetMotionPreview === "sheet_soft") document.documentElement.classList.add("sheet-motion-soft");
   function openSheet(title, body, foot = "", opts = {}) {
     if (!opts.keepDiaryPick && bulkActive()) bulkClear();
     if (coachClose) coachClose();
@@ -2331,7 +2328,7 @@
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
       NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      if (opts.prepareMotion && !sheetMotionPreview && qaPrepTrial()) {
+      if (opts.prepareMotion && qaPrepTrial()) {
         // Пока Safari размещает окно и фон, держим окно вне экрана.
         shEl.style.transform = "translateY(104%)";
         shEl.classList.add("open");
