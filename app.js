@@ -8589,17 +8589,68 @@
     }).join("")}</div>` : `<div class="card"><div class="empty"><div class="em">${icon("chart")}</div><b>Здесь появится статистика</b><p>Добавляй еду каждый день, и тут будет видно, сколько ты ешь в среднем.</p></div></div>`;
     $$("#h-days [data-k]").forEach((b) => (b.onclick = () => { selDay = b.dataset.k; weekAnchor = fromKey(selDay); show("today"); }));
   }
+  const weightHistoryTest = () => sheetProbeOwner && Date.now() < sheetProbeUntil;
+  const weightHistoryPreview = new Map(); // только в этой сессии, не пишем в S, localStorage или /sync
+  const weightHistoryVal = (k) => weightHistoryTest() && weightHistoryPreview.get(k)?.original === S.weights[k]
+    ? weightHistoryPreview.get(k).value : S.weights[k];
+  const weightHistoryLabel = (k) => new Intl.DateTimeFormat("ru", {
+    day: "numeric", month: "long", ...(k.slice(0, 4) === todayKey().slice(0, 4) ? {} : { year: "numeric" })
+  }).format(fromKey(k));
+  const weightHistoryCanEdit = (k, dates) => dates.includes(k) && k < todayKey() && k !== dates.at(-1);
+  let weightHistoryScroll = 0;
+  function weightHistorySheet(back = false) {
+    if (!weightHistoryTest()) return;
+    if (!back) weightHistoryScroll = 0;
+    const dates = weightDates().filter(k => readWeight(S.weights[k]).why == null);
+    const pencil = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4m-13 3-1 7 7-1L20 10a2.8 2.8 0 0 0-4-4z"/></svg>';
+    const body = `<div data-notr class="wh-test"><p class="note wh-note">Пробный режим. Изменения не записываются в дневник.</p>
+      ${dates.length ? `<div class="list wh-list">${dates.slice().reverse().map(k => {
+        const edit = weightHistoryCanEdit(k, dates);
+        const label = [k === todayKey() ? "Сегодня" : "", k === dates[0] ? "Первая запись" : ""].filter(Boolean).join(" · ");
+        const row = `<span class="wh-name"><b>${weightHistoryLabel(k)}</b>${label ? `<span>${label}</span>` : ""}</span><span class="wh-val">${dec(weightHistoryVal(k))} кг</span>`;
+        return edit ? `<button class="wh-row" data-wh-date="${k}">${row}<span class="wh-ico" aria-hidden="true">${pencil}</span></button>` : `<div class="wh-row">${row}<span class="wh-ico" aria-hidden="true"></span></div>`;
+      }).join("")}</div>` : '<p class="note wh-note">Здесь появятся записи, когда ты добавишь вес.</p>'}</div>`;
+    if (back) setSheet("Записи веса", body, "", null, -1); else openSheet("Записи веса", body);
+    const root = $("#sh-body"); root.scrollTop = weightHistoryScroll;
+    root.onclick = null;
+    $$("[data-wh-date]", root).forEach(b => { b.onclick = () => { weightHistoryScroll = root.scrollTop; weightHistoryEdit(b.dataset.whDate); }; });
+  }
+  function weightHistoryEdit(k) {
+    const dates = weightDates(), original = S.weights[k];
+    if (!weightHistoryTest() || !weightHistoryCanEdit(k, dates)) return;
+    const st = { w: weightHistoryVal(k) };
+    setSheet("Изменить вес", `<div class="wh-edit" data-notr>
+      <p class="note wh-date">${weightHistoryLabel(k)}${k === dates[0] ? " · Первая запись" : ""}</p>
+      ${weightInputHTML(st.w)}${weightErrorHTML}
+      <p class="note wh-explain">Вес за сегодня и норма калорий останутся прежними.</p></div>`,
+      '<button class="btn" id="wh-save">Сохранить</button>', () => weightHistorySheet(true));
+    const root = $("#sh-body"), btn = $("#wh-save"), err = $("#wg-error");
+    let invalid = false;
+    const feedback = why => { invalid = !!why; err.hidden = !why; err.textContent = why ? weightWords()[why] : ""; btn.disabled = invalid; };
+    bindSteppers(root, st, { w: WEIGHT_LIMITS }, () => feedback(""), { typed: { w: raw => {
+      const {n, why} = readWeight(raw); feedback(why); return why ? null : r1(n);
+    } } });
+    btn.onclick = () => {
+      $(".val-in", root)?.blur();
+      const {n, why} = readWeight(st.w); if (invalid || why) return;
+      if (!weightHistoryTest() || S.weights[k] !== original || !weightHistoryCanEdit(k, weightDates())) { weightHistorySheet(true); return; }
+      if (r1(n) === original) weightHistoryPreview.delete(k);
+      else weightHistoryPreview.set(k, { original, value: r1(n) });
+      drawWeight(); weightHistorySheet(true);
+    };
+  }
   function drawWeight() {
     const box = $("#w-card");
-    const ent = weightDates().map(k => [k, S.weights[k]]);
+    const dates = weightDates(), preview = weightHistoryTest(), demoGraph = preview && dates.some(k => weightHistoryVal(k) !== S.weights[k]);
+    const ent = dates.map(k => [k, demoGraph ? weightHistoryVal(k) : S.weights[k]]);
     const last = ent.length ? ent[ent.length - 1][1] : S.profile.weight;
     const m30 = ent.filter(([k]) => fromKey(k) >= addDays(new Date(), -30));
-    const delta = m30.length > 1 ? last - m30[0][1] : 0, wT = weightTrend();
+    const delta = m30.length > 1 ? last - m30[0][1] : 0, wT = demoGraph ? null : weightTrend();
     const pts = ent.slice(-14);
     let chart = "";
     if (pts.length > 1) {
       const W = 320, H = 150, PL = 40, PR = 12, PT = 16, PB = 16;
-      const TS = trendSeries(), tv = pts.map((p) => TS[p[0]]), showT = !!weightTrend() && tv.every((v) => v != null);
+      const TS = trendSeries(), tv = pts.map((p) => TS[p[0]]), showT = !!wT && tv.every((v) => v != null);
       const vs = pts.map((p) => p[1]).concat(showT ? tv : []); let mn = Math.min(...vs), mx = Math.max(...vs);
       if (mx - mn < 1) { const c = (mx + mn) / 2; mn = c - 0.5; mx = c + 0.5; }
       const X = (i) => PL + (i / (pts.length - 1)) * (W - PL - PR), Y = (v) => PT + (1 - (v - mn) / (mx - mn)) * (H - PT - PB);
@@ -8620,9 +8671,10 @@
     } else chart = `<p class="card-s" style="margin-top:16px">Отмечай вес раз в несколько дней утром натощак, и здесь появится график. Смотри на тренд, а не на отдельные дни.</p>`;
     box.innerHTML = `<div class="c-head"><span class="c-title"><span class="ins-ic t-fat sm">${icon("scale")}</span>Вес</span><button class="btn sm ghost" id="w-add">${icon("plus")}Записать</button></div>
       <div class="mid" style="margin-top:14px"><span class="num">${dec(last)}</span><span class="u muted">кг</span></div>
-      <div class="w-meta">${wT ? `<div><em>Тренд за неделю</em><b class="${Math.abs(wT.perWeek) < 0.05 || S.profile.goal === "keep" ? "" : (wT.perWeek > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${Math.abs(wT.perWeek) < 0.05 ? "0 кг" : (wT.perWeek > 0 ? "+" : "−") + dec(Math.abs(r1(wT.perWeek))) + " кг"}</b></div>` : delta ? `<div><em>За 30 дней</em><b class="${(delta > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${delta > 0 ? "+" : "−"}${dec(Math.abs(delta))} кг</b></div>` : ""}${S.plan ? `<div><em>Цель</em><b>${dec(S.plan.target)} кг</b></div><div><em>Пройдено</em><b>${Math.round(planInfo().done * 100)}%</b></div>` : ""}</div>${chart}`;
+      <div class="w-meta">${wT ? `<div><em>Тренд за неделю</em><b class="${Math.abs(wT.perWeek) < 0.05 || S.profile.goal === "keep" ? "" : (wT.perWeek > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${Math.abs(wT.perWeek) < 0.05 ? "0 кг" : (wT.perWeek > 0 ? "+" : "−") + dec(Math.abs(r1(wT.perWeek))) + " кг"}</b></div>` : delta ? `<div><em>За 30 дней</em><b class="${(delta > 0) === (S.profile.goal !== "lose") ? "good" : "bad"}">${delta > 0 ? "+" : "−"}${dec(Math.abs(delta))} кг</b></div>` : ""}${S.plan ? `<div><em>Цель</em><b>${dec(S.plan.target)} кг</b></div><div><em>Пройдено</em><b>${Math.round(planInfo().done * 100)}%</b></div>` : ""}</div>${chart}${preview ? `<button class="wh-launch" id="wh-start" data-notr>Записи веса ${icon("right")}</button>${demoGraph ? '<p class="note wh-preview" data-notr>На графике показаны пробные изменения.</p>' : ""}` : ""}`;
     if ($("#wch")) raf2(() => { $("#wch").classList.add("go"); $("#wch .wline").style.strokeDashoffset = 0; });
     $("#w-add").onclick = weightSheet;
+    if (preview) $("#wh-start").onclick = () => weightHistorySheet();
   }
   // 2.1.313 (владелец выбрал место): индекс массы тела в окне «Вес сегодня», меняется вместе с весом; границы ВОЗ, без слова «норма»
   function bmiTxt(w) { const b = w / Math.pow(S.profile.height / 100, 2); return isFinite(b) && b > 0 ? `ИМТ ${dec(r1(b))} · ${b < 18.5 ? "низкий" : b < 25 ? "оптимальный" : b < 30 ? "повышенный" : "высокий"}` : ""; }
