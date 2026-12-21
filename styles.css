@@ -271,7 +271,7 @@ svg.i { width: 20px; height: 20px; flex: none; }
   border-color: color-mix(in srgb, var(--hair) 75%, transparent);
 }
 /* The navigation is already fading out. Do not sample the moving backdrop underneath it. */
-.tabbar.hide .navp { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:where(html:not(.sheet-old-entry)) .tabbar.hide .navp { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .navp .nk {
   position: absolute; left: 6px; top: 50%; margin-top: -23px; height: 46px; width: var(--aw); border-radius: 99px; background: var(--ink);
   transform: translateX(calc(var(--tw) * var(--i, 0))); transition: transform .55s cubic-bezier(.32,.72,0,1);
@@ -3319,3 +3319,9 @@ button.nv-btn:active { transform: scale(.94); }
 .wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
 .wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
 .wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
+
+/* 2.1.727: при открытии для сравнения слой прокрутки ведёт себя как в 2.1.697.
+   Блокировка во время перетаскивания остаётся действующей. */
+@media (pointer: coarse) {
+  html.sheet-old-entry .sheet:not(.open):not(.pulling):not(.swipe-away) .sh-body { overflow-y: auto; overscroll-behavior-y: contain; }
+}

@@ -27,6 +27,13 @@
   try { history.scrollRestoration = "manual"; } catch (e) {}
   window.scrollTo(0, 0);
   const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
+  // 2.1.727: сравнение выезда с 2.1.697 только у владельца; вне Telegram — только в демо.
+  const oldSheetParams = new URLSearchParams(location.search);
+  const oldSheetEntry = Date.now() < Date.UTC(2026, 11, 23, 6) && (
+    (inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503") ||
+    (!inTg && oldSheetParams.get("demo") === "1" && oldSheetParams.get("sheet") === "before")
+  );
+  if (oldSheetEntry) document.documentElement.classList.add("sheet-old-entry");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const r0 = (n) => Math.round(n || 0);
   const r1 = (n) => Math.round((n || 0) * 10) / 10;
@@ -2325,7 +2332,7 @@
       sheetOpen = true; if (!tabKbR) tabKbH = innerHeight;
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
-      NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
+      NM.sheetEnterUntil = oldSheetEntry ? 0 : performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
       scEl.classList.add("open"); shEl.classList.add("open");
       $("#tabbar").classList.add("hide");
       lockPage();
