@@ -2310,9 +2310,11 @@
       title = "Запас недели";
       body = P(gx("Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывал еду.", "Здесь видно, сколько ккал осталось в запасе или набралось сверх нормы. Считаем только прошедшие дни этой недели, в которые ты записывала еду.")) + P("Таких дней пока нет. Каждый понедельник отсчёт начинается заново.");
     }
-    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`);
+    openSheet(title, body, `<button class="btn" id="qa-ok">Понятно</button>`, { prepareMotion: title === "Запас недели" });
     $("#qa-ok").onclick = closeSheet;
   }
+  let qaPrepFrame = 0;
+  const qaPrepTrial = () => inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503" && Date.now() < Date.UTC(2026, 11, 23, 6);
   function openSheet(title, body, foot = "", opts = {}) {
     if (!opts.keepDiaryPick && bulkActive()) bulkClear();
     if (coachClose) coachClose();
@@ -2326,9 +2328,25 @@
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
       NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      scEl.classList.add("open"); shEl.classList.add("open");
-      $("#tabbar").classList.add("hide");
-      lockPage();
+      if (opts.prepareMotion && qaPrepTrial()) {
+        // Пока Safari размещает окно и фон, держим окно вне экрана.
+        shEl.style.transform = "translateY(104%)";
+        shEl.classList.add("open");
+        $("#tabbar").classList.add("hide");
+        lockPage();
+        qaPrepFrame = requestAnimationFrame(() => {
+          qaPrepFrame = requestAnimationFrame(() => {
+            qaPrepFrame = 0;
+            NM.sheetEnterUntil = performance.now() + 580;
+            scEl.classList.add("open");
+            shEl.style.transform = "";
+          });
+        });
+      } else {
+        scEl.classList.add("open"); shEl.classList.add("open");
+        $("#tabbar").classList.add("hide");
+        lockPage();
+      }
       haptic("light");
     }
     updateBack();
@@ -2374,10 +2392,7 @@
   });
   // Пока открыто окно, страница под ним «прибита» (body position: fixed). Тогда iPhone не может прокрутить её,
   // когда выезжает клавиатура: раньше вся страница вместе с окном на мгновение уезжала вверх и возвращалась.
-  let swipeUnlockT = 0;
-  const swipeUnlockTrial = () => inTg && !!tg.initData && String(tg.initDataUnsafe?.user?.id) === "7522707503" && Date.now() < Date.UTC(2026, 11, 23, 6);
   function lockPage() {
-    if (swipeUnlockT) { clearTimeout(swipeUnlockT); swipeUnlockT = 0; return; } // новое окно наследует блокировку и исходную прокрутку
     sheetY = window.scrollY;
     const b = document.body.style;
     b.overflow = "hidden"; b.position = "fixed"; b.top = -sheetY + "px"; b.left = "0"; b.right = "0"; b.height = "auto";
@@ -2412,6 +2427,7 @@
   ["#sh-close", "#scrim"].forEach((sel) => $(sel).addEventListener("pointerdown", () => { if (kbOpen()) xKbAt = performance.now(); }, true));
   function closeSheet() {
     if (!sheetOpen) return;
+    if (qaPrepFrame) { cancelAnimationFrame(qaPrepFrame); qaPrepFrame = 0; }
     bcStop();
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
@@ -2424,15 +2440,11 @@
       scEl.classList.remove("open", "pulling"); shEl.classList.remove("open", "pulling");
       shEl.style.transform = ""; scEl.style.opacity = "";
     }
-    const restorePage = () => { if (cur !== "onboard") tabWhenSettled(); unlockPage(); };
-    if ($("#sheet").classList.contains("swipe-away") && swipeUnlockTrial()) {
-      // Дать закончиться существующему уходу (.5 с), прежде чем пересчитывать фон и возвращать прокрутку.
-      swipeUnlockT = setTimeout(() => { swipeUnlockT = 0; if (!sheetOpen) restorePage(); }, 540);
-    } else restorePage();
-    if (cur === "today") bulkQueueDock(); if (menuOpen) menuOpen.close(true);
+    if (cur !== "onboard") tabWhenSettled();
+    unlockPage(); if (cur === "today") bulkQueueDock(); if (menuOpen) menuOpen.close(true);
     const cb = onSheetClose; onSheetClose = null; if (cb) cb();
     if (svPend) { svPend = null; setTimeout(() => { if (!sheetOpen) svPull(); }, 600); } // изменения с сервера ждали, пока окно закроется
-    if (cur === "today") setTimeout(() => { if (sheetOpen || cur !== "today") return; if (builtDay !== todayKey()) { rollDay(); buildToday(); } else updateToday(); }, swipeUnlockT ? 560 : 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков; 19.12: если пока было открыто окно наступила полночь, экран собирается заново на новый день
+    if (cur === "today") setTimeout(() => { if (sheetOpen || cur !== "today") return; if (builtDay !== todayKey()) { rollDay(); buildToday(); } else updateToday(); }, 450); // перерисовка экрана после анимации закрытия, чтобы она шла без рывков; 19.12: если пока было открыто окно наступила полночь, экран собирается заново на новый день
     updateBack();
   }
   function sheetFades() { const b = $("#sh-body"); $("#sheet").classList.toggle("scrolled", b.scrollTop > 2); const rest = b.scrollHeight - b.clientHeight - b.scrollTop; $("#sheet").classList.toggle("more", rest > 2 && !!$("#sh-foot").innerHTML); }
