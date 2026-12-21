@@ -2269,6 +2269,41 @@
   // ---------- sheet ----------
   let sheetOpen = false, sheetBack = null, onSheetClose = null, sheetY = 0, clearSheetTouch = () => {};
   let sheetEnterRaf = 0, sheetClosedAt = -Infinity;
+  const sheetProbeRows = [];
+  let sheetProbeStop = null;
+  function sheetProbeStart(sh, title) {
+    if (sheetProbeStop) sheetProbeStop();
+    const requested = performance.now();
+    let start = 0, end = 0, prev = 0, raf = 0, timer = 0, motion = [], rest = [];
+    const own = e => e.target === sh && e.propertyName === "transform";
+    const begin = e => { if (own(e)) start = performance.now(); };
+    const finish = e => { if (own(e) && start) end = performance.now(); };
+    const fmt = a => {
+      if (!a.length) return "нет замера";
+      const fps = Math.round(1000 * a.length / a.reduce((sum, x) => sum + x, 0));
+      return fps + " кадр/с, пауза до " + Math.round(Math.max(...a)) + " мс";
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf); clearTimeout(timer);
+      sh.removeEventListener("transitionstart", begin); sh.removeEventListener("transitionend", finish);
+      sheetProbeStop = null;
+      if (start && end && !document.hidden) {
+        sheetProbeRows.unshift({ title, lag: Math.round(start - requested), duration: Math.round(end - start), motion: fmt(motion), rest: fmt(rest) });
+        sheetProbeRows.length = Math.min(sheetProbeRows.length, 4);
+      }
+    };
+    sheetProbeStop = stop;
+    sh.addEventListener("transitionstart", begin); sh.addEventListener("transitionend", finish);
+    const frame = now => {
+      if (document.hidden || !sheetOpen || now - requested > 1700 || (end && now - end > 480)) { stop(); return; }
+      if (prev && start) {
+        if (!end && prev >= start - 1) motion.push(now - prev);
+        else if (end && prev >= end) rest.push(now - prev);
+      }
+      prev = now; raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame); timer = setTimeout(stop, 1800);
+  }
   // iOS: при открытой клавиатуре Safari прокручивает страницу, и после её закрытия кнопки окна
   // остаются сдвинутыми относительно места касания (не нажимаются). Возвращаем прокрутку на место.
   const fixKb = () => { if (!sheetOpen) return; const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; if (window.scrollY > 1) window.scrollTo(0, 0); }; // страница под окном прибита (lockPage), прокрутки быть не должно
@@ -2329,6 +2364,7 @@
       const show = () => {
         sheetEnterRaf = 0;
         if (!sheetOpen) return;
+        if (prepTrial && !reduced && ["Белки", "Жиры", "Углеводы", "Разбор от Nomi"].includes(title)) sheetProbeStart(shEl, title);
         NM.sheetEnterUntil = performance.now() + 580; // .sheet.open: .55с и время до первого кадра
         scEl.classList.add("open"); shEl.classList.add("open"); shEl.classList.remove("preopen");
       };
@@ -2427,6 +2463,7 @@
     if (add && add.recT) { stAdd("rec_drop"); add.recT = 0; } // результат распознавания закрыли, не добавив
     closeGuard(false);
     sheetOpen = false; sheetClosedAt = performance.now(); setBack(null);
+    if (sheetProbeStop) sheetProbeStop();
     if (sheetEnterRaf) { cancelAnimationFrame(sheetEnterRaf); sheetEnterRaf = 0; }
     { // окно с полями ввода, закрытое кнопкой внизу («Сохранить», «Добавить»): исчезает сразу, без анимации (решение владельца)
       const shEl = $("#sheet"), scEl = $("#scrim");
@@ -8789,6 +8826,7 @@
     const sti = streakInfo(), streak = sti.n, pw = wrapOn() && new Date().getDate() <= 7 ? lastWrap() : null; // 2.1.331 (владелец): строка итогов в профиле только первую неделю месяца
     s.innerHTML = `<div class="top"><div><h1>Профиль</h1><div class="date">Настройки и норма</div></div></div>
       <div class="gap" style="height:24px"></div>
+      ${sheetProbeRows.length ? `<div class="card" data-notr><div class="card-t">Проверка выезда</div>${sheetProbeRows.map(r => `<div class="card-s">${esc(r.title)}: ${r.motion} во время выезда; после: ${r.rest}. Старт: +${r.lag} мс, выезд: ${r.duration} мс.</div>`).join("")}</div><div class="gap"></div>` : ""}
       <div class="card p-card">
         <div class="p-row">
           <button class="p-ava" id="pr-ava" aria-label="Сменить фото">${avatarInner()}<span class="p-ava-edit">${icon("cam")}</span></button>
