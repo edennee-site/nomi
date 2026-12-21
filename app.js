@@ -2326,10 +2326,24 @@
       const shEl = $("#sheet"), scEl = $("#scrim"); shEl.style.transform = ""; scEl.style.opacity = ""; // остатки прерванного жеста не должны сдвигать новое окно
       shEl.classList.remove("now", "swipe-away", "pulling"); scEl.classList.remove("now", "swipe-away", "pulling");
       NM.sheetEnterUntil = performance.now() + 580; // выезд .55 c плюс один кадр, см. .sheet.open
-      scEl.classList.add("open"); shEl.classList.add("open");
-      $("#tabbar").classList.add("hide");
-      lockPage();
-      haptic("light");
+      if (shxOn() && !shEl.classList.contains("pin")) {
+        // 2.1.717, ПРОБА только у «А»: сначала отдаём телефону собрать и нарисовать окно (2 кадра, окно ещё за краем экрана),
+        // и только потом запускаем выезд. Страницу под окном прибиваем после выезда, а не в его первом кадре.
+        const tok = ++shxTok; shEl.style.visibility = "visible";
+        NM.sheetEnterUntil = performance.now() + 640;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (tok !== shxTok || !sheetOpen) return;
+          scEl.classList.add("open"); shEl.classList.add("open");
+          $("#tabbar").classList.add("hide");
+          haptic("light");
+          shxLockT = setTimeout(() => { if (tok === shxTok && sheetOpen && !pageLocked) lockPage(); }, 600);
+        }));
+      } else {
+        scEl.classList.add("open"); shEl.classList.add("open");
+        $("#tabbar").classList.add("hide");
+        lockPage();
+        haptic("light");
+      }
     }
     updateBack();
   }
@@ -2374,12 +2388,22 @@
   });
   // Пока открыто окно, страница под ним «прибита» (body position: fixed). Тогда iPhone не может прокрутить её,
   // когда выезжает клавиатура: раньше вся страница вместе с окном на мгновение уезжала вверх и возвращалась.
+  // 2.1.717: проба плавного выезда окон только у аккаунта «А» (в тестах window.NOMI_SHX = 1 / 0)
+  let shxTok = 0, shxLockT = 0, pageLocked = false;
+  function shxOn() {
+    if (window.NOMI_SHX != null) return !!window.NOMI_SHX;
+    try { return String(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) === "7522707503"; } catch (e) { return false; }
+  }
   function lockPage() {
+    pageLocked = true;
     sheetY = window.scrollY;
     const b = document.body.style;
     b.overflow = "hidden"; b.position = "fixed"; b.top = -sheetY + "px"; b.left = "0"; b.right = "0"; b.height = "auto";
   }
   function unlockPage() {
+    clearTimeout(shxLockT); shxTok++; $("#sheet").style.visibility = "";
+    if (!pageLocked) return; // проба 2.1.717: окно закрыли раньше, чем страница была прибита
+    pageLocked = false;
     const b = document.body.style;
     b.overflow = ""; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.height = "";
     window.scrollTo(0, sheetY);
