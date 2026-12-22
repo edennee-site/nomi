@@ -274,6 +274,26 @@ async function openrouter(env, hint, image, lang, prompt, ms = 30000, schema = S
   const r2 = await orCall(env, hint, image, lang, prompt, left, schema, [alt]);
   return r2.ok ? r2 : { ...r2, err: (r.err || "").slice(0, 120) + " | alt " + (r2.err || "").slice(0, 120) };
 }
+// 22.12: последний запасной путь для текста у Plus — нейросеть Cloudflare Workers AI (своя квота Cloudflare, не OpenRouter и не Google).
+// Повод: OpenRouter с 14.12 иногда отвечает 403 «Access denied by security policy» и на повторы, а бесплатный Gemini к вечеру без квоты,
+// и Plus получали сбой описания. Качество немного ниже Gemini, но лучше ошибки. Модель меняется переменной WAI_TEXT.
+const WAI_TEXT = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const num0 = (x) => { const v = Number(x); return isFinite(v) && v >= 0 ? v : 0; };
+async function waiText(env, prompt, ms) {
+  if (!env.AI || typeof env.AI.run !== "function") return { ok: false, status: 0, err: "no_ai" };
+  let timer;
+  try {
+    const run = env.AI.run(env.WAI_TEXT || WAI_TEXT, { messages: [{ role: "user", content: prompt }], response_format: { type: "json_schema", json_schema: jsonSchema(SCHEMA) }, max_tokens: 1200, temperature: 0 });
+    const out = await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), Math.max(3000, ms)); })]);
+    let d = out && out.response !== undefined ? out.response : out;
+    if (typeof d === "string") { const m = d.replace(/```json|```/g, "").match(/\{[\s\S]*\}/); d = m ? JSON.parse(m[0]) : null; }
+    if (!d || !Array.isArray(d.items)) return { ok: false, status: 502, err: "parse" };
+    const items = d.items.filter((x) => x && typeof x.name === "string" && x.name.trim() && isFinite(Number(x.kcal))).slice(0, 30)
+      .map((x) => ({ ...x, name: x.name.trim().slice(0, 80), grams: num0(x.grams), kcal: num0(x.kcal), protein: num0(x.protein), fat: num0(x.fat), carbs: num0(x.carbs), ...(x.sugar != null ? { sugar: num0(x.sugar) } : {}) }));
+    return { ok: true, data: { items } };
+  } catch (e) { return { ok: false, status: 502, err: String((e && e.message) || e).slice(0, 200) }; }
+  finally { clearTimeout(timer); }
+}
 async function orCall(env, hint, image, lang, prompt, ms, schema, models) {
   const t0 = Date.now();
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -395,7 +415,7 @@ async function recognizeText(env, user, body) {
   if (prem.on && !or.ok) await logErr(env, `or plus текст: ${or.status || 0} ${shortWhy(or.err)}`, "or");
   if (or.ok) return json(env, { items: or.data.items || [] });
   const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA } };
-  const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(15000, BUDGET * 0.3) : 0;
+  const orRes = env.OPENROUTER_KEY && !prem.on ? Math.min(15000, BUDGET * 0.3) : prem.on ? 14000 : 0; // у Plus время на Workers AI
   let r = await gemini(env, payload, Math.max(3000, Math.min(20000, left() - orRes - 2000)), 6000);
   // перегрузка: короткая очередь, ещё две попытки с паузой, чтобы человек не видел ошибку из-за всплеска (если есть время)
   for (let i = 0; i < 2 && !r.ok && Date.now() >= gemBusyUntil && left() - orRes > 8000; i++) { await new Promise((ok) => setTimeout(ok, 1500 + i * 2000)); r = await gemini(env, payload, Math.min(12000, left() - orRes - 1000), 6000); }
@@ -407,6 +427,12 @@ async function recognizeText(env, user, body) {
     const fb = fbR = await openrouter(env, "", null, lang, prompt, left() - 1000);
     if (fb.ok) return json(env, { items: fb.data.items || [] });
     await fallbackBack(env, day.slice(2), user.id, "t");
+  }
+  if (!r.ok && prem.on && left() > 3500) {
+    const wa = await waiText(env, prompt, left() - 1500);
+    if (wa.ok && wa.data.items.length) { await logErr(env, "wai plus текст: выручил", "or"); return json(env, { items: wa.data.items }); }
+    if (wa.ok) return json(env, { items: [] });
+    await logErr(env, "wai plus текст: " + shortWhy(wa.err), "or");
   }
   if (!r.ok) {
     await refund();
