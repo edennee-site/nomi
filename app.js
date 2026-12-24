@@ -6657,20 +6657,22 @@
     else { $("#sh-title").textContent = ttl; const b = $("#sh-body"); b.className = "sh-body"; b.innerHTML = body; setBack(back); }
     if (home) bindAddHome(); else renderAddBody(false);
   }
+  // 2.1.746: в окне добавления 8 последних блюд и 3 набора, остальные по строке «Все мои блюда» (экран «Мои блюда»)
+  const MINE_HOME = 8, COMBO_HOME = 3;
+  const mineMore = () => S.my.length > MINE_HOME || S.combos.length > COMBO_HOME;
   function addMineHTML(full = false) {
-    const mine = full ? S.my : S.my.slice(0, 12);
-    const combos = full ? S.combos : S.combos.slice(0, 5);
+    const mine = full ? S.my : S.my.slice(0, MINE_HOME);
+    const combos = full ? S.combos : S.combos.slice(0, COMBO_HOME);
     return combos.length || mine.length ? `<div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : "";
   }
   function addHomeHTML() {
-    // 24.12 (жалоба клиентки «исчезают сохранённые блюда»): в окне добавления весь список «Моих блюд» и наборов, без обрезки до 12 и 5
-    const mine = addMineHTML(true);
+    const mine = addMineHTML();
     return `${mealLine("mp-btn", add.meal)}${addDraftHTML()}
       <div id="hs-box">${shotHTML()}</div>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-bar"><span class="at-ic">${icon("barcode")}</span><span class="mr-t"><b>Сканировать штрихкод</b><span>Калории и БЖУ упакованных продуктов из базы, без расхода фото</span></span>${icon("right", "chev")}</button>
       <button class="mrow" id="h-man"><span class="at-ic">${icon("edit")}</span><span class="mr-t"><b>Ввести вручную</b><span>Можно сохранить блюдо, чтобы добавлять в одно касание</span></span>${icon("right", "chev")}</button>
-      ${mine ? `<div class="subh">Мои блюда</div>${mine}` : ""}`;
+      ${mine ? `<div class="subh">Мои блюда</div>${mine}` : ""}${mineMore() ? `<button class="mrow h-all" id="h-all"><span class="at-ic">${icon("star")}</span><span class="mr-t"><b>Все мои блюда</b><span>${S.my.length} ${plural(S.my.length, "блюдо", "блюда", "блюд")}</span></span>${icon("right", "chev")}</button>` : ""}`;
   }
   // карточка съёмки: обычная или «фото на сегодня закончились»; под ней плашка, через какой доступ к Gemini идёт распознавание
   const premOut = () => !!(PREM && !PREM.premium && PREM.left <= 0);
@@ -6809,6 +6811,7 @@
     $("#h-man").onclick = () => go("manual");
     $("#h-txt").onclick = () => go("text");
     $("#h-bar").onclick = () => go("barcode");
+    const hAll = $("#h-all"); if (hAll) hAll.onclick = () => go("mine");
     bindAddMine();
     footBtn("");
   }

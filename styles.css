@@ -3337,3 +3337,4 @@ button.nv-btn:active { transform: scale(.94); }
 .wh-edit{display:grid;justify-items:center;padding:6px 0 16px}
 .wh-note { padding: 0 9px 10px; }
 .wh-ico svg { width: 16px; height: 16px; }
+.mrow.h-all { margin-top: 12px; }
