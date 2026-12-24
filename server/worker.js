@@ -769,6 +769,14 @@ async function supportInfo(env, q) {
     await diaryTable(env);
     const d = await env.DB.prepare("SELECT rev, at, length(data) AS n FROM diary WHERE uid = ?").bind(uid).first();
     L.push(d ? `Дневник на сервере: версия ${d.rev}, обновлён ${ago(d.at)}, ${Math.max(1, Math.round(d.n / 1024))} КБ` : "Дневника на сервере нет");
+    // 24.12: сколько сохранённых блюд и наборов сейчас и в самой старой копии (видно, пропадали ли они), без названий
+    try {
+      const cnt = async (z) => { if (!z) return null; const t = isGz(z) ? await gunz(z) : z; const j = JSON.parse(t); return j && !j.wiped ? { my: Array.isArray(j.my) ? j.my.length : 0, cb: Array.isArray(j.combos) ? j.combos.length : 0 } : null; };
+      const cur = await env.DB.prepare("SELECT data FROM diary WHERE uid = ?").bind(uid).first();
+      const old = await env.DB.prepare("SELECT day, data FROM diary_bak WHERE uid = ? ORDER BY day ASC LIMIT 1").bind(uid).first();
+      const c1 = await cnt(cur && cur.data).catch(() => null), c0 = old ? await cnt(old.data).catch(() => null) : null;
+      if (c1) L.push(`Мои блюда: ${c1.my}, наборы: ${c1.cb}` + (c0 ? ` (${old.day.split("-").reverse().join(".")}: ${c0.my} и ${c0.cb})` : "") + (c1.my > 12 ? " · в окне добавления видно только 12" : ""));
+    } catch (e) {}
     const b = await env.DB.prepare("SELECT COUNT(*) AS c, MAX(day) AS m FROM diary_bak WHERE uid = ?").bind(uid).first();
     L.push(b && b.c ? `Запасных копий: ${b.c}, последняя ${b.m.split("-").reverse().join(".")} (вернуть: /restore ${uid})` : "Запасных копий нет");
   } catch (e) { L.push("Часть сведений не загрузилась."); }

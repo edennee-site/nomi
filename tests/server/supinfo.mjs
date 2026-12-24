@@ -46,6 +46,13 @@ ok("без мусора", !/undefined|NaN|null/.test(t), t);
 // чужой не получает
 out = []; await cb(7, "si:7"); ok("человек сам не видит сведения", !to(7, "sendMessage").length);
 out = []; await cb(555, "si:7"); ok("посторонний не видит", !out.some((x) => x.m === "sendMessage"));
+// 24.12: число «Моих блюд» и наборов сейчас и в самой старой копии (дневник сжатый, копия обычным JSON)
+{ const zlib = await import("node:zlib");
+  const cur = zlib.gzipSync(JSON.stringify({ my: Array.from({ length: 15 }, (_, i) => ({ n: "b" + i })), combos: [{ id: 1 }] })).toString("base64");
+  sq.prepare("INSERT OR REPLACE INTO diary (uid, rev, at, data) VALUES (8, 9, ?, ?)").run(now, cur);
+  sq.prepare("INSERT INTO diary_bak (uid, day, rev, data) VALUES (8, '2026-12-10', 3, ?), (8, '2026-12-20', 7, '{\"wiped\":1}')").run(JSON.stringify({ my: [1, 2, 3], combos: [] }));
+  out = []; await cb(1, "si:8"); const t3 = (to(1, "sendMessage")[0] || { b: {} }).b.text || "";
+  ok("мои блюда сейчас и в копии", /Мои блюда: 15, наборы: 1 \(10\.12\.2026: 3 и 0\) · в окне добавления видно только 12/.test(t3), t3); }
 // человек без данных
 out = []; await cb(1, "si:999"); const t2 = (to(1, "sendMessage")[0] || { b: {} }).b.text || ""; ok("без данных", /не найден/.test(t2) && /Дневника на сервере нет/.test(t2) && /Free/.test(t2), t2);
 console.log("ISSUES", I.length ? I : "none");
