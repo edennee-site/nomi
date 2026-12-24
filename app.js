@@ -6663,7 +6663,8 @@
     return combos.length || mine.length ? `<div class="flist stagger">${combos.map((c) => { const k = c.items.reduce((a, e) => a + e.k, 0); return `<button class="fitem" data-combo="${c.id}"><span class="ft"><b>${esc(c.n)}</b><span>Набор · ${fmt(k)} ккал</span></span><span class="plus">${icon("right")}</span></button>`; }).join("")}${mine.map((f, i) => { const v = f.g ? scaleFood(f, f.g) : f; return `<button class="fitem" data-mi="${i}"><span class="ft"><b>${esc(f.n)}</b><span>${f.g ? r0(f.g) + " г" : "1 порция"} · ${fmt(v.k)} ккал</span></span><span class="plus">${icon("plus")}</span></button>`; }).join("")}</div>` : "";
   }
   function addHomeHTML() {
-    const mine = addMineHTML();
+    // 24.12 (жалоба клиентки «исчезают сохранённые блюда»): в окне добавления весь список «Моих блюд» и наборов, без обрезки до 12 и 5
+    const mine = addMineHTML(true);
     return `${mealLine("mp-btn", add.meal)}${addDraftHTML()}
       <div id="hs-box">${shotHTML()}</div>
       <button class="mrow" id="h-txt"><span class="at-ic">${icon("sparkles")}</span><span class="mr-t"><b>Описать словами</b><span>Например: гречка 200 г, 2 яйца, кофе с молоком</span></span>${icon("right", "chev")}</button>
