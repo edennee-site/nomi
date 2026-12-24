@@ -5018,6 +5018,14 @@
     const st = ex ? { type: ex.type, target: ex.target, pace: ex.pace } : { type: S.profile.goal === "lose" ? "lose" : "gain", target: 0, pace: 1 };
     if (!ex) st.target = r1(cw + (st.type === "lose" ? -4 : 3));
     const minW = r1(18.5 * Math.pow(S.profile.height / 100, 2));
+    // A recorded current weight is not a prescribed target. Allow honest
+    // logging, but don't generate an ordinary automatic goal for a minor
+    // or an adult whose current BMI is below the adult reference range.
+    const requiresCare = () => S.profile.age < 20
+      ? "До 20 лет цель по весу лучше согласовать со специалистом: нормы зависят от возраста и пола."
+      : cw / Math.pow(S.profile.height / 100, 2) < 18.5
+        ? "При таком низком весе цель и питание лучше согласовать с врачом. Автоматический план не рассчитан."
+        : "";
     const body = `
       ${segHTML("ptype", [["gain", "Набрать вес"], ["lose", "Сбросить вес"]], st.type)}
       <div class="portion" style="margin-top:8px;display:flex;flex-direction:column;align-items:center;padding:26px 22px">
@@ -5031,7 +5039,9 @@
     setSheet(ex ? "Изменить цель" : "Новая цель", body, `<button class="btn" id="pe-save">${ex ? "Сохранить" : "Поставить цель"}</button>`, planTop ? null : back, planTop ? 0 : 1); planTop = false;
     const root = $("#sh-body");
     // Границы не переставляем, когда по этому направлению нельзя задать цель.
-    const lim = () => st.type === "lose" ? [Math.max(30, minW, r1(cw * 0.75)), r1(cw - 0.5)] : [r1(cw + 0.5), Math.min(250, r1(cw * 1.15))];
+    // No arbitrary percent ceiling on a long-term goal; the existing
+    // rate, energy-gap/floor checks and monthly milestones set its duration.
+    const lim = () => st.type === "lose" ? [Math.max(30, minW), r1(cw - 0.5)] : [r1(cw + 0.5), 250];
     const upd = () => {
       const [lo, hi] = lim(), blocked = lo > hi;
       $("#pe-save").disabled = blocked;
@@ -5044,6 +5054,12 @@
       }
       st.target = clamp(st.target, lo, hi);
       $('[data-step="target"] [data-v]').textContent = dec(st.target);
+      const care = requiresCare();
+      if (care) {
+        $("#pe-save").disabled = true;
+        $("#pe-sum").innerHTML = `<div class="ps-warn">${icon("info")}<span>${care}</span></div>`;
+        return;
+      }
       const pl = { type: st.type, start: cw, startDate: todayKey(), target: st.target, pace: st.pace };
       if (planEnergyGap(pl) <= 0) {
         $("#pe-save").disabled = true;
@@ -5063,7 +5079,7 @@
     upd();
     $("#pe-save").onclick = () => {
       const [lo, hi] = lim(), candidate = { type: st.type, start: cw, startDate: todayKey(), target: st.target, pace: st.pace, pref: st.pace, kadj: 0, botPace: false };
-      if (lo > hi || st.target < lo || st.target > hi || planEnergyGap(candidate) <= 0) return;
+      if (requiresCare() || lo > hi || st.target < lo || st.target > hi || planEnergyGap(candidate) <= 0) return;
       S.plan = candidate;
       // После отката новая цель бывает правильной от текущего веса, но в обратную сторону от прежнего старта.
       if (ex && ex.type === st.type && (st.type === "lose" ? st.target < ex.start : st.target > ex.start)) {
