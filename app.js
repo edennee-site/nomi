@@ -143,6 +143,7 @@
       else if (!active && m.winter) {
         m.winter.el.ownerSVGElement.style.removeProperty("transform");
         m.winter.el.remove();
+        m.el.classList.remove("wr-hat");
         m.winter=null;
       }
       if (repaint) nmFrame(m,performance.now(),0);
@@ -211,7 +212,11 @@
     firstEye.insertAdjacentHTML("beforebegin", nmWinterMarkup(u));
     const el=firstEye.previousElementSibling;
     // Шапка и Номи уменьшаются вместе. Размер кнопки и родные движения .nm-sq прежние.
-    el.ownerSVGElement.style.transform="scale(.88)";
+    if (m.el.classList.contains("wr-story-mascot")) {
+      // В живых итогах сохраняем родной поворот/жест SVG и масштаб шапки из wr-hat.
+      m.el.classList.add("wr-hat");
+      el.ownerSVGElement.style.removeProperty("transform");
+    } else el.ownerSVGElement.style.transform="scale(.88)";
     const h=m.winter={el,tilt:0,pom:0,tv:0,pv:0,ax:0,ay:0,va:0,vu:0,key:""};
     for (const k of ["crown","crownfold","ball"]) h[k]=el.querySelector('[data-nmw="'+k+'"]');
     el.querySelector('[data-nmw="crease"]').setAttribute("d","M-47 -76 C-38 -89 -24 -98 -12 -100 Q0 -102 9 -100");
@@ -328,6 +333,8 @@
     if (!el) return null;
     const u = ++NM.uid, LAB = window.NOMI_LAB !== false, V3 = nm3d(); // 2.1.381 «живее», с 2.1.384 у всех; V3 — проба объёма 2.1.393
     el.classList.add("nmi"); el.style.fontSize = size / 10 + "px";
+    // Слайды итогов переиспользуют DOM: прежняя шапка и класс не переживают новый nmMake.
+    if (el.classList.contains("wr-story-mascot")) el.classList.remove("wr-hat");
     el.innerHTML = `<div class="nm-sq"><svg viewBox="0 0 100 100"><defs>
       <radialGradient id="nmb${u}" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1edff"/><stop offset=".85" stop-color="#d9d0fc"/><stop offset="1" stop-color="#c7bbf8"/></radialGradient>
       <radialGradient id="nmr${u}" gradientUnits="userSpaceOnUse" cx="50" cy="51" r="50"><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
@@ -358,7 +365,9 @@
       }
     }
     NM.list = NM.list.filter((x) => x.el !== el); NM.list.push(m);
-    if (el.id==="t-ava" || el.id==="nr-m") { m.winterUid=u; nmWinterRefresh(); }
+    // Все живые Номи носят одну шапку по одному местному календарю.
+    // Отдельный SVG для экспорта итогов создаётся вне DOM и не регистрируется.
+    if (el.isConnected && el.matches("#t-ava, #nr-m, .nm-say-m, .nr-lt-m, .wr-story-mascot")) { m.winterUid=u; nmWinterRefresh(); }
     nmFrame(m, now, 0); // сразу правильная форма, даже без анимации
     if (!reduced && !NM.run) { NM.run = true; NM.last = performance.now(); requestAnimationFrame(nmTick); }
     return m;
@@ -5716,14 +5725,7 @@
       for (const host of hosts) {
         const current = NM.list.find((x) => x.el === host);
         if (current) current.wrapEntered = performance.now();
-        else {
-          const m = nmMake(host, host.getBoundingClientRect().width || 44);
-          if (winter && m) {
-            nmWinterMount(m, NM.uid);
-            m.winter.el.ownerSVGElement.style.removeProperty("transform");
-            host.classList.add("wr-hat");
-          }
-        }
+        else nmMake(host, host.getBoundingClientRect().width || 44);
       }
     };
     loadArt(ss[0]); loadArt(ss[1]);

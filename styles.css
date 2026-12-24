@@ -3316,9 +3316,9 @@ button.nv-btn:active { transform: scale(.94); }
 /* Декабрьские итоги: один слой снега за графикой и текстом. */
 .wr-december .wr-s::before {background:none}
 .wr-december .wr-snow {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-.wr-december .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
-.wr-december .wr-m-cover.wr-hat {overflow:visible;background:none}
-.wr-december .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
+.wr-redesign .wr-hat .nm-sq svg {scale:.86;transform-origin:50% 72%}
+.wr-redesign .wr-m-cover.wr-hat {overflow:visible;background:none}
+.wr-redesign .wr-m-cover.wr-hat::before {content:"";position:absolute;inset:0;border-radius:50%;background:rgba(225,215,255,.20)}
 
 /* Записи веса в Истории. */
 .wh-launch{margin-top:16px;margin-bottom:-2px;border-top:1px solid var(--g20);width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;font-size:14px;color:inherit;background:none;border-radius:0;text-align:left}
