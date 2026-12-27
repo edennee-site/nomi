@@ -616,7 +616,7 @@ async function botUpdate(env, u) {
     await tg(env, "answerPreCheckoutQuery", good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: T.payOld[langOf(q.from && q.from.language_code)] });
     return;
   }
-  if (u.callback_query) { const q = u.callback_query; if (/^sc:\d+$/.test(q.data || "")) await supportClose(env, q); else if (/^si:\d{1,15}$/.test(q.data || "")) await supportInfo(env, q); else await tg(env, "answerCallbackQuery", { callback_query_id: q.id }).catch(() => {}); return; }
+  if (u.callback_query) { const q = u.callback_query; if (/^sc:\d+$/.test(q.data || "")) await supportClose(env, q); else if (/^si:\d{1,15}$/.test(q.data || "")) await supportInfo(env, q); else if (/^ac:\d{1,4}:\d{4}$/.test(q.data || "")) await appClose(env, q); else await tg(env, "answerCallbackQuery", { callback_query_id: q.id }).catch(() => {}); return; }
   const m = u.message;
   if (m && m.successful_payment) { await paid(env, m); return; }
   if (m && m.refunded_payment) { await refunded(env, m); return; }
@@ -759,13 +759,16 @@ export const AppSupport = {
     if (!b || !/^[A-Za-z0-9_-]{16,80}$/.test(b.ticket || "") || !/^\d{4}$/.test(b.number || "")) return new Response("bad", { status: 400 });
     const head = `💬 Обращение №${b.number} · из приложения`, now = Date.now(), maps = [];
     await supAppTable(env);
+    // кнопка «Закрыть» у первого сообщения и после перерыва 30 минут, как в обращениях бота
+    const prev = await env.DB.prepare("SELECT MAX(at) AS at FROM sup_app WHERE ticket = ?").bind(b.ticket).first(), ord = Number.isSafeInteger(b.ordinal) && b.ordinal > 0 && b.ordinal < 10000 ? b.ordinal : 0;
+    const btn = ord && (b.first === true || !prev || !prev.at || now - prev.at > SUP_BURST) ? { inline_keyboard: [[{ text: "Закрыть №" + b.number, callback_data: `ac:${ord}:${b.number}` }]] } : null;
     for (const a of supportTo(env)) {
       let r = {};
       if (typeof b.photo === "string") {
-        const f = new FormData(); f.set("chat_id", a); f.set("caption", head);
+        const f = new FormData(); f.set("chat_id", a); f.set("caption", head); if (btn) f.set("reply_markup", JSON.stringify(btn));
         f.set("photo", new Blob([Uint8Array.from(atob(b.photo), (c) => c.charCodeAt(0))], { type: "image/jpeg" }), "photo.jpg");
         r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: "POST", body: f, signal: AbortSignal.timeout(15000) }).then((x) => x.json()).catch(() => ({}));
-      } else r = await tg(env, "sendMessage", { chat_id: a, text: head + "\n\n" + String(b.text || "").slice(0, 2000), link_preview_options: { is_disabled: true } }).then((x) => x.json()).catch(() => ({}));
+      } else r = await tg(env, "sendMessage", { chat_id: a, text: head + "\n\n" + String(b.text || "").slice(0, 2000), link_preview_options: { is_disabled: true }, ...(btn ? { reply_markup: btn } : {}) }).then((x) => x.json()).catch(() => ({}));
       if (r.ok && r.result) maps.push([a, r.result.message_id]);
     }
     if (maps.length) await env.DB.batch(maps.map(([a, mid]) => env.DB.prepare("INSERT OR REPLACE INTO sup_app (admin, mid, ticket, at) VALUES (?, ?, ?, ?)").bind(+a, mid, b.ticket, now)));
@@ -773,6 +776,19 @@ export const AppSupport = {
     return says(maps.length > 0);
   },
 };
+// «Закрыть №N» под обращением из приложения: у человека в чате появляется черта «Обращение закрыто»
+async function appClose(env, q) {
+  const a = q.from.id, msg = q.message, ans = (text) => tg(env, "answerCallbackQuery", { callback_query_id: q.id, text }).catch(() => {});
+  if (!env.APP || !msg || !supportTo(env).includes(String(a))) { await ans(""); return; }
+  await supAppTable(env);
+  const [, ord, num] = q.data.split(":"), r = await env.DB.prepare("SELECT ticket FROM sup_app WHERE admin = ? AND mid = ?").bind(a, msg.message_id).first();
+  if (!r) { await ans("Обращение не найдено"); return; }
+  const st = await env.APP.fetch("https://api-nomi.edennee.uz/internal/telegram/replies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: r.ticket, operation: `close_${a}_${String(msg.message_id).padStart(10, "0")}`, close: +ord }) }).then((x) => x.status).catch(() => 0);
+  await ans(st === 200 ? `№${num} закрыто` : st === 409 ? "Уже закрыто" : st === 404 ? "Человек удалил аккаунт" : "Не получилось, попробуй ещё раз");
+  if (st !== 200 && st !== 409 && st !== 404) return;
+  await tg(env, "editMessageReplyMarkup", { chat_id: a, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  if (st === 200) await tg(env, "sendMessage", { chat_id: a, text: `✅ Обращение №${num} закрыто.` });
+}
 // ответ владельца на обращение из приложения: true, если это было оно
 async function appReply(env, m) {
   if (!env.APP) return false;
@@ -795,7 +811,7 @@ async function appReply(env, m) {
     st = (await env.APP.fetch("https://api-nomi.edennee.uz/internal/telegram/replies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).status;
   } catch (e) { console.log("app reply", String(e && e.message || e).slice(0, 120)); }
   if (st === 200) await tg(env, "setMessageReaction", { chat_id: a, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
-  else await say(st === 404 ? "Не доставлено: человек удалил аккаунт." : "Не доставлено. Попробуй ответить ещё раз.");
+  else await say(st === 404 ? "Не доставлено: человек удалил аккаунт." : st === 409 ? "Не доставлено: обращение уже закрыто. Когда человек напишет снова, откроется новое." : "Не доставлено. Попробуй ответить ещё раз.");
   return true;
 }
 // кнопка «Закрыть обращение» (у человека) и «Закрыть №N» (у владельца)

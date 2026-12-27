@@ -1,5 +1,5 @@
 /** The app's service and the Telegram bot, both real, joined by private bindings
- * in Cloudflare's runtime. Telegram itself is a stand-in. Запуск: npm i miniflare@4, затем node tests/server/appline.mjs server */
+ * in Cloudflare's runtime. Telegram itself is a stand-in. Запуск: npm i miniflare, затем node tests/server/appline.mjs server */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {join} from 'node:path';import {randomUUID} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions,Response as MfResponse} from 'miniflare';
@@ -26,6 +26,14 @@ try{
  await svc.fetch('https://x/status?s=503');await say({text:'ау',reply_to_message:{message_id:first}});assert.match(calls.at(-1)[1].text,/ещё раз/);
  await say({text:'?',reply_to_message:{message_id:3}});assert.match(calls.at(-1)[1].text,/кому ответить/); // the bot's own rule stays
  assert.equal((await bot.fetch('https://x/app-support',{method:'POST',body:'{}'})).status,401); // not reachable from outside
+ // Closing: the button at the head, only for the owner, and gone afterwards.
+ await svc.fetch('https://x/status?s=200');const T2={ticket:'secondTicket00000002',ordinal:3,number:'5150'};
+ assert.equal((await tell({...T2,text:'Раз'}))[0],200);const head2=mid;assert.equal(calls.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data,'ac:3:5150');
+ await tell({...T2,text:'Два'});assert.equal(calls.at(-1)[1].reply_markup,undefined);await tell({...T2,ordinal:4,first:true,photo:jpeg.toString('base64')});assert.match(calls.at(-1)[1].reply_markup,/ac:4:5150/);
+ const press=(from,data='ac:3:5150')=>bot.fetch('https://x/bot',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'s'},body:JSON.stringify({update_id:2,callback_query:{id:'q',from:{id:from},data,message:{message_id:head2,chat:{id:1}}}})});
+ let n=(await got()).length;await press(5);assert.equal((await got()).length,n);
+ await press(1);g=await got();assert.equal(g.length,n+1);assert.deepEqual([g.at(-1).body.close,g.at(-1).body.ticket],[3,T2.ticket]);assert.match(g.at(-1).body.operation,/^[A-Za-z0-9_-]{16,60}$/);assert.match(calls.at(-1)[1].text,/№5150 закрыто/);assert.equal(calls.at(-2)[0],'editMessageReplyMarkup');
+ await svc.fetch('https://x/status?s=409');await say({text:'ау',reply_to_message:{message_id:head2}});assert.match(calls.at(-1)[1].text,/уже закрыто/);
  down=true;assert.deepEqual(await tell({text:'x'}),[200,'{"ok":false}']);
  console.log('bot line PASS');
 }finally{await mf.dispose()}
