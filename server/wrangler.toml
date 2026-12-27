@@ -30,6 +30,12 @@ binding = "DB"
 database_name = "nomi"
 database_id = "1b8ff482-d15a-42f9-b189-da7ba559fe44"
 
+# закрытая связь с сервером приложения для iPhone: ответы поддержки уходят в приложение
+[[services]]
+binding = "APP"
+service = "nomi-native-staging"
+entrypoint = "SupportReplies"
+
 [triggers]
 crons = ["*/2 * * * *"]
 

@@ -731,6 +731,7 @@ async function supportIn(env, m, l, t) {
 }
 async function supportReply(env, m) {
   await supTables(env);
+  if (await appReply(env, m)) return; // это обращение из приложения в App Store, а не из бота
   const a = m.chat.id, r = await env.DB.prepare("SELECT uid FROM sup_map WHERE admin = ? AND mid = ?").bind(a, m.reply_to_message.message_id).first();
   if (!r) { await tg(env, "sendMessage", { chat_id: a, text: "Не понял, кому ответить. Ответь на сообщение из обращения.", reply_to_message_id: m.message_id }); return; }
   // ответ в закрытое обращение открывает его снова (или новое, если старое закрыто давно)
@@ -741,6 +742,61 @@ async function supportReply(env, m) {
   const c = await tg(env, "copyMessage", { chat_id: r.uid, from_chat_id: a, message_id: m.message_id, reply_markup: supBtn(lu, t.id) }).then((x) => x.json()).catch(() => ({}));
   if (c.ok) { await tg(env, "setMessageReaction", { chat_id: a, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {}); if (reopened) await tg(env, "sendMessage", { chat_id: a, text: `Обращение №${t.id} открыто снова.` }); }
   else await tg(env, "sendMessage", { chat_id: a, text: /block|deactivated|not found/i.test(c.description || "") ? "Не доставлено: человек остановил бота." : "Не доставлено: " + String(c.description || "ошибка Telegram").slice(0, 120), reply_to_message_id: m.message_id });
+}
+// ---------- поддержка из приложения для iPhone ----------
+// Приложение живёт на своём сервере (Worker nomi-native-staging). Он зовёт бота по закрытой связи Cloudflare (service binding,
+// вход AppSupport, снаружи адреса нет), бот присылает владельцу текст или фото. Ответ владельца уходит обратно по связи APP.
+// Обращения бота (sup_t, sup_u, sup_map) это не трогает: своя таблица «какое сообщение про какое обращение».
+let supAppReady = false;
+async function supAppTable(env) {
+  if (supAppReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sup_app (admin INTEGER, mid INTEGER, ticket TEXT, at INTEGER, PRIMARY KEY (admin, mid))").run();
+  supAppReady = true;
+}
+export const AppSupport = {
+  async fetch(req, env) {
+    const b = req.method === "POST" ? await req.json().catch(() => null) : null, says = (ok) => new Response(JSON.stringify({ ok }), { headers: { "Content-Type": "application/json" } });
+    if (!b || !/^[A-Za-z0-9_-]{16,80}$/.test(b.ticket || "") || !/^\d{4}$/.test(b.number || "")) return new Response("bad", { status: 400 });
+    const head = `💬 Обращение №${b.number} · из приложения`, now = Date.now(), maps = [];
+    await supAppTable(env);
+    for (const a of supportTo(env)) {
+      let r = {};
+      if (typeof b.photo === "string") {
+        const f = new FormData(); f.set("chat_id", a); f.set("caption", head);
+        f.set("photo", new Blob([Uint8Array.from(atob(b.photo), (c) => c.charCodeAt(0))], { type: "image/jpeg" }), "photo.jpg");
+        r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: "POST", body: f, signal: AbortSignal.timeout(15000) }).then((x) => x.json()).catch(() => ({}));
+      } else r = await tg(env, "sendMessage", { chat_id: a, text: head + "\n\n" + String(b.text || "").slice(0, 2000), link_preview_options: { is_disabled: true } }).then((x) => x.json()).catch(() => ({}));
+      if (r.ok && r.result) maps.push([a, r.result.message_id]);
+    }
+    if (maps.length) await env.DB.batch(maps.map(([a, mid]) => env.DB.prepare("INSERT OR REPLACE INTO sup_app (admin, mid, ticket, at) VALUES (?, ?, ?, ?)").bind(+a, mid, b.ticket, now)));
+    if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM sup_app WHERE at < ?").bind(now - 60 * 864e5).run().catch(() => {});
+    return says(maps.length > 0);
+  },
+};
+// ответ владельца на обращение из приложения: true, если это было оно
+async function appReply(env, m) {
+  if (!env.APP) return false;
+  await supAppTable(env);
+  const a = m.chat.id, r = await env.DB.prepare("SELECT ticket FROM sup_app WHERE admin = ? AND mid = ?").bind(a, m.reply_to_message.message_id).first();
+  if (!r) return false;
+  const say = (text) => tg(env, "sendMessage", { chat_id: a, text, reply_to_message_id: m.message_id });
+  const body = { ticket: r.ticket, operation: `telegram_${a}_${String(m.message_id).padStart(10, "0")}`, text: m.text || m.caption || "" };
+  // самый крупный размер, который приложение примет (до 1300 точек и 300 КБ)
+  const ph = m.photo && (m.photo.filter((p) => Math.max(p.width, p.height) <= 1300 && (p.file_size || 0) < 300000).pop() || m.photo[0]);
+  if (!ph && !body.text) { await say("В приложение можно отправить только текст или фото."); return true; }
+  let st = 0;
+  try {
+    if (ph) {
+      const f = await tg(env, "getFile", { file_id: ph.file_id }).then((x) => x.json());
+      const bin = new Uint8Array(await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${f.result.file_path}`, { signal: AbortSignal.timeout(15000) }).then((x) => { if (!x.ok) throw new Error("file " + x.status); return x.arrayBuffer(); }));
+      let s = ""; for (let i = 0; i < bin.length; i += 8192) s += String.fromCharCode(...bin.subarray(i, i + 8192));
+      body.photo = btoa(s);
+    }
+    st = (await env.APP.fetch("https://api-nomi.edennee.uz/internal/telegram/replies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).status;
+  } catch (e) { console.log("app reply", String(e && e.message || e).slice(0, 120)); }
+  if (st === 200) await tg(env, "setMessageReaction", { chat_id: a, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
+  else await say(st === 404 ? "Не доставлено: человек удалил аккаунт." : "Не доставлено. Попробуй ответить ещё раз.");
+  return true;
 }
 // кнопка «Закрыть обращение» (у человека) и «Закрыть №N» (у владельца)
 // Кнопка «Сведения» в шапке обращения (только тем, кто получает обращения): коротко, что видно на сервере о человеке,
