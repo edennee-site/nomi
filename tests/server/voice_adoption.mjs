@@ -74,7 +74,7 @@ function totals(people, transcripts) {
   assert.equal(x.people, people);
   assert.equal(x.transcripts, transcripts);
 }
-const reportShape = /^📊 Nomi Fit\n\nВсего пользователей: \d+\nНовых сегодня: \d+\nПостоянных: \d+$/;
+const reportShape = /^📊 Nomi Fit\n\nБот\nВсего пользователей: \d+\nНовых сегодня: \d+\nПостоянных: \d+\n\nПриложение для iPhone\nЦифры сейчас не пришли, попробуй позже$/;
 assert.match(await stats(ADMIN), reportShape);
 assert.equal(sq.prepare("SELECT name FROM sqlite_master WHERE name = 'voice_adoption'").get(), undefined);
 assert.doesNotMatch(await stats(FREE), /Всего пользователей|Голосовой ввод|Успешных расшифровок/);
@@ -117,6 +117,16 @@ const text = await stats(ADMIN);
 assert.match(text, reportShape);
 assert.doesNotMatch(text, /Голосовой ввод|Успешных расшифровок/);
 assert.doesNotMatch(text, /Плов|Айран|801[1-5]/);
+// цифры приложения приходят по закрытой связи; без связи, при сбое или странном ответе бот отвечает как раньше
+const from = [], line = (f) => { env.APP = {fetch: async (u, o) => { from.push([u, o?.method]); return f(); }}; };
+line(() => Response.json({people: 5, fresh: 1, regular: 1, plus: 0}));
+const full = await stats(ADMIN);
+assert.match(full, /\n\nПриложение для iPhone\nВсего пользователей: 5\nНовых сегодня: 1\nПостоянных: 1\nNomi Plus: 0$/);
+console.log(full);
+assert.deepEqual(from, [["https://api-nomi.edennee.uz/internal/telegram/stats", undefined]]);
+assert.equal((await stats(FREE)).includes("iPhone"), false); assert.equal(from.length, 1);
+for (const f of [() => new Response("x", {status: 404}), () => new Response("нет"), () => Response.json({}), () => Response.json(null), () => { throw new Error("нет связи"); }]) { line(f); assert.match(await stats(ADMIN), reportShape); }
+delete env.APP;
 const entries = sq.prepare("SELECT person,n FROM voice_adoption").all();
 assert.ok(entries.every(x => /^[a-f0-9]{64}$/.test(x.person)));
 assert.deepEqual(entries.map(x => x.n).sort(), [1, 6]);

@@ -947,10 +947,22 @@ async function stats(env) {
   return [
     "📊 Nomi Fit",
     "",
+    "Бот",
     `Всего пользователей: ${v(u.all_)}`,
     `Новых сегодня: ${v(u.n0)}`,
     `Постоянных: ${v(u.reg)}`,
+    "",
+    ...(await appStats(env)),
   ].join("\n");
+}
+// цифры приложения для iPhone: его сервер считает их сам, сюда приходят только числа (закрытая связь APP, та же, что у поддержки)
+async function appStats(env) {
+  const head = "Приложение для iPhone", none = [head, "Цифры сейчас не пришли, попробуй позже"];
+  if (!env.APP) return none;
+  const s = await env.APP.fetch("https://api-nomi.edennee.uz/internal/telegram/stats", { signal: AbortSignal.timeout(10000) }).then((r) => (r.status === 200 ? r.json() : null)).catch(() => null);
+  if (!s || !Number.isFinite(s.people)) return none;
+  const n = (x) => (Number.isFinite(x) ? x : 0);
+  return [head, `Всего пользователей: ${n(s.people)}`, `Новых сегодня: ${n(s.fresh)}`, `Постоянных: ${n(s.regular)}`, `Nomi Plus: ${n(s.plus)}`];
 }
 // ---------- /pulse: как пользуются (анонимно) ----------
 async function pulse(env) {
