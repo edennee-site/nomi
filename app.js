@@ -922,9 +922,21 @@
     // уже N дней с записями (только в ту неделю, когда рубеж пройден)
     const all = Object.keys(S.days).filter((k) => k <= tk && isLogged(k)).length, last7 = Array.from({ length: 7 }, (_, i) => isLogged(dkey(addDays(fromKey(tk), -i)))).filter(Boolean).length;
     const ms = [30, 50, 100, 150, 200, 300, 365, 500, 730, 1000].filter((m) => all >= m && all - last7 < m).pop();
+    // 2.1.750 (владелец 31.12: не заходил несколько дней, а разбор хвалит «4 недели подряд без пропусков»): после паузы в 2–11 дней, пока сегодня нет записей,
+    // Nomi помнит серию до паузы, а не хвалит её как идущую. Один пропущенный день, пауза от 12 дней (разбор уже начинается заново) и серия короче двух недель молчат.
+    let gap = 0; while (gap < 14 && !isLogged(dkey(addDays(fromKey(tk), -(gap + 1))))) gap++;
+    if (!isLogged(tk) && gap >= 2 && gap <= 11) {
+      const last = addDays(fromKey(tk), -(gap + 1)), m0 = monday(last), sunday = dkey(addDays(m0, 6)) === dkey(last);
+      let whole = true; if (!sunday) for (let d = m0; dkey(d) < dkey(last); d = addDays(d, 1)) if (!isLogged(dkey(d))) { whole = false; break; }
+      let start = sunday ? m0 : addDays(m0, -7), before = 0;
+      while (whole && before < 52) { let ok = true; for (let i = 0; i < 7; i++) if (!isLogged(dkey(addDays(start, i)))) { ok = false; break; } if (!ok) break; before++; start = addDays(start, -7); }
+      if (before >= 2) M.push({ t: `Пауза ${gap} ${plural(gap, "день", "дня", "дней")}`, s: `До неё ${before % 10 === 1 && before % 100 !== 11 ? "была" : "было"} ${before} ${plural(before, "неделя", "недели", "недель")} без пропусков. Продолжай с сегодня.`, pri: 1 });
+    }
     if (ms) M.push({ t: `Уже ${ms} дней с записями`, s: "Это большой путь, так держать.", pri: 1 });
     let full = 0; while (full < 52) { const w = full + 1 <= 4 ? W[full + 1] : wk(full + 1); if (w.L !== 7) break; full++; }
-    if (full >= 2) M.push({ t: `${full} ${plural(full, "неделя", "недели", "недель")} подряд без пропусков`, s: "Дневник уже вошёл в привычку." });
+    // на этой неделе до сегодня уже есть пропущенный день: серия прервана, её больше не хвалим
+    let missed = false; for (let d = mon; dkey(d) < tk; d = addDays(d, 1)) if (!isLogged(dkey(d))) { missed = true; break; }
+    if (full >= 2 && !missed) M.push({ t: `${full} ${plural(full, "неделя", "недели", "недель")} подряд без пропусков`, s: "Дневник уже вошёл в привычку." });
     if (R.mode !== "over" && R.mode !== "swing") {
       if (W[1].n >= 4 && [2, 3, 4].every((j) => W[j].L >= 3 && W[j].n < W[1].n)) M.push({ t: "Прошлая неделя лучшая за\u00a0месяц", s: `Калории в норме ${W[1].n} из 7 дней.` });
       else if (W[2].L >= 4 && W[1].n - W[2].n >= 2) M.push({ t: "Прошлая неделя лучше позапрошлой", s: `Дней в норме: было ${W[2].n}, стало ${W[1].n}.` });
